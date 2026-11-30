@@ -19,6 +19,8 @@ export interface CorrectionInput {
   rev: number;
   publication?: PublicationChange;
   answers?: { path: string; value: string }[];
+  /** Null clears a detail. The writer checks each value against its definition. */
+  details?: { path: string; key: string; value: unknown }[];
   reason: string;
 }
 

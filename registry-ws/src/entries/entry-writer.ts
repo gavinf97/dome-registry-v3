@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Actor } from '../permissions/permissions';
 import type { AnswerInputDto, PublicationInputDto } from './dto/inputs';
 import { AdminWriter } from './admin-writer';
+import type { DetailChange } from './detail-changes';
 import { DraftWriter } from './draft-writer';
 import type { EntryDetailDto, TombstoneDto, WorkingCopyDto } from './dto/views';
 import { ReviewWriter } from './review-writer';
@@ -18,6 +19,7 @@ export interface RevInput {
 export interface SaveInput extends RevInput {
   publication?: PublicationInputDto;
   answers?: AnswerInputDto[];
+  details?: DetailChange[];
   changeNote?: string;
 }
 export interface SubmitInput extends RevInput {
@@ -33,6 +35,7 @@ export interface MessageInput extends RevInput {
 export interface CorrectInput extends RevInput {
   publication?: PublicationInputDto;
   answers?: Pick<AnswerInputDto, 'path' | 'value'>[];
+  details?: Pick<DetailChange, 'path' | 'key' | 'value'>[];
   reason: string;
 }
 export interface ReasonInput {

@@ -1,4 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { DETAILS_SCHEMA } from '../../details/dto';
+import type { Details } from '../../details/types';
 import { REVISION_STATES } from '../../models';
 import type { AnswerSource, RevisionState } from '../../models';
 import type { DomeContent, DomeSection } from '../../scoring/fields';
@@ -110,7 +112,8 @@ const CONTENT_SCHEMA = {
 } as const;
 const PROVENANCE_SCHEMA = {
   type: 'object',
-  description: 'Where each answer came from, keyed by a path such as "dataset/provenance".',
+  description:
+    'Where each answer came from, keyed by a path such as "dataset/provenance", or path#key.',
   additionalProperties: { $ref: '#/components/schemas/AnswerDto' },
 } as const;
 const CAN_SCHEMA = {
@@ -123,6 +126,8 @@ export class EntryDetailDto extends EntrySummaryDto {
   @ApiProperty({ enum: PUBLIC_STATUSES }) status!: PublicStatus;
   @ApiProperty({ type: PublicationDto }) publication!: PublicationDto;
   @ApiProperty(CONTENT_SCHEMA) content!: DomeContent;
+  @ApiProperty(DETAILS_SCHEMA) details!: Details;
+  @ApiProperty({ example: '0.1.0' }) detailsVersion!: string;
   @ApiProperty(PROVENANCE_SCHEMA) provenance!: Record<string, AnswerDto>;
   @ApiProperty({ type: [VersionSummaryDto] }) versions!: VersionSummaryDto[];
   @ApiPropertyOptional({ type: WithdrawnDto }) withdrawn?: WithdrawnDto;
@@ -156,6 +161,8 @@ export class WorkingCopyDto {
   @ApiProperty({ enum: REVISION_STATES }) state!: RevisionState;
   @ApiProperty({ type: PublicationDto }) publication!: PublicationDto;
   @ApiProperty(CONTENT_SCHEMA) content!: DomeContent;
+  @ApiProperty(DETAILS_SCHEMA) details!: Details;
+  @ApiProperty({ example: '0.1.0' }) detailsVersion!: string;
   @ApiProperty(PROVENANCE_SCHEMA) provenance!: Record<string, AnswerDto>;
   @ApiProperty({ type: ScoreDto }) score!: ScoreDto;
   @ApiProperty() changeNote!: string;
@@ -235,4 +242,11 @@ export class MyEntryPageDto {
 export class TombstoneDto {
   @ApiProperty() id!: string;
   @ApiProperty({ type: String, format: 'date-time' }) purgedAt!: Date;
+}
+
+export class EntryDetailsDto {
+  @ApiProperty() entry!: string;
+  @ApiProperty() version!: number;
+  @ApiProperty({ example: '0.1.0' }) detailsVersion!: string;
+  @ApiProperty(DETAILS_SCHEMA) details!: Details;
 }

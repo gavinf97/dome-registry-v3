@@ -16,6 +16,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { DetailInputDto, MAX_DETAIL_INPUTS } from '../details/dto';
 import { DOME_FIELD_PATHS } from '../scoring/fields';
 
 export const QUEUE_STATUSES = [
@@ -217,6 +218,17 @@ export class CorrectionDto extends ReviewRevDto {
   @ValidateNested({ each: true })
   @Type(() => CorrectionAnswerDto)
   answers?: CorrectionAnswerDto[];
+
+  @ApiPropertyOptional({
+    type: [DetailInputDto],
+    description: 'The path, key and value are used. A correction is always marked as the curator.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_DETAIL_INPUTS)
+  @ValidateNested({ each: true })
+  @Type(() => DetailInputDto)
+  details?: DetailInputDto[];
 
   @ApiProperty({ maxLength: 2000 })
   @Transform(trim)

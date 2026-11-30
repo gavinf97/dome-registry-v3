@@ -535,6 +535,38 @@ describe('review', () => {
       expect(writer.correct).toHaveBeenCalledWith(expect.anything(), id, body);
     });
 
+    it('passes the name and value of a detail on, and nothing about its origin', async () => {
+      const id = await seed();
+      const details = [
+        { path: 'model/availability', key: 'licences', value: ['MIT'] },
+        { path: 'model/availability', key: 'links', value: null },
+      ];
+      await as(CURATOR, 'patch', `/reviewing/${id}/correct`)
+        .send({
+          rev: 2,
+          reason: 'r',
+          details: details.map((d) => ({ ...d, source: 'manual', accepted: true })),
+        })
+        .expect(200);
+      expect(writer.correct).toHaveBeenCalledWith(expect.anything(), id, {
+        rev: 2,
+        reason: 'r',
+        details,
+      });
+    });
+
+    it.each([
+      { details: 'x' },
+      { details: [{ path: 'model/availability' }] },
+      { details: [{ path: 'model/availability', key: 'links', value: [], by: 'me' }] },
+    ])('refuses the details %j', async (body) => {
+      const id = await seed();
+      await as(CURATOR, 'patch', `/reviewing/${id}/correct`)
+        .send({ rev: 2, reason: 'r', ...body })
+        .expect(400);
+      expect(writer.correct).not.toHaveBeenCalled();
+    });
+
     it('passes a writer conflict through', async () => {
       const id = await seed();
       const { ConflictException } = await import('@nestjs/common');

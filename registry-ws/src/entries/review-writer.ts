@@ -1,7 +1,10 @@
 import { ConflictException, Injectable, UnprocessableEntityException } from '@nestjs/common';
+import { fullDetails } from '../details/read';
 import type { Entry, Revision } from '../models';
 import type { Action, Actor } from '../permissions/permissions';
 import { applyAnswers } from './answers';
+import { applyDetails } from './detail-changes';
+import { ChangeContext } from './draft-rules';
 import { changedPaths } from './compare';
 import type { EntryDetailDto, WorkingCopyDto } from './dto/views';
 import { notFound } from './entry-access';
@@ -164,26 +167,39 @@ export class ReviewWriter {
     actor: Actor,
     base: Revision,
     input: CorrectInput,
-  ): Pick<Revision, 'publication' | 'content' | 'provenance'> {
+  ): Pick<Revision, 'publication' | 'content' | 'details' | 'provenance'> {
     const before = {
       publication: fullPublication(base.publication),
       content: fullContent(base.content),
+      details: fullDetails(base.details),
     };
-    const applied = applyAnswers(
+    const context: ChangeContext = {
+      actorId: idOf(actor),
+      editor: 'curator',
+      runs: new Map(),
+      now: new Date(),
+      proofKey: '',
+    };
+    const answers = applyAnswers(
       { content: before.content, provenance: base.provenance ?? {} },
       (input.answers ?? []).map(({ path, value }) => ({ path, value })),
-      { actorId: idOf(actor), editor: 'curator', runs: new Map(), now: new Date(), proofKey: '' },
+      context,
+    );
+    const { details, provenance } = applyDetails(
+      { details: before.details, provenance: answers.provenance },
+      (input.details ?? []).map(({ path, key, value }) => ({ path, key, value })),
+      context,
     );
     const publication = mergePublication(before.publication, input.publication, (p) =>
       this.journals.normalise(p),
     );
-    if (!changedPaths(before, { publication, content: applied.content }).length)
+    if (!changedPaths(before, { publication, content: answers.content, details }).length)
       throw new UnprocessableEntityException({
         statusCode: 422,
         message: 'Nothing was changed.',
         problems: [],
       });
-    return { publication, content: applied.content, provenance: applied.provenance };
+    return { publication, content: answers.content, details, provenance };
   }
 
   private async decide(

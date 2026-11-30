@@ -7,7 +7,6 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
-  IsMongoId,
   IsOptional,
   IsString,
   Matches,
@@ -16,6 +15,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { DetailInputDto, MAX_DETAIL_INPUTS, OriginDto } from '../../details/dto';
 import { DOME_FIELD_PATHS } from '../../scoring/fields';
 import { LIMITS } from '../../schema-document/limits';
 import { PUBLIC_STATUSES } from './views';
@@ -78,7 +78,7 @@ export class PublicationInputDto {
   tags?: string[];
 }
 
-export class AnswerInputDto {
+export class AnswerInputDto extends OriginDto {
   @ApiProperty({ enum: DOME_FIELD_PATHS })
   @IsIn(DOME_FIELD_PATHS)
   path!: string;
@@ -87,40 +87,6 @@ export class AnswerInputDto {
   @IsString()
   @MaxLength(LIMITS.answer)
   value!: string;
-
-  @ApiPropertyOptional({ enum: ['manual', 'copilot', 'agent_skill'] })
-  @IsOptional()
-  @IsIn(['manual', 'copilot', 'agent_skill'])
-  source?: 'manual' | 'copilot' | 'agent_skill';
-
-  @ApiPropertyOptional({ description: 'True when a person has checked a drafted answer.' })
-  @IsOptional()
-  @IsBoolean()
-  accepted?: boolean;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsMongoId()
-  runId?: string;
-
-  @ApiPropertyOptional({ maxLength: LIMITS.quote })
-  @IsOptional()
-  @IsString()
-  @MaxLength(LIMITS.quote)
-  quote?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(100_000)
-  page?: number;
-
-  @ApiPropertyOptional({ description: 'Sent by Copilot with the answer. Return it unchanged.' })
-  @IsOptional()
-  @IsString()
-  @MaxLength(66)
-  proof?: string;
 }
 
 export class CreateEntryDto {
@@ -159,6 +125,14 @@ export class SaveWorkingDto extends RevDto {
   @ValidateNested({ each: true })
   @Type(() => AnswerInputDto)
   answers?: AnswerInputDto[];
+
+  @ApiPropertyOptional({ type: [DetailInputDto], maxItems: MAX_DETAIL_INPUTS })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_DETAIL_INPUTS)
+  @ValidateNested({ each: true })
+  @Type(() => DetailInputDto)
+  details?: DetailInputDto[];
 
   @ApiPropertyOptional({ maxLength: LIMITS.changeNote })
   @IsOptional()

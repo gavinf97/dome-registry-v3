@@ -14,6 +14,7 @@ import {
   AnswerDto,
   CompareDto,
   EntryDetailDto,
+  EntryDetailsDto,
   EntryPageDto,
   SectionScoreDto,
   TrailDto,
@@ -80,6 +81,12 @@ export class EntriesController {
     @CurrentActor() actor: Actor | null,
   ): Promise<SchemaDocument> {
     return this.reader.schemaDocument(id, actor);
+  }
+
+  @Get(':id/details.json')
+  @ApiOkResponse({ type: EntryDetailsDto })
+  details(@Param('id') id: string, @CurrentActor() actor: Actor | null): Promise<EntryDetailsDto> {
+    return this.reader.details(id, actor);
   }
 
   @Get(':id/jsonld')

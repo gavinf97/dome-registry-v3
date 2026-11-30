@@ -98,7 +98,7 @@ export class ReviewingController {
   correct(
     @RequiredActor() actor: Actor,
     @Param('id') id: string,
-    @Body() { rev, publication, answers, reason }: CorrectionDto,
+    @Body() { rev, publication, answers, details, reason }: CorrectionDto,
   ) {
     return this.act(actor, 'entry.correct', id, (entry) =>
       this.writer.correct(actor, entry.shortid, {
@@ -106,6 +106,9 @@ export class ReviewingController {
         reason,
         ...(publication ? { publication: publicationChange(publication) } : {}),
         ...(answers ? { answers } : {}),
+        ...(details
+          ? { details: details.map(({ path, key, value }) => ({ path, key, value })) }
+          : {}),
       }),
     );
   }

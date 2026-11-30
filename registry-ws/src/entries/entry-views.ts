@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { currentDetails } from '../details/definition';
+import { fullDetails } from '../details/read';
 import type { AnswerProvenance, Entry, Note, Revision } from '../models';
 import { Actor, can } from '../permissions/permissions';
 import { SchemaValidator } from '../schema-document/schema-validator';
@@ -39,6 +41,13 @@ export function answerView(p: AnswerProvenance): AnswerDto {
 
 const answersView = (provenance: Record<string, AnswerProvenance>): Record<string, AnswerDto> =>
   Object.fromEntries(Object.entries(provenance ?? {}).map(([k, p]) => [k, answerView(p)]));
+
+export const detailsView = (
+  revision: Pick<Revision, 'details'>,
+): Pick<EntryDetailDto, 'details' | 'detailsVersion'> => ({
+  details: fullDetails(revision.details),
+  detailsVersion: currentDetails().schema.version,
+});
 
 /** Where the entry stands. A published entry stays published while a new version is in progress. */
 export function statusOf(entry: Entry, working: Pick<Revision, 'state'> | null): PublicStatus {
@@ -102,6 +111,7 @@ export class EntryViews {
       status: statusOf(entry, revision),
       publication: fullPublication(revision.publication),
       content,
+      ...detailsView(revision),
       provenance: answersView(revision.provenance),
       versions: rows.map((row) => this.version(row, scoreOf(row), names)),
       withdrawn: entry.withdrawn
@@ -143,6 +153,7 @@ export class EntryViews {
       state: revision.state,
       publication,
       content,
+      ...detailsView(revision),
       provenance: answersView(revision.provenance),
       score: computeScore(content),
       changeNote: isOpen ? revision.changeNote : '',
@@ -161,6 +172,7 @@ export class EntryViews {
     const own = submissionProblems({
       publication: fullPublication(revision.publication),
       content: fullContent(revision.content),
+      details: fullDetails(revision.details),
       provenance: revision.provenance ?? {},
       changeNote: revision.changeNote,
       publishedVersions: entry.publishedVersions,
