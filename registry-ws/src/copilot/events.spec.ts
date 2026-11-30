@@ -22,7 +22,7 @@ describe('Copilot events', () => {
     { type: 'error', code: 'bad_pdf', message: 'm', fatal: true },
     { type: 'done', answers: 21 },
   ])('keeps $type unchanged', (event) => {
-    expect(parseEvent(JSON.stringify(event))).toEqual(event);
+    expect(parseEvent(JSON.stringify(event), 'answers')).toEqual(event);
   });
 
   it.each([
@@ -41,8 +41,86 @@ describe('Copilot events', () => {
     JSON.stringify({ type: 'usage', inputTokens: 1, outputTokens: 2, costUsd: -5 }),
     JSON.stringify({ type: 'done' }),
   ])('leaves out %p', (line) => {
-    expect(parseEvent(line)).toBeNull();
+    expect(parseEvent(line, 'answers')).toBeNull();
   });
+
+  const detail = {
+    type: 'detail',
+    path: 'dataset/splits',
+    key: 'validationUsed',
+    value: 'yes',
+    quote: null,
+    page: null,
+    document: 0,
+    quoteVerified: false,
+  };
+
+  it('keeps a detail of a details run, and no answer', () => {
+    expect(parseEvent(JSON.stringify(detail), 'details')).toEqual(detail);
+    expect(parseEvent(JSON.stringify(detail), 'answers')).toBeNull();
+    expect(parseEvent(JSON.stringify(answer), 'details')).toBeNull();
+    expect(parseEvent('{"type":"done","answers":3}', 'details')).not.toBeNull();
+  });
+
+  it.each([
+    { key: 'role' },
+    { key: 'constructor' },
+    { path: 'dataset/provenance' },
+    { path: 'publication/title' },
+    { value: 'maybe' },
+    { value: true },
+    { value: null },
+    { key: undefined },
+    { extra: 1 },
+    { quote: 'x'.repeat(1001) },
+    { page: -1 },
+    { quoteVerified: 'yes' },
+  ])('leaves out a detail with %p', (over) => {
+    expect(parseEvent(JSON.stringify({ ...detail, ...over }), 'details')).toBeNull();
+  });
+
+  const parsed = (name: string, value: unknown): unknown => {
+    const at = name.lastIndexOf('/');
+    const over = { path: name.slice(0, at), key: name.slice(at + 1), value };
+    return parseEvent(JSON.stringify({ ...detail, ...over }), 'details')?.value ?? null;
+  };
+
+  it.each<[string, unknown]>([
+    ['optimization/parameters/count', 1250],
+    ['optimization/parameters/count', 0],
+    ['model/output/target', 'x'],
+    ['model/output/types', ['x', 'y']],
+    ['model/availability/links', ['https://example.org/x', 'http://example.org/']],
+    ['model/availability/licences', ['MIT', 'GPL-3.0-or-later']],
+    ['dataset/splits/validationUsed', 'not_applicable'],
+  ])('keeps %s %p', (name, value) => expect(parsed(name, value)).toEqual(value));
+
+  it('puts a value in the form it will be saved in', () => {
+    expect(parsed('model/availability/links', ['https://Example.org'])).toEqual([
+      'https://example.org/',
+    ]);
+    expect(parsed('model/output/types', ['  x ', 'x'])).toEqual(['x']);
+  });
+
+  it.each<[string, unknown]>([
+    ['optimization/parameters/count', '1250'],
+    ['optimization/parameters/count', 1.5],
+    ['optimization/parameters/count', -1],
+    ['optimization/parameters/count', 1e16],
+    ['model/output/target', ' '],
+    ['model/output/target', 'x'.repeat(1001)],
+    ['model/output/target', ['x']],
+    ['model/output/types', []],
+    ['model/output/types', ['x', 1]],
+    ['model/output/types', Array.from({ length: 31 }, (_, i) => `x${i}`)],
+    ['model/output/types', ['x'.repeat(201)]],
+    ['model/availability/links', ['javascript:alert(1)']],
+    ['model/availability/links', ['ftp://example.org']],
+    ['model/availability/links', ['https://u:p@example.org']],
+    ['model/availability/links', ['example.org']],
+    ['model/availability/licences', ['see the website']],
+    ['model/availability/licences', 'MIT'],
+  ])('leaves out %s %p', (name, value) => expect(parsed(name, value)).toBeNull());
 
   async function read(...chunks: string[]): Promise<string[]> {
     const source = async function* (): AsyncGenerator<Uint8Array> {

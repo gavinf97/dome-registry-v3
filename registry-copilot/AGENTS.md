@@ -21,6 +21,7 @@ Read the root `AGENTS.md` and `contracts/copilot-events.md` first.
 | `copilot/textutil.py` | Email removal and quote matching |
 | `copilot/prompts.py`, `parse.py` | Our wrapper, and reading the output |
 | `copilot/providers.py`, `models.json` | Addresses, model ids and prices |
+| `copilot/details.py`, `detail_values.py`, `licences.py` | The optional details: the schema, and what the paper must state before a value is sent |
 | `copilot/cost.py`, `run.py` | Cost limit and the order of one run |
 
 ## Checks
@@ -28,3 +29,5 @@ Read the root `AGENTS.md` and `contracts/copilot-events.md` first.
 Python 3.13 in `.venv`: `pip install --require-hashes -r requirements.txt -r requirements-dev.txt`, then `ruff check .`, `ruff format --check .` and `python -m pytest`. Change packages in the `.in` files and run `pip-compile --generate-hashes --strip-extras --allow-unsafe`. After a change to the proxy run `docker/egress/test.sh`.
 
 A change to `models.json` also needs `registry-ws/src/copilot/presets.ts`. A test compares them.
+
+`copilot/details.lock.json` pins the version and sha256 of `schema/details`. The service does not start with another file. After a new details version, read the change, update the lock and change `PROMPT_VERSION`.

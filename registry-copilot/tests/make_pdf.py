@@ -65,6 +65,8 @@ PAPER = [
         "The data were split into 3000 training and 1321 test marbles, with no marble shared be-",
         "tween them. We used five-fold cross-validation on the training set to pick the settings.",
         "The area under the curve on the test set was 0.91.",
+        "The model has 1,250 parameters. The code is at https://code.example.org/marbles/",
+        "sorter under the MIT licence. Data are at data.example.org/set-7.",
     ],
 ]
 

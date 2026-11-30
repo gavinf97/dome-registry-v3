@@ -4,12 +4,13 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from . import parse, prompts
+from . import detail_values, parse, prompts
 from .cost import Ledger, estimate_tokens
+from .details import schema as details_schema
 from .errors import RunError
 from .fields import PATHS, SECTION_LABELS, SECTIONS
 from .pdf import MAX_CHARACTERS, fault, read_pages
@@ -38,6 +39,7 @@ class Job:
     text: str | None = field(default=None, repr=False)
     title: str | None = field(default=None, repr=False)
     thinking: bool = False
+    task: str = "answers"
 
 
 class Run:
@@ -45,6 +47,10 @@ class Run:
         self._job = job
         self._emit = emit
         self._done = 0
+        self._handled = 0
+        self._details = job.task == "details"
+        self._total = len(details_schema().details) if self._details else len(PATHS)
+        self._system = prompts.details_system_prompt() if self._details else prompts.system_prompt()
         self._has_pages = True
         self._documents: list[list[str]] = []
         self._paper = ""
@@ -95,7 +101,7 @@ class Run:
         )
         await self._stage("checking", "Checking that the paper uses machine learning.")
         await self._check()
-        await self._stage("drafting", "Drafting answers.")
+        await self._stage("drafting", "Drafting details." if self._details else "Drafting answers.")
         await self._progress()
         await self._draft()
         await self._emit({"type": "done", "answers": self._done})
@@ -132,8 +138,10 @@ class Run:
             )
         title = strip_emails(clean(job.title)) if job.title else None
         self._paper = prompts.paper_block(self._documents, title, pages=self._has_pages)
-        self._paper_tokens = estimate_tokens(prompts.system_prompt() + self._paper)
+        self._paper_tokens = estimate_tokens(self._system + self._paper)
         self._finder = QuoteFinder(self._documents)
+        if self._details:
+            self._evidence = detail_values.Evidence(self._documents)
 
     async def _ask(self, task: str, schema: dict[str, Any], wanted: int, least: int) -> Completion:
         job = self._job
@@ -149,7 +157,7 @@ class Run:
                 if not job.ledger.waiting:
                     raise
                 await asyncio.sleep(0.2)
-        call = Call(prompts.system_prompt(), self._paper, task, schema, limit)
+        call = Call(self._system, self._paper, task, schema, limit)
         try:
             result = await job.caller.ask(call)
         except LostCall as lost:
@@ -214,15 +222,10 @@ class Run:
             raise first
 
     async def _section(self, name: str, slots: asyncio.Semaphore) -> None:
+        draft = self._section_details if self._details else self._section_answers
         async with slots:
             try:
-                answers = await self._ask_json(
-                    prompts.section_task(name),
-                    prompts.section_schema(name),
-                    SECTION_TOKENS,
-                    LEAST_SECTION,
-                    lambda text: parse.section(text, name),
-                )
+                await draft(name)
             except RunError as error:
                 if error.code not in ("internal", "cost_cap"):
                     raise
@@ -232,36 +235,84 @@ class Run:
                     fatal=False,
                 )
                 return
+        await self._progress()
+
+    async def _section_answers(self, name: str) -> None:
+        answers = await self._ask_json(
+            prompts.section_task(name),
+            prompts.section_schema(name),
+            SECTION_TOKENS,
+            LEAST_SECTION,
+            lambda text: parse.section(text, name),
+        )
         for answer in answers:
-            place = (
-                self._finder.find(answer.quote, answer.document, answer.page)
-                if answer.quote
-                else None
-            )
-            document, page = place or (answer.document, answer.page)
-            if document >= len(self._documents):
-                document, page = 0, None
-            if place is None and page and page > len(self._documents[document]):
-                page = None
+            place = self._find(answer)
             self._done += 1
+            self._handled += 1
             await self._emit(
                 {
                     "type": "answer",
                     "path": answer.path,
                     "value": answer.value,
-                    "quote": answer.quote,
-                    "page": page if self._has_pages and answer.quote else None,
-                    "document": document,
-                    "quoteVerified": place is not None,
+                    **self._source(answer, place),
                 }
             )
-        await self._progress()
+
+    async def _section_details(self, name: str) -> None:
+        schema = details_schema()
+        drafts = await self._ask_json(
+            prompts.details_task(name),
+            prompts.details_schema(name),
+            SECTION_TOKENS,
+            LEAST_SECTION,
+            lambda text: detail_values.read_section(text, schema, name),
+        )
+        for draft in drafts:
+            place = self._find(draft)
+            value = detail_values.typed(draft, schema, self._evidence, place)
+            if value is None:
+                continue
+            if value == "not_reported":
+                # Nothing in the paper can support that it says nothing.
+                draft, place = replace(draft, quote=None, page=None, document=0), None
+            self._done += 1
+            await self._emit(
+                {
+                    "type": "detail",
+                    "path": draft.detail.path,
+                    "key": draft.detail.key,
+                    "value": value,
+                    **self._source(draft, place),
+                }
+            )
+        self._handled += len(schema.section(name))
+
+    def _find(self, draft: parse.Answer | detail_values.Draft) -> tuple[int, int] | None:
+        if not draft.quote:
+            return None
+        return self._finder.find(draft.quote, draft.document, draft.page)
+
+    def _source(
+        self, draft: parse.Answer | detail_values.Draft, place: tuple[int, int] | None
+    ) -> dict[str, Any]:
+        """The quote and where it is. A place that was found replaces what the model said."""
+        document, page = place or (draft.document, draft.page)
+        if document >= len(self._documents):
+            document, page = 0, None
+        if place is None and page and page > len(self._documents[document]):
+            page = None
+        return {
+            "quote": draft.quote,
+            "page": page if self._has_pages and draft.quote else None,
+            "document": document,
+            "quoteVerified": place is not None,
+        }
 
     async def _stage(self, stage: str, message: str) -> None:
         await self._emit({"type": "stage", "stage": stage, "message": message})
 
     async def _progress(self) -> None:
-        await self._emit({"type": "progress", "done": self._done, "total": len(PATHS)})
+        await self._emit({"type": "progress", "done": self._handled, "total": self._total})
 
     async def _usage(self) -> None:
         ledger = self._job.ledger

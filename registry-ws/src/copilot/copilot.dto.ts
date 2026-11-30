@@ -1,7 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsOptional, Matches, MaxLength } from 'class-validator';
+import type { Task } from './events';
 import { MODEL_ID, OWN_KEY_PRESETS } from './presets';
 
+export const TASKS: readonly Task[] = ['answers', 'details'];
 export const CHOICES = ['default', ...OWN_KEY_PRESETS.map((p) => p.id)];
 
 /** The text fields of the form. The files are checked by the upload interceptor. */
@@ -25,6 +27,11 @@ export class RunCopilotDto {
   @Matches(/^[A-Za-z0-9.-]+$/)
   consentVersion!: string;
 
+  @ApiPropertyOptional({ enum: TASKS, description: 'Answers when it is left out.' })
+  @IsOptional()
+  @IsIn(TASKS)
+  task?: Task;
+
   @ApiPropertyOptional({ enum: ['true', 'false'] })
   @IsOptional()
   @IsIn(['true', 'false'])
@@ -43,7 +50,8 @@ class DefaultModelDto {
   @ApiProperty() country!: string;
   @ApiProperty({ type: [String] }) disclosure!: readonly string[];
   @ApiProperty() consentVersion!: string;
-  @ApiProperty() runsLeftToday!: number;
+  @ApiProperty({ description: 'An answers run and a details run each count as one run.' })
+  runsLeftToday!: number;
   @ApiProperty() available!: boolean;
   @ApiPropertyOptional() reason?: string;
 }
@@ -75,12 +83,21 @@ export class KeptRunDto {
   @ApiProperty() startedAt!: Date;
   @ApiPropertyOptional() finishedAt?: Date;
   @ApiPropertyOptional({ description: 'When the kept answers are deleted.' }) expiresAt?: Date;
-  @ApiProperty({
+  @ApiProperty({ enum: TASKS, description: 'What the run drafted.' }) task!: Task;
+  @ApiPropertyOptional({
     type: 'array',
     items: { type: 'object', additionalProperties: true },
-    description: 'Each one has path, value, quote, page, document, quoteVerified and proof.',
+    description:
+      'For an answers run. Each one has path, value, quote, page, document, quoteVerified and proof.',
   })
-  answers!: Record<string, unknown>[];
+  answers?: Record<string, unknown>[];
+  @ApiPropertyOptional({
+    type: 'array',
+    items: { type: 'object', additionalProperties: true },
+    description:
+      'For a details run. Each one has path, key, value, quote, page, document, quoteVerified and proof.',
+  })
+  details?: Record<string, unknown>[];
 }
 
 export class LatestRunDto {

@@ -15,7 +15,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Response } from 'express';
 import { once } from 'node:events';
 import { Model, Types } from 'mongoose';
-import { DraftedAnswer, proveAnswer } from '../common/copilot-proof';
+import { DraftedAnswer, DraftedDetail, proveAnswer, proveDetail } from '../common/copilot-proof';
 import { APP_CONFIG } from '../config/configuration';
 import type { AppConfig } from '../config/configuration';
 import {
@@ -29,10 +29,10 @@ import {
   REVISION_MODEL,
 } from '../models';
 import { Actor, can } from '../permissions/permissions';
-import { IdentifierResolver } from '../seams';
+import { IdentifierResolver, Resolved } from '../seams';
 import { CopilotOptionsDto, LatestRunDto, RunCopilotDto } from './copilot.dto';
 import { CONSENT_VERSION, DEFAULT_MODEL_FACTS, DISCLOSURE } from './disclosure';
-import { CopilotEvent, lines, parseEvent } from './events';
+import { CopilotEvent, lines, parseEvent, Task } from './events';
 import { OWN_KEY_PRESETS } from './presets';
 import { dayOf, SpendService } from './spend.service';
 import { MAX_PDF_MB, StoredPdf } from './upload';
@@ -50,6 +50,8 @@ interface Target {
   entryId: Types.ObjectId;
   title?: string;
   pmcid?: string;
+  /** Used to find a PMCID when the entry has none. */
+  identifier?: string;
 }
 
 interface Outcome {
@@ -165,6 +167,7 @@ export class CopilotService {
       const input: ExtractInput = {
         request: {
           runId,
+          task: dto.task ?? 'answers',
           provider: own ? own.id : 'default',
           ...(own ? { model: run.model } : {}),
           ...(target.title ? { title: target.title } : {}),
@@ -193,7 +196,7 @@ export class CopilotService {
   }
 
   /**
-   * Keeps every answer and sends events on. A closed page does not stop the run, because the model
+   * Keeps every answer or detail and sends events on. A closed page does not stop the run, because the model
    * has been paid for. Only the person who started it can cancel it.
    */
   private async relay(
@@ -215,7 +218,7 @@ export class CopilotService {
     let cost: number | undefined;
     try {
       for await (const line of lines(body)) {
-        const event = parseEvent(line);
+        const event = parseEvent(line, input.request.task);
         if (!event || (input.modelKey && line.includes(input.modelKey))) {
           this.logger.warn(`Run ${input.request.runId} sent a line that was left out`);
           continue;
@@ -225,7 +228,13 @@ export class CopilotService {
           const { path, value, quote, page } = event as unknown as DraftedAnswer;
           const answer = { runId: input.request.runId, path, value, quote, page };
           event.proof = proveAnswer(this.config.signingKey, answer, event.quoteVerified === true);
-          await this.keep(run, event);
+          await this.keep(run, event, 'answers');
+        }
+        if (event.type === 'detail') {
+          const { path, key, value, quote, page } = event as unknown as DraftedDetail;
+          const detail = { runId: input.request.runId, path, key, value, quote, page };
+          event.proof = proveDetail(this.config.signingKey, detail, event.quoteVerified === true);
+          await this.keep(run, event, 'details');
         }
         if (event.type === 'usage') {
           outcome.inputTokens = event.inputTokens as number;
@@ -271,14 +280,14 @@ export class CopilotService {
     ]).finally(() => stop.abort());
   }
 
-  private async keep(run: CopilotRun, event: CopilotEvent): Promise<void> {
-    const answer: Record<string, unknown> = { ...event };
-    delete answer.type;
+  private async keep(run: CopilotRun, event: CopilotEvent, field: Task): Promise<void> {
+    const draft: Record<string, unknown> = { ...event };
+    delete draft.type;
     await this.kept
       .updateOne(
         { _id: run._id },
         {
-          $push: { answers: answer },
+          $push: { [field]: draft },
           $setOnInsert: {
             accountId: run.accountId,
             entryId: run.entryId,
@@ -288,10 +297,10 @@ export class CopilotService {
         { upsert: true },
       )
       .maxTimeMS(TIME)
-      .catch(() => this.logger.error(`Run ${run._id.toHexString()} could not keep an answer`));
+      .catch(() => this.logger.error(`Run ${run._id.toHexString()} could not keep a draft`));
   }
 
-  /** The newest run of this person on this entry, with the answers it sent. */
+  /** The newest run of this person on this entry, with the answers or details it sent. */
   async latest(actor: Actor, shortid: string): Promise<LatestRunDto> {
     const { entryId } = await this.editable(actor, shortid);
     const accountId = new Types.ObjectId(actor.accountId);
@@ -307,15 +316,19 @@ export class CopilotService {
       .lean<CopilotAnswers>();
     // A run that a restart ended can no longer be running.
     const lost = run.state === 'running' && Date.now() - run.startedAt.getTime() > RUN_MS;
+    const task = run.task ?? 'answers';
     return {
       run: {
         runId: run._id.toHexString(),
+        task,
         state: lost ? 'failed' : run.state,
         model: run.model,
         startedAt: run.startedAt,
         ...(run.finishedAt ? { finishedAt: run.finishedAt } : {}),
         ...(kept ? { expiresAt: kept.expiresAt } : {}),
-        answers: kept?.answers ?? [],
+        ...(task === 'details'
+          ? { details: kept?.details ?? [] }
+          : { answers: kept?.answers ?? [] }),
       },
     };
   }
@@ -369,7 +382,7 @@ export class CopilotService {
     const revision = id
       ? await this.revisions
           .findById(id)
-          .select('state publication.title publication.pmcid')
+          .select('state publication.title publication.pmcid publication.pmid publication.doi')
           .maxTimeMS(TIME)
           .lean()
           .exec()
@@ -379,10 +392,14 @@ export class CopilotService {
         'This entry is in review. Take it back to a draft before you use Copilot.',
       );
     const title = revision?.publication?.title?.slice(0, 1000);
+    const known = (id: 'pmcid' | 'pmid' | 'doi'): string | undefined =>
+      entry.normalised?.[id] || revision?.publication?.[id] || undefined;
     return {
       entryId: entry._id,
       title: title || undefined,
-      pmcid: entry.normalised?.pmcid ?? revision?.publication?.pmcid ?? undefined,
+      pmcid: known('pmcid'),
+      // The PMID first: only Europe PMC answers for it, and only Europe PMC has PMCIDs.
+      identifier: known('pmid') ?? known('doi'),
     };
   }
 
@@ -398,14 +415,44 @@ export class CopilotService {
     }
     if (pdfs.length > 0)
       throw new BadRequestException('Use either the open full text or PDF files.');
-    const text = target.pmcid && this.resolver ? await this.resolver.fullText(target.pmcid) : null;
-    if (!text?.trim())
-      throw new UnprocessableEntityException(
-        'No open full text was found for this paper. Add the PDF.',
-      );
+    const text = await this.openText(target);
     if (Buffer.byteLength(text) > 4 * 1024 * 1024)
       throw new UnprocessableEntityException('The open full text is too long. Add the PDF.');
     return text;
+  }
+
+  /** Open full text. A PMCID that is looked up here serves this run and is not stored. */
+  private async openText(target: Target): Promise<string> {
+    const missing = new UnprocessableEntityException(
+      'No open full text was found for this paper. Add the PDF.',
+    );
+    const down = new ServiceUnavailableException(
+      'The open full text could not be fetched just now. Try again soon, or add the PDF.',
+    );
+    const resolver = this.resolver;
+    if (!resolver || !(target.pmcid ?? target.identifier)) throw missing;
+    try {
+      let pmcid = target.pmcid;
+      let found: Resolved | null = null;
+      if (!pmcid && target.identifier) {
+        found = await resolver.resolve(target.identifier);
+        pmcid = found?.normalised.pmcid;
+        // Crossref knows no PubMed ids. An answer with neither may mean Europe PMC was away.
+        if (found && !pmcid && !found.normalised.pmid)
+          throw new UnprocessableEntityException(
+            'No open full text was found for this paper, or Europe PMC did not answer. Try again soon, or add the PDF.',
+          );
+      }
+      if (!pmcid) throw missing;
+      const text = await resolver.fullText(pmcid);
+      if (text?.trim()) return text;
+      // The resolver gives null when there is none and also when it could not be fetched.
+      found ??= await resolver.resolve(pmcid);
+      throw found?.fullText ? down : missing;
+    } catch (err) {
+      if (err instanceof ServiceUnavailableException) throw down;
+      throw err;
+    }
   }
 
   private defaultRunsToday(accountId: Types.ObjectId): Promise<number> {
@@ -433,6 +480,7 @@ export class CopilotService {
       _id: new Types.ObjectId(),
       accountId,
       entryId: target.entryId,
+      task: dto.task ?? 'answers',
       provider: own ? dto.choice : DEFAULT_MODEL_FACTS.provider.toLowerCase(),
       model: own ? (dto.model ?? firstModel) : health.defaultModel,
       ownKey: own,

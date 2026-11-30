@@ -7,13 +7,49 @@ from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from copilot.details import schema as details_schema
 from copilot.fields import NULL_TEXT, SECTIONS
 
 GATE = {"isMachineLearning": True, "reason": "It trains a random forest."}
 
 
 def section_of(task: str) -> str | None:
-    return next((s for s in SECTIONS if f'### Field "{s}/' in task), None)
+    return next((s for s in SECTIONS if f'### Field "{s}/' in task or f'* "{s}/' in task), None)
+
+
+def item(value: Any, quote: str = "", page: int = 0) -> dict[str, Any]:
+    return {"value": value, "quote": quote, "page": page, "document": 0}
+
+
+def good_details(section: str) -> dict[str, Any]:
+    """Some details the paper bears out, and some that it does not."""
+    out: dict[str, Any] = {}
+    for d in details_schema().section(section):
+        empty: Any = [] if d.type.endswith("_list") else ""
+        out[d.name] = item("not_reported" if d.type == "yes_no" else empty)
+    good = {
+        "dataset/splits/trainTestPoints": item(
+            "training 3000, test 1321", "into 3000 training and 1321 test marbles", 1
+        ),
+        "dataset/splits/validationPoints": item("77", "into 3000 training and 1321 test", 2),
+        "dataset/splits/validationUsed": item("No", "We used five-fold cross-validation on the", 2),
+        "dataset/availability/links": item(
+            ["https://data.example.org/set-7", "https://invented.example.org/x"],
+            "Data are at data.example.org/set-7",
+            2,
+        ),
+        "dataset/availability/licences": item(["CC-BY-4.0"], "Data are at data.example.org", 2),
+        "optimization/parameters/count": item("1250", "The model has 1,250 parameters", 1),
+        "optimization/features/count": item("12", "the twelve features that were invented", 1),
+        "model/availability/sourceReleased": item("yes", "The code is at https://code.example", 2),
+        "model/availability/links": item(
+            ["https://code.example.org/marbles/sorter"], "The code is at https://code.example", 2
+        ),
+        "model/availability/licences": item(["MIT"], "sorter under the MIT licence", 2),
+        "model/availability/role": item("admin"),
+    }
+    out |= {k: v for k, v in good.items() if k.startswith(f"{section}/")}
+    return {"details": out}
 
 
 def good_answers(section: str) -> dict[str, Any]:
@@ -112,8 +148,10 @@ class FakeProvider:
         return content if isinstance(content, str) else "".join(c["text"] for c in content)
 
     def text_for(self, entry: dict[str, Any]) -> str:
-        section = section_of(self.task(entry))
-        return json.dumps(good_answers(section) if section else GATE)
+        task = self.task(entry)
+        section = section_of(task)
+        make = good_details if '"details"' in task else good_answers
+        return json.dumps(make(section) if section else GATE)
 
     def default(self, entry: dict[str, Any]) -> Reply:
         make = anthropic_reply if entry["path"].endswith("/messages") else openai_reply

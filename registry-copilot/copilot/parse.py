@@ -14,6 +14,26 @@ MAX_REASON = 300
 _FENCE = re.compile(r"^\s*```[a-z]*\s*|\s*```\s*$", re.IGNORECASE)
 
 
+_NULL = re.escape(NULL_TEXT)
+# The null text alone, or after a label or two. A label holds no address, and a note in brackets
+# after it holds no figure, because either would be something the paper reports.
+_NULL_PART = re.compile(
+    rf"(?:[-*\u2022]\s*|\d{{1,2}}[.)]\s+)?(?:(?!\S*//)[^:\n]{{1,80}}:\s*){{0,2}}[\"']?{_NULL}[\"']?"
+    r"\.?\s*(?:\((?:[^()\d/]{0,200})\)|\[(?:[^\[\]\d/]{0,200})\])?\.?",
+    re.IGNORECASE,
+)
+_HEADING = re.compile(r"(?:[-*\u2022]\s*)?[^:\n]{1,80}:")
+_PARTS = re.compile(r"[\n|;]")
+
+
+def says_nothing(value: str) -> bool:
+    """True when every labelled part of a value is the null text."""
+    parts = [p.strip() for p in _PARTS.split(re.sub(r"[*_`]", "", value))]
+    # Markdown marks are gone, and headings such as "Model A:" say nothing themselves.
+    parts = [p for p in parts if p and not _HEADING.fullmatch(p)]
+    return bool(parts) and all(_NULL_PART.fullmatch(p) for p in parts)
+
+
 class BadOutput(Exception):
     """Blank or not the JSON that was asked for."""
 
@@ -27,7 +47,7 @@ class Answer:
     document: int
 
 
-def _load(text: str) -> dict[str, Any]:
+def load_object(text: str) -> dict[str, Any]:
     text = _FENCE.sub("", text).strip()
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end < start:
@@ -59,8 +79,19 @@ def _number(value: Any) -> int | None:
     return None
 
 
+def location(item: dict[str, Any]) -> tuple[str | None, int | None, int]:
+    """The quote, page and document that came with a value."""
+    quote = item.get("quote")
+    quote = clean(quote).strip() if isinstance(quote, str) else ""
+    return (
+        quote if quote and len(quote) <= MAX_QUOTE else None,
+        _number(item.get("page")) or None,
+        _number(item.get("document")) or 0,
+    )
+
+
 def gate(text: str) -> tuple[bool, str]:
-    data = _load(text)
+    data = load_object(text)
     answer = data.get("isMachineLearning")
     if isinstance(answer, str) and answer.strip().lower() in ("true", "false"):
         answer = answer.strip().lower() == "true"
@@ -72,7 +103,7 @@ def gate(text: str) -> tuple[bool, str]:
 
 def section(text: str, name: str) -> list[Answer]:
     """One answer for each field of the section. A missing field gets the standard null text."""
-    data = _load(text)
+    data = load_object(text)
     inner = data.get("answers")
     source = inner if isinstance(inner, dict) else data
     paths = [f"{name}/{f}" for f in SECTIONS[name]]
@@ -85,18 +116,8 @@ def section(text: str, name: str) -> list[Answer]:
             item = {"value": item}
         item = item if isinstance(item, dict) else {}
         value = _plain(item.get("value"))
-        if not value or value.rstrip(".").lower() == NULL_TEXT.lower():
+        if not value or says_nothing(value):
             answers.append(Answer(path, NULL_TEXT, None, None, 0))
             continue
-        quote = item.get("quote")
-        quote = clean(quote).strip() if isinstance(quote, str) else ""
-        answers.append(
-            Answer(
-                path,
-                value,
-                quote if quote and len(quote) <= MAX_QUOTE else None,
-                _number(item.get("page")) or None,
-                _number(item.get("document")) or 0,
-            )
-        )
+        answers.append(Answer(path, value, *location(item)))
     return answers
