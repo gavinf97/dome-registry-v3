@@ -11,6 +11,6 @@ Read the root `AGENTS.md` first.
 - Use `can()` from `src/permissions` for every decision. An entry the caller may not see gives 404.
 - Use `computeScore()` for every score.
 - Write an audit event for every change, through the audit service.
-- `openid-client` is ESM only. Import it normally. Jest needs the flags in `package.json`.
+- `openid-client` is ESM only. Load it with `await import()`. Jest needs the flags in `package.json`.
 - Unit tests: `*.spec.ts`. Tests with a database: `*.db-spec.ts`, run by `npm run test:db` against `docker-compose-test.yml` on port 27142. Use a unique collection prefix or clean up your own documents. The database must be `dome_registry_v3_dev`.
 - Finish with `npm run lint && npm test && npm run test:db && npm run build`.

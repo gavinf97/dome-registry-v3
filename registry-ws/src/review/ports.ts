@@ -1,0 +1,69 @@
+/**
+ * What this folder needs from the entries folder. The method names and shapes match EntryWriter and
+ * EntryViews there. The lead binds these classes to them with `useExisting`.
+ */
+import type { Entry, Revision } from '../models';
+import type { Actor } from '../permissions/permissions';
+
+export interface PublicationChange {
+  title?: string;
+  authors?: string;
+  year?: string;
+  doi?: string;
+  pmid?: string;
+  pmcid?: string;
+  tags?: string[];
+}
+
+export interface CorrectionInput {
+  rev: number;
+  publication?: PublicationChange;
+  answers?: { path: string; value: string }[];
+  reason: string;
+}
+
+/** EntryWriter in src/entries. Each method checks `can()` again, writes the trail and queues the alerts. */
+export abstract class ReviewActions {
+  abstract publish(
+    actor: Actor,
+    shortid: string,
+    input: { rev: number; note?: string },
+  ): Promise<unknown>;
+  abstract requestChanges(
+    actor: Actor,
+    shortid: string,
+    input: { rev: number; message: string },
+  ): Promise<unknown>;
+  abstract reject(
+    actor: Actor,
+    shortid: string,
+    input: { rev: number; message: string },
+  ): Promise<unknown>;
+  abstract correct(actor: Actor, shortid: string, input: CorrectionInput): Promise<unknown>;
+  abstract withdraw(actor: Actor, shortid: string, input: { reason: string }): Promise<unknown>;
+  abstract reinstate(actor: Actor, shortid: string, input: { reason: string }): Promise<unknown>;
+  abstract hideVersion(
+    actor: Actor,
+    shortid: string,
+    input: { version: number; reason: string },
+  ): Promise<unknown>;
+  abstract unhideVersion(
+    actor: Actor,
+    shortid: string,
+    input: { version: number; reason: string },
+  ): Promise<unknown>;
+  abstract restoreVersion(
+    actor: Actor,
+    shortid: string,
+    input: { version: number; reason: string },
+  ): Promise<unknown>;
+}
+
+/**
+ * EntryViews in src/entries. With no open copy, `working` describes the published version and its
+ * rev is the version number, which is what a correction of a published version must send.
+ */
+export abstract class ReviewViews {
+  abstract working(entry: Entry, revision: Revision, actor: Actor): Promise<object>;
+  abstract detail(entry: Entry, revision: Revision, actor: Actor | null): Promise<object>;
+}

@@ -1,0 +1,26 @@
+import { Harness } from '../entries/testing/harness';
+import { StatsModule } from './stats.module';
+
+describe('GET /stats', () => {
+  let h: Harness;
+  beforeAll(async () => {
+    h = await Harness.start([StatsModule]);
+  });
+  afterAll(() => h.stop());
+
+  it('counts public entries only and keeps the answer for a minute', async () => {
+    await h.published();
+    await h.draft();
+    const withdrawn = await h.published();
+    await h.writer.withdraw(h.actors.admin, withdrawn, { reason: 'x' });
+    const first = await h.as(null).get('/stats');
+    expect(first.status).toBe(200);
+    expect(first.body).toMatchObject({
+      entries: 1,
+      journals: 1,
+      byYear: [{ year: '2024', count: 1 }],
+    });
+    await h.published();
+    expect((await h.as(null).get('/stats')).body).toEqual(first.body);
+  });
+});

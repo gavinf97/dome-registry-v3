@@ -1,0 +1,596 @@
+import { Logger } from '@nestjs/common';
+import { getModelToken } from '@nestjs/mongoose';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { createServer, IncomingMessage, request, Server, ServerResponse } from 'node:http';
+import { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Connection, Model, Types } from 'mongoose';
+import supertest from 'supertest';
+import { APP_CONFIG } from '../config/configuration';
+import * as m from '../models';
+import { emptyContent } from '../scoring/fields';
+import { ActorRequest, IdentifierResolver } from '../seams';
+import { Actor } from '../permissions/permissions';
+import { setupApp } from '../setup';
+import { clearTestDb, openTestDb } from '../testing/db';
+import { CopilotModule } from './copilot.module';
+import { MAX_RUN_USD } from './copilot.service';
+import { CONSENT_VERSION } from './disclosure';
+import { uploads } from './upload';
+import { CopilotClient } from './upstream';
+import { dayOf } from './spend.service';
+
+const KEY = `own-canary-${'k'.repeat(20)}`;
+const SHARED = 's'.repeat(40);
+const PDF = Buffer.from(`%PDF-1.4\n${'x'.repeat(5000)}`);
+const answer = {
+  type: 'answer',
+  path: 'dataset/splits',
+  value: 'v',
+  quote: null,
+  page: null,
+  document: 0,
+  quoteVerified: false,
+};
+const started = {
+  type: 'started',
+  model: 'deepseek-flash',
+  promptVersion: 'p2',
+  pages: 1,
+  characters: 9,
+};
+const usage = { type: 'usage', inputTokens: 100, outputTokens: 10, costUsd: 0.01 };
+const GOOD = [started, answer, usage, { type: 'done', answers: 1 }];
+
+interface Seen {
+  headers: IncomingMessage['headers'];
+  body: string;
+}
+
+describe('Copilot routes', () => {
+  let db: Connection;
+  let app: NestExpressApplication;
+  let fake: Server;
+  let seen: Seen[];
+  let actor: Actor | null;
+  let respond: (res: ServerResponse) => void;
+  let closed: number;
+  let health: Record<string, unknown>;
+  let fullText: string | null;
+  let entries: Model<m.Entry>;
+  let runs: Model<m.CopilotRun>;
+  let days: Model<m.SpendDay>;
+  const owner = new Types.ObjectId();
+  const config = {
+    copilot: { url: '', sharedKey: SHARED, dailyRunsPerUser: 3, dailySpendCapUsd: 2 },
+  };
+  const logged: string[] = [];
+
+  const person = (over: Partial<Actor> = {}): Actor => ({
+    accountId: owner.toHexString(),
+    isAdmin: false,
+    curatorOf: [],
+    ...over,
+  });
+  const send = (res: ServerResponse, events: object[]): void => {
+    res.writeHead(200, { 'content-type': 'application/x-ndjson' });
+    res.end(events.map((e) => JSON.stringify(e) + '\n').join(''));
+  };
+
+  // A folder of its own, so an interrupted run cannot affect the next one.
+  const folder = mkdtempSync(join(tmpdir(), 'registry-copilot-test-'));
+
+  beforeAll(async () => {
+    uploads.root = folder;
+    db = await openTestDb();
+    entries = db.model<m.Entry>(m.ENTRY_MODEL);
+    runs = db.model<m.CopilotRun>(m.COPILOT_RUN_MODEL);
+    days = db.model<m.SpendDay>(m.SPEND_DAY_MODEL);
+    fake = createServer((req, res) => {
+      if (req.url === '/health') {
+        res.end(JSON.stringify(health));
+        return;
+      }
+      const chunks: Buffer[] = [];
+      res.on('close', () => closed++);
+      req.on('data', (c: Buffer) => chunks.push(c));
+      req.on('end', () => {
+        seen.push({ headers: req.headers, body: Buffer.concat(chunks).toString('latin1') });
+        respond(res);
+      });
+    });
+    await new Promise<void>((r) => fake.listen(0, '127.0.0.1', r));
+    config.copilot.url = `http://127.0.0.1:${(fake.address() as AddressInfo).port}`;
+
+    const builder = Test.createTestingModule({
+      imports: [
+        {
+          module: class Globals {},
+          global: true,
+          providers: [
+            { provide: APP_CONFIG, useValue: config },
+            {
+              provide: IdentifierResolver,
+              useValue: { fullText: () => Promise.resolve(fullText) },
+            },
+            ...[m.ENTRY_MODEL, m.REVISION_MODEL, m.COPILOT_RUN_MODEL, m.SPEND_DAY_MODEL].map(
+              (name) => ({ provide: getModelToken(name), useValue: db.model(name) }),
+            ),
+          ],
+          exports: [
+            APP_CONFIG,
+            IdentifierResolver,
+            ...[m.ENTRY_MODEL, m.REVISION_MODEL, m.COPILOT_RUN_MODEL, m.SPEND_DAY_MODEL].map(
+              (name) => getModelToken(name),
+            ),
+          ],
+        },
+        CopilotModule,
+      ],
+    });
+    const compiled = await builder.compile();
+    app = compiled.createNestApplication<NestExpressApplication>();
+    app.use((req: ActorRequest, _res: unknown, next: () => void) => {
+      // Tests with several people at once name the person in a header.
+      const id = req.get('x-test-account');
+      req.actor = id ? person({ accountId: id, isAdmin: true }) : actor;
+      next();
+    });
+    setupApp(app);
+    await app.listen(0, '127.0.0.1');
+    for (const level of ['log', 'warn', 'error', 'debug'] as const)
+      jest.spyOn(Logger.prototype, level).mockImplementation((...args: unknown[]) => {
+        logged.push(args.map(String).join(' '));
+      });
+  });
+
+  beforeEach(async () => {
+    await clearTestDb(db);
+    seen = [];
+    closed = 0;
+    fullText = null;
+    actor = person();
+    health = {
+      status: 'ok',
+      defaultModel: 'deepseek-flash',
+      defaultAvailable: true,
+      promptVersion: 'p1',
+    };
+    respond = (res) => send(res, GOOD);
+    Reflect.deleteProperty(app.get(CopilotClient), 'cached');
+    await makeEntry('mine');
+  });
+
+  afterAll(async () => {
+    // First, so a run that a failed test left open cannot hold up the end.
+    fake.closeAllConnections();
+    fake.close();
+    app.getHttpServer().closeAllConnections();
+    await app.close();
+    uploads.root = tmpdir();
+    rmSync(folder, { recursive: true, force: true });
+    await clearTestDb(db);
+    await db.close();
+  });
+
+  async function makeEntry(
+    shortid: string,
+    over: Partial<m.Entry> = {},
+    state: m.RevisionState = 'draft',
+  ): Promise<void> {
+    const now = new Date();
+    const _id = new Types.ObjectId();
+    const revision = await db.model<m.Revision>(m.REVISION_MODEL).create({
+      entryId: _id,
+      state,
+      schemaVersion: '1.0.0',
+      publication: { title: 'Sorting invented marbles', pmcid: 'PMC1' },
+      content: emptyContent(),
+      score: {},
+      createdAt: now,
+      updatedAt: now,
+    });
+    await entries.create({
+      _id,
+      shortid,
+      uuid: shortid,
+      ownerId: owner,
+      workingRevisionId: revision._id,
+      createdAt: now,
+      updatedAt: now,
+      ...over,
+    });
+  }
+
+  const post = (fields: Record<string, string> = {}, files: Buffer[] = [PDF], key?: string) => {
+    let r = supertest(app.getHttpServer()).post('/api/copilot/runs');
+    if (key) r = r.set('X-Model-Key', key);
+    const all = { entryId: 'mine', choice: 'default', consentVersion: CONSENT_VERSION, ...fields };
+    for (const [name, value] of Object.entries(all)) if (value) r = r.field(name, value);
+    for (const file of files) r = r.attach('pdf', file, 'a.pdf');
+    return r.buffer(true).parse((res, done) => {
+      let text = '';
+      res.on('data', (c: Buffer) => (text += c.toString()));
+      res.on('end', () => done(null, text));
+    });
+  };
+  const text = (res: { body: unknown }): string => res.body as string;
+  const events = (res: { body: unknown }): Record<string, unknown>[] =>
+    text(res)
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l) as Record<string, unknown>);
+  const spent = async (): Promise<number> =>
+    (await days.findById(dayOf(new Date())).lean())?.reservedUsd ?? 0;
+  const leftovers = (): string[] => readdirSync(folder);
+  async function until(check: () => boolean | Promise<boolean>): Promise<void> {
+    for (let i = 0; i < 100; i++) {
+      if (await check()) return;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    throw new Error('It did not happen in time');
+  }
+
+  it('streams the events, adds the run id and records the run', async () => {
+    const res = await post().expect(200);
+    expect(res.headers['content-type']).toContain('application/x-ndjson');
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['x-accel-buffering']).toBe('no');
+    const out = events(res);
+    const run = (await runs.findOne().lean())!;
+    expect(out[0]).toEqual({ ...started, runId: run._id.toHexString() });
+    expect(out.slice(1)).toEqual(GOOD.slice(1));
+    expect(run).toMatchObject({
+      accountId: owner,
+      provider: 'deepseek',
+      model: 'deepseek-flash',
+      ownKey: false,
+      promptVersion: 'p1',
+      state: 'done',
+      consentVersion: CONSENT_VERSION,
+      inputTokens: 100,
+      outputTokens: 10,
+      costUsd: 0.01,
+    });
+    expect(await spent()).toBeCloseTo(0.01, 6);
+    expect(seen[0]!.headers['x-copilot-key']).toBe(SHARED);
+    expect(seen[0]!.headers['x-model-key']).toBeUndefined();
+    expect(seen[0]!.body).toContain(PDF.toString('latin1'));
+    expect(seen[0]!.body).toContain('"maxCostUsd":0.2');
+    expect(seen[0]!.body).toContain('Sorting invented marbles');
+    await until(() => leftovers().length === 0);
+  });
+
+  it('sends several files in order', async () => {
+    const other = Buffer.from(`%PDF-1.4 second ${'y'.repeat(2000)}`);
+    await post({}, [PDF, other]).expect(200);
+    const body = seen[0]!.body;
+    expect(body.indexOf('xxxx')).toBeLessThan(body.indexOf('second'));
+  });
+
+  it('uses an own key for that run only, and stores no cost', async () => {
+    const res = await post({ choice: 'anthropic', model: 'claude-haiku-5-5' }, [PDF], KEY).expect(
+      200,
+    );
+    expect(seen[0]!.headers['x-model-key']).toBe(KEY);
+    expect(seen[0]!.body).not.toContain(KEY);
+    expect(seen[0]!.body).toContain('"provider":"anthropic","model":"claude-haiku-5-5"');
+    expect(text(res)).not.toContain(KEY);
+    const run = await runs.findOne().lean();
+    expect(run).toMatchObject({ ownKey: true, provider: 'anthropic', model: 'claude-haiku-5-5' });
+    expect(JSON.stringify(run)).not.toContain(KEY);
+    expect(await days.countDocuments()).toBe(0);
+  });
+
+  it('never sends an own key with the default model', async () => {
+    await post({}, [PDF], KEY).expect(200);
+    expect(seen[0]!.headers['x-model-key']).toBeUndefined();
+  });
+
+  it('leaves out a line that holds the key or an unknown field', async () => {
+    respond = (res) =>
+      send(res, [
+        started,
+        { ...answer, value: `your key is ${KEY}` },
+        { ...answer, role: 'admin' },
+        { type: 'done', answers: 0 },
+      ]);
+    const res = await post({ choice: 'openai' }, [PDF], KEY).expect(200);
+    expect(events(res).map((e) => e.type)).toEqual(['started', 'done']);
+    expect(logged.join('\n')).not.toContain(KEY);
+  });
+
+  it('keeps the key out of every error and log line', async () => {
+    const bodies: string[] = [];
+    const keep = (res: { body: unknown }): void => void bodies.push(text(res));
+    keep(await post({ choice: 'openai' }, [PDF], `${KEY} with space`));
+    keep(await post({ choice: 'openai', model: 'bad/model' }, [PDF], KEY));
+    keep(await post({ choice: KEY }, [PDF], KEY));
+    keep(await post({ choice: 'openai' }, [Buffer.from('nope')], KEY));
+    respond = (res) => {
+      res.writeHead(500);
+      res.end(`failure with ${KEY}`);
+    };
+    keep(await post({ choice: 'openai' }, [PDF], KEY));
+    respond = (res) => {
+      res.writeHead(400);
+      res.end(JSON.stringify({ detail: `bad ${KEY}` }));
+    };
+    keep(await post({ choice: 'openai' }, [PDF], KEY));
+    respond = (res) => res.destroy();
+    keep(await post({ choice: 'openai' }, [PDF], KEY));
+    for (const place of [...bodies, ...logged]) expect(place).not.toContain(KEY);
+    expect(JSON.stringify(await runs.find().lean())).not.toContain(KEY);
+  });
+
+  describe('who may run it', () => {
+    it.each<[string, Actor | null, number]>([
+      ['nobody signed in', null, 401],
+      ['an API token', person({ viaToken: true }), 403],
+      ['a suspended person', person({ suspended: true }), 403],
+      ['a stranger', person({ accountId: new Types.ObjectId().toHexString() }), 404],
+      [
+        'a curator of another journal',
+        person({ accountId: new Types.ObjectId().toHexString(), curatorOf: ['J2'] }),
+        404,
+      ],
+      ['the owner', person(), 200],
+      ['an admin', person({ accountId: new Types.ObjectId().toHexString(), isAdmin: true }), 200],
+    ])('%s', async (_name, who, status) => {
+      actor = who;
+      await post().expect(status);
+      expect(seen).toHaveLength(status === 200 ? 1 : 0);
+      expect(await runs.countDocuments()).toBe(status === 200 ? 1 : 0);
+      if (status !== 200) await until(() => leftovers().length === 0);
+    });
+
+    it('a curator of the journal may read and not edit', async () => {
+      await makeEntry('journal', { journalId: 'J1' });
+      actor = person({ accountId: new Types.ObjectId().toHexString(), curatorOf: ['J1'] });
+      await post({ entryId: 'journal' }).expect(403);
+    });
+
+    it('a locked entry, an entry in review and a missing entry are refused', async () => {
+      await makeEntry('locked', { locked: true });
+      await makeEntry('review', {}, 'submitted');
+      await makeEntry('purged', { purgedAt: new Date() });
+      await post({ entryId: 'locked' }).expect(403);
+      await post({ entryId: 'review' }).expect(409);
+      await post({ entryId: 'purged' }).expect(404);
+      await post({ entryId: 'none' }).expect(404);
+      expect(seen).toHaveLength(0);
+    });
+  });
+
+  it.each<[string, Record<string, string>, Buffer[], number]>([
+    ['another notice version', { consentVersion: 'old' }, [PDF], 409],
+    ['no notice version', { consentVersion: '' }, [PDF], 400],
+    ['an unknown choice', { choice: 'evil' }, [PDF], 400],
+    ['an own key choice with no key', { choice: 'openai' }, [PDF], 400],
+    ['a model for the default', { model: 'other' }, [PDF], 400],
+    ['an unknown field', { baseUrl: 'http://x' }, [PDF], 400],
+    ['an operator in the id', { entryId: '{"$ne":1}' }, [PDF], 400],
+    ['no file', {}, [], 400],
+    ['a file and open text', { useOpenFullText: 'true' }, [PDF], 400],
+    ['no open text', { useOpenFullText: 'true' }, [], 422],
+    ['a file that is not a PDF', {}, [Buffer.from('<html>')], 415],
+    ['a large file that is not a PDF', {}, [Buffer.alloc(3_000_000, 65)], 415],
+    ['five files', {}, [PDF, PDF, PDF, PDF, PDF], 400],
+    ['a file over the limit', {}, [Buffer.concat([PDF, Buffer.alloc(20 * 1024 * 1024)])], 413],
+    ['a long field', { consentVersion: 'x'.repeat(2000) }, [PDF], 413],
+  ])('refuses %s', async (_name, fields, files, status) => {
+    const res = await post(fields, files);
+    expect([status, status === 413 ? 400 : status]).toContain(res.status);
+    expect(text(res)).toContain('message');
+    expect(seen).toHaveLength(0);
+    expect(await runs.countDocuments()).toBe(0);
+    expect(await spent()).toBe(0);
+    await until(() => leftovers().length === 0);
+  });
+
+  it('refuses a body that is not a form', async () => {
+    await supertest(app.getHttpServer())
+      .post('/api/copilot/runs')
+      .send({ entryId: 'mine' })
+      .expect(415);
+  });
+
+  it('sends open full text in place of a file', async () => {
+    fullText = 'Open words of the paper';
+    await post({ useOpenFullText: 'true' }, []).expect(200);
+    expect(seen[0]!.body).toContain('Open words of the paper');
+    expect(seen[0]!.body).not.toContain('name="pdf"');
+  });
+
+  it('keeps the daily limit for each person, also when runs start together', async () => {
+    for (let i = 0; i < 3; i++) await post().expect(200);
+    await post().expect(429);
+    expect(await runs.countDocuments()).toBe(3);
+    await post({ choice: 'openai' }, [PDF], KEY).expect(200);
+    actor = person({ accountId: new Types.ObjectId().toHexString(), isAdmin: true });
+    await post().expect(200);
+  });
+
+  it('lets one person have one run at a time', async () => {
+    let release = (): void => undefined;
+    respond = (res) => {
+      release = () => send(res, GOOD);
+    };
+    const first = post().then((r) => r);
+    await until(() => seen.length === 1);
+    await post().expect(409);
+    release();
+    expect((await first).status).toBe(200);
+    expect(await runs.countDocuments()).toBe(1);
+  });
+
+  it('keeps the daily budget when many people start together', async () => {
+    await days.create({ _id: dayOf(new Date()), reservedUsd: 2 - 2 * MAX_RUN_USD });
+    const releases: (() => void)[] = [];
+    respond = (res) => releases.push(() => send(res, GOOD));
+    const results = Array.from({ length: 6 }, () =>
+      post()
+        .set('x-test-account', new Types.ObjectId().toHexString())
+        .then((r) => r.status),
+    );
+    const refused: number[] = [];
+    results.forEach((r) => void r.then((status) => refused.push(status)));
+    await until(() => releases.length === 2 && refused.length === 4);
+    // Four are refused while two still hold the whole budget.
+    expect(refused.every((s) => s === 429 || s === 503)).toBe(true);
+    expect(refused).toContain(429);
+    expect(await spent()).toBeCloseTo(2, 6);
+    releases.forEach((r) => r());
+    const statuses = await Promise.all(results);
+    expect(statuses.filter((s) => s === 200)).toHaveLength(2);
+    expect(await spent()).toBeCloseTo(2 - 2 * MAX_RUN_USD + 0.02, 6);
+  });
+
+  it('refuses when the budget is used up and writes no run', async () => {
+    await days.create({ _id: dayOf(new Date()), reservedUsd: 1.9 });
+    await post().expect(429);
+    expect(await runs.countDocuments()).toBe(0);
+    expect(await spent()).toBeCloseTo(1.9, 6);
+    const res = await supertest(app.getHttpServer()).get('/api/copilot/options').expect(200);
+    const body = res.body as { default: { available: boolean; reason: string } };
+    expect(body.default.available).toBe(false);
+    expect(body.default.reason).toContain('budget');
+  });
+
+  it('gives everything back when the service is busy or away', async () => {
+    respond = (res) => {
+      res.writeHead(503);
+      res.end(JSON.stringify({ detail: 'Copilot is busy. Try again in a few minutes.' }));
+    };
+    const res = await post().expect(503);
+    expect(text(res)).toContain('busy');
+    expect(await spent()).toBeCloseTo(0, 6);
+    expect(await runs.countDocuments()).toBe(0);
+  });
+
+  it('keeps the reservation when the stream breaks, and says so', async () => {
+    respond = (res) => {
+      res.writeHead(200);
+      res.write(`${JSON.stringify(started)}\n`);
+      setTimeout(() => res.destroy(), 50);
+    };
+    const out = events(await post().expect(200));
+    expect(out.at(-1)).toMatchObject({ type: 'error', code: 'internal', fatal: true });
+    expect(await spent()).toBeCloseTo(MAX_RUN_USD, 6);
+    expect((await runs.findOne().lean())!.state).toBe('failed');
+  });
+
+  it('corrects the cost after a fatal error', async () => {
+    respond = (res) =>
+      send(res, [started, usage, { type: 'error', code: 'not_ml', message: 'm', fatal: true }]);
+    await post().expect(200);
+    expect(await spent()).toBeCloseTo(0.01, 6);
+    expect((await runs.findOne().lean())!.state).toBe('failed');
+  });
+
+  it('stops the run when the reader goes away', async () => {
+    respond = (res) => {
+      res.writeHead(200);
+      res.write(`${JSON.stringify(started)}\n`);
+    };
+    const { port } = app.getHttpServer().address() as AddressInfo;
+    const fields = { entryId: 'mine', choice: 'default', consentVersion: CONSENT_VERSION };
+    const form = Object.entries(fields)
+      .map(([k, v]) => `--b\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`)
+      .join('');
+    const file = `--b\r\nContent-Disposition: form-data; name="pdf"; filename="a"\r\n\r\n${PDF.toString('latin1')}\r\n--b--\r\n`;
+    await new Promise<void>((done, fail) => {
+      const req = request(
+        {
+          port,
+          host: '127.0.0.1',
+          method: 'POST',
+          path: '/api/copilot/runs',
+          headers: { 'content-type': 'multipart/form-data; boundary=b' },
+        },
+        (res) =>
+          res.once('data', () => {
+            req.destroy();
+            done();
+          }),
+      );
+      req.on('error', fail);
+      req.end(Buffer.from(form + file, 'latin1'));
+    });
+    await until(() => closed === 1);
+    await until(async () => (await runs.findOne().lean())?.state === 'cancelled');
+    expect(await spent()).toBeCloseTo(MAX_RUN_USD, 6);
+    await until(() => leftovers().length === 0);
+  });
+
+  it('removes the folder when an upload is broken off', async () => {
+    const { port } = app.getHttpServer().address() as AddressInfo;
+    const req = request({
+      port,
+      host: '127.0.0.1',
+      method: 'POST',
+      path: '/api/copilot/runs',
+      headers: { 'content-type': 'multipart/form-data; boundary=b', 'content-length': 9_000_000 },
+    });
+    req.on('error', () => undefined);
+    req.write('--b\r\nContent-Disposition: form-data; name="pdf"; filename="a"\r\n\r\n%PDF-1.4');
+    req.write(Buffer.alloc(500_000));
+    await until(() => leftovers().length === 1);
+    req.destroy();
+    await until(() => leftovers().length === 0);
+    await post().expect(200); // The person is not left locked out.
+  });
+
+  it('writes nothing to the entry', async () => {
+    const before = await Promise.all([
+      entries.findOne().lean(),
+      db.model(m.REVISION_MODEL).findOne().lean(),
+    ]);
+    await post().expect(200);
+    const after = await Promise.all([
+      entries.findOne().lean(),
+      db.model(m.REVISION_MODEL).findOne().lean(),
+    ]);
+    expect(after).toEqual(before);
+  });
+
+  describe('options', () => {
+    const get = () => supertest(app.getHttpServer()).get('/api/copilot/options');
+    it('lists the choices', async () => {
+      await post().expect(200);
+      const res = await get().expect(200);
+      expect(res.body).toMatchObject({
+        default: {
+          provider: 'DeepSeek',
+          model: 'deepseek-flash',
+          country: 'China',
+          consentVersion: CONSENT_VERSION,
+          runsLeftToday: 2,
+          available: true,
+        },
+        maxPdfMb: 20,
+      });
+      const body = res.body as { ownKey: { id: string }[]; default: { disclosure: string[] } };
+      expect(body.ownKey.map((o) => o.id)).toEqual(['openai', 'anthropic', 'gemini', 'mistral']);
+      expect(body.default.disclosure.length).toBeGreaterThan(5);
+      expect(JSON.stringify(res.body)).not.toContain(SHARED);
+    });
+
+    it('says why the default is off', async () => {
+      health = { ...health, defaultAvailable: false };
+      const res = await get().expect(200);
+      expect((res.body as { default: { available: boolean } }).default.available).toBe(false);
+      await post().expect(503);
+    });
+
+    it('needs a signed-in person', async () => {
+      actor = null;
+      await get().expect(401);
+      actor = person({ viaToken: true });
+      await get().expect(403);
+    });
+  });
+});

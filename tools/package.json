@@ -1,0 +1,22 @@
+{
+  "name": "dome-registry-tools",
+  "version": "0.1.0",
+  "description": "Database copy and migration. Run by a maintainer. Never imported by a service.",
+  "private": true,
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "clone": "tsx clone/cli.ts",
+    "migrate": "tsx migrate/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test --test-concurrency=1 \"clone/test/*.test.ts\" \"migrate/test/*.test.ts\""
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "mongodb": "6.20.0",
+    "tsx": "4.23.15"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "~5.9.0"
+  }
+}

@@ -1,0 +1,70 @@
+import { emptyContent } from '../scoring/fields';
+import { diffRevisions } from './diff';
+import { factsOf, refusal, reviewedJournals, scopeFilter } from './scope';
+import type { EntryHead } from './scope';
+
+const publication = {
+  title: 'A',
+  authors: 'B',
+  journal: 'J',
+  year: '2024',
+  doi: '',
+  pmid: '',
+  pmcid: '',
+  tags: ['x', 'y'],
+};
+
+describe('diffRevisions', () => {
+  it('lists every field and marks what changed', () => {
+    const before = { publication, content: emptyContent() };
+    const after = { publication: { ...publication, tags: ['x'] }, content: emptyContent() };
+    after.content.dataset.provenance = 'UniProt';
+    const diff = diffRevisions(before, after);
+    expect(diff).toHaveLength(8 + 21);
+    expect(diff.filter((row) => row.changed)).toEqual([
+      { path: 'publication/tags', before: 'x, y', after: 'x', changed: true },
+      { path: 'dataset/provenance', before: '', after: 'UniProt', changed: true },
+    ]);
+  });
+
+  it('shows everything as new when nothing is published', () => {
+    const diff = diffRevisions(undefined, { publication, content: emptyContent() });
+    expect(diff.find((row) => row.path === 'publication/title')).toMatchObject({
+      before: '',
+      after: 'A',
+      changed: true,
+    });
+  });
+
+  it('survives stored values that are not text', () => {
+    const odd = { publication: null, content: { dataset: 'x', model: { output: { a: 1 } } } };
+    expect(diffRevisions(odd as never, odd as never).every((row) => !row.changed)).toBe(true);
+  });
+});
+
+describe('review scope', () => {
+  const admin = { accountId: 'a', isAdmin: true, curatorOf: [] };
+  const curator = { accountId: 'c', isAdmin: false, curatorOf: ['j1', 'j2'] };
+
+  it('gives admins everything, curators their journals and everyone else nothing', () => {
+    expect(reviewedJournals(admin)).toBeNull();
+    expect(scopeFilter(curator)).toEqual({ journalId: { $in: ['j1', 'j2'] } });
+    for (const actor of [
+      { ...curator, curatorOf: [] },
+      { ...curator, suspended: true },
+      { ...admin, suspended: true },
+      { ...admin, viaToken: true },
+      { ...curator, viaToken: true },
+    ])
+      expect(scopeFilter(actor)).toEqual({ journalId: { $in: [] } });
+  });
+
+  it('says why a reviewer was refused', () => {
+    const entry = { ownerId: 'c', journalId: 'j1', locked: false } as unknown as EntryHead;
+    expect(factsOf(entry).ownerId).toBe('c');
+    expect(refusal(curator, 'entry.approve', entry)).toContain('You wrote it');
+    expect(refusal(curator, 'entry.approve', { ...entry, ownerId: null, locked: true })).toContain(
+      'locked',
+    );
+  });
+});

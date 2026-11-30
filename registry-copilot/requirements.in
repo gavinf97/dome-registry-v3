@@ -1,0 +1,7 @@
+fastapi
+httpx
+jinja2
+pypdfium2
+python-multipart
+pyyaml
+uvicorn

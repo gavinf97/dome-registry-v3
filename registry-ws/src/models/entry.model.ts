@@ -1,5 +1,6 @@
 import { Schema, Types } from 'mongoose';
 import { DomeContent } from '../scoring/fields';
+import { DomeScore } from '../scoring/score';
 
 export const REVISION_STATES = [
   'draft',
@@ -50,7 +51,7 @@ export interface Revision {
   publication: Publication;
   content: DomeContent;
   provenance: Record<string, AnswerProvenance>;
-  score: { version: number; total: number; max: number };
+  score: DomeScore;
   changeNote: string;
   basedOn?: Types.ObjectId;
   createdBy: Types.ObjectId | null;
@@ -163,6 +164,7 @@ entrySchema.index({ journalId: 1, updatedAt: -1 });
 // Not unique. Two entries for one paper are reported to a person and never refused.
 entrySchema.index({ 'normalised.doi': 1 }, { sparse: true });
 entrySchema.index({ 'normalised.pmid': 1 }, { sparse: true });
+entrySchema.index({ 'normalised.pmcid': 1 }, { sparse: true });
 
 export const revisionSchema = new Schema<Revision>(
   {

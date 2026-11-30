@@ -1,0 +1,26 @@
+{
+  "checkedOn": "2026-11-30",
+  "sources": {
+    "deepseek": "https://api-docs.deepseek.com/quick_start/pricing",
+    "openai": "https://developers.openai.com/api/docs/models",
+    "anthropic": "https://platform.claude.com/docs/en/about-claude/models/overview",
+    "gemini": "https://aistudio.google.com/docs/models",
+    "mistral": "https://docs.mistral.ai/models"
+  },
+  "default": { "provider": "deepseek", "model": "deepseek-flash" },
+  "ownKey": {
+    "openai": ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra", "gpt-6-luna"],
+    "anthropic": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+    "gemini": ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-4-neon", "gemini-4-argon"],
+    "mistral": ["mistral-large-4-0", "mistral-medium-3-5"]
+  },
+  "prices": {
+    "deepseek-flash": {
+      "unit": "USD per 1M tokens",
+      "offPeak": { "inputMiss": 0.15, "inputHit": 0.003, "output": 0.6 },
+      "peak": { "inputMiss": 0.3, "inputHit": 0.006, "output": 1.2 },
+      "peakHoursUtc": [[1, 4], [6, 10]],
+      "peakDays": "Monday to Friday"
+    }
+  }
+}

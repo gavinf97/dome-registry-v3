@@ -1,0 +1,95 @@
+import json
+
+import pytest
+
+from copilot import parse
+from copilot.fields import NULL_TEXT, SECTIONS
+
+
+def answers(**fields):
+    return json.dumps({"answers": {f"model/{k}": v for k, v in fields.items()}})
+
+
+def test_fences_and_text_around_the_object_are_ignored():
+    text = "Here it is:\n```json\n" + answers(output={"value": "Prediction Task: X"}) + "\n```"
+    found = {a.path: a for a in parse.section(text, "model")}
+    assert found["model/output"].value == "Prediction Task: X"
+
+
+def test_missing_fields_get_the_null_text_and_unknown_paths_go():
+    text = json.dumps(
+        {
+            "answers": {
+                "model/output": {"value": "X", "quote": "q", "page": "3"},
+                "model/role": {"value": "admin"},
+                "evaluation/method": {"value": "other section"},
+                "__proto__": {"value": "x"},
+            }
+        }
+    )
+    found = parse.section(text, "model")
+    assert [a.path for a in found] == [f"model/{f}" for f in SECTIONS["model"]]
+    by = {a.path: a for a in found}
+    assert by["model/duration"].value == NULL_TEXT
+    assert by["model/duration"].quote is None
+    assert by["model/output"].page == 3
+
+
+@pytest.mark.parametrize(
+    "value", ["", "  ", None, NULL_TEXT, NULL_TEXT + ".", NULL_TEXT.upper(), {}]
+)
+def test_an_empty_answer_is_the_null_text_with_no_quote(value):
+    text = answers(output={"value": value, "quote": "invented", "page": 2})
+    answer = next(a for a in parse.section(text, "model") if a.path == "model/output")
+    assert (answer.value, answer.quote, answer.page) == (NULL_TEXT, None, None)
+
+
+def test_no_is_an_answer():
+    answer = parse.section(answers(output={"value": "No"}), "model")[1]
+    assert answer.value == "No"
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        {"value": "x", "quote": 5, "page": -1, "document": "z"},
+        {"value": "x", "quote": ["q"], "page": True, "document": None},
+        {"value": "x", "quote": "q" * 5000, "page": 10**12, "document": -3},
+    ],
+)
+def test_odd_types_are_dropped(item):
+    answer = parse.section(answers(output=item), "model")[1]
+    assert (answer.quote, answer.page, answer.document) == (None, None, 0)
+
+
+def test_long_and_dirty_values_are_bounded():
+    answer = parse.section(answers(output={"value": "a\x00" * 20_000}), "model")[1]
+    assert answer.value == "a" * parse.MAX_VALUE
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "   \n ",
+        "null",
+        "[]",
+        "sorry",
+        "{",
+        '{"answers": {}}',
+        '{"answers": []}',
+        '{"answers": {"other/x": {"value": "y"}}}',
+        "{" * 5000 + "}" * 5000,
+    ],
+)
+def test_unusable_output_raises(text):
+    with pytest.raises(parse.BadOutput):
+        parse.section(text, "model")
+
+
+def test_gate():
+    assert parse.gate('{"isMachineLearning": true, "reason": "a\\nb"}') == (True, "a b")
+    assert parse.gate('{"isMachineLearning": "False"}') == (False, "")
+    for text in ("", "True", '{"isMachineLearning": 1}', '{"isMachineLearning": "maybe"}'):
+        with pytest.raises(parse.BadOutput):
+            parse.gate(text)

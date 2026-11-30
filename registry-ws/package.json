@@ -15,7 +15,8 @@
     "test": "NODE_OPTIONS='--experimental-vm-modules --disable-warning=ExperimentalWarning' jest",
     "test:db": "NODE_OPTIONS='--experimental-vm-modules --disable-warning=ExperimentalWarning' jest --config jest.db.config.js --runInBand",
     "openapi": "nest build && node dist/openapi.js",
-    "indexes": "node dist/database/create-indexes.js"
+    "indexes": "node dist/database/create-indexes.js",
+    "journals": "node dist/journals/load-journals.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.12",
