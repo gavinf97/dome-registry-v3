@@ -10,6 +10,8 @@ import type { AppConfig } from '../config/configuration';
 import type { Entry, Revision } from '../models';
 import type { Action, Actor } from '../permissions/permissions';
 import { isDrafted, Problem } from '../schema-document/submission-rules';
+import { fullDetails } from '../details/read';
+import { DOME_FIELD_PATHS } from '../scoring/fields';
 import { computeScore } from '../scoring/score';
 import { Alerts, AuditInput, AuditLog, MailTemplate, People } from '../seams';
 import type { EntryDetailDto, WorkingCopyDto } from './dto/views';
@@ -125,6 +127,7 @@ export class WriterTools {
     for (const key of OWN_FIELDS) if (!(key in over)) delete next[key];
     next.publication = fullPublication(next.publication);
     next.content = fullContent(next.content);
+    next.details = fullDetails(next.details);
     next.score = computeScore(next.content);
     return next;
   }
@@ -140,9 +143,12 @@ export class WriterTools {
     return switched;
   }
 
-  /** True when the entry holds an answer that began as a tool draft. Imports keep their mark. */
+  /**
+   * True when one of the 21 answers began as a tool draft. Imports keep their mark. Details do not
+   * count, because the mark is part of the old routes and of the v1.0.0 export.
+   */
   aiMark(entry: Entry, revision: Pick<Revision, 'provenance'>): boolean | null {
-    if (Object.values(revision.provenance ?? {}).some(isDrafted)) return true;
+    if (DOME_FIELD_PATHS.some((path) => isDrafted(revision.provenance?.[path]))) return true;
     return entry.legacy ? entry.isAiGenerated : false;
   }
 

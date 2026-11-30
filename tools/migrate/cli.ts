@@ -7,7 +7,7 @@ import { runVerify } from './verify';
 
 const HELP = `Usage: npm run migrate -- <run|verify> [options]
 
-run      turns the raw copy in dome_registry_v3_test into entries, revisions and audit events.
+run      turns the raw copy in dome_observatory_test_registry into entries, revisions and audit events.
          Dry run unless --confirm is given.
 verify   reads only, and checks the result against the raw copy.
 

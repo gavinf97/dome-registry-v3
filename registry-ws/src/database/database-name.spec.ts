@@ -1,7 +1,7 @@
 import { assertAllowedDatabase, assertSafeUri } from './database-name';
 
 describe('database guard', () => {
-  it.each(['dome_registry_v3_dev', 'dome_registry_v3_test'])('accepts %s', (name) => {
+  it.each(['dome_registry_v3_dev', 'dome_observatory_test_registry'])('accepts %s', (name) => {
     expect(assertAllowedDatabase(name)).toBe(name);
   });
 
@@ -12,16 +12,16 @@ describe('database guard', () => {
     'dome_registry',
     'dome_registry_v3',
     'dome_registry_v3_prod',
-    'DOME_REGISTRY_V3_TEST',
-    ' dome_registry_v3_test',
-    'dome_registry_v3_test ',
-    'dome_registry_v3_test\n',
+    'DOME_OBSERVATORY_TEST_REGISTRY',
+    ' dome_observatory_test_registry',
+    'dome_observatory_test_registry ',
+    'dome_observatory_test_registry\n',
     'admin',
     'local',
     '',
     undefined,
     null,
-    ['dome_registry_v3_test'],
+    ['dome_observatory_test_registry'],
   ])('refuses %p', (name) => {
     expect(() => assertAllowedDatabase(name)).toThrow('may open');
   });
@@ -34,7 +34,7 @@ describe('database guard', () => {
   it.each([
     'mongodb://host:27017/dome',
     'mongodb://host:27017/dome?x=1',
-    'mongodb://host:27017/dome_registry_v3_test',
+    'mongodb://host:27017/dome_observatory_test_registry',
     'mongodb://a:27017,b:27017',
     'mongodb+srv://host',
     'http://host',

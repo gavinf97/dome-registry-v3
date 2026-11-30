@@ -112,6 +112,7 @@ describe('submission rules', () => {
   const base: SubmissionInput = {
     publication,
     content,
+    details: {},
     provenance: {},
     changeNote: '',
     publishedVersions: 0,
@@ -158,6 +159,17 @@ describe('submission rules', () => {
     });
     expect(paths(answer({}))).toEqual(['dataset/provenance']);
     expect(paths(answer({ acceptedBy: new Types.ObjectId() }))).toEqual([]);
+  });
+
+  it('needs a person to accept a drafted detail', () => {
+    const details = { 'dataset/splits': { validationUsed: 'yes' } };
+    const provenance = { 'dataset/splits#validationUsed': { source: 'copilot' as const } };
+    expect(paths({ details, provenance })).toEqual(['dataset/splits#validationUsed']);
+    const accepted = { source: 'copilot' as const, acceptedBy: new Types.ObjectId() };
+    expect(paths({ details, provenance: { 'dataset/splits#validationUsed': accepted } })).toEqual(
+      [],
+    );
+    expect(paths({ details, content: emptyContent() })).toEqual(['content']);
   });
 
   it.each(['manual', 'curator', 'v1_import', 'wizard'] as const)(

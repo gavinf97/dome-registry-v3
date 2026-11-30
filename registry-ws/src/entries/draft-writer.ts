@@ -9,14 +9,17 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Types } from 'mongoose';
+import { fullDetails } from '../details/read';
+import type { Details } from '../details/types';
 import type { Entry, Publication, Revision } from '../models';
 import { Actor, can } from '../permissions/permissions';
 import { SCHEMA_VERSION } from '../schema-document/to-schema-document';
 import { emptyContent } from '../scoring/fields';
 import { computeScore } from '../scoring/score';
-import { AnswerContext, AppliedAnswers, applyAnswers } from './answers';
+import { AppliedAnswers, applyAnswers } from './answers';
 import { changedPaths } from './compare';
-import type { AnswerInputDto } from './dto/inputs';
+import { AppliedDetails, applyDetails } from './detail-changes';
+import { ChangeContext } from './draft-rules';
 import type { WorkingCopyDto } from './dto/views';
 import { notFound } from './entry-access';
 import type { CreateInput, RevInput, SaveInput } from './entry-writer';
@@ -30,6 +33,7 @@ import { EDITABLE, idOf, WriterTools } from './writer-tools';
 interface Edit {
   publication: Publication;
   content: Revision['content'];
+  details: Details;
   provenance: Revision['provenance'];
   changeNote: string;
   changed: string[];
@@ -60,6 +64,7 @@ export class DraftWriter {
       schemaVersion: SCHEMA_VERSION,
       publication,
       content,
+      details: {},
       provenance: {},
       score: computeScore(content),
       changeNote: '',
@@ -169,6 +174,7 @@ export class DraftWriter {
     return {
       publication: fullPublication(base.publication),
       content: fullContent(base.content),
+      details: fullDetails(base.details),
       provenance: base.provenance ?? {},
       changeNote: '',
       changed: [],
@@ -177,7 +183,7 @@ export class DraftWriter {
 
   private async edit(actor: Actor, entry: Entry, base: Revision, input: SaveInput): Promise<Edit> {
     const before = this.unchanged(base);
-    const answers = await this.answers(actor, entry, before, input.answers ?? []);
+    const { answers, details } = await this.values(actor, entry, before, input);
     const publication = mergePublication(before.publication, input.publication, (p) =>
       this.journals.normalise(p),
     );
@@ -190,37 +196,48 @@ export class DraftWriter {
         { publication, content: {} },
       ),
       ...answers.changed,
+      ...details.changed,
       ...(changeNote === oldNote ? [] : ['changeNote']),
     ];
     return {
       publication,
       content: answers.content,
-      provenance: answers.provenance,
+      details: details.details,
+      provenance: details.provenance,
       changeNote,
       changed,
     };
   }
 
-  private async answers(
+  private async values(
     actor: Actor,
     entry: Entry,
     before: Edit,
-    answers: AnswerInputDto[],
-  ): Promise<AppliedAnswers> {
-    const runIds = [...new Set(answers.flatMap((a) => (a.runId ? [a.runId] : [])))];
-    const context: AnswerContext = {
+    input: SaveInput,
+  ): Promise<{ answers: AppliedAnswers; details: AppliedDetails }> {
+    const origins = [...(input.answers ?? []), ...(input.details ?? [])];
+    const runIds = [...new Set(origins.flatMap((o) => (o.runId ? [o.runId] : [])))];
+    const context: ChangeContext = {
       actorId: idOf(actor),
       editor: this.editor(actor, entry),
       runs: await this.tools.store.runsOf(idOf(actor), entry._id, runIds),
       now: new Date(),
       proofKey: this.config.signingKey,
     };
-    const applied = applyAnswers(before, answers, context);
-    this.tools.requireNoProblems(applied.problems, 'Some answers could not be saved.');
-    return applied;
+    const answers = applyAnswers(before, input.answers ?? [], context);
+    const details = applyDetails(
+      { details: before.details, provenance: answers.provenance },
+      input.details ?? [],
+      context,
+    );
+    this.tools.requireNoProblems(
+      [...answers.problems, ...details.problems],
+      'Some answers could not be saved.',
+    );
+    return { answers, details };
   }
 
-  private editor(actor: Actor, entry: Entry): AnswerContext['editor'] {
+  private editor(actor: Actor, entry: Entry): ChangeContext['editor'] {
     if (actor.viaToken) return 'token';
     return entry.ownerId?.equals(idOf(actor)) ? 'owner' : 'curator';
   }
@@ -274,8 +291,9 @@ export class DraftWriter {
     return this.tools.workingView(updated, saved, actor);
   }
 
-  private fields({ publication, content, provenance, changeNote }: Edit): Omit<Edit, 'changed'> {
-    return { publication, content, provenance, changeNote };
+  private fields(edit: Edit): Omit<Edit, 'changed'> {
+    const { publication, content, details, provenance, changeNote } = edit;
+    return { publication, content, details, provenance, changeNote };
   }
 
   private recordEdit(

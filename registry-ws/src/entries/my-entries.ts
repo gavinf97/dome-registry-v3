@@ -77,8 +77,10 @@ export class MyEntries {
               {
                 $project: {
                   'working.content': 0,
+                  'working.details': 0,
                   'working.provenance': 0,
                   'current.content': 0,
+                  'current.details': 0,
                   'current.provenance': 0,
                 },
               },

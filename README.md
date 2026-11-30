@@ -48,4 +48,4 @@ cd registry-ws && npm ci && npm test && npm run test:db
 
 ## Licence
 
-Registry data and documentation are CC BY 4.0. A software licence has not been chosen yet. Prompts in `registry-copilot/vendor` come from [dome-copilot](https://github.com/IFCA-Advanced-Computing/dome-copilot) under Apache-2.0.
+The software is under the [MIT licence](LICENSE). Registry data and documentation are CC BY 4.0. Prompts in `registry-copilot/vendor` come from [dome-copilot](https://github.com/IFCA-Advanced-Computing/dome-copilot) under Apache-2.0.

@@ -22,7 +22,7 @@ The services share no code package. A type needed on both sides is written on bo
 These have no exceptions without a written instruction from the maintainer for that one action.
 
 1. **v1 is look only.** Never push, branch, open an issue or pull request, or make any write call on `BioComputingUP/dome-registry`.
-2. **Two databases only.** Code may open `dome_registry_v3_dev` and `dome_registry_v3_test`. The list lives in `registry-ws/src/database/database-name.ts` and in `tools/`. Never add `dome` or `dome_observatory`. One exception, approved on 30 November 2026: `tools/clone` may read `dome` through its read-only source, and may never write to it.
+2. **Two databases only.** Code may open `dome_registry_v3_dev` and `dome_observatory_test_registry`. The list lives in `registry-ws/src/database/database-name.ts` and in `tools/`. Never add `dome` or `dome_observatory`. One exception, approved on 30 November 2026: `tools/clone` may read `dome` through its read-only source, and may never write to it.
 3. **No connection to the lab database host** until the maintainer has opened the VPN and approved that step in the current conversation.
 4. **No secrets in git or in output.** Do not print `.env` files or anything in `secrets/`. Do not run `docker compose config` or `docker inspect` on running services, because both print secrets.
 5. **No personal data in git.** Tests use invented people and `example.org` addresses. Database reports go in `reports/`, which is ignored.
@@ -66,6 +66,10 @@ One agent owns one folder at a time, in its own git worktree. Only the lead edit
 - lock files and `package.json`
 - `registry-ws/src/app.module.ts`, `registry-ws/src/main.ts`
 - `registry-ui/src/app/app.routes.ts`
+
+## Save often
+
+The development computer crashes. Commit each small working step. `scripts/checkpoint.sh --loop` saves every worktree to `checkpoint/*` branches on GitHub every five minutes and changes nothing locally. To recover a lane: `git fetch origin` and `git diff HEAD origin/checkpoint/<branch>`. These branches are snapshots. Never merge one.
 
 ## Before you finish
 

@@ -33,6 +33,7 @@ export const PAGES: { name: string; path: string; as?: Viewer }[] = [
   { name: 'submit', path: '/submit', as: 'author' },
   { name: 'copilot', path: '/submit/q2draft0aa/copilot', as: 'author' },
   { name: 'editor', path: '/submit/q2draft0aa', as: 'author' },
+  { name: 'empty editor', path: '/submit/q5empty0dd', as: 'author' },
   { name: 'editor with a request', path: '/submit/q3back0bb1', as: 'author' },
   { name: 'queue', path: '/queue', as: 'curator' },
   { name: 'queue, every state', path: '/queue?state=all', as: 'admin' },

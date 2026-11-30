@@ -461,6 +461,29 @@ export const workings: MockWorking[] = [
 
 
 
+workings.push({
+  ownerId: people.mara.id,
+  submitter: people.mara,
+  updatedAt: '2026-11-28T11:30:00Z',
+  notes: [],
+  copy: {
+    id: 'q5empty0dd',
+    rev: 1,
+    state: 'draft',
+    publication: { ...newPaper, title: 'Counting seabird nests in aerial images with a small detector', doi: '10.5555/example.4460', authors: 'Lindqvist M, Iwu C' },
+    content: emptyContent(),
+    provenance: {},
+    score: scoreOf(emptyContent()),
+    changeNote: '',
+    journalRef: { id: journals[0].id, name: journals[0].name },
+    journalSource: 'identifier',
+    duplicates: [],
+    problems: [],
+    can: {},
+    messages: [],
+  },
+});
+
 export const accounts: Record<string, Account> = {
   author: {
     id: people.mara.id, name: people.mara.name, showName: false, orcid: people.mara.orcid, email: 'mara@example.org', emailConfirmed: true, alerts: 'immediate',

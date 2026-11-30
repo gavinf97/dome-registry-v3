@@ -4,7 +4,7 @@ import { describeError, SafeError } from './names';
 import { EXIT, runClone } from './run';
 import { readUriFile } from './uri-file';
 
-const HELP = `Copies one Registry database into dome_registry_v3_test. Dry run unless --confirm is given.
+const HELP = `Copies one Registry database into dome_observatory_test_registry. Dry run unless --confirm is given.
 
   --source-uri-file <path>   mode 600 file with the source address
                              (or REGISTRY_CLONE_SOURCE_URI_FILE)

@@ -1,3 +1,5 @@
+import { filledDetails } from '../details/read';
+import type { Details } from '../details/types';
 import type { AnswerProvenance, Publication } from '../models';
 import { DOME_FIELD_PATHS, DOME_FIELDS, DOME_SECTIONS, DomeContent } from '../scoring/fields';
 import { computeScore } from '../scoring/score';
@@ -11,6 +13,7 @@ export interface Problem {
 export interface SubmissionInput {
   publication: Publication;
   content: DomeContent;
+  details: Details;
   provenance: Record<string, AnswerProvenance>;
   changeNote: string;
   /** How many versions are already public. */
@@ -81,5 +84,11 @@ export function submissionProblems(input: SubmissionInput): Problem[] {
   for (const path of DOME_FIELD_PATHS)
     if (needsAcceptance(input.provenance[path]))
       problems.push({ path, message: 'Check this drafted answer, then accept, edit or clear it.' });
+  for (const { slot } of filledDetails(input.details))
+    if (needsAcceptance(input.provenance[slot.id]))
+      problems.push({
+        path: slot.id,
+        message: 'Check this drafted detail, then accept, edit or clear it.',
+      });
   return problems;
 }

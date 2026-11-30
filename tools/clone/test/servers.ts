@@ -19,7 +19,7 @@ export const TARGET_URI = `mongodb://127.0.0.1:${ports.target}`;
 export const source = parseServerUri(SOURCE_URI);
 export const target = parseServerUri(TARGET_URI);
 export const SOURCE_DB = 'dome_registry_v3_dev';
-export const TARGET_DB = 'dome_registry_v3_test';
+export const TARGET_DB = 'dome_observatory_test_registry';
 
 const clients: MongoClient[] = [];
 export async function connect(uri: string): Promise<MongoClient> {

@@ -6,7 +6,7 @@ export const SOURCE_DATABASES = ['dome', 'dome_registry_v3_dev'] as const;
 export type SourceDatabase = (typeof SOURCE_DATABASES)[number];
 
 /** The only database these tools may write to. */
-export const TARGET_DATABASE = 'dome_registry_v3_test';
+export const TARGET_DATABASE = 'dome_observatory_test_registry';
 
 /** MongoDB refuses two names that differ only by case, so they count as the same name here. */
 export function sameDatabase(a: string, b: string): boolean {

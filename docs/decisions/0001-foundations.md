@@ -17,9 +17,14 @@ Date: 2026-11-30. Status: accepted.
 
 The score counts the 21 named fields. A value is trimmed and compared without case. Empty values and "not available" style values count as missing. "No" counts as an answer, as the v1 schema guidance says. The rule has a version, and each stored score records it. Scores from the old Registry are kept beside the new one.
 
+## Later decisions
+
+- 30 November 2026: software under MIT, data and documentation under CC BY 4.0.
+- 30 November 2026: the test copy on the lab server is named `dome_observatory_test_registry`.
+- 30 November 2026: the trail stays in MongoDB. Deleting its newest events with direct database access can go unnoticed after a restart. Accepted for now.
+
 ## Open
 
 - Signed-off score differences after migration
 - Wizard (DSW) submission and APICURON before any move to production
-- Software licence. Data and text follow CC BY 4.0
 - EOSC AAI registration

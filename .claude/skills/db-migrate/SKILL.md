@@ -1,11 +1,11 @@
 ---
 name: db-migrate
-description: Turn the raw copy in dome_registry_v3_test into v3 entries, revisions and audit events with tools/migrate, and verify the result. Use for "migrate the data", "import the v1 entries", "verify the migration". Needs a verified copy from db-clone and the maintainer's approval for each step on another machine.
+description: Turn the raw copy in dome_observatory_test_registry into v3 entries, revisions and audit events with tools/migrate, and verify the result. Use for "migrate the data", "import the v1 entries", "verify the migration". Needs a verified copy from db-clone and the maintainer's approval for each step on another machine.
 ---
 
 # Migrate the copy
 
-The migration reads `reviews` and `users` in `dome_registry_v3_test` and inserts into `entries`, `revisions` and `audit_events`. It cannot update or delete. Each STOP needs a yes from the maintainer in this conversation.
+The migration reads `reviews` and `users` in `dome_observatory_test_registry` and inserts into `entries`, `revisions` and `audit_events`. It cannot update or delete. Each STOP needs a yes from the maintainer in this conversation.
 
 ## 1. Before
 
@@ -15,7 +15,7 @@ The migration reads `reviews` and `users` in `dome_registry_v3_test` and inserts
 
 ## 2. Dry run
 
-**STOP.** Say: "Please open the VPN and say yes if I may run the migration dry run. It reads dome_registry_v3_test and writes nothing."
+**STOP.** Say: "Please open the VPN and say yes if I may run the migration dry run. It reads dome_observatory_test_registry and writes nothing."
 
 ```
 cd tools
@@ -48,7 +48,7 @@ Make the mapping with the journals code: a JSON object of short id to journal id
 
 ## 5. Write
 
-**STOP.** Say: "The next command writes entries to dome_registry_v3_test. Please run it yourself and type the name when it asks. Start with --limit 3." Do not run it for them, and do not imitate a terminal.
+**STOP.** Say: "The next command writes entries to dome_observatory_test_registry. Please run it yourself and type the name when it asks. Start with --limit 3." Do not run it for them, and do not imitate a terminal.
 
 ```
 npm run migrate -- run --uri-file <file> --signing-key-file <file> --journals <file> --remote-approved --limit 3 --confirm

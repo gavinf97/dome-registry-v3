@@ -36,12 +36,12 @@ describe('database names', () => {
       assert.throws(() => assertSourceDatabase(name), /must be one of/));
 
   for (const name of [
-    'dome_registry_v3_test',
-    'DOME_REGISTRY_V3_TEST',
-    'Dome_Registry_v3_Test',
-    ' dome_registry_v3_test',
-    'dome_registry_v3_test\n',
-    'dome_registry_v3_ｔest',
+    'dome_observatory_test_registry',
+    'DOME_OBSERVATORY_TEST_REGISTRY',
+    'Dome_Observatory_Test_Registry',
+    ' dome_observatory_test_registry',
+    'dome_observatory_test_registry\n',
+    'dome_observatory_ｔest_registry',
   ])
     it(`refuses ${JSON.stringify(name)} as the target`, () =>
       assert.throws(() => assertSourceDatabase(name), /same database/));
@@ -68,7 +68,7 @@ describe('addresses', () => {
   for (const uri of [
     'mongodb://h:1/dome',
     'mongodb://h:1/dome?tls=true',
-    'mongodb://h/dome_registry_v3_test',
+    'mongodb://h/dome_observatory_test_registry',
     'mongodb://h/%64ome',
     'mongodb://a,b',
     'mongodb+srv://h',

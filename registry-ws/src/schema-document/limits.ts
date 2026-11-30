@@ -13,4 +13,6 @@ export const LIMITS = {
   reason: 2000,
   message: 5000,
   identifier: 500,
+  /** All details of one revision, as JSON. */
+  detailsBytes: 100_000,
 } as const;

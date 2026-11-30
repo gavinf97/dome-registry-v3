@@ -381,6 +381,28 @@ export interface CopilotOptions {
   maxPdfMb: number;
 }
 
+export interface KeptAnswer {
+  path: string;
+  value: string;
+  quote: string | null;
+  page: number | null;
+  document: number;
+  quoteVerified: boolean;
+  proof: string;
+}
+
+/** A run as the API keeps it. Closing the page does not stop it. */
+export interface KeptRun {
+  runId: string;
+  state: 'running' | 'done' | 'failed' | 'cancelled';
+  model: string;
+  startedAt: string;
+  finishedAt?: string;
+  /** When the kept answers are deleted. */
+  expiresAt?: string;
+  answers: KeptAnswer[];
+}
+
 export type CopilotEvent =
   | { type: 'started'; runId: string; model: string; promptVersion: string; pages: number; characters: number }
   | { type: 'stage'; stage: 'reading' | 'checking' | 'drafting'; message: string }
