@@ -1,0 +1,493 @@
+import type { Test } from 'supertest';
+import type { EntryDetailDto, EntryPageDto, MyEntryPageDto, TrailDto } from './dto/views';
+import { SchemaValidator } from '../schema-document/schema-validator';
+import { J1, J2 } from './testing/fakes';
+import { ActorName, Harness, OTHER_DOI } from './testing/harness';
+
+type Caller = ActorName | null;
+const CALLERS: Caller[] = [
+  'owner',
+  'curator',
+  'otherCurator',
+  'admin',
+  'stranger',
+  'ownerToken',
+  'suspended',
+  null,
+];
+
+describe('Entry routes', () => {
+  let h: Harness;
+  beforeAll(async () => {
+    h = await Harness.start();
+    h.people.shown.set(h.actors.owner.accountId, {
+      name: 'Sam Example',
+      orcid: '0000-0000-0000-0001',
+    });
+  });
+  afterEach(() => jest.restoreAllMocks());
+  afterAll(() => h.stop());
+
+  describe('permissions', () => {
+    const draft = async () => h.draft();
+    const submitted = async () => h.submitted();
+    const published = async () => ({ id: await h.published(), rev: 1 });
+    type Target = { id: string; rev: number };
+    type Route = (as: ReturnType<Harness['as']>, t: Target) => Test;
+
+    // The order of the results is the order of CALLERS.
+    const table: [string, () => Promise<Target>, Route, number[]][] = [
+      [
+        'GET a draft',
+        draft,
+        (as, t) => as.get(`/entries/${t.id}`),
+        [200, 200, 404, 200, 404, 200, 404, 404],
+      ],
+      [
+        'GET a published entry',
+        published,
+        (as, t) => as.get(`/entries/${t.id}`),
+        [200, 200, 200, 200, 200, 200, 200, 200],
+      ],
+      [
+        'GET working',
+        draft,
+        (as, t) => as.get(`/entries/${t.id}/working`),
+        [200, 200, 404, 200, 404, 200, 404, 401],
+      ],
+      [
+        'GET working of a published entry',
+        published,
+        (as, t) => as.get(`/entries/${t.id}/working`),
+        [200, 200, 404, 200, 404, 200, 404, 401],
+      ],
+      [
+        'PATCH working',
+        draft,
+        (as, t) => as.patch(`/entries/${t.id}/working`, { rev: t.rev, changeNote: 'x' }),
+        [200, 403, 404, 200, 404, 200, 404, 401],
+      ],
+      [
+        'PATCH working of a published entry',
+        published,
+        (as, t) => as.patch(`/entries/${t.id}/working`, { rev: t.rev, changeNote: 'x' }),
+        [200, 403, 404, 200, 404, 200, 404, 401],
+      ],
+      [
+        'POST submit',
+        draft,
+        (as, t) => as.post(`/entries/${t.id}/submit`, { rev: t.rev }),
+        [200, 403, 404, 200, 404, 403, 404, 401],
+      ],
+      [
+        'POST unsubmit',
+        submitted,
+        (as, t) => as.post(`/entries/${t.id}/unsubmit`, { rev: t.rev }),
+        [200, 403, 404, 200, 404, 403, 404, 401],
+      ],
+      [
+        'DELETE working',
+        draft,
+        (as, t) => as.delete(`/entries/${t.id}/working`, { rev: t.rev }),
+        [204, 403, 404, 204, 404, 403, 404, 401],
+      ],
+      [
+        'POST withdrawal-request',
+        published,
+        (as, t) => as.post(`/entries/${t.id}/withdrawal-request`, { reason: 'Please' }),
+        [200, 403, 404, 200, 404, 403, 404, 401],
+      ],
+      [
+        'POST entries',
+        () => Promise.resolve({ id: '', rev: 0 }),
+        (as) => as.post('/entries', {}),
+        [201, 201, 201, 201, 201, 201, 403, 401],
+      ],
+      [
+        'GET my entries',
+        () => Promise.resolve({ id: '', rev: 0 }),
+        (as) => as.get('/my/entries'),
+        [200, 200, 200, 200, 200, 200, 403, 401],
+      ],
+    ];
+    const cases = table.flatMap(([name, make, route, codes]) =>
+      CALLERS.map(
+        (caller, i) => [name, caller ?? 'anonymous', make, route, caller, codes[i]!] as const,
+      ),
+    );
+
+    it.each(cases)('%s as %s', async (_name, _label, make, route, caller, code) => {
+      const target = await make();
+      const res = await route(h.as(caller), target);
+      expect(res.status).toBe(code);
+      if (code >= 400) expect(JSON.stringify(res.body)).not.toContain('A model for examples');
+    });
+
+    it('answers every public route about an unpublished entry with 404', async () => {
+      const { id } = await h.submitted();
+      for (const path of [
+        '',
+        '/versions/1',
+        '/compare?from=1&to=1',
+        '/trail',
+        '/schema.json',
+        '/jsonld',
+      ])
+        for (const caller of [null, 'stranger', 'otherCurator'] as const)
+          expect((await h.as(caller).get(`/entries/${id}${path}`)).status).toBe(404);
+    });
+  });
+
+  describe('request bodies', () => {
+    it.each([
+      [{ ownerId: 'x' }],
+      [{ journalId: J2.id }],
+      [{ score: { total: 21 } }],
+      [{ state: 'published' }],
+      [{ isAiGenerated: false }],
+      [{ publication: { journalId: J2.id } }],
+      [{ publication: { title: { $ne: '' } } }],
+      [{ publication: { year: 'soon' } }],
+      [{ answers: [{ path: 'dataset/secret', value: 'x' }] }],
+      [{ answers: [{ path: '__proto__/x', value: 'x' }] }],
+      [{ answers: [{ path: 'dataset/splits', value: 'x', acceptedBy: 'me' }] }],
+      [{ answers: [{ path: 'dataset/splits', value: 'x', quoteVerified: true }] }],
+      [{ answers: [{ path: 'dataset/splits', value: 'x', source: 'curator' }] }],
+      [{ answers: [{ path: 'dataset/splits', value: 'x', model: 'm' }] }],
+      [{ answers: [{ path: 'dataset/splits', value: 'x'.repeat(20_001) }] }],
+      [
+        {
+          answers: [
+            { path: 'dataset/splits', value: 'a' },
+            { path: 'dataset/splits', value: 'b' },
+          ],
+        },
+      ],
+      [{ rev: '1' }],
+      [{ rev: undefined }],
+    ])('are refused with 400: %j', async (body) => {
+      const { id, rev } = await h.draft();
+      const res = await h.as('owner').patch(`/entries/${id}/working`, { rev, ...body });
+      expect(res.status).toBe(400);
+    });
+
+    it('needs a reason to ask for withdrawal', async () => {
+      const id = await h.published();
+      const res = await h.as('owner').post(`/entries/${id}/withdrawal-request`, { reason: '  ' });
+      expect(res.status).toBe(400);
+    });
+
+    it('gives 409 with the current state on a stale save', async () => {
+      const { id, rev } = await h.draft();
+      const res = await h.as('owner').patch(`/entries/${id}/working`, { rev: rev - 1 });
+      expect(res.status).toBe(409);
+      expect(res.body).toMatchObject({ current: { rev, updatedByName: 'Sam Example' } });
+    });
+  });
+
+  describe('list', () => {
+    let alpha: string;
+    let beta: string;
+    beforeAll(async () => {
+      await h.entries.deleteMany({});
+      alpha = await h.published();
+      const { owner } = h.actors;
+      const made = await h.writer.create(owner, {
+        identifier: OTHER_DOI,
+        publication: { title: 'a+b (beta) method', year: '2020' },
+      });
+      const saved = await h.writer.save(owner, made.id, {
+        rev: made.rev,
+        answers: [
+          { path: 'dataset/provenance', value: 'PDB' },
+          { path: 'dataset/splits', value: 'Random' },
+        ],
+      });
+      const sent = await h.writer.submit(owner, made.id, { rev: saved.rev });
+      await h.writer.publish(h.actors.otherCurator, made.id, { rev: sent.rev });
+      beta = made.id;
+      await h.submitted();
+    });
+    const list = async (query: string): Promise<EntryPageDto> => {
+      const res = await h.as(null).get(`/entries${query}`);
+      expect(res.status).toBe(200);
+      return res.body as EntryPageDto;
+    };
+    const ids = async (query: string): Promise<string[]> =>
+      (await list(query)).items.map((i) => i.id);
+
+    it('holds published entries, with facets', async () => {
+      const page = await list('');
+      expect(page.total).toBe(2);
+      expect(page.facets).toEqual({
+        journals: expect.arrayContaining([
+          { id: J1.id, name: J1.name, count: 1 },
+          { id: J2.id, name: J2.name, count: 1 },
+        ]) as unknown,
+        years: [
+          { year: '2024', count: 1 },
+          { year: '2020', count: 1 },
+        ],
+      });
+      expect(page.items.find((i) => i.id === alpha)).toMatchObject({
+        title: 'A model for examples',
+        journalRef: { id: J1.id, name: J1.name },
+        score: { total: 1, max: 21, sections: { dataset: { done: 1, skip: 3 } } },
+        isAiGenerated: false,
+        version: 1,
+      });
+    });
+
+    it('filters and sorts', async () => {
+      expect(await ids('?sort=newest')).toEqual([beta, alpha]);
+      expect(await ids('?sort=score')).toEqual([beta, alpha]);
+      expect(await ids('?sort=title')).toEqual([alpha, beta]);
+      expect(await ids(`?journal=${J2.id}`)).toEqual([beta]);
+      expect(await ids('?year=2024')).toEqual([alpha]);
+      expect(await ids('?minScore=2')).toEqual([beta]);
+      expect(await ids('?ai=true')).toEqual([]);
+      expect(await ids('?ai=false')).toHaveLength(2);
+      expect(await ids('?limit=1&skip=1')).toEqual([alpha]);
+    });
+
+    it('searches words in any field and escapes them', async () => {
+      expect(await ids('?q=uniprot')).toEqual([alpha]);
+      expect(await ids('?q=pdb%20METHOD')).toEqual([beta]);
+      expect(await ids('?q=pdb%20uniprot')).toEqual([]);
+      expect(await ids('?q=a%2Bb%20(beta)')).toEqual([beta]);
+      expect(await ids('?q=.*')).toEqual([]);
+      expect(await ids('?q=(')).toEqual([beta]);
+      expect(await ids('?q=%20')).toHaveLength(2);
+    });
+
+    it.each([
+      'limit=101',
+      'limit=0',
+      'skip=-1',
+      'sort=owner',
+      'year=20',
+      'ai=perhaps',
+      'minScore=22',
+      'q[$ne]=x',
+      'journal[$ne]=x',
+      `q=${'x'.repeat(201)}`,
+      'other=1',
+    ])('refuses ?%s', async (query) => {
+      expect((await h.as(null).get(`/entries?${query}`)).status).toBe(400);
+    });
+
+    it('counts the sections of a revision stored without them', async () => {
+      const { publishedRevisionId } = await h.entry(alpha);
+      const score = { version: 1, total: 1, max: 21 };
+      await h.revisions.updateOne({ _id: publishedRevisionId }, { $set: { score } });
+      const page = await list('?q=uniprot');
+      expect(page.items[0]?.score.sections.dataset).toEqual({ done: 1, skip: 3 });
+    });
+
+    it('leaves out withdrawn, hidden and purged entries', async () => {
+      const { admin } = h.actors;
+      const total = async (): Promise<number> => (await list('')).total;
+      await h.writer.withdraw(admin, alpha, { reason: 'x' });
+      expect(await total()).toBe(1);
+      await h.writer.reinstate(admin, alpha, { reason: 'x' });
+      await h.writer.hideVersion(admin, alpha, { version: 1, reason: 'x' });
+      expect(await total()).toBe(1);
+      await h.writer.unhideVersion(admin, alpha, { version: 1, reason: 'x' });
+      const other = await h.published();
+      expect(await total()).toBe(3);
+      await h.writer.purge(admin, other, { confirm: other, reason: 'x' });
+      expect(await total()).toBe(2);
+    });
+  });
+
+  describe('one entry', () => {
+    let id: string;
+    beforeAll(async () => {
+      id = await h.published();
+      await h.nextVersion(id, 'Five folds');
+    });
+    const get = async <T>(path: string, caller: Caller = null): Promise<T> => {
+      const res = await h.as(caller).get(`/entries/${id}${path}`);
+      expect(res.status).toBe(200);
+      return res.body as T;
+    };
+
+    it('shows the current version, the owner by public name and the versions', async () => {
+      const detail = await get<EntryDetailDto>('');
+      expect(detail).toMatchObject({
+        id,
+        status: 'published',
+        version: 2,
+        owner: { name: 'Sam Example', orcid: '0000-0000-0000-0001' },
+        importedFromV1: false,
+        schemaVersion: '1.0.0',
+        versions: [{ version: 2, changeNote: 'Five folds' }, { version: 1 }],
+      });
+      expect(Object.values(detail.can).every((v) => v === false)).toBe(true);
+      expect((await get<EntryDetailDto>('', 'owner')).can['entry.edit']).toBe(true);
+    });
+
+    it('never returns stored fields', async () => {
+      const text = JSON.stringify(await get(''));
+      for (const key of ['_id', 'acceptedBy', 'normalised', 'legacy', 'createdBy', 'uuid'])
+        expect(text).not.toContain(`"${key}"`);
+    });
+
+    it('shows and compares versions', async () => {
+      expect(await get('/versions/1')).toMatchObject({ version: 1, score: { total: 1 } });
+      const compared = await get<{ fields: { path: string; changed: boolean }[] }>(
+        '/compare?from=1&to=2',
+      );
+      expect(compared).toMatchObject({ from: { version: 1 }, to: { version: 2 } });
+      expect(compared.fields.filter((f) => f.changed)).toEqual([
+        { path: 'dataset/splits', before: '', after: 'Five folds', changed: true },
+      ]);
+      expect(compared.fields).toHaveLength(29);
+      for (const path of ['/versions/3', '/versions/0', '/compare?from=1&to=9'])
+        expect((await h.as(null).get(`/entries/${id}${path}`)).status).toBe(404);
+      for (const path of ['/versions/x', '/compare', '/compare?from=a&to=b'])
+        expect((await h.as(null).get(`/entries/${id}${path}`)).status).toBe(400);
+    });
+
+    it('shows public events only, and says when the trail was changed', async () => {
+      const trail = await get<TrailDto>('/trail');
+      expect(trail.intact).toBe(true);
+      expect(trail.events.map((e) => e.action)).toEqual(['created', 'published', 'published']);
+      expect(trail.events[2]).toMatchObject({
+        version: 2,
+        role: 'curator',
+        changedFields: ['dataset/splits'],
+        scoreBefore: 1,
+        scoreAfter: 2,
+      });
+      expect(trail.events[2]).not.toHaveProperty('detail');
+      const { _id } = await h.entry(id);
+      await h.events.updateOne({ stream: String(_id), action: 'saved' }, { $set: { reason: 'x' } });
+      expect((await get<TrailDto>('/trail')).intact).toBe(false);
+    });
+
+    it('gives a valid schema document', async () => {
+      const doc = await get<object>('/schema.json');
+      expect(h.app.get(SchemaValidator, { strict: false }).problems(doc)).toEqual([]);
+      expect(doc).toMatchObject({ shortid: id, public: true, score: 2, update: 1 });
+      expect(JSON.stringify(doc)).not.toContain(h.actors.owner.accountId);
+    });
+
+    it('gives JSON-LD with no email address', async () => {
+      const res = await h.as(null).get(`/entries/${id}/jsonld`).responseType('text');
+      expect(res.headers['content-type']).toContain('application/ld+json');
+      const body = (res.body as Buffer).toString();
+      expect(body).not.toMatch(/@[a-z0-9-]+\.[a-z]{2,}/i);
+      const doc = JSON.parse(body) as Record<string, unknown>;
+      expect(doc).toMatchObject({
+        '@type': 'Dataset',
+        url: `https://registry.example.org/review/${id}`,
+        version: '2',
+        license: 'https://creativecommons.org/licenses/by/4.0/',
+        creator: { '@type': 'Person', name: 'Sam Example' },
+        citation: { '@type': 'ScholarlyArticle', name: 'A model for examples' },
+      });
+      for (const key of ['name', 'description', 'identifier', 'keywords'])
+        expect(doc[key]).toBeTruthy();
+      expect(String(doc.description).length).toBeGreaterThan(50);
+    });
+
+    it('hides a version from the public and not from reviewers', async () => {
+      const { admin } = h.actors;
+      await h.writer.hideVersion(admin, id, { version: 1, reason: 'Holds private data' });
+      for (const path of ['/versions/1', '/compare?from=1&to=2']) {
+        const res = await h.as(null).get(`/entries/${id}${path}`);
+        expect(res.status).toBe(410);
+        expect(res.body).toMatchObject({ hiddenReason: 'Holds private data' });
+        expect((await h.as('otherCurator').get(`/entries/${id}${path}`)).status).toBe(410);
+        expect((await h.as('curator').get(`/entries/${id}${path}`)).status).toBe(200);
+        expect((await h.as('owner').get(`/entries/${id}${path}`)).status).toBe(200);
+      }
+      expect((await get<EntryDetailDto>('')).versions[1]).toMatchObject({ hidden: true });
+
+      await h.writer.hideVersion(admin, id, { version: 2, reason: 'Also private' });
+      for (const path of ['', '/schema.json', '/jsonld'])
+        expect((await h.as(null).get(`/entries/${id}${path}`)).status).toBe(410);
+      for (const version of [1, 2])
+        await h.writer.unhideVersion(admin, id, { version, reason: 'Cleared' });
+    });
+
+    it('keeps a withdrawn entry at its address, marked', async () => {
+      await h.writer.withdraw(h.actors.admin, id, { reason: 'Paper retracted' });
+      expect(await get<EntryDetailDto>('')).toMatchObject({
+        status: 'withdrawn',
+        withdrawn: { reason: 'Paper retracted' },
+      });
+      expect(await get('/schema.json')).toMatchObject({ public: false });
+      await h.writer.reinstate(h.actors.admin, id, { reason: 'Error' });
+    });
+
+    it('answers 410 with a tombstone once purged, on every route', async () => {
+      await h.writer.purge(h.actors.admin, id, { confirm: id, reason: 'Legal request' });
+      for (const path of [
+        '',
+        '/versions/1',
+        '/compare?from=1&to=2',
+        '/trail',
+        '/schema.json',
+        '/jsonld',
+      ]) {
+        const res = await h.as(null).get(`/entries/${id}${path}`);
+        expect(res.status).toBe(410);
+        expect(res.body).toMatchObject({ tombstone: { id } });
+        expect(JSON.stringify(res.body)).not.toContain('Legal request');
+      }
+      expect((await h.as('owner').get(`/entries/${id}/working`)).status).toBe(410);
+    });
+
+    it('answers 404 for an unknown id', async () => {
+      for (const path of ['nothing', '$ne', 'x'.repeat(500)])
+        expect((await h.as(null).get(`/entries/${path}`)).status).toBe(404);
+    });
+  });
+
+  describe('duplicates', () => {
+    it('names other entries for the paper only when the caller may know of them', async () => {
+      await h.entries.deleteMany({});
+      const { stranger, owner } = h.actors;
+      const secret = await h.writer.create(stranger, {
+        publication: { title: 'Secret', doi: '10.1000/dup' },
+      });
+      const mine = await h.writer.create(owner, {
+        publication: { title: 'Mine', doi: '10.1000/DUP' },
+      });
+      expect(mine.duplicates).toEqual([]);
+      const second = await h.writer.create(owner, { publication: { doi: '10.1000/dup' } });
+      expect(second.duplicates).toEqual([{ id: mine.id, title: 'Mine' }]);
+      expect(JSON.stringify(second)).not.toContain(secret.id);
+    });
+  });
+
+  describe('my entries', () => {
+    it('lists own entries with their state', async () => {
+      await h.entries.deleteMany({});
+      const draft = await h.draft();
+      const sent = await h.submitted();
+      const shown = await h.published();
+      const edited = await h.published();
+      await h.writer.save(h.actors.owner, edited, { rev: 1, changeNote: 'x' });
+      const withdrawn = await h.published();
+      await h.writer.withdraw(h.actors.admin, withdrawn, { reason: 'x' });
+
+      const page = (await h.as('owner').get('/my/entries')).body as MyEntryPageDto;
+      expect(page.total).toBe(5);
+      const states = Object.fromEntries(page.items.map((i) => [i.id, [i.status, i.rev]]));
+      expect(states).toEqual({
+        [draft.id]: ['draft', draft.rev],
+        [sent.id]: ['submitted', sent.rev],
+        [shown]: ['published', 1],
+        [edited]: ['draft', 2],
+        [withdrawn]: ['withdrawn', 1],
+      });
+      const only = (await h.as('owner').get('/my/entries?state=submitted')).body as MyEntryPageDto;
+      expect(only.items.map((i) => i.id)).toEqual([sent.id]);
+      const other = (await h.as('stranger').get('/my/entries')).body as MyEntryPageDto;
+      expect(other.total).toBe(0);
+    });
+  });
+});

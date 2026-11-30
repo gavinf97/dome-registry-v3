@@ -1,0 +1,236 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model, Types, UpdateQuery } from 'mongoose';
+import { APP_CONFIG } from '../config/configuration';
+import type { AppConfig } from '../config/configuration';
+import { COPILOT_RUN_MODEL, ENTRY_MODEL, NOTE_MODEL, REVISION_MODEL } from '../models';
+import { computeScore } from '../scoring/score';
+import type { ScoreDto } from './dto/views';
+import type { CopilotRun, Entry, Note, Revision, RevisionState } from '../models';
+
+const DUPLICATE_KEY = 11000;
+const isDuplicate = (err: unknown): boolean => (err as { code?: unknown }).code === DUPLICATE_KEY;
+
+export type VersionRow = Omit<Revision, 'content' | 'provenance' | 'publication'>;
+
+/** Every database call of the write path. One document per call, because there are no transactions. */
+@Injectable()
+export class EntryStore {
+  private readonly logger = new Logger(EntryStore.name);
+
+  constructor(
+    @InjectModel(ENTRY_MODEL) private readonly entries: Model<Entry>,
+    @InjectModel(REVISION_MODEL) private readonly revisions: Model<Revision>,
+    @InjectModel(NOTE_MODEL) private readonly notes: Model<Note>,
+    @InjectModel(COPILOT_RUN_MODEL) private readonly runs: Model<CopilotRun>,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  private get ms(): number {
+    return this.config.mongo.maxTimeMs;
+  }
+
+  findEntry(shortid: string): Promise<Entry | null> {
+    return this.entries.findOne({ shortid }).maxTimeMS(this.ms).lean<Entry>();
+  }
+
+  findRevision(id: Types.ObjectId | null): Promise<Revision | null> {
+    if (!id) return Promise.resolve(null);
+    return this.revisions.findOne({ _id: id }).maxTimeMS(this.ms).lean<Revision>();
+  }
+
+  /** One public version. Numbers above the pointer belong to an unfinished publication. */
+  findVersion(entry: Entry, version: number): Promise<Revision | null> {
+    if (version < 1 || version > entry.publishedVersions) return Promise.resolve(null);
+    return this.revisions
+      .findOne({ entryId: entry._id, versionNumber: version })
+      .maxTimeMS(this.ms)
+      .lean<Revision>();
+  }
+
+  versions(entry: Entry): Promise<VersionRow[]> {
+    return this.revisions
+      .find(
+        { entryId: entry._id, versionNumber: { $gte: 1, $lte: entry.publishedVersions } },
+        { content: 0, provenance: 0, publication: 0 },
+      )
+      .sort({ versionNumber: -1 })
+      .limit(500)
+      .maxTimeMS(this.ms)
+      .lean<VersionRow[]>();
+  }
+
+  /** False when the short id is taken. */
+  async insertEntry(entry: Entry): Promise<boolean> {
+    try {
+      await this.entries.create(entry);
+      return true;
+    } catch (err) {
+      if (isDuplicate(err)) return false;
+      throw err;
+    }
+  }
+
+  /** False when the version number is taken. */
+  async insertRevision(revision: Revision): Promise<boolean> {
+    try {
+      await this.revisions.create(revision);
+      return true;
+    } catch (err) {
+      if (isDuplicate(err)) return false;
+      throw err;
+    }
+  }
+
+  /** Changes an entry only if nobody changed it since it was read. Null when somebody did. */
+  casEntry(
+    entry: Entry,
+    set: UpdateQuery<Entry>['$set'],
+    unset: (keyof Entry)[] = [],
+  ): Promise<Entry | null> {
+    const update: UpdateQuery<Entry> = { $set: set, $inc: { rev: 1 } };
+    if (unset.length) update.$unset = Object.fromEntries(unset.map((k) => [k, 1]));
+    return this.entries
+      .findOneAndUpdate({ _id: entry._id, rev: entry.rev }, update, { new: true })
+      .maxTimeMS(this.ms)
+      .lean<Entry>();
+  }
+
+  /** Changes a working revision only if it is still in the state and rev that were read. */
+  casRevision(
+    revision: Revision,
+    states: RevisionState[],
+    set: UpdateQuery<Revision>['$set'],
+  ): Promise<Revision | null> {
+    return this.revisions
+      .findOneAndUpdate(
+        { _id: revision._id, rev: revision.rev, state: { $in: states } },
+        { $set: set, $inc: { rev: 1 } },
+        { new: true },
+      )
+      .maxTimeMS(this.ms)
+      .lean<Revision>();
+  }
+
+  /**
+   * Marks a revision that nothing points to any more. Reads follow pointers, so a fault here is
+   * logged and does not undo the change that came before it.
+   */
+  async supersede(id: Types.ObjectId): Promise<void> {
+    try {
+      await this.revisions
+        .updateOne({ _id: id }, { $set: { state: 'superseded' } })
+        .maxTimeMS(this.ms);
+    } catch {
+      this.logger.warn(`Revision ${String(id)} could not be marked as superseded.`);
+    }
+  }
+
+  /** The revision that holds a version number, published or not. */
+  async versionHolder(entryId: Types.ObjectId, version: number): Promise<Types.ObjectId | null> {
+    const holder = await this.revisions
+      .findOne({ entryId, versionNumber: version }, { _id: 1 })
+      .maxTimeMS(this.ms)
+      .lean<{ _id: Types.ObjectId }>();
+    return holder?._id ?? null;
+  }
+
+  /** Frees the version number of one revision that never became public. */
+  async releaseVersion(id: Types.ObjectId): Promise<void> {
+    await this.revisions
+      .updateOne({ _id: id }, { $set: { state: 'superseded' }, $unset: { versionNumber: 1 } })
+      .maxTimeMS(this.ms);
+  }
+
+  async setHidden(revision: Revision, hidden: Revision['hidden'] | null): Promise<boolean> {
+    const result = await this.revisions
+      .updateOne(
+        { _id: revision._id, hidden: { $exists: hidden === null } },
+        hidden ? { $set: { hidden } } : { $unset: { hidden: 1 } },
+      )
+      .maxTimeMS(this.ms);
+    return result.modifiedCount === 1;
+  }
+
+  /** Moves the entry up in lists ordered by date. Changes nothing else. */
+  async touch(entry: Entry, at: Date): Promise<void> {
+    await this.entries
+      .updateOne({ _id: entry._id }, { $set: { updatedAt: at } })
+      .maxTimeMS(this.ms);
+  }
+
+  /** Removes the content of a purged entry. The entry itself stays as a tombstone. */
+  async deleteContent(entryId: Types.ObjectId): Promise<void> {
+    await this.revisions.deleteMany({ entryId }).maxTimeMS(this.ms);
+    await this.notes.deleteMany({ entryId }).maxTimeMS(this.ms);
+  }
+
+  async addMessage(entryId: Types.ObjectId, authorId: Types.ObjectId, text: string): Promise<void> {
+    await this.notes.create({ entryId, authorId, audience: 'owner', text, createdAt: new Date() });
+  }
+
+  messages(entryId: Types.ObjectId): Promise<Note[]> {
+    return this.notes
+      .find({ entryId, audience: 'owner' })
+      .sort({ createdAt: 1 })
+      .limit(200)
+      .maxTimeMS(this.ms)
+      .lean<Note[]>();
+  }
+
+  /** Copilot runs of one person, for this entry or not yet tied to one. */
+  async runsOf(
+    accountId: Types.ObjectId,
+    entryId: Types.ObjectId,
+    ids: string[],
+  ): Promise<Map<string, CopilotRun>> {
+    if (!ids.length) return new Map();
+    const runs = await this.runs
+      .find({ _id: { $in: ids }, accountId, $or: [{ entryId }, { entryId: { $exists: false } }] })
+      .limit(50)
+      .maxTimeMS(this.ms)
+      .lean<CopilotRun[]>();
+    return new Map(runs.map((r) => [String(r._id), r]));
+  }
+
+  duplicatesOf(entry: Entry): Promise<Entry[]> {
+    const same = (['doi', 'pmid', 'pmcid'] as const)
+      .filter((k) => entry.normalised?.[k])
+      .map((k) => ({ [`normalised.${k}`]: entry.normalised[k] }));
+    if (!same.length) return Promise.resolve([]);
+    return this.entries
+      .find({ _id: { $ne: entry._id }, purgedAt: { $exists: false }, $or: same })
+      .limit(10)
+      .maxTimeMS(this.ms)
+      .lean<Entry[]>();
+  }
+
+  async titles(ids: Types.ObjectId[]): Promise<Map<string, string>> {
+    if (!ids.length) return new Map();
+    const rows = await this.revisions
+      .find({ _id: { $in: ids } }, { 'publication.title': 1 })
+      .limit(ids.length)
+      .maxTimeMS(this.ms)
+      .lean<Revision[]>();
+    return new Map(rows.map((r) => [String(r._id), r.publication?.title ?? '']));
+  }
+
+  /**
+   * The score of each listed revision. A revision stored without section counts is counted from its
+   * content.
+   */
+  async scores(
+    revisions: Pick<Revision, '_id' | 'score'>[],
+  ): Promise<(revision: Pick<Revision, '_id' | 'score'>) => ScoreDto> {
+    const bare = revisions.filter((r) => !(r.score as Partial<ScoreDto> | undefined)?.sections);
+    const rows = bare.length
+      ? await this.revisions
+          .find({ _id: { $in: bare.map((r) => r._id) } }, { content: 1 })
+          .limit(bare.length)
+          .maxTimeMS(this.ms)
+          .lean<Revision[]>()
+      : [];
+    const counted = new Map(rows.map((r) => [String(r._id), computeScore(r.content)]));
+    return (r) => counted.get(String(r._id)) ?? (r.score as ScoreDto);
+  }
+}

@@ -1,8 +1,11 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- signatures first, bodies follow */
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { Actor } from '../permissions/permissions';
 import type { AnswerInputDto, PublicationInputDto } from './dto/inputs';
+import { AdminWriter } from './admin-writer';
+import { DraftWriter } from './draft-writer';
 import type { EntryDetailDto, TombstoneDto, WorkingCopyDto } from './dto/views';
+import { ReviewWriter } from './review-writer';
+import { StatusWriter } from './status-writer';
 
 export interface CreateInput {
   identifier?: string;
@@ -67,79 +70,86 @@ export interface PurgeInput extends ReasonInput {
  */
 @Injectable()
 export class EntryWriter {
+  constructor(
+    private readonly drafts: DraftWriter,
+    private readonly reviews: ReviewWriter,
+    private readonly status: StatusWriter,
+    private readonly admin: AdminWriter,
+  ) {}
+
   /** Starts an entry owned by the actor. The journal comes from the identifier. */
-  create(_actor: Actor, _input: CreateInput): Promise<WorkingCopyDto> {
-    throw new NotImplementedException();
+  create(actor: Actor, input: CreateInput): Promise<WorkingCopyDto> {
+    return this.drafts.create(actor, input);
   }
 
   /** Opens a working copy of the published version, or returns the open one. */
-  openWorking(_actor: Actor, _shortid: string, _input: RevInput): Promise<WorkingCopyDto> {
-    throw new NotImplementedException();
+  openWorking(actor: Actor, shortid: string, input: RevInput): Promise<WorkingCopyDto> {
+    return this.drafts.openWorking(actor, shortid, input);
   }
 
   /** Saves named fields. Opens a working copy first when the entry has none. */
-  save(_actor: Actor, _shortid: string, _input: SaveInput): Promise<WorkingCopyDto> {
-    throw new NotImplementedException();
+  save(actor: Actor, shortid: string, input: SaveInput): Promise<WorkingCopyDto> {
+    return this.drafts.save(actor, shortid, input);
   }
 
   /** Sends the working copy to the reviewers. */
-  submit(_actor: Actor, _shortid: string, _input: SubmitInput): Promise<WorkingCopyDto> {
-    throw new NotImplementedException();
+  submit(actor: Actor, shortid: string, input: SubmitInput): Promise<WorkingCopyDto> {
+    return this.drafts.submit(actor, shortid, input);
   }
 
   /** Takes a submitted copy back to draft. */
-  unsubmit(_actor: Actor, _shortid: string, _input: RevInput): Promise<WorkingCopyDto> {
-    throw new NotImplementedException();
+  unsubmit(actor: Actor, shortid: string, input: RevInput): Promise<WorkingCopyDto> {
+    return this.drafts.unsubmit(actor, shortid, input);
   }
 
   /** Discards the working copy. An entry that was never published leaves every list. */
-  discard(_actor: Actor, _shortid: string, _input: RevInput): Promise<void> {
-    throw new NotImplementedException();
+  discard(actor: Actor, shortid: string, input: RevInput): Promise<void> {
+    return this.drafts.discard(actor, shortid, input);
   }
 
   /** Approves the submitted copy and publishes it as the next version. */
-  publish(_actor: Actor, _shortid: string, _input: PublishInput): Promise<EntryDetailDto> {
-    throw new NotImplementedException();
+  publish(actor: Actor, shortid: string, input: PublishInput): Promise<EntryDetailDto> {
+    return this.reviews.publish(actor, shortid, input);
   }
 
   /** Returns the submitted copy to its owner with a message. */
-  requestChanges(_actor: Actor, _shortid: string, _input: MessageInput): Promise<WorkingCopyDto> {
-    throw new NotImplementedException();
+  requestChanges(actor: Actor, shortid: string, input: MessageInput): Promise<WorkingCopyDto> {
+    return this.reviews.requestChanges(actor, shortid, input);
   }
 
   /** Rejects the submitted copy. The owner may revise it and submit again. */
-  reject(_actor: Actor, _shortid: string, _input: MessageInput): Promise<WorkingCopyDto> {
-    throw new NotImplementedException();
+  reject(actor: Actor, shortid: string, input: MessageInput): Promise<WorkingCopyDto> {
+    return this.reviews.reject(actor, shortid, input);
   }
 
   /** Marks a published entry as withdrawn. It leaves the lists and keeps its address. */
-  withdraw(_actor: Actor, _shortid: string, _input: ReasonInput): Promise<EntryDetailDto> {
-    throw new NotImplementedException();
+  withdraw(actor: Actor, shortid: string, input: ReasonInput): Promise<EntryDetailDto> {
+    return this.status.withdraw(actor, shortid, input);
   }
 
   /** Undoes a withdrawal. */
-  reinstate(_actor: Actor, _shortid: string, _input: ReasonInput): Promise<EntryDetailDto> {
-    throw new NotImplementedException();
+  reinstate(actor: Actor, shortid: string, input: ReasonInput): Promise<EntryDetailDto> {
+    return this.status.reinstate(actor, shortid, input);
   }
 
   /** The owner asks the reviewers to withdraw a published entry. */
-  requestWithdrawal(_actor: Actor, _shortid: string, _input: ReasonInput): Promise<EntryDetailDto> {
-    throw new NotImplementedException();
+  requestWithdrawal(actor: Actor, shortid: string, input: ReasonInput): Promise<EntryDetailDto> {
+    return this.status.requestWithdrawal(actor, shortid, input);
   }
 
   /** Hides one published version from the public. The list still shows that it existed. */
-  hideVersion(_actor: Actor, _shortid: string, _input: VersionInput): Promise<EntryDetailDto> {
-    throw new NotImplementedException();
+  hideVersion(actor: Actor, shortid: string, input: VersionInput): Promise<EntryDetailDto> {
+    return this.status.hideVersion(actor, shortid, input);
   }
 
   /** Shows a hidden version again. */
-  unhideVersion(_actor: Actor, _shortid: string, _input: VersionInput): Promise<EntryDetailDto> {
-    throw new NotImplementedException();
+  unhideVersion(actor: Actor, shortid: string, input: VersionInput): Promise<EntryDetailDto> {
+    return this.status.unhideVersion(actor, shortid, input);
   }
 
   /** Makes a submitted working copy from an old version. 409 when a working copy is open. */
-  restoreVersion(_actor: Actor, _shortid: string, _input: VersionInput): Promise<WorkingCopyDto> {
-    throw new NotImplementedException();
+  restoreVersion(actor: Actor, shortid: string, input: VersionInput): Promise<WorkingCopyDto> {
+    return this.reviews.restoreVersion(actor, shortid, input);
   }
 
   /**
@@ -148,35 +158,35 @@ export class EntryWriter {
    * `rev` is its version number.
    */
   correct(
-    _actor: Actor,
-    _shortid: string,
-    _input: CorrectInput,
+    actor: Actor,
+    shortid: string,
+    input: CorrectInput,
   ): Promise<WorkingCopyDto | EntryDetailDto> {
-    throw new NotImplementedException();
+    return this.reviews.correct(actor, shortid, input);
   }
 
   /** Gives the entry to another account. */
-  transfer(_actor: Actor, _shortid: string, _input: TransferInput): Promise<EntryDetailDto> {
-    throw new NotImplementedException();
+  transfer(actor: Actor, shortid: string, input: TransferInput): Promise<EntryDetailDto> {
+    return this.admin.transfer(actor, shortid, input);
   }
 
   /** Locks or unlocks the entry. */
-  lock(_actor: Actor, _shortid: string, _input: LockInput): Promise<EntryDetailDto> {
-    throw new NotImplementedException();
+  lock(actor: Actor, shortid: string, input: LockInput): Promise<EntryDetailDto> {
+    return this.admin.lock(actor, shortid, input);
   }
 
   /** Sets the journal, which decides who reviews the entry. */
-  setJournal(_actor: Actor, _shortid: string, _input: SetJournalInput): Promise<EntryDetailDto> {
-    throw new NotImplementedException();
+  setJournal(actor: Actor, shortid: string, input: SetJournalInput): Promise<EntryDetailDto> {
+    return this.admin.setJournal(actor, shortid, input);
   }
 
   /** Assigns the entry to a reviewer, or to nobody. */
-  assign(_actor: Actor, _shortid: string, _input: AssignInput): Promise<EntryDetailDto> {
-    throw new NotImplementedException();
+  assign(actor: Actor, shortid: string, input: AssignInput): Promise<EntryDetailDto> {
+    return this.admin.assign(actor, shortid, input);
   }
 
   /** Removes the content for good and leaves a tombstone. Safe to run again after a fault. */
-  purge(_actor: Actor, _shortid: string, _input: PurgeInput): Promise<TombstoneDto> {
-    throw new NotImplementedException();
+  purge(actor: Actor, shortid: string, input: PurgeInput): Promise<TombstoneDto> {
+    return this.admin.purge(actor, shortid, input);
   }
 }
