@@ -1,0 +1,126 @@
+.band {
+  --dome-focus: var(--dome-orange);
+
+  background: var(--dome-navy);
+  color: var(--dome-surface);
+
+  a {
+    color: var(--dome-surface);
+  }
+}
+
+.band-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4);
+
+  @media (min-width: 768px) {
+    padding-inline: var(--space-5);
+  }
+}
+
+h1 {
+  max-width: 34em;
+}
+
+.band h1 {
+  color: var(--dome-surface);
+  font-size: clamp(1.5rem, 3.4vw, 2rem);
+}
+
+.kind {
+  margin-bottom: var(--space-1);
+  color: var(--dome-pale);
+  font-size: var(--text-sm);
+}
+
+.authors {
+  max-width: var(--measure);
+}
+
+.record {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+
+  dt {
+    color: var(--dome-pale);
+    font-size: var(--text-sm);
+    font-weight: 400;
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.page {
+  padding-top: var(--space-6);
+}
+
+.dome-section {
+  margin-bottom: var(--space-7);
+}
+
+.dome-section .section-heading {
+  padding-bottom: var(--space-2);
+  border-bottom: 3px solid var(--dome-navy);
+}
+
+.answer {
+  max-width: var(--measure);
+  margin-bottom: var(--space-5);
+
+  h3 {
+    margin-bottom: var(--space-1);
+    font-size: var(--text-md);
+  }
+
+  summary {
+    font-size: var(--text-sm);
+    font-weight: 400;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.code {
+  display: inline-block;
+  min-width: 1.8em;
+  color: var(--dome-muted);
+  font-weight: 400;
+}
+
+.source {
+  margin: var(--space-1) 0 0;
+  color: var(--dome-muted);
+  font-size: var(--text-sm);
+}
+
+.section-links li,
+.versions li {
+  margin-bottom: var(--space-2);
+}
+
+.section-links li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.versions li {
+  display: flex;
+  flex-direction: column;
+
+  a[aria-current] {
+    font-weight: 700;
+    text-decoration-color: var(--dome-orange);
+    text-decoration-thickness: 2px;
+  }
+}
+
+.cite-text {
+  overflow-wrap: anywhere;
+}

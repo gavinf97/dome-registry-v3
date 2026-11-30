@@ -1,0 +1,76 @@
+<div class="page">
+  <div class="page-head">
+    <h1>API</h1>
+    <p>Read every published entry as JSON. No key is needed.</p>
+  </div>
+
+  <hr class="section-divider" />
+
+  <section aria-labelledby="try">
+    <h2 id="try" class="section-heading">Try it</h2>
+    <p class="measure">Five entries that mention proteins:</p>
+    <div class="command">
+      <pre tabindex="0" aria-label="Command to list entries"><code>{{ example }}</code></pre>
+      <app-copy-button [text]="example" what="the command to list entries" />
+    </div>
+    <p class="measure">
+      An entry's web address also gives JSON-LD when a client asks for it:
+    </p>
+    <div class="command">
+      <pre tabindex="0" aria-label="Command to fetch JSON-LD"><code>{{ jsonld }}</code></pre>
+      <app-copy-button [text]="jsonld" what="the command to fetch JSON-LD" />
+    </div>
+  </section>
+
+  <hr class="section-divider" />
+
+  <section aria-labelledby="reading">
+    <h2 id="reading" class="section-heading">Read entries</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="reading">
+      <table class="table">
+        <thead><tr><th scope="col">Request</th><th scope="col">Returns</th></tr></thead>
+        <tbody>
+          @for (route of reading; track route.path) {
+            <tr><th scope="row"><code>{{ route.method }} {{ route.path }}</code></th><td>{{ route.text }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="measure">
+      Errors come as JSON with a <code>message</code> written as a sentence. A page of results carries
+      <code>total</code>, <code>skip</code> and <code>limit</code>.
+    </p>
+  </section>
+
+  <hr class="section-divider" />
+
+  <section aria-labelledby="drafts">
+    <h2 id="drafts" class="section-heading">Save a draft with a token</h2>
+    <p class="measure">
+      A personal token can read and edit your own drafts. It cannot send an entry for review or act
+      as a curator. Make one on your account page. It is shown once, and it ends on the date you
+      choose, after 90 days at most.
+    </p>
+    <div class="command">
+      <pre tabindex="0" aria-label="Command that uses a token"><code>{{ token }}</code></pre>
+      <app-copy-button [text]="token" what="the command that uses a token" />
+    </div>
+  </section>
+
+  <hr class="section-divider" />
+
+  <section aria-labelledby="old">
+    <h2 id="old" class="section-heading">Addresses from Registry v1</h2>
+    <p class="measure">These still answer, for reading only, so that existing clients keep working.</p>
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="old">
+      <table class="table">
+        <thead><tr><th scope="col">Request</th><th scope="col">Returns</th></tr></thead>
+        <tbody>
+          @for (route of old; track route.path) {
+            <tr><th scope="row"><code>{{ route.method }} {{ route.path }}</code></th><td>{{ route.text }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

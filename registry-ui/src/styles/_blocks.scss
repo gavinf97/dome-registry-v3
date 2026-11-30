@@ -1,0 +1,330 @@
+.card {
+  padding: var(--space-5);
+  border: 1px solid var(--dome-border);
+  border-radius: var(--radius-card);
+  background: var(--dome-surface);
+}
+
+// Navy banner and orange rule, as on the Ecosystem cards.
+.banner-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--dome-border);
+  border-radius: var(--radius-card);
+  background: var(--dome-surface);
+}
+
+.banner-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 76px;
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 3px solid var(--dome-orange);
+  background: var(--dome-navy);
+  color: var(--dome-surface);
+
+  h2,
+  h3 {
+    margin: 0;
+    color: var(--dome-surface);
+    font-size: var(--text-lg);
+  }
+}
+
+.banner-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: var(--space-5);
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+}
+
+.banner-card-foot {
+  margin-top: auto;
+  padding-top: var(--space-2);
+}
+
+.state {
+  display: inline-block;
+  padding: 1px var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-control);
+  color: var(--dome-muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+
+  &.is-positive {
+    color: var(--dome-positive);
+  }
+
+  &.is-caution {
+    color: var(--dome-caution);
+  }
+
+  &.is-danger {
+    color: var(--dome-danger);
+  }
+
+  &.is-navy {
+    color: var(--dome-navy);
+  }
+}
+
+.notice {
+  margin-bottom: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--dome-navy);
+  border-radius: var(--radius-card);
+  background: var(--dome-pale-tint);
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  h2,
+  h3 {
+    margin-bottom: var(--space-1);
+    font-size: var(--text-md);
+  }
+
+  &.is-caution {
+    border-color: var(--dome-caution);
+    background: var(--dome-caution-tint);
+  }
+
+  &.is-danger {
+    border-color: var(--dome-danger);
+    background: var(--dome-danger-tint);
+  }
+
+  &.is-positive {
+    border-color: var(--dome-positive);
+    background: var(--dome-positive-tint);
+  }
+}
+
+.empty {
+  padding: var(--space-6) var(--space-5);
+  border: 1px dashed var(--dome-muted);
+  border-radius: var(--radius-card);
+  text-align: center;
+
+  h2,
+  h3 {
+    font-size: var(--text-lg);
+  }
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+}
+
+.table-wrap {
+  position: relative;
+  overflow-x: auto;
+  margin-bottom: var(--space-5);
+  border: 1px solid var(--dome-border);
+  border-radius: var(--radius-card);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+
+  th,
+  td {
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--dome-border);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  thead th {
+    background: var(--dome-surface-alt);
+    color: var(--dome-navy);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  tbody th {
+    color: var(--dome-navy);
+    font-weight: 700;
+  }
+
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+
+  dt {
+    color: var(--dome-muted);
+    font-weight: 400;
+  }
+
+  dd {
+    margin: 0;
+    min-width: 0;
+  }
+
+  @media (max-width: 479px) {
+    grid-template-columns: 1fr;
+
+    dd {
+      margin-bottom: var(--space-2);
+    }
+  }
+}
+
+// Main column with a side column that moves below it on small screens.
+.with-aside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+
+  @media (min-width: 992px) {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    gap: var(--space-7);
+  }
+
+  > aside {
+    min-width: 0;
+  }
+}
+
+.with-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+
+  @media (min-width: 992px) {
+    grid-template-columns: 16rem minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+}
+
+@media (min-width: 992px) {
+  .sticky {
+    position: sticky;
+    top: var(--space-5);
+    max-height: calc(100vh - 2 * var(--space-5));
+    overflow-y: auto;
+  }
+}
+
+.aside-block {
+  padding-bottom: var(--space-5);
+  margin-bottom: var(--space-5);
+  border-bottom: 1px solid var(--dome-border);
+
+  &:last-child {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  h2,
+  h3 {
+    margin-bottom: var(--space-2);
+    font-size: var(--text-md);
+  }
+}
+
+.diff {
+  white-space: pre-wrap;
+
+  del,
+  ins {
+    padding: 0 2px;
+    border-radius: 2px;
+    color: var(--dome-ink);
+  }
+
+  del {
+    background: var(--dome-danger-tint);
+    text-decoration: line-through;
+    text-decoration-color: var(--dome-danger);
+  }
+
+  ins {
+    background: var(--dome-positive-tint);
+    text-decoration: underline;
+    text-decoration-color: var(--dome-positive);
+    text-underline-offset: 3px;
+  }
+}
+
+.compare-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+
+  h4 {
+    margin-bottom: var(--space-1);
+    color: var(--dome-muted);
+    font-size: var(--text-sm);
+  }
+}
+
+.skeleton {
+  height: 1rem;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--dome-border);
+
+  &.is-wide {
+    height: 5rem;
+  }
+
+  &.is-short {
+    width: 40%;
+  }
+}
+
+.evidence {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--dome-surface-alt);
+  font-size: var(--text-sm);
+
+  blockquote {
+    margin: 0 0 var(--space-1);
+  }
+
+  figcaption,
+  p {
+    margin: 0;
+    color: var(--dome-muted);
+  }
+}
+
+details > summary {
+  min-height: 24px;
+  color: var(--dome-navy);
+  font-weight: 700;
+  cursor: pointer;
+}

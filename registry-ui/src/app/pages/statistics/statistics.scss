@@ -1,0 +1,42 @@
+.centre {
+  text-align: center;
+}
+
+.section-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+
+figure {
+  margin: 0;
+}
+
+figcaption {
+  h3 {
+    margin-bottom: 0;
+  }
+
+  p {
+    margin-bottom: var(--space-4);
+    font-size: var(--text-sm);
+  }
+}
+
+details {
+  margin-top: var(--space-4);
+}
+
+summary {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.narrow {
+  max-width: 24rem;
+}
+
+.source {
+  margin-top: var(--space-6);
+}

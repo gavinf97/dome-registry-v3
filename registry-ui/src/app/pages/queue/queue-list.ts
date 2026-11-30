@@ -1,0 +1,138 @@
+import { Component, input, model } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { QueueItem } from '../../core/api/types';
+import { plural } from '../../core/dome/labels';
+import { checked } from '../../core/dom';
+import { StateTag } from '../../shared/state-tag';
+
+/** Work waiting for a reviewer. Tick boxes appear when the page asks for them. */
+@Component({
+  selector: 'app-queue-list',
+  imports: [RouterLink, StateTag],
+  template: `
+    <ul class="plain-list">
+      @for (item of items(); track item.id) {
+        <li class="row" [class.can-pick]="pick()">
+          @if (pick()) {
+            <input
+              type="checkbox"
+              [id]="'pick-' + item.id"
+              [attr.aria-label]="'Choose ' + item.title"
+              [checked]="chosen().has(item.id)"
+              (change)="toggle(item.id, checked($event))"
+            />
+          }
+          <div>
+            <p class="line">
+              <app-state-tag [state]="item.status" />
+              @if (item.withdrawalRequested) {
+                <span class="state is-caution">Withdrawal requested</span>
+              }
+              <span class="small"><strong>{{ waiting(item) }}</strong></span>
+            </p>
+            <h2><a [routerLink]="['/reviewing', item.id]">{{ item.title }}</a></h2>
+            <p class="muted small">
+              {{ item.journalRef?.name ?? item.journal ?? 'No journal' }}, {{ item.year }}. Sent by {{ item.submitter.name }}.
+            </p>
+          </div>
+          <dl>
+            <div><dt>Reported</dt><dd>{{ item.score.total }} of {{ item.score.max }}</dd></div>
+            <div><dt>Drafted answers</dt><dd>{{ item.aiAnswers || 'None' }}</dd></div>
+            <div>
+              <dt>Same paper</dt>
+              <dd>{{ item.duplicates ? plural(item.duplicates, 'other entry', 'other entries') : 'No' }}</dd>
+            </div>
+            <div><dt>Reviewer</dt><dd>{{ item.assignedTo?.name ?? 'Not assigned' }}</dd></div>
+          </dl>
+        </li>
+      }
+    </ul>
+  `,
+  styles: `
+    .row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-3) var(--space-5);
+      padding: var(--space-4) 0;
+      border-top: 1px solid var(--dome-border);
+    }
+    .row:last-child {
+      border-bottom: 1px solid var(--dome-border);
+    }
+    .row.can-pick {
+      grid-template-columns: 24px minmax(0, 1fr);
+    }
+    .can-pick dl {
+      grid-column: 2;
+    }
+    input {
+      width: 20px;
+      height: 20px;
+      margin-top: 4px;
+      accent-color: var(--dome-navy);
+    }
+    @media (min-width: 992px) {
+      .row {
+        grid-template-columns: minmax(0, 1fr) 19rem;
+      }
+      .row.can-pick {
+        grid-template-columns: 24px minmax(0, 1fr) 19rem;
+      }
+      .can-pick dl {
+        grid-column: 3;
+      }
+    }
+    .line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-1) var(--space-3);
+      margin-bottom: var(--space-1);
+    }
+    h2 {
+      margin-bottom: var(--space-1);
+      font-size: var(--text-lg);
+    }
+    h2 a {
+      text-decoration: none;
+    }
+    h2 a:hover {
+      text-decoration: underline;
+    }
+    p {
+      margin: 0;
+    }
+    dl {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+      gap: var(--space-1) var(--space-4);
+      margin: 0;
+      font-size: var(--text-sm);
+    }
+    dt {
+      color: var(--dome-muted);
+      font-weight: 400;
+    }
+    dd {
+      margin: 0;
+    }
+  `,
+})
+export class QueueList {
+  readonly items = input.required<readonly QueueItem[]>();
+  readonly pick = input(false);
+  readonly chosen = model<ReadonlySet<string>>(new Set());
+  protected readonly plural = plural;
+  protected readonly checked = checked;
+
+  protected waiting(item: QueueItem): string {
+    return item.waitingDays < 1 ? 'Arrived today' : `Waiting ${plural(item.waitingDays, 'day')}`;
+  }
+
+  protected toggle(id: string, on: boolean): void {
+    const next = new Set(this.chosen());
+    if (on) next.add(id);
+    else next.delete(id);
+    this.chosen.set(next);
+  }
+}

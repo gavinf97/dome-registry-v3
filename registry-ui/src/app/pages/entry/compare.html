@@ -1,0 +1,72 @@
+<div class="page">
+  <div class="work-head">
+    <h1>Compare versions</h1>
+    @if (entry.hasValue()) {
+      <p><a [routerLink]="['/review', id()]">{{ entry.value().title }}</a></p>
+    }
+  </div>
+
+  @if (entry.error()) {
+    <app-load-error [error]="entry.error()" (retry)="entry.reload()" />
+  } @else if (entry.hasValue() && versions().length < 2) {
+    <div class="empty">
+      <h2>There is one version</h2>
+      <p>This entry has not been changed since it was published, so there is nothing to compare.</p>
+    </div>
+  } @else if (entry.hasValue()) {
+    <div class="pick">
+      <div>
+        <label for="from">Earlier version</label>
+        <select id="from" class="input" (change)="choose('from', val($event))">
+          @for (v of versions(); track v.version) {
+            <option [value]="v.version" [selected]="v.version === fromN()" [disabled]="v.version === toN()">
+              Version {{ v.version }}, {{ v.publishedAt | date: 'd MMM y' }}
+            </option>
+          }
+        </select>
+      </div>
+      <div>
+        <label for="to">Later version</label>
+        <select id="to" class="input" (change)="choose('to', val($event))">
+          @for (v of versions(); track v.version) {
+            <option [value]="v.version" [selected]="v.version === toN()" [disabled]="v.version === fromN()">
+              Version {{ v.version }}, {{ v.publishedAt | date: 'd MMM y' }}
+            </option>
+          }
+        </select>
+      </div>
+      <div class="choice">
+        <input type="checkbox" id="all" [checked]="all()" (change)="all.set(checked($event))" />
+        <label for="all">Show fields that did not change</label>
+      </div>
+    </div>
+
+    @if (comparison.hasValue()) {
+      <p role="status">
+        <strong>{{ changed().length ? plural(changed().length, 'field') + ' changed.' : 'No field changed.' }}</strong>
+        Fields reported: {{ comparison.value().from.score.total }} in version {{ comparison.value().from.version }},
+        {{ comparison.value().to.score.total }} in version {{ comparison.value().to.version }}.
+        @if (comparison.value().to.changeNote) {
+          Change note: {{ comparison.value().to.changeNote }}
+        }
+      </p>
+      @for (field of shown(); track field.path) {
+        <section class="change" [attr.aria-label]="label(field.path)">
+          <h2><span class="muted">{{ code(field.path) }}</span> {{ label(field.path) }}</h2>
+          <app-diff-text
+            [before]="field.before"
+            [after]="field.after"
+            [beforeLabel]="'Version ' + fromN()"
+            [afterLabel]="'Version ' + toN()"
+          />
+        </section>
+      }
+    } @else if (comparison.error()) {
+      <app-load-error [error]="comparison.error()" (retry)="comparison.reload()" />
+    } @else {
+      <app-loading label="Comparing" />
+    }
+  } @else {
+    <app-loading label="Loading the versions" />
+  }
+</div>

@@ -1,0 +1,48 @@
+// The only file that holds colour values. docs/design/DESIGN.md explains each one.
+:root {
+  --dome-navy: #103344;
+  --dome-navy-deep: #0b2735;
+  --dome-orange: #f66729;
+  --dome-orange-dark: #b8410f;
+  --dome-pale: #cfe3ec;
+  --dome-ink: #1f2933;
+  --dome-muted: #52606d;
+  --dome-surface: #ffffff;
+  --dome-surface-alt: #f5f7f9;
+  --dome-border: #dde3e8;
+  --dome-positive: #1b7a4d;
+  --dome-caution: #8a5508;
+  --dome-danger: #b3261e;
+
+  // Tints of the tokens above. They never carry meaning without a word beside them.
+  --dome-navy-tint: color-mix(in srgb, var(--dome-navy) 8%, var(--dome-surface));
+  --dome-pale-tint: color-mix(in srgb, var(--dome-pale) 35%, var(--dome-surface));
+  --dome-positive-tint: color-mix(in srgb, var(--dome-positive) 12%, var(--dome-surface));
+  --dome-caution-tint: color-mix(in srgb, var(--dome-caution) 10%, var(--dome-surface));
+  --dome-danger-tint: color-mix(in srgb, var(--dome-danger) 10%, var(--dome-surface));
+  --dome-on-navy-line: color-mix(in srgb, var(--dome-pale) 35%, var(--dome-navy));
+
+  // Orange passes 3 to 1 on white and on navy, but not on the tinted page background.
+  // Light surfaces use the darker orange, and the header and footer switch back.
+  --dome-focus: var(--dome-orange-dark);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --text-xs: 0.8235rem; // 14px
+  --text-sm: 0.8824rem; // 15px
+  --text-md: 1rem; // 17px
+  --text-lg: 1.1765rem; // 20px
+  --text-xl: 1.4118rem; // 24px
+  --text-2xl: 1.7647rem; // 30px
+
+  --radius-card: 8px;
+  --radius-control: 4px;
+  --measure: 70ch;
+}

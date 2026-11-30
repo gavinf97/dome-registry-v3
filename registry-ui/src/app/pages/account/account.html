@@ -1,0 +1,223 @@
+<div class="page">
+  <div class="work-head">
+    <h1>Account</h1>
+    <p>Your name, alerts, logins and tokens.</p>
+  </div>
+
+  @if (account(); as a) {
+    <div class="blocks">
+      <section aria-labelledby="profile">
+        <h2 id="profile" class="section-heading">Profile</h2>
+        <form (submit)="saveProfile($event)">
+          <div class="field">
+            <label for="name">Name</label>
+            <input id="name" class="input" autocomplete="name" [value]="name()" (input)="name.set(val($event))" />
+          </div>
+          <div class="choice">
+            <input id="show-name" type="checkbox" [checked]="showName()" (change)="showName.set(checked($event))" />
+            <label for="show-name">Show my name on entries I write or review</label>
+            <p class="field-help">If this is off, the public page says "A registered user".</p>
+          </div>
+          <p>
+            <span class="field-label">ORCID iD</span>
+            @if (a.orcid) {
+              <a [href]="'https://orcid.org/' + a.orcid">{{ a.orcid }}</a>
+              <span class="muted small">Confirmed by your login</span>
+            } @else {
+              <span class="muted">Not linked. Add an ORCID login below.</span>
+            }
+          </p>
+          <button type="submit" class="button button-primary">Save profile</button>
+          @if (profileMessage(); as m) {
+            <p role="status" class="after" [class.field-error]="m.bad">{{ m.text }}</p>
+          }
+        </form>
+      </section>
+
+      <section aria-labelledby="alerts">
+        <h2 id="alerts" class="section-heading">Email alerts</h2>
+        <form (submit)="saveAlerts($event)">
+          <div class="field">
+            <label for="email">Email address</label>
+            <p class="field-help" id="email-help">
+              @if (a.email && !a.emailConfirmed) {
+                Not confirmed yet. Open the link we sent to {{ a.email }}. No alerts are sent until then.
+              } @else if (a.email) {
+                Confirmed.
+              } @else {
+                Used for alerts only. It is never shown.
+              }
+            </p>
+            <input
+              id="email"
+              type="email"
+              class="input"
+              autocomplete="email"
+              aria-describedby="email-help"
+              [value]="email()"
+              (input)="email.set(val($event))"
+            />
+          </div>
+          <fieldset class="field">
+            <legend>When to write to you</legend>
+            @for (choice of alertChoices; track choice.id) {
+              <div class="choice">
+                <input
+                  type="radio"
+                  name="alerts"
+                  [id]="'alerts-' + choice.id"
+                  [checked]="alerts() === choice.id"
+                  (change)="alerts.set(choice.id)"
+                />
+                <label [for]="'alerts-' + choice.id">{{ choice.label }}</label>
+                <p class="field-help">{{ choice.help }}</p>
+              </div>
+            }
+          </fieldset>
+          <button type="submit" class="button button-primary">Save alerts</button>
+          @if (alertMessage(); as m) {
+            <p role="status" class="after" [class.field-error]="m.bad">{{ m.text }}</p>
+          }
+        </form>
+      </section>
+
+      <section aria-labelledby="logins">
+        <h2 id="logins" class="section-heading">Linked logins</h2>
+        <p>Each of these opens this account.</p>
+        <ul class="plain-list rows">
+          @for (identity of a.identities; track identity.provider) {
+            <li>
+              <strong>{{ providerLabel(identity.provider) }}</strong>
+              <span class="muted">Linked on {{ identity.linkedAt | date: 'd MMM y' }}</span>
+            </li>
+          }
+        </ul>
+        @if (unlinked().length) {
+          <p class="button-row">
+            @for (provider of unlinked(); track provider.id) {
+              <button type="button" class="button button-small" (click)="auth.link(provider.id)">Add {{ provider.label }}</button>
+            }
+          </p>
+        }
+      </section>
+
+      <section aria-labelledby="claims">
+        <h2 id="claims" class="section-heading">Entries from the earlier Registry</h2>
+        @if (claims.hasValue()) {
+          @if (claims.value().length) {
+            <p>These entries list your ORCID iD as their owner. Tick the ones that are yours.</p>
+            @for (entry of claims.value(); track entry.id) {
+              <div class="choice">
+                <input
+                  type="checkbox"
+                  [id]="'claim-' + entry.id"
+                  [checked]="chosenClaims().has(entry.id)"
+                  (change)="toggleClaim(entry.id, checked($event))"
+                />
+                <label [for]="'claim-' + entry.id">{{ entry.title }}</label>
+                <p class="field-help">
+                  {{ entry.journal }}, {{ entry.year }}. <a [routerLink]="['/review', entry.id]">Open {{ entry.id }}</a>
+                </p>
+              </div>
+            }
+            <button type="button" class="button button-primary" [disabled]="!chosenClaims().size" (click)="claim()">
+              These are mine
+            </button>
+          } @else {
+            <p class="muted">No imported entry is waiting for you to claim it.</p>
+          }
+          @if (claimMessage()) {
+            <p role="status" class="after">{{ claimMessage() }}</p>
+          }
+        } @else if (claims.error()) {
+          <app-load-error [error]="claims.error()" (retry)="claims.reload()" />
+        } @else {
+          <app-loading label="Looking for imported entries" [count]="1" />
+        }
+      </section>
+
+      <section aria-labelledby="tokens">
+        <h2 id="tokens" class="section-heading">Personal tokens</h2>
+        <p>
+          A token lets a program, such as the <a routerLink="/agent-skill">agent skill</a>, save drafts
+          for you. It cannot send an entry for review.
+        </p>
+        @if (newToken()) {
+          <div class="notice is-positive" role="status">
+            <h3>Copy this token now</h3>
+            <p>It is shown once. If you lose it, make a new one.</p>
+            <p class="token"><code>{{ newToken() }}</code></p>
+            <p class="button-row">
+              <app-copy-button [text]="newToken()" label="Copy token" />
+              <button type="button" class="button button-small" (click)="newToken.set('')">I have copied it</button>
+            </p>
+          </div>
+        }
+        @if (tokens.hasValue()) {
+          @if (tokens.value().length) {
+            <ul class="plain-list rows">
+              @for (token of tokens.value(); track token.id) {
+                <li>
+                  <span>
+                    <strong>{{ token.name }}</strong><br />
+                    <span class="muted small">
+                      Ends on {{ token.expiresAt | date: 'd MMM y' }}.
+                      {{ token.lastUsedAt ? 'Last used on ' + (token.lastUsedAt | date: 'd MMM y') : 'Not used yet' }}
+                    </span>
+                  </span>
+                  <button type="button" class="button button-small button-danger" (click)="revoke(token.id, token.name)">
+                    Remove<span class="visually-hidden"> {{ token.name }}</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="muted">You have no tokens.</p>
+          }
+        } @else if (tokens.error()) {
+          <app-load-error [error]="tokens.error()" (retry)="tokens.reload()" />
+        }
+        <form class="token-form" (submit)="createToken($event)">
+          <div class="field">
+            <label for="token-name">Name of the new token</label>
+            <input
+              id="token-name"
+              class="input"
+              autocomplete="off"
+              [value]="tokenName()"
+              [attr.aria-invalid]="tokenProblem() ? true : null"
+              [attr.aria-describedby]="tokenProblem() ? 'token-problem' : null"
+              (input)="tokenName.set(val($event))"
+            />
+            @if (tokenProblem()) {
+              <p class="field-error" id="token-problem" role="alert">{{ tokenProblem() }}</p>
+            }
+          </div>
+          <div class="field">
+            <label for="token-days">Ends after</label>
+            <select id="token-days" class="input input-narrow" (change)="tokenDays.set(+val($event))">
+              @for (days of [7, 30, 60, 90]; track days) {
+                <option [value]="days" [selected]="tokenDays() === days">{{ days }} days</option>
+              }
+            </select>
+          </div>
+          <button type="submit" class="button">Create token</button>
+        </form>
+      </section>
+
+      <section aria-labelledby="data">
+        <h2 id="data" class="section-heading">Your data</h2>
+        <p>Download everything the Registry holds about you, as JSON.</p>
+        <p>
+          <a class="button" href="/api/account/export" download>
+            <i class="icon icon-common icon-download" aria-hidden="true"></i> Download my data
+          </a>
+        </p>
+        <h3>Delete your account</h3>
+        <p>Your personal data is removed. Entries you wrote stay, without your name.</p>
+        <button type="button" class="button button-danger" (click)="remove()">Delete my account</button>
+      </section>
+    </div>
+  }
+</div>
+<app-reason-dialog />

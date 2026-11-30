@@ -1,0 +1,369 @@
+<div class="page">
+  @if (review.hasValue()) {
+    @let r = review.value();
+    @let w = r.working;
+    <div class="work-head">
+      <p class="state-line">
+        <app-state-tag [state]="r.published?.status === 'withdrawn' ? 'withdrawn' : w.state" />
+        @if (r.locked) {
+          <span class="state is-caution">Locked</span>
+        }
+        <span class="muted small">
+          {{ w.publishedVersion ? 'Version ' + w.publishedVersion + ' is published' : 'Not published yet' }}
+        </span>
+      </p>
+      <h1>{{ w.publication.title }}</h1>
+      <p>
+        {{ w.publication.authors }}<br />
+        {{ w.journalRef?.name ?? w.publication.journal }}, {{ w.publication.year }}.
+        @if (w.publication.doi) {
+          <a [href]="'https://doi.org/' + w.publication.doi">{{ w.publication.doi }}</a>
+        }
+      </p>
+    </div>
+
+    @if (message()) {
+      <div class="notice is-positive"><p>{{ message() }}</p></div>
+    }
+    @if (w.duplicates.length) {
+      <div class="notice is-caution">
+        <h2>The same paper has another entry</h2>
+        <ul>
+          @for (d of w.duplicates; track d.id) {
+            <li><a [routerLink]="['/review', d.id]">{{ d.title }}</a></li>
+          }
+        </ul>
+      </div>
+    }
+
+    <div class="with-aside">
+      <div>
+        <app-tabs label="Parts of the review" [tabs]="tabs()" [(active)]="tab" />
+
+        <!-- Changes, or every answer when the entry is new -->
+        <div role="tabpanel" id="panel-changes" aria-labelledby="tab-changes" tabindex="0" [hidden]="tab() !== 'changes'">
+          @if (isNew()) {
+            <p class="measure">This is the first version, so there is nothing to compare it with. Read each answer beside its evidence.</p>
+            <ng-container [ngTemplateOutlet]="answers" />
+          } @else {
+            @if (w.changeNote) {
+              <p><strong>Note from the author:</strong> {{ w.changeNote }}</p>
+            }
+            @for (d of changes(); track d.path) {
+              <section class="change" [attr.aria-label]="label(d.path)">
+                <h2><span class="muted">{{ code(d.path) }}</span> {{ label(d.path) }}</h2>
+                <app-diff-text [before]="d.before" [after]="d.after" beforeLabel="Published" afterLabel="Sent for review" />
+                @if (answer(d.path); as a) {
+                  <p class="muted small source">{{ sourceLabel(a) }}.</p>
+                  <app-evidence [answer]="a" />
+                }
+              </section>
+            } @empty {
+              <div class="empty"><p>Nothing differs from the published version.</p></div>
+            }
+          }
+        </div>
+
+        @if (!isNew()) {
+          <div role="tabpanel" id="panel-all" aria-labelledby="tab-all" tabindex="0" [hidden]="tab() !== 'all'">
+            <ng-container [ngTemplateOutlet]="answers" />
+          </div>
+        }
+
+        <div role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" tabindex="0" [hidden]="tab() !== 'notes'">
+          <section class="conversation private" aria-labelledby="notes-heading">
+            <h2 id="notes-heading">Notes between reviewers</h2>
+            <p class="who"><i class="icon icon-common icon-lock" aria-hidden="true"></i> The author cannot see these.</p>
+            @for (m of toReviewers(); track m.id) {
+              <p class="entry"><strong>{{ m.from.name }}</strong>, {{ m.at | date: 'd MMM y, HH:mm' }}<br />{{ m.text }}</p>
+            } @empty {
+              <p class="muted">No notes yet.</p>
+            }
+            @if (can('entry.note')) {
+              <form (submit)="sendNote($event, 'reviewers')">
+                <div class="field">
+                  <label for="note">Note to reviewers</label>
+                  <textarea id="note" class="input" rows="3" [value]="noteText()" (input)="noteText.set(val($event))"></textarea>
+                  @if (noteProblem()) {
+                    <p class="field-error" role="alert">{{ noteProblem() }}</p>
+                  }
+                </div>
+                <button type="submit" class="button button-small">Save note</button>
+              </form>
+            }
+          </section>
+          <section class="conversation" aria-labelledby="messages-heading">
+            <h2 id="messages-heading">Messages to the author</h2>
+            <p class="who">The author sees these and gets an alert.</p>
+            @for (m of toOwner(); track m.id) {
+              <p class="entry"><strong>{{ m.from.name }}</strong>, {{ m.at | date: 'd MMM y, HH:mm' }}<br />{{ m.text }}</p>
+            } @empty {
+              <p class="muted">No messages yet.</p>
+            }
+            @if (can('entry.note')) {
+              <form (submit)="sendNote($event, 'owner')">
+                <div class="field">
+                  <label for="message">Message to the author</label>
+                  <textarea id="message" class="input" rows="3" [value]="messageText()" (input)="messageText.set(val($event))"></textarea>
+                  @if (messageProblem()) {
+                    <p class="field-error" role="alert">{{ messageProblem() }}</p>
+                  }
+                </div>
+                <button type="submit" class="button button-small button-primary">Send to the author</button>
+              </form>
+            }
+          </section>
+        </div>
+
+        @if (versions().length) {
+          <div role="tabpanel" id="panel-versions" aria-labelledby="tab-versions" tabindex="0" [hidden]="tab() !== 'versions'">
+            <ul class="plain-list">
+              @for (v of versions(); track v.version) {
+                <li class="version">
+                  <div>
+                    <p>
+                      <a [routerLink]="['/review', w.id, 'versions', v.version]"><strong>Version {{ v.version }}</strong></a>
+                      @if (v.hidden) {
+                        <span class="state is-caution">Hidden</span>
+                      }
+                    </p>
+                    <p class="muted small">
+                      {{ v.publishedAt | date: 'd MMM y' }}. {{ v.score.total }} of 21 fields.
+                      {{ v.hidden ? 'Reason: ' + v.hiddenReason : v.changeNote }}
+                    </p>
+                  </div>
+                  <div class="button-row">
+                    @if (can('version.hide')) {
+                      <button type="button" class="button button-small" (click)="version(v, v.hidden ? 'unhide' : 'hide')">
+                        {{ v.hidden ? 'Show again' : 'Hide' }}<span class="visually-hidden"> version {{ v.version }}</span>
+                      </button>
+                    }
+                    @if (can('version.restore') && v.version !== w.publishedVersion) {
+                      <button type="button" class="button button-small" (click)="version(v, 'restore')">
+                        Restore<span class="visually-hidden"> version {{ v.version }}</span>
+                      </button>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+
+        <div role="tabpanel" id="panel-trail" aria-labelledby="tab-trail" tabindex="0" [hidden]="tab() !== 'trail'">
+          <app-trail-list [events]="r.trail" />
+        </div>
+
+        @if (hasControls()) {
+          <div role="tabpanel" id="panel-controls" aria-labelledby="tab-controls" tabindex="0" [hidden]="tab() !== 'controls'">
+            <dl class="controls">
+              @if (can('entry.assign')) {
+                <div>
+                  <dt>Reviewer</dt>
+                  <dd>
+                    <p>{{ r.assignedTo?.name ?? 'Not assigned' }}</p>
+                    <button type="button" class="button button-small" (click)="openPerson('assign')">Assign a reviewer</button>
+                  </dd>
+                </div>
+              }
+              @if (can('entry.setJournal')) {
+                <div>
+                  <dt>Journal</dt>
+                  <dd>
+                    <p>{{ w.journalRef?.name ?? 'None' }}. The journal decides who can review the entry.</p>
+                    <button type="button" class="button button-small" (click)="openJournal()">Change the journal</button>
+                  </dd>
+                </div>
+              }
+              @if (can('entry.transfer')) {
+                <div>
+                  <dt>Owner</dt>
+                  <dd>
+                    <p>{{ r.published?.owner?.name ?? 'The author of this draft' }}</p>
+                    <button type="button" class="button button-small" (click)="openPerson('transfer')">Change the owner</button>
+                  </dd>
+                </div>
+              }
+              @if (can('entry.lock')) {
+                <div>
+                  <dt>Lock</dt>
+                  <dd>
+                    <p>{{ r.locked ? 'Locked. Nobody can edit or approve it.' : 'Not locked.' }}</p>
+                    <button type="button" class="button button-small" (click)="lock(!r.locked)">
+                      {{ r.locked ? 'Unlock entry' : 'Lock entry' }}
+                    </button>
+                  </dd>
+                </div>
+              }
+              @if (can('entry.purge')) {
+                <div>
+                  <dt>Remove</dt>
+                  <dd>
+                    <p>For legal requests only. A page stays at this address to say the entry was removed.</p>
+                    <button type="button" class="button button-small button-danger" (click)="purge()">Remove for good</button>
+                  </dd>
+                </div>
+              }
+            </dl>
+          </div>
+        }
+      </div>
+
+      <aside aria-label="Decision">
+        <div class="sticky">
+          <div class="aside-block">
+            <app-score-bar [score]="w.score" [large]="true" />
+            <p class="muted small">
+              @if (unchecked()) {
+                {{ plural(unchecked(), 'drafted answer') }} not accepted by the author.
+              } @else {
+                Every drafted answer was accepted by the author.
+              }
+            </p>
+          </div>
+          @if (w.problems.length) {
+            <div class="aside-block">
+              <h2>Problems</h2>
+              <ul>
+                @for (p of w.problems; track $index) {
+                  <li class="small">{{ p.message }}</li>
+                }
+              </ul>
+            </div>
+          }
+          @if (corrections().size) {
+            <div class="aside-block">
+              <h2>Corrections</h2>
+              <p class="small">{{ plural(corrections().size, 'answer') }} open for correction.</p>
+              <button type="button" class="button button-small button-primary" (click)="saveCorrections()">Save corrections</button>
+            </div>
+          }
+          <div class="aside-block decide">
+            <h2>Decision</h2>
+            @if (decidable() && (can('entry.approve') || can('entry.requestChanges') || can('entry.reject'))) {
+              @if (can('entry.approve')) {
+                <button type="button" class="button button-primary" (click)="approve()">Approve and publish</button>
+              }
+              @if (can('entry.requestChanges')) {
+                <button type="button" class="button" (click)="requestChanges()">Request changes</button>
+              }
+              @if (can('entry.reject')) {
+                <button type="button" class="button button-danger" (click)="reject()">Decline</button>
+              }
+            } @else if (decidable()) {
+              <p class="small">You can read this entry. Someone else has to decide on it.</p>
+            } @else {
+              <p class="small">This entry is not waiting for a decision.</p>
+            }
+          </div>
+          @if (can('entry.withdraw') && r.published) {
+            <div class="aside-block decide">
+              <h2>Published entry</h2>
+              @if (r.published.status === 'withdrawn') {
+                <button type="button" class="button button-small" (click)="reinstate()">Reinstate entry</button>
+              } @else {
+                <button type="button" class="button button-small button-danger" (click)="withdraw()">Withdraw entry</button>
+              }
+            </div>
+          }
+          <p class="small"><a routerLink="/queue">Back to the queue</a></p>
+        </div>
+      </aside>
+    </div>
+
+    <ng-template #answers>
+      @for (section of sections; track section.key) {
+        <section class="answers" [attr.aria-label]="section.label">
+          <h2 class="section-heading">{{ section.label }}</h2>
+          @for (field of section.fields; track field.path) {
+            @let a = answer(field.path);
+            <div class="row">
+              <div>
+                <h3><span class="muted">{{ field.code }}</span> {{ field.question }}</h3>
+                @if (corrections().has(field.path)) {
+                  <label class="visually-hidden" [for]="'correct-' + field.path">Corrected answer for {{ field.label }}</label>
+                  <textarea
+                    class="input"
+                    rows="4"
+                    [id]="'correct-' + field.path"
+                    [value]="corrections().get(field.path)"
+                    (input)="setCorrection(field.path, val($event))"
+                  ></textarea>
+                  <p><button type="button" class="link-button small" (click)="dropCorrection(field.path)">Keep the answer as it was</button></p>
+                } @else {
+                  <app-answer-text [text]="value(field.path)" />
+                  <p class="muted small source">
+                    {{ a ? sourceLabel(a) + '.' : '' }}
+                    @if (can('entry.correct')) {
+                      <button type="button" class="link-button" (click)="startCorrection(field.path)">
+                        Correct<span class="visually-hidden">: {{ field.label }}</span>
+                      </button>
+                    }
+                  </p>
+                }
+              </div>
+              <app-evidence [answer]="a" />
+            </div>
+          }
+        </section>
+      }
+    </ng-template>
+  } @else if (review.error()) {
+    <h1>Review entry</h1>
+    <app-load-error [error]="review.error()" (retry)="review.reload()" />
+    <p><a routerLink="/queue">Back to the queue</a></p>
+  } @else {
+    <h1 class="visually-hidden">Review entry</h1>
+    <app-loading label="Loading the entry" [count]="4" />
+  }
+</div>
+
+<app-reason-dialog />
+
+<app-dialog #personDialog [heading]="personTask() === 'assign' ? 'Assign a reviewer' : 'Change the owner'">
+  <form (submit)="savePerson($event)">
+    <p>
+      {{ personTask() === 'assign' ? 'The person gets an alert.' : 'The new owner can edit the entry. The old owner no longer can.' }}
+    </p>
+    <div class="field">
+      <label for="person">Person</label>
+      <app-account-picker inputId="person" (picked)="chosenPerson.set($event)" />
+    </div>
+    @if (personTask() === 'transfer') {
+      <div class="field">
+        <label for="person-reason">Reason</label>
+        <textarea id="person-reason" class="input" rows="3" [value]="dialogReason()" (input)="dialogReason.set(val($event))"></textarea>
+      </div>
+    }
+    @if (dialogProblem()) {
+      <p class="field-error" role="alert">{{ dialogProblem() }}</p>
+    }
+    <div class="button-row">
+      <button type="submit" class="button button-primary">Save</button>
+      @if (personTask() === 'assign') {
+        <button type="button" class="button" (click)="unassign()">Remove the reviewer</button>
+      }
+    </div>
+  </form>
+</app-dialog>
+
+<app-dialog #journalDialog heading="Change the journal">
+  <form (submit)="saveJournal($event)">
+    <p>Curators of the new journal can see and decide on this entry. Curators of the old one no longer can.</p>
+    <div class="field">
+      <label for="new-journal">Journal</label>
+      <app-journal-picker inputId="new-journal" (picked)="chosenJournal.set($event)" />
+    </div>
+    <div class="field">
+      <label for="journal-reason">Reason</label>
+      <textarea id="journal-reason" class="input" rows="3" [value]="dialogReason()" (input)="dialogReason.set(val($event))"></textarea>
+    </div>
+    @if (dialogProblem()) {
+      <p class="field-error" role="alert">{{ dialogProblem() }}</p>
+    }
+    <div class="button-row">
+      <button type="submit" class="button button-primary">Change journal</button>
+      <button type="button" class="button" (click)="saveJournal($event, true)">Set no journal</button>
+    </div>
+  </form>
+</app-dialog>

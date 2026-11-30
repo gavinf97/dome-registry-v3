@@ -1,0 +1,146 @@
+<section class="search-band" aria-label="Search">
+  <div class="inner">
+    <h1>Browse entries</h1>
+    <form role="search" class="input-row" (submit)="search($event, text.value)">
+      <label class="visually-hidden" for="browse-search">Search by title, author, journal or DOI</label>
+      <input
+        #text
+        id="browse-search"
+        type="search"
+        class="input"
+        placeholder="Title, author, journal or DOI"
+        [value]="q() ?? ''"
+      />
+      <button type="submit" class="button">
+        <i class="icon icon-common icon-search" aria-hidden="true"></i> Search
+      </button>
+    </form>
+  </div>
+</section>
+
+<div class="page">
+  <div class="with-filters">
+    <aside aria-labelledby="filters-heading">
+      <button
+        type="button"
+        class="button filters-button"
+        aria-controls="filters"
+        [attr.aria-expanded]="filtersOpen()"
+        (click)="filtersOpen.set(!filtersOpen())"
+      >
+        Filters
+        @if (filterCount()) {
+          ({{ filterCount() }})
+        }
+        <i class="icon icon-common icon-angle-down" aria-hidden="true"></i>
+      </button>
+
+      <div id="filters" class="filters" [class.is-open]="filtersOpen()">
+        <h2 id="filters-heading">Filters</h2>
+
+        <fieldset class="field">
+          <legend>Journal</legend>
+          @for (j of journals(); track j.id) {
+            <div class="choice">
+              <input
+                type="radio"
+                name="journal"
+                [id]="'journal-' + j.id"
+                [checked]="journal() === j.id"
+                (change)="set({ journal: j.id })"
+              />
+              <label [for]="'journal-' + j.id">{{ j.name }} <span class="muted">({{ j.count }})</span></label>
+            </div>
+          }
+          @if (moreJournals()) {
+            <button type="button" class="link-button small" (click)="allJournals.set(true)">Show all journals</button>
+          }
+        </fieldset>
+
+        <div class="field">
+          <label for="year">Year of the paper</label>
+          <select id="year" class="input" (change)="set({ year: val($event) })">
+            <option value="" [selected]="!year()">Any year</option>
+            @for (y of page()?.facets?.years ?? []; track y.year) {
+              <option [value]="y.year" [selected]="year() === y.year">{{ y.year }} ({{ y.count }})</option>
+            }
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="min-score">Fields reported</label>
+          <select id="min-score" class="input" (change)="set({ minScore: +val($event) })">
+            <option value="0" [selected]="!minScore()">Any number</option>
+            @for (s of scores; track s) {
+              <option [value]="s" [selected]="minScore() === s">At least {{ s }} of 21</option>
+            }
+          </select>
+        </div>
+
+        <fieldset class="field">
+          <legend>First draft</legend>
+          <div class="choice">
+            <input type="radio" name="ai" id="ai-any" [checked]="!ai()" (change)="set({ ai: '' })" />
+            <label for="ai-any">Any</label>
+          </div>
+          <div class="choice">
+            <input type="radio" name="ai" id="ai-no" [checked]="ai() === 'false'" (change)="set({ ai: 'false' })" />
+            <label for="ai-no">Written by people</label>
+          </div>
+          <div class="choice">
+            <input type="radio" name="ai" id="ai-yes" [checked]="ai() === 'true'" (change)="set({ ai: 'true' })" />
+            <label for="ai-yes">Drafted with Copilot</label>
+          </div>
+        </fieldset>
+      </div>
+    </aside>
+
+    <section aria-labelledby="results-heading">
+      <div class="results-bar">
+        <h2 id="results-heading" role="status">{{ range() }}</h2>
+        <div class="sort">
+          <label for="sort">Sort by</label>
+          <select id="sort" class="input" (change)="set({ sort: val($event) === 'newest' ? '' : val($event) })">
+            @for (s of sorts; track s.id) {
+              <option [value]="s.id" [selected]="(sort() || 'newest') === s.id">{{ s.label }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      @if (chips().length) {
+        <ul class="chips" aria-label="Filters in use">
+          @for (chip of chips(); track chip.key) {
+            <li>
+              <button type="button" class="chip" (click)="remove(chip.key)">
+                {{ chip.label }}
+                <i class="icon icon-common icon-times" aria-hidden="true"></i>
+                <span class="visually-hidden">Remove this filter</span>
+              </button>
+            </li>
+          }
+          <li><button type="button" class="link-button small clear" (click)="clear()">Clear all</button></li>
+        </ul>
+      }
+
+      @if (results.error()) {
+        <app-load-error [error]="results.error()" (retry)="results.reload()" />
+      } @else if (page(); as p) {
+        @if (p.items.length) {
+          <div [class.is-loading]="results.isLoading()" [attr.aria-busy]="results.isLoading()">
+            <app-entry-list [entries]="p.items" />
+          </div>
+          <app-pager [total]="p.total" [skip]="p.skip" [limit]="p.limit" (skipChange)="goTo($event)" />
+        } @else {
+          <div class="empty">
+            <h3>Nothing matches this search</h3>
+            <p>Check the spelling, use fewer words, or remove a filter.</p>
+            <p><button type="button" class="button" (click)="clear()">Clear the search</button></p>
+          </div>
+        }
+      } @else {
+        <app-loading label="Loading entries" [count]="5" />
+      }
+    </section>
+  </div>
+</div>

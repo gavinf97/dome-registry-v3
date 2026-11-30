@@ -1,0 +1,276 @@
+// The same 90px bar as dome-ml.org and the Observatory: logo, centred links, account.
+:host {
+  --dome-focus: var(--dome-orange);
+
+  display: block;
+  position: relative;
+  z-index: 100;
+}
+
+header {
+  background: var(--dome-navy);
+  border-bottom: 3px solid var(--dome-orange);
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  height: 90px;
+  padding: 0 5%;
+
+  @media (min-width: 1200px) {
+    grid-template-columns: 1fr auto 1fr;
+    gap: 0 var(--space-4);
+    padding: 0 var(--space-6);
+  }
+
+  @media (min-width: 1440px) {
+    padding: 0 120px;
+  }
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  justify-self: start;
+  color: var(--dome-surface);
+  text-decoration: none;
+
+  img {
+    width: 3.6rem;
+    height: 3.6rem;
+  }
+
+  @media (max-width: 575px) {
+    gap: var(--space-2);
+
+    img {
+      width: 2.6rem;
+      height: 2.6rem;
+    }
+  }
+}
+
+.wordmark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.05;
+  font-weight: 700;
+}
+
+.dome {
+  font-size: 1.65rem;
+  letter-spacing: 0.02em;
+
+  @media (max-width: 575px) {
+    font-size: 1.25rem;
+  }
+}
+
+.name {
+  margin-top: 0.15rem;
+  color: var(--dome-orange);
+  font-size: 0.88rem;
+  letter-spacing: 0.08em;
+
+  @media (max-width: 575px) {
+    font-size: 0.68rem;
+  }
+}
+
+.menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--dome-on-navy-line);
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--dome-surface);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+
+  @media (min-width: 1200px) {
+    display: none;
+  }
+}
+
+.menu {
+  display: none;
+  position: absolute;
+  inset: 100% 0 auto;
+  padding: var(--space-4) 5% var(--space-5);
+  background: var(--dome-navy);
+  border-bottom: 3px solid var(--dome-orange);
+
+  &.is-open {
+    display: block;
+  }
+
+  // On wide screens the links and the account sit in the bar's own grid, so the links stay on
+  // the centre line whatever the width of the logo or the account name.
+  @media (min-width: 1200px) {
+    display: contents;
+
+    &.is-open {
+      display: contents;
+    }
+  }
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+nav ul {
+  @media (min-width: 1200px) {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-1);
+  }
+
+  @media (min-width: 1440px) {
+    gap: var(--space-4);
+  }
+}
+
+nav a,
+.account-menu a,
+.account-menu button,
+.sign-in {
+  position: relative;
+  display: inline-block;
+  padding: var(--space-2) var(--space-3);
+  color: var(--dome-surface);
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+// The underline grows from the middle on hover and stays on the current page.
+nav a::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--dome-orange);
+  transform: scaleX(0);
+  transition: transform 0.2s ease;
+}
+
+nav a:hover::after,
+nav a.is-active::after {
+  transform: scaleX(1);
+}
+
+nav a.is-active {
+  color: var(--dome-orange);
+}
+
+.account {
+  position: relative;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--dome-on-navy-line);
+
+  @media (min-width: 1200px) {
+    justify-self: end;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}
+
+.sign-in {
+  border: 1px solid var(--dome-pale);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-4);
+  font-size: 1rem;
+
+  &:hover {
+    background: var(--dome-surface);
+    color: var(--dome-navy);
+  }
+}
+
+.account-button {
+  display: none;
+
+  @media (min-width: 1200px) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    max-width: 14rem;
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--dome-on-navy-line);
+    border-radius: var(--radius-control);
+    background: none;
+    color: var(--dome-surface);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--dome-pale);
+    }
+  }
+}
+
+.account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-menu {
+  a,
+  button {
+    display: block;
+    width: 100%;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    font-size: 1rem;
+    text-align: left;
+    white-space: normal;
+    cursor: pointer;
+  }
+
+  a:hover,
+  button:hover,
+  a.is-active {
+    text-decoration: underline;
+    text-decoration-color: var(--dome-orange);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 5px;
+  }
+
+  @media (min-width: 1200px) {
+    display: none;
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 17rem;
+    padding: var(--space-2);
+    border: 1px solid var(--dome-on-navy-line);
+    border-top: 3px solid var(--dome-orange);
+    border-radius: 0 0 var(--radius-card) var(--radius-card);
+    background: var(--dome-navy);
+
+    &.is-open {
+      display: block;
+    }
+  }
+}

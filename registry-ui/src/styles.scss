@@ -1,1 +1,8 @@
-/* You can add global styles to this file, and also import other style files */
+@use 'bootstrap/scss/bootstrap-reboot' with (
+  $font-family-sans-serif: ('Lato', sans-serif)
+);
+@use 'styles/tokens';
+@use 'styles/fonts';
+@use 'styles/base';
+@use 'styles/controls';
+@use 'styles/blocks';

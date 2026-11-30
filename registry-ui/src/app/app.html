@@ -1,1 +1,10 @@
-<router-outlet />
+<a class="skip-link" href="#main" (click)="skip($event)">Skip to content</a>
+@if (panel(); as component) {
+  <ng-container *ngComponentOutlet="component" />
+}
+<app-header />
+<main id="main" tabindex="-1">
+  <router-outlet />
+</main>
+<app-footer />
+<div class="visually-hidden" role="status" aria-live="polite">{{ announcer.message() }}</div>

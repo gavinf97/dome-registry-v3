@@ -1,0 +1,137 @@
+h2 {
+  font-size: var(--text-xl);
+}
+
+.choose {
+  max-width: 46rem;
+
+  section {
+    margin-bottom: var(--space-6);
+  }
+}
+
+.option {
+  margin-bottom: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--dome-border);
+  border-radius: var(--radius-card);
+
+  &.is-chosen {
+    border-color: var(--dome-navy);
+  }
+
+  .choice {
+    margin: 0;
+  }
+}
+
+.own {
+  margin: var(--space-4) 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--dome-border);
+}
+
+.agree {
+  padding: var(--space-5);
+  border: 1px solid var(--dome-navy);
+  border-radius: var(--radius-card);
+  background: var(--dome-pale-tint);
+
+  .facts {
+    margin-bottom: var(--space-4);
+  }
+
+  .choice {
+    margin: 0;
+    font-weight: 700;
+  }
+}
+
+.progress-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  margin-bottom: var(--space-4);
+
+  h2,
+  p {
+    margin-bottom: 0;
+  }
+}
+
+.track {
+  height: 10px;
+  margin-bottom: var(--space-5);
+  overflow: hidden;
+  border: 1px solid var(--dome-navy);
+  border-radius: 5px;
+
+  div {
+    height: 100%;
+    background: var(--dome-navy);
+    transition: width 0.3s ease;
+  }
+}
+
+.questions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5) var(--space-7);
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  h3 {
+    padding-bottom: var(--space-1);
+    border-bottom: 1px solid var(--dome-border);
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 24px 1fr;
+    gap: var(--space-2);
+    padding: var(--space-1) 0;
+    color: var(--dome-muted);
+  }
+
+  li.is-done,
+  li.is-check,
+  li.is-missing {
+    color: var(--dome-ink);
+  }
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 4px;
+  border: 1px solid var(--dome-muted);
+  border-radius: 50%;
+  font-size: 11px;
+
+  .is-done & {
+    border-color: var(--dome-navy);
+    background: var(--dome-navy);
+    color: var(--dome-surface);
+  }
+
+  .is-check & {
+    border: 3px solid var(--dome-navy);
+  }
+
+  .is-missing & {
+    border-style: dashed;
+  }
+}
+
+.status {
+  display: block;
+  color: var(--dome-muted);
+  font-size: var(--text-sm);
+}

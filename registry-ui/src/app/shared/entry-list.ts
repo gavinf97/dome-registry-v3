@@ -1,0 +1,94 @@
+import { DatePipe } from '@angular/common';
+import { Component, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { EntrySummary } from '../core/api/types';
+import { ScoreBar } from './score-bar';
+
+/** Published entries as a list of cards. The whole card is one link. */
+@Component({
+  selector: 'app-entry-list',
+  imports: [DatePipe, RouterLink, ScoreBar],
+  template: `
+    <ul class="plain-list entries">
+      @for (entry of entries(); track entry.id) {
+        <li class="entry">
+          <div class="main">
+            <h3><a [routerLink]="['/review', entry.id]">{{ entry.title }}</a></h3>
+            <p class="authors">{{ entry.authors }}</p>
+            <p class="meta">
+              <span>{{ entry.journalRef?.name ?? entry.journal }}</span>
+              <span>{{ entry.year }}</span>
+              @if (entry.isAiGenerated) {
+                <span>Drafted with Copilot, checked by a person</span>
+              }
+              @if (showDate() && entry.publishedAt) {
+                <span>Added <time [attr.datetime]="entry.publishedAt">{{ entry.publishedAt | date: 'd MMM y' }}</time></span>
+              }
+            </p>
+          </div>
+          <app-score-bar class="score" [score]="entry.score" />
+        </li>
+      }
+    </ul>
+  `,
+  styles: `
+    .entries {
+      display: grid;
+      gap: var(--space-3);
+    }
+    .entry {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-3);
+      padding: var(--space-4) var(--space-5);
+      border: 1px solid var(--dome-border);
+      border-radius: var(--radius-card);
+      background: var(--dome-surface);
+    }
+    @media (min-width: 768px) {
+      .entry {
+        grid-template-columns: minmax(0, 1fr) 11rem;
+        gap: var(--space-6);
+        align-items: center;
+      }
+    }
+    .entry:hover {
+      border-color: var(--dome-navy);
+    }
+    h3 {
+      margin-bottom: var(--space-1);
+      font-size: var(--text-lg);
+    }
+    h3 a {
+      text-decoration: none;
+    }
+    h3 a::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+    .entry:hover h3 a {
+      color: var(--dome-navy);
+      text-decoration: underline;
+    }
+    p {
+      margin: 0;
+    }
+    .authors {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--space-4);
+      color: var(--dome-muted);
+      font-size: var(--text-sm);
+    }
+  `,
+})
+export class EntryList {
+  readonly entries = input.required<readonly EntrySummary[]>();
+  readonly showDate = input(false);
+}
