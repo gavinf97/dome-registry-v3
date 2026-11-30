@@ -97,3 +97,4 @@ Each of these happened in v1, v2 or the Observatory.
 | mongorestore with a wrong namespace rule can write into the source | `tools/clone` has a read-only source type |
 | Passing tests that never ran against MongoDB 4.2 | Tests run on 4.2 |
 | A path rule in the secret scan hid a whole file, and the scan still passed | Exact fingerprints in `.gitleaksignore`. Plant a secret to prove a change to the scan |
+| A Docker network kept its old settings after the file changed, so Copilot could still see the host | Run a full `up` after a network change and check from inside the container |
