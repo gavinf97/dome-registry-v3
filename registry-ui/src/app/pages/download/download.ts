@@ -8,6 +8,7 @@ import { EntriesApi } from '../../core/api/entries.api';
   selector: 'app-download',
   imports: [RouterLink, DatePipe, DecimalPipe],
   templateUrl: './download.html',
+  styles: '.formats { min-width: 40rem; }',
 })
 export class Download {
   private readonly api = inject(EntriesApi);

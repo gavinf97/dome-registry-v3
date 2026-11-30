@@ -34,6 +34,16 @@
                 "output": "assets/brand"
               },
               {
+                "glob": "**/*.webp",
+                "input": "src/assets/people",
+                "output": "assets/people"
+              },
+              {
+                "glob": "**/*",
+                "input": "src/assets/logos",
+                "output": "assets/logos"
+              },
+              {
                 "glob": "**/*",
                 "input": "src/assets/cc",
                 "output": "assets/cc"

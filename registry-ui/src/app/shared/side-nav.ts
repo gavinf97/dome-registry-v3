@@ -1,7 +1,5 @@
-import { Component, DestroyRef, ElementRef, afterNextRender, inject, input } from '@angular/core';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { filter } from 'rxjs';
+import { Component, ElementRef, inject, input } from '@angular/core';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 
 export interface SideNavItem {
   label: string;
@@ -23,6 +21,7 @@ export interface SideNavItem {
               routerLinkActive="is-active"
               [routerLinkActiveOptions]="{ exact: true }"
               ariaCurrentWhenActive="page"
+              (isActiveChange)="$event && moveSoon()"
             >
               <i class="icon icon-common icon-{{ item.icon }}" aria-hidden="true"></i>
               <span>{{ item.label }}</span>
@@ -40,15 +39,9 @@ export class SideNav {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  constructor() {
-    const router = inject(Router);
-    const destroyed = inject(DestroyRef);
-    afterNextRender(() => {
-      this.showActive();
-      router.events
-        .pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed(destroyed))
-        .subscribe(() => setTimeout(() => this.showActive()));
-    });
+  /** The link is marked as current just after it says so. */
+  protected moveSoon(): void {
+    setTimeout(() => this.showActive());
   }
 
   /** On a small screen the strip scrolls sideways, so bring the current page into it. */
