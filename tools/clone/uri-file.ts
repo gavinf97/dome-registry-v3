@@ -27,28 +27,31 @@ export function parseServerUri(text: string): ServerAddress {
   return { uri, loopback: LOOPBACK.has(match[1]!.toLowerCase()) };
 }
 
-/** Reads an address from a private file, so it is never on a command line. */
-export function readUriFile(path: string | undefined, label: string): ServerAddress {
-  if (!path) throw new SafeError(`Give the ${label} address as a file. See tools/README.md.`);
+/** Reads a small file that only its owner can open, so its content is never on a command line. */
+export function readPrivateFile(path: string | undefined, label: string): string {
+  if (!path) throw new SafeError(`Give the ${label} as a file. See tools/README.md.`);
   if (/mongodb(\+srv)?:/i.test(path))
-    throw new SafeError(`Give a file path for the ${label} address, and never the address itself.`);
+    throw new SafeError(`Give a file path for the ${label}, and never the value itself.`);
   let fd: number;
   try {
-    fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+    fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   } catch {
-    throw new SafeError(`The ${label} address file could not be opened. A link is not accepted.`);
+    throw new SafeError(`The ${label} file could not be opened. A link is not accepted.`);
   }
   try {
     const stat = fstatSync(fd);
     if (!stat.isFile() || stat.size > 4096)
-      throw new SafeError(`The ${label} address file must be a small plain file.`);
+      throw new SafeError(`The ${label} file must be a small plain file.`);
     if ((stat.mode & 0o777) !== 0o600 || stat.uid !== process.getuid?.())
-      throw new SafeError(`The ${label} address file must belong to you and have mode 600.`);
-    return parseServerUri(readFileSync(fd, 'utf8'));
+      throw new SafeError(`The ${label} file must belong to you and have mode 600.`);
+    return readFileSync(fd, 'utf8');
   } finally {
     closeSync(fd);
   }
 }
+
+export const readUriFile = (path: string | undefined, label: string): ServerAddress =>
+  parseServerUri(readPrivateFile(path, `${label} address`));
 
 /** Anything that is not this machine needs a flag that is only given after a spoken approval. */
 export function assertApproved(addresses: ServerAddress[], remoteApproved: boolean): void {
