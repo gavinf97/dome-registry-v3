@@ -1,0 +1,238 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { REVISION_STATES } from '../../models';
+import type { AnswerSource, RevisionState } from '../../models';
+import type { DomeContent, DomeSection } from '../../scoring/fields';
+
+export const PUBLIC_STATUSES = [
+  'draft',
+  'submitted',
+  'changes_requested',
+  'published',
+  'rejected',
+  'withdrawn',
+] as const;
+export type PublicStatus = (typeof PUBLIC_STATUSES)[number];
+
+export const ANSWER_SOURCES: readonly AnswerSource[] = [
+  'manual',
+  'copilot',
+  'agent_skill',
+  'curator',
+  'v1_import',
+  'wizard',
+];
+
+export class PersonDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ description: 'The public name, or "A registered user".' }) name!: string;
+  @ApiPropertyOptional() orcid?: string;
+}
+
+export class JournalRefDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+}
+
+export class PublicationDto {
+  @ApiProperty() title!: string;
+  @ApiProperty() authors!: string;
+  @ApiProperty() journal!: string;
+  @ApiProperty() year!: string;
+  @ApiProperty() doi!: string;
+  @ApiProperty() pmid!: string;
+  @ApiProperty() pmcid!: string;
+  @ApiProperty({ type: [String] }) tags!: string[];
+}
+
+export class SectionScoreDto {
+  @ApiProperty() done!: number;
+  @ApiProperty() skip!: number;
+}
+
+export class ScoreDto {
+  @ApiProperty() version!: number;
+  @ApiProperty() total!: number;
+  @ApiProperty({ example: 21 }) max!: number;
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: { $ref: '#/components/schemas/SectionScoreDto' },
+  })
+  sections!: Record<DomeSection, SectionScoreDto>;
+}
+
+export class AnswerDto {
+  @ApiProperty({ enum: ANSWER_SOURCES }) source!: AnswerSource;
+  @ApiProperty() accepted!: boolean;
+  @ApiPropertyOptional() model?: string;
+  @ApiPropertyOptional() promptVersion?: string;
+  @ApiPropertyOptional() quote?: string;
+  @ApiPropertyOptional() page?: number;
+  @ApiPropertyOptional() quoteVerified?: boolean;
+  @ApiPropertyOptional() edited?: boolean;
+}
+
+export class EntrySummaryDto {
+  @ApiProperty({ description: 'The short id used in addresses and citations.' }) id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() authors!: string;
+  @ApiProperty() journal!: string;
+  @ApiPropertyOptional({ type: JournalRefDto }) journalRef?: JournalRefDto;
+  @ApiProperty() year!: string;
+  @ApiProperty() doi!: string;
+  @ApiProperty({ type: ScoreDto }) score!: ScoreDto;
+  @ApiProperty({ type: Boolean, nullable: true }) isAiGenerated!: boolean | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) publishedAt!: Date | null;
+  @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;
+  @ApiProperty({ description: 'The published version number. 0 before the first one.' })
+  version!: number;
+}
+
+export class VersionSummaryDto {
+  @ApiProperty() version!: number;
+  @ApiProperty({ type: String, format: 'date-time' }) publishedAt!: Date;
+  @ApiPropertyOptional({ type: PersonDto }) by?: PersonDto;
+  @ApiProperty() changeNote!: string;
+  @ApiProperty({ type: ScoreDto }) score!: ScoreDto;
+  @ApiProperty() schemaVersion!: string;
+  @ApiProperty() hidden!: boolean;
+  @ApiPropertyOptional() hiddenReason?: string;
+}
+
+export class WithdrawnDto {
+  @ApiProperty({ type: String, format: 'date-time' }) at!: Date;
+  @ApiProperty() reason!: string;
+}
+
+const CONTENT_SCHEMA = {
+  type: 'object',
+  description: 'The 21 answers, by section and field.',
+  additionalProperties: { type: 'object', additionalProperties: { type: 'string' } },
+} as const;
+const PROVENANCE_SCHEMA = {
+  type: 'object',
+  description: 'Where each answer came from, keyed by a path such as "dataset/provenance".',
+  additionalProperties: { $ref: '#/components/schemas/AnswerDto' },
+} as const;
+const CAN_SCHEMA = {
+  type: 'object',
+  description: 'What the caller may do with this entry.',
+  additionalProperties: { type: 'boolean' },
+} as const;
+
+export class EntryDetailDto extends EntrySummaryDto {
+  @ApiProperty({ enum: PUBLIC_STATUSES }) status!: PublicStatus;
+  @ApiProperty({ type: PublicationDto }) publication!: PublicationDto;
+  @ApiProperty(CONTENT_SCHEMA) content!: DomeContent;
+  @ApiProperty(PROVENANCE_SCHEMA) provenance!: Record<string, AnswerDto>;
+  @ApiProperty({ type: [VersionSummaryDto] }) versions!: VersionSummaryDto[];
+  @ApiPropertyOptional({ type: WithdrawnDto }) withdrawn?: WithdrawnDto;
+  @ApiProperty() schemaVersion!: string;
+  @ApiPropertyOptional({ type: PersonDto }) owner?: PersonDto;
+  @ApiProperty() importedFromV1!: boolean;
+  @ApiProperty(CAN_SCHEMA) can!: Record<string, boolean>;
+}
+
+export class DuplicateDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() title!: string;
+}
+
+export class ProblemDto {
+  @ApiProperty({ example: 'publication/title' }) path!: string;
+  @ApiProperty() message!: string;
+}
+
+export class MessageDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) at!: Date;
+  @ApiProperty({ type: PersonDto }) from!: PersonDto;
+  @ApiProperty({ enum: ['reviewers', 'owner'] }) audience!: 'reviewers' | 'owner';
+  @ApiProperty() text!: string;
+}
+
+export class WorkingCopyDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ description: 'Send this back with the next change.' }) rev!: number;
+  @ApiProperty({ enum: REVISION_STATES }) state!: RevisionState;
+  @ApiProperty({ type: PublicationDto }) publication!: PublicationDto;
+  @ApiProperty(CONTENT_SCHEMA) content!: DomeContent;
+  @ApiProperty(PROVENANCE_SCHEMA) provenance!: Record<string, AnswerDto>;
+  @ApiProperty({ type: ScoreDto }) score!: ScoreDto;
+  @ApiProperty() changeNote!: string;
+  @ApiPropertyOptional({ type: JournalRefDto }) journalRef?: JournalRefDto;
+  @ApiProperty({ enum: ['identifier', 'admin', 'import', 'none'] }) journalSource!: string;
+  @ApiProperty({ type: [DuplicateDto] }) duplicates!: DuplicateDto[];
+  @ApiPropertyOptional() publishedVersion?: number;
+  @ApiProperty({ type: [ProblemDto] }) problems!: ProblemDto[];
+  @ApiProperty(CAN_SCHEMA) can!: Record<string, boolean>;
+  @ApiProperty({ type: [MessageDto] }) messages!: MessageDto[];
+}
+
+export class TrailEventDto {
+  @ApiProperty() seq!: number;
+  @ApiProperty({ type: String, format: 'date-time' }) at!: Date;
+  @ApiProperty({ type: PersonDto, nullable: true }) actor!: PersonDto | null;
+  @ApiProperty() role!: string;
+  @ApiProperty() action!: string;
+  @ApiPropertyOptional() version?: number;
+  @ApiProperty({ type: [String] }) changedFields!: string[];
+  @ApiPropertyOptional() reason?: string;
+  @ApiPropertyOptional() scoreBefore?: number;
+  @ApiPropertyOptional() scoreAfter?: number;
+  @ApiPropertyOptional({ type: 'object', additionalProperties: true })
+  detail?: Record<string, unknown>;
+}
+
+export class TrailDto {
+  @ApiProperty({ type: [TrailEventDto] }) events!: TrailEventDto[];
+  @ApiProperty({ description: 'False when the stored trail has been changed.' }) intact!: boolean;
+}
+
+export class FieldDiffDto {
+  @ApiProperty({ example: 'dataset/provenance' }) path!: string;
+  @ApiProperty() before!: string;
+  @ApiProperty() after!: string;
+  @ApiProperty() changed!: boolean;
+}
+
+export class CompareDto {
+  @ApiProperty({ type: VersionSummaryDto }) from!: VersionSummaryDto;
+  @ApiProperty({ type: VersionSummaryDto }) to!: VersionSummaryDto;
+  @ApiProperty({ type: [FieldDiffDto] }) fields!: FieldDiffDto[];
+}
+
+export class JournalFacetDto extends JournalRefDto {
+  @ApiProperty() count!: number;
+}
+export class YearFacetDto {
+  @ApiProperty() year!: string;
+  @ApiProperty() count!: number;
+}
+export class FacetsDto {
+  @ApiProperty({ type: [JournalFacetDto] }) journals!: JournalFacetDto[];
+  @ApiProperty({ type: [YearFacetDto] }) years!: YearFacetDto[];
+}
+export class EntryPageDto {
+  @ApiProperty({ type: [EntrySummaryDto] }) items!: EntrySummaryDto[];
+  @ApiProperty() total!: number;
+  @ApiProperty() skip!: number;
+  @ApiProperty() limit!: number;
+  @ApiProperty({ type: FacetsDto }) facets!: FacetsDto;
+}
+
+export class MyEntryDto extends EntrySummaryDto {
+  @ApiProperty({ enum: PUBLIC_STATUSES }) status!: PublicStatus;
+  @ApiProperty() rev!: number;
+  @ApiProperty({ example: true }) owned!: true;
+}
+export class MyEntryPageDto {
+  @ApiProperty({ type: [MyEntryDto] }) items!: MyEntryDto[];
+  @ApiProperty() total!: number;
+  @ApiProperty() skip!: number;
+  @ApiProperty() limit!: number;
+}
+
+export class TombstoneDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) purgedAt!: Date;
+}

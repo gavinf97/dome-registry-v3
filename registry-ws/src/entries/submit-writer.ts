@@ -1,0 +1,96 @@
+import { Injectable } from '@nestjs/common';
+import type { Entry, Revision } from '../models';
+import type { Actor } from '../permissions/permissions';
+import { computeScore } from '../scoring/score';
+import type { WorkingCopyDto } from './dto/views';
+import type { RevInput, SubmitInput } from './entry-writer';
+import { JournalSync } from './journal-sync';
+import { clean } from './text';
+import { EDITABLE, idOf, WriterTools } from './writer-tools';
+
+/** Sending a working copy to review, taking it back and discarding it. */
+@Injectable()
+export class SubmitWriter {
+  constructor(
+    private readonly tools: WriterTools,
+    private readonly sync: JournalSync,
+  ) {}
+
+  async submit(actor: Actor, shortid: string, input: SubmitInput): Promise<WorkingCopyDto> {
+    let entry = await this.tools.access.require(actor, shortid, 'entry.submit');
+    let working = await this.tools.workingAt(entry, input.rev, EDITABLE);
+    if (working.state !== 'draft') {
+      // The reviewers' decision stays as it was. The new submission is a copy.
+      working = this.tools.copy(working, { state: 'draft', createdBy: idOf(actor) });
+    }
+    const note = input.changeNote === undefined ? working.changeNote : clean(input.changeNote);
+    const checked = await this.sync.check(entry, { ...working, changeNote: note });
+    entry = checked.entry;
+    this.tools.requireNoProblems(
+      this.tools.views.problems(entry, checked.revision),
+      'This entry is not ready to send. Fix the points listed and try again.',
+    );
+    const submitted = await this.markSubmitted(entry, checked.revision);
+    entry = submitted.entry;
+    await this.tools.record(actor, 'entry.submit', entry, 'submitted', {
+      revisionId: submitted.revision._id,
+      scoreAfter: submitted.revision.score.total,
+    });
+    await this.tools.confirmToOwner(entry, 'submission-received', submitted.revision);
+    await this.tools.tellReviewers(entry, 'new-submission', submitted.revision);
+    return this.tools.workingView(entry, submitted.revision, actor);
+  }
+
+  async unsubmit(actor: Actor, shortid: string, input: RevInput): Promise<WorkingCopyDto> {
+    const entry = await this.tools.access.require(actor, shortid, 'entry.submit');
+    const submitted = await this.tools.workingAt(entry, input.rev, ['submitted']);
+    const draft = this.tools.copy(submitted, { state: 'draft' });
+    delete draft.submittedAt;
+    const switched = await this.tools.switchWorking(entry, draft);
+    await this.tools.store.supersede(submitted._id);
+    await this.tools.record(actor, 'entry.submit', switched, 'unsubmitted', {
+      revisionId: draft._id,
+    });
+    return this.tools.workingView(switched, draft, actor);
+  }
+
+  async discard(actor: Actor, shortid: string, input: RevInput): Promise<void> {
+    const entry = await this.tools.access.require(actor, shortid, 'entry.deleteDraft');
+    const working = await this.tools.workingAt(entry, input.rev, EDITABLE);
+    const frozen = await this.tools.store.casRevision(working, EDITABLE, {});
+    const cleared =
+      frozen &&
+      (await this.tools.store.casEntry(entry, { workingRevisionId: null }, ['assignedTo']));
+    if (!cleared) throw await this.tools.conflict(shortid);
+    await this.tools.store.supersede(working._id);
+    await this.tools.record(actor, 'entry.deleteDraft', cleared, 'discarded', {
+      revisionId: working._id,
+    });
+  }
+
+  private async markSubmitted(
+    entry: Entry,
+    revision: Revision,
+  ): Promise<{ entry: Entry; revision: Revision }> {
+    const now = new Date();
+    const submission = {
+      state: 'submitted' as const,
+      changeNote: revision.changeNote,
+      publication: revision.publication,
+      score: computeScore(revision.content),
+      submittedAt: now,
+      updatedAt: now,
+    };
+    if (!entry.workingRevisionId?.equals(revision._id)) {
+      const next = { ...revision, ...submission };
+      const previous = entry.workingRevisionId;
+      const switched = await this.tools.switchWorking(entry, next);
+      if (previous) await this.tools.store.supersede(previous);
+      return { entry: switched, revision: next };
+    }
+    const submitted = await this.tools.store.casRevision(revision, ['draft'], submission);
+    if (!submitted) throw await this.tools.conflict(entry.shortid);
+    await this.tools.store.touch(entry, now);
+    return { entry, revision: submitted };
+  }
+}
