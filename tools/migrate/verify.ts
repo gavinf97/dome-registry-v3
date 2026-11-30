@@ -13,6 +13,8 @@ export interface VerifyOptions {
   address: ServerAddress;
   remoteApproved: boolean;
   signingKey?: string;
+  /** The same list as the import. Reviews that are not public are always left out. */
+  exclude?: Set<string>;
   print: (line: string) => void;
   reportDirectory?: string;
 }
@@ -42,6 +44,7 @@ export async function runVerify(options: VerifyOptions): Promise<number> {
     const check = schemaChecker();
 
     let reviews = 0;
+    let leftOut = 0;
     for await (const raw of db.rawReviews()) {
       reviews += 1;
       const result = mapReview(raw, context);
@@ -54,6 +57,11 @@ export async function runVerify(options: VerifyOptions): Promise<number> {
         continue;
       }
       const m = result.mapped;
+      if (!m.isPublic || options.exclude?.has(m.shortid)) {
+        leftOut += 1;
+        if (byShortid.has(m.shortid)) fail('a review that is left out was imported', m.shortid);
+        continue;
+      }
       reviewIds.add(m.v1Id);
       const found = byShortid.get(m.shortid) ?? [];
       if (found.length !== 1) {
@@ -69,9 +77,9 @@ export async function runVerify(options: VerifyOptions): Promise<number> {
         if (entry.legacy?.[key] !== m.entry.legacy[key]) fail(`legacy ${key} differs`, m.shortid);
       const imported = revisionById.get(String(m.revision._id));
       if (!imported) fail('the imported revision is missing', m.shortid);
-      else if (m.isPublic && !same(stripHidden(imported), m.revision))
+      else if (!same(stripHidden(imported), m.revision))
         fail('the imported version was altered', m.shortid);
-      if (m.isPublic && !entry.publishedRevisionId && !entry.purgedAt)
+      if (!entry.publishedRevisionId && !entry.purgedAt)
         fail('a public review has no published version', m.shortid);
     }
 
@@ -122,17 +130,18 @@ export async function runVerify(options: VerifyOptions): Promise<number> {
     const imported = entries.filter((e) => e.legacy?.v1Id).length;
     Object.assign(counts, {
       reviews,
+      leftOut,
       importedEntries: imported,
       newEntries: entries.length - imported,
       published: entries.filter((e) => e.publishedRevisionId).length,
       revisions: revisions.length,
       streams: events.size,
     });
-    if (reviews !== imported)
+    if (reviews - leftOut !== imported)
       fail(
         'the number of reviews and imported entries differ',
         undefined,
-        `${reviews} and ${imported}`,
+        `${reviews - leftOut} and ${imported}`,
       );
     if (collections.includes('accounts'))
       options.print('An accounts collection is present. The migration does not write it.');

@@ -1,4 +1,4 @@
-import { MongoClient, type Document, type ObjectId } from 'mongodb';
+import { MongoClient, ObjectId, type Document } from 'mongodb';
 import { SafeError, TARGET_DATABASE } from '../clone/names';
 import { armTripwire, CLIENT_OPTIONS, READ_COMMANDS } from '../clone/tripwire';
 import { assertApproved, type ServerAddress } from '../clone/uri-file';
@@ -7,7 +7,10 @@ export const WRITTEN = ['entries', 'revisions', 'audit_events'] as const;
 export type WrittenCollection = (typeof WRITTEN)[number];
 const MAX_TIME_MS = 60_000;
 
-/** A guarded handle. It can add documents to three collections. It cannot update or delete. */
+/**
+ * A guarded handle. `write` can add documents to three collections. `remove` can delete single
+ * documents from the same three, and is used by remove.ts only. Nothing can update.
+ */
 export interface MigrationDb {
   collections(): Promise<string[]>;
   uniqueIndexes(collection: string): Promise<string[]>;
@@ -20,12 +23,13 @@ export interface MigrationDb {
   byId(collection: WrittenCollection, id: ObjectId): Promise<Document | null>;
   /** Returns false when a document with one of its unique keys is already there. */
   insert(collection: WrittenCollection, document: Document): Promise<boolean>;
+  remove(collection: WrittenCollection, filter: Document & { _id: ObjectId }): Promise<void>;
   close(): Promise<void>;
 }
 
 export async function openMigrationDb(
   address: ServerAddress,
-  mode: 'read' | 'write',
+  mode: 'read' | 'write' | 'remove',
   remoteApproved: boolean,
 ): Promise<MigrationDb> {
   assertApproved([address], remoteApproved);
@@ -33,7 +37,11 @@ export async function openMigrationDb(
   armTripwire(client, {
     label: 'migration',
     database: TARGET_DATABASE,
-    commands: mode === 'write' ? { ...READ_COMMANDS, insert: WRITTEN } : READ_COMMANDS,
+    commands: {
+      ...READ_COMMANDS,
+      ...(mode === 'write' && { insert: WRITTEN }),
+      ...(mode === 'remove' && { delete: WRITTEN }),
+    },
   });
   await client.connect();
   const db = client.db(TARGET_DATABASE);
@@ -82,6 +90,11 @@ export async function openMigrationDb(
         if ((err as { code?: unknown }).code === 11000) return false;
         throw err;
       }
+    },
+    remove: async (collection, filter) => {
+      if (mode !== 'remove') throw new SafeError('This connection cannot remove.');
+      if (!(filter._id instanceof ObjectId)) throw new SafeError('Removal needs one exact id.');
+      await db.collection(collection).deleteOne(filter, { writeConcern: { w: 1, j: true } });
     },
     close: () => client.close(),
   });

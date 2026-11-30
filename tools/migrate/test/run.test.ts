@@ -17,7 +17,12 @@ import {
 } from '../../clone/test/servers';
 import { openMigrationDb } from '../database';
 import { EXIT, readJournalFile, runMigration, type MigrateOptions } from '../run';
+import { mapReview } from '../map-review';
+import { runRemove, type RemoveOptions } from '../remove';
+import { seal } from '../audit';
 import { runVerify } from '../verify';
+import { confirmByName } from '../../clone/confirm';
+import { BSON } from 'mongodb';
 import { BLOCKED, messyReviews, USERS } from './v1-fixture';
 
 const KEY = 'k'.repeat(64);
@@ -31,6 +36,8 @@ describe('migration', () => {
     Object.entries(messyReviews())
       .filter(([name]) => !BLOCKED.includes(name))
       .map(([, doc]) => doc);
+
+  const published = () => reviews().filter((r) => r.public === true);
 
   before(async () => {
     client = await connect(TARGET_URI);
@@ -92,7 +99,7 @@ describe('migration', () => {
   it('imports every review, verifies, and leaves the raw copy as it was', async () => {
     const before = await dbHash(client, TARGET_DB);
     assert.equal(await runMigration(options()), EXIT.ok, lines.join('\n'));
-    const n = reviews().length;
+    const n = published().length;
     assert.deepEqual(await count(), { entries: n, revisions: n, events: n });
     const after = await dbHash(client, TARGET_DB);
     for (const name of ['reviews', 'users', 'reviews-new']) assert.equal(after[name], before[name]);
@@ -105,7 +112,7 @@ describe('migration', () => {
     const first = await dbHash(client, TARGET_DB);
     assert.equal(await runMigration(options()), EXIT.ok, lines.join('\n'));
     assert.deepEqual(await dbHash(client, TARGET_DB), first);
-    assert.deepEqual(lastReport().states, { unchanged: reviews().length });
+    assert.deepEqual(lastReport().states, { unchanged: published().length });
   });
 
   it('writes nothing in a dry run and needs no key', async () => {
@@ -149,9 +156,9 @@ describe('migration', () => {
         if (name === collection && ++writes === 4) throw new Error('stopped');
       };
       assert.equal(await runMigration(options({ afterWrite })), EXIT.refused);
-      assert.notEqual((await count()).entries, reviews().length);
+      assert.notEqual((await count()).entries, published().length);
       assert.equal(await runMigration(options()), EXIT.ok, lines.join('\n'));
-      const n = reviews().length;
+      const n = published().length;
       assert.deepEqual(await count(), { entries: n, revisions: n, events: n });
       assert.equal(await verify(), 0, lines.join('\n'));
     });
@@ -191,7 +198,7 @@ describe('migration', () => {
     await runMigration(options());
     await db()
       .collection('reviews')
-      .updateOne({ shortid: 'inv0000002' }, { $set: { 'dataset.splits': 'Changed.' } });
+      .updateOne({ shortid: 'inv0000003' }, { $set: { 'dataset.splits': 'Changed.' } });
     const before = await dbHash(client, TARGET_DB);
     assert.equal(await runMigration(options()), EXIT.needsDecision);
     assert.deepEqual(await dbHash(client, TARGET_DB), before);
@@ -238,7 +245,7 @@ describe('migration', () => {
       report.duplicateShortids.map((d: Document) => [d.shortid, d.records.length]),
       [['duplicate1', 2]],
     );
-    assert.equal((await count()).entries, reviews().length);
+    assert.equal((await count()).entries, published().length);
     assert.equal(await verify(), 1);
   });
 
@@ -258,7 +265,7 @@ describe('migration', () => {
       [['doi', '10.1000/invented.url', 2]],
     );
     assert.ok(report.scoreDifferences.some((d: Document) => d.old === 17 && d.new === 19));
-    assert.equal(report.journalsUnresolved.length, reviews().length - 1);
+    assert.equal(report.journalsUnresolved.length, published().length - 1);
     assert.deepEqual(report.journalMappingUnknownShortids, ['nosuchid']);
     assert.equal(report.notes['owner_not_found user'].length, 1);
     assert.deepEqual(report.ignored, ['reviews-new']);
@@ -330,6 +337,126 @@ describe('migration', () => {
     const reader = await openMigrationDb(target, 'read', false);
     await assert.rejects(reader.insert('entries', {}), /read only/);
     await reader.close();
+  });
+
+  describe('leaving entries out', () => {
+    const LISTED = 'inv0000001';
+    /** What an earlier version of the import did with a draft. */
+    const importDrafts = async () => {
+      for (const review of reviews().filter((r) => r.public !== true)) {
+        const result = mapReview(BSON.serialize(review), { owners: new Map(), journals: new Map() });
+        assert.ok(result.state === 'ready');
+        const { entry, revision, event } = result.mapped;
+        const sealed = { ...event, at: new Date() };
+        await db().collection('revisions').insertOne(revision);
+        await db().collection('entries').insertOne(entry);
+        await db().collection('audit_events').insertOne({ ...sealed, hash: seal(KEY, sealed) });
+      }
+    };
+    const remove = (over: Partial<RemoveOptions> = {}) =>
+      runRemove({
+        address: target,
+        confirm: true,
+        remoteApproved: false,
+        exclude: new Set([LISTED]),
+        print: (line) => lines.push(line),
+        askPerson: async () => undefined,
+        reportDirectory: reports,
+        lockDirectory: tempDir(),
+        ...over,
+      });
+    const verifyWithout = () =>
+      runVerify({
+        address: target,
+        remoteApproved: false,
+        signingKey: KEY,
+        exclude: new Set([LISTED]),
+        print: (line) => lines.push(line),
+        reportDirectory: reports,
+      });
+    const others = async () => {
+      const all = await dbHash(client, TARGET_DB);
+      return Object.fromEntries(
+        Object.entries(all).filter(([n]) => !['entries', 'revisions', 'audit_events'].includes(n)),
+      );
+    };
+
+    it('does not import a listed entry', async () => {
+      await runMigration(options({ exclude: new Set([LISTED]) }));
+      assert.equal(await db().collection('entries').countDocuments({ shortid: LISTED }), 0);
+      assert.equal(await verifyWithout(), 0, lines.join('\n'));
+    });
+
+    it('removes untouched drafts and listed entries and nothing else', async () => {
+      await runMigration(options());
+      await importDrafts();
+      assert.equal((await count()).entries, reviews().length);
+      assert.equal(await verifyWithout(), 1);
+      const before = await others();
+      const first = await dbHash(client, TARGET_DB);
+      assert.equal(await remove({ confirm: false, askPerson: () => assert.fail() }), EXIT.ok);
+      assert.deepEqual(await dbHash(client, TARGET_DB), first);
+      assert.equal(await remove(), EXIT.ok, lines.join('\n'));
+      const n = published().length - 1;
+      assert.deepEqual(await count(), { entries: n, revisions: n, events: n });
+      assert.deepEqual(await others(), before);
+      assert.equal(await verifyWithout(), 0, lines.join('\n'));
+      assert.ok(readdirSync(reports).some((f) => f.startsWith('remove-backup')));
+      assert.equal(await runMigration(options({ exclude: new Set([LISTED]) })), EXIT.ok);
+      assert.deepEqual(await count(), { entries: n, revisions: n, events: n });
+      assert.equal(await runMigration(options()), EXIT.ok);
+      assert.equal((await count()).entries, n + 1);
+    });
+
+    for (const collection of ['entries', 'revisions', 'audit_events'])
+      it(`finishes a removal that stopped after ${collection}`, async () => {
+        await runMigration(options());
+        await importDrafts();
+        let deletes = 0;
+        const afterDelete = async (name: string) => {
+          if (name === collection && ++deletes === 2) throw new Error('stopped');
+        };
+        assert.equal(await remove({ afterDelete }), EXIT.refused);
+        assert.equal(await remove(), EXIT.ok, lines.join('\n'));
+        assert.equal(await verifyWithout(), 0, lines.join('\n'));
+      });
+
+    it('keeps an entry that someone has worked on', async () => {
+      await runMigration(options());
+      const entry = (await db().collection('entries').findOne({ shortid: LISTED }))!;
+      for (const change of [
+        { $set: { rev: 1 } },
+        { $set: { ownerId: USERS[0]!._id } },
+        { $set: { shortid: 'other' } },
+      ]) {
+        await db().collection('entries').updateOne({ _id: entry._id }, change);
+        assert.equal(await remove(), EXIT.needsDecision);
+        assert.ok(await db().collection('entries').findOne({ _id: entry._id }));
+        await db().collection('entries').replaceOne({ _id: entry._id }, entry);
+      }
+      const extra = { stream: String(entry._id), seq: 2, action: 'edited' };
+      await db().collection('audit_events').insertOne(extra);
+      assert.equal(await remove(), EXIT.needsDecision);
+      assert.ok(await db().collection('entries').findOne({ _id: entry._id }));
+    });
+
+    it('refuses a wrong name, an unknown short id and another connection', async () => {
+      await runMigration(options());
+      const before = await dbHash(client, TARGET_DB);
+      assert.equal(await remove({ askPerson: confirmByName('dome') }), EXIT.refused);
+      assert.equal(await remove({ exclude: new Set(['nosuchid']) }), EXIT.refused);
+      const writer = await openMigrationDb(target, 'write', false);
+      await assert.rejects(
+        writer.remove('entries', { _id: USERS[0]!._id }),
+        /cannot remove/,
+      );
+      await writer.close();
+      const remover = await openMigrationDb(target, 'remove', false);
+      await assert.rejects(remover.remove('entries', {} as never), /exact id/);
+      await assert.rejects(remover.insert('entries', {}), /read only/);
+      await remover.close();
+      assert.deepEqual(await dbHash(client, TARGET_DB), before);
+    });
   });
 
   it('checks the journal file', () => {

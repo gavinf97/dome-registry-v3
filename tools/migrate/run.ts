@@ -18,6 +18,8 @@ export interface MigrateOptions {
   limit?: number;
   signingKey?: string;
   journals: Map<string, string>;
+  /** Short ids to leave out. Reviews that are not public are always left out. */
+  exclude?: Set<string>;
   print: (line: string) => void;
   askPerson: () => Promise<void>;
   signal?: AbortSignal;
@@ -33,6 +35,18 @@ const NEEDED_INDEXES = {
   revisions: ['entryId,versionNumber'],
   audit_events: ['stream,seq'],
 } as const;
+
+export function readExcludeFile(path: string): Set<string> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    throw new SafeError('The list of entries to leave out could not be read as JSON.');
+  }
+  if (!Array.isArray(parsed) || parsed.some((id) => typeof id !== 'string' || !/^\w{1,40}$/.test(id)))
+    throw new SafeError('The list of entries to leave out must be an array of short ids.');
+  return new Set(parsed as string[]);
+}
 
 export function readJournalFile(path: string): Map<string, string> {
   let parsed: unknown;
@@ -152,7 +166,11 @@ async function survey(db: MigrationDb, options: MigrateOptions, report: Document
       shortid: m.shortid,
       reasons: ['another record has the same short id or uuid'],
     });
-  const usable = ready.filter((m) => !clashing.has(m));
+  // v3 holds what is live and published. Drafts stay in the raw copy.
+  const drafts = ready.filter((m) => !m.isPublic).length;
+  const usable = ready.filter(
+    (m) => !clashing.has(m) && m.isPublic && !options.exclude?.has(m.shortid),
+  );
 
   const has = (name: string) => collections.includes(name);
   const entries = has('entries') ? await db.all('entries') : [];
@@ -193,8 +211,9 @@ async function survey(db: MigrationDb, options: MigrateOptions, report: Document
   const knownShortids = new Set(usable.map((m) => m.shortid));
   Object.assign(report, {
     reviews: results.length,
-    published: usable.filter((m) => m.isPublic).length,
-    drafts: usable.filter((m) => !m.isPublic).length,
+    published: usable.length,
+    draftsLeftOut: drafts,
+    listedLeftOut: ready.filter((m) => m.isPublic && options.exclude?.has(m.shortid)).length,
     users: context.owners.size,
     blocked,
     duplicateShortids: shortids.map(([id, members]) => ({
@@ -224,8 +243,8 @@ async function survey(db: MigrationDb, options: MigrateOptions, report: Document
     missingIndexes: work.missingIndexes,
   });
   work.lookup = Object.fromEntries(
-    // Private entries stay out, so that their identifiers are not sent to any other service.
-    usable.filter((m) => m.isPublic).map((m) => [
+    // Only published entries reach this point. No draft is sent to any other service.
+    usable.map((m) => [
       m.shortid,
       { ...m.entry.normalised, journalText: m.revision.publication.journal, public: m.isPublic },
     ]),
@@ -335,7 +354,7 @@ function summarise(options: MigrateOptions, work: Work, report: Document): numbe
   report.importedEntriesWithoutReview = orphans;
   const { print } = options;
   print(
-    `Reviews: ${report.reviews} (${report.published} published, ${report.drafts} drafts, ${report.blocked.length} blocked)`,
+    `Reviews: ${report.reviews} (${report.published} to carry over, ${report.draftsLeftOut} drafts and ${report.listedLeftOut} listed left out, ${report.blocked.length} blocked)`,
   );
   for (const [state, n] of Object.entries(counts)) print(`  ${state}: ${n}`);
   print(`Papers with more than one entry: ${report.duplicatePapers.length}`);
