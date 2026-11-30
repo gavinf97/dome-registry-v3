@@ -55,6 +55,16 @@ test.describe('finding entries', () => {
   });
 });
 
+test('a page whose code does not load says so and can be loaded again', async ({ page }) => {
+  await page.goto(url('/'));
+  await page.route(/chunk-.*\.js$/, (route) => route.abort());
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Statistics' }).click();
+  await expect(page.getByRole('heading', { name: 'This page did not load' })).toBeVisible();
+  await page.unroute(/chunk-.*\.js$/);
+  await page.getByRole('button', { name: 'Load the page again' }).click();
+  await expect(page.getByRole('heading', { name: 'Statistics', level: 1 })).toBeVisible();
+});
+
 test.describe('keyboard', () => {
   test('the skip link is first and moves focus to the content', async ({ page }) => {
     await page.goto(url('/about'));

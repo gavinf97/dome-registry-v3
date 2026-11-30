@@ -4,7 +4,18 @@
 }
 <app-header />
 <main id="main" tabindex="-1">
-  <router-outlet />
+  @if (failed()) {
+    <div class="page">
+      <div class="work-head">
+        <h1>This page did not load</h1>
+        <p>The connection broke, or the site was updated while you had it open.</p>
+      </div>
+      <p><button type="button" class="button button-primary" (click)="reload()">Load the page again</button></p>
+    </div>
+  }
+  <div [hidden]="failed()">
+    <router-outlet />
+  </div>
 </main>
 <app-footer />
 <div class="visually-hidden" role="status" aria-live="polite">{{ announcer.message() }}</div>

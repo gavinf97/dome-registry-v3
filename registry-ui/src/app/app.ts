@@ -2,7 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { Component, Type, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgComponentOutlet } from '@angular/common';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, NavigationError, NavigationStart, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { devPanel } from '../environments/dev-tools';
 import { Announcer } from './core/announcer';
@@ -23,6 +23,8 @@ export class App {
   private readonly router = inject(Router);
   /** Set only in the example data build. */
   protected readonly panel = signal<Type<unknown> | null>(devPanel);
+  /** The address of a page whose code did not load: the connection broke, or the site was updated. */
+  protected readonly failed = signal('');
   private lastPath: string | null = null;
 
   constructor() {
@@ -30,6 +32,13 @@ export class App {
     this.router.events
       .pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed())
       .subscribe((e) => this.moveFocus(e.urlAfterRedirects));
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((e) => {
+      if (e instanceof NavigationStart) this.failed.set('');
+      if (e instanceof NavigationError) {
+        this.failed.set(e.url);
+        this.announcer.say('This page did not load.');
+      }
+    });
   }
 
   /** A new page starts at its content. A filter or a tab on the same page keeps focus where it is. */
@@ -40,6 +49,11 @@ export class App {
     this.lastPath = path;
     if (first || !changed || url.includes('#')) return;
     this.document.getElementById('main')?.focus({ preventScroll: true });
+  }
+
+  /** A full load fetches the current version of the site. */
+  protected reload(): void {
+    this.document.defaultView?.location.assign(this.failed());
   }
 
   protected skip(event: Event): void {
