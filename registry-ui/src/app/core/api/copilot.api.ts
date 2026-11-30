@@ -3,10 +3,11 @@ import { Injectable, InjectionToken, inject } from '@angular/core';
 import { AuthStore } from '../auth/auth.store';
 import { readLines } from './ndjson';
 import { toParams } from './query';
-import { CopilotEvent, CopilotOptions, KeptRun } from './types';
+import { CopilotEvent, CopilotOptions, KeptRun, Task } from './types';
 
 export interface RunRequest {
   entryId: string;
+  task: Task;
   choice: string;
   model?: string;
   consentVersion: string;
@@ -56,6 +57,7 @@ export class CopilotApi {
   async *run(request: RunRequest, signal: AbortSignal): AsyncGenerator<CopilotEvent> {
     const form = new FormData();
     form.set('entryId', request.entryId);
+    form.set('task', request.task);
     form.set('choice', request.choice);
     form.set('consentVersion', request.consentVersion);
     if (request.model) form.set('model', request.model);

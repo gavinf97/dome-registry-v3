@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { toParams } from './query';
 import {
   Comparison,
+  DetailsSchema,
   EntryDetail,
   EntryPage,
   Journal,
@@ -47,6 +48,11 @@ export class EntriesApi {
   trail(id: string) {
     return this.http.get<Trail>(`/api/entries/${id}/trail`);
   }
+  /** The definition of the optional details. */
+  detailsSchema() {
+    return this.http.get<DetailsSchema>('/api/details/schema');
+  }
+
   stats() {
     return this.http.get<Stats>('/api/stats');
   }

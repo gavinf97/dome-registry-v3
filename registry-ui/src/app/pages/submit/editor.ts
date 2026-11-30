@@ -4,23 +4,27 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { errorBody, errorMessage, errorStatus, StaleInfo } from '../../core/api/api-error';
 import { EntriesApi } from '../../core/api/entries.api';
-import { Answer, AnswerPatch, Problem, WorkingCopy } from '../../core/api/types';
+import { Answer, Problem, WorkingCopy } from '../../core/api/types';
 import { Announcer } from '../../core/announcer';
 import { HasUnsavedWork } from '../../core/auth/guards';
 import { NameAsked } from '../../core/auth/name-asked';
 import { DOME_FIELDS, DOME_SECTIONS, DomeField, normalisePath, pathLabel } from '../../core/dome/fields';
-import { plural, sourceLabel } from '../../core/dome/labels';
+import { DetailsLoader, LineProblem, isDetail } from '../../core/dome/details';
+import { isDrafted, plural, sourceLabel } from '../../core/dome/labels';
 import { val } from '../../core/dom';
 import {
   Conflict,
+  FieldStatus,
   LocalEdit,
   PublicationKey,
   buildPatch,
   fieldStatus,
   findConflicts,
+  readDetail,
   savedValue,
   settle,
   unaccepted,
+  unreadable,
   yearIncomplete,
 } from '../../core/editor/editor-state';
 import { RegistryTitle } from '../../core/title.strategy';
@@ -31,7 +35,7 @@ import { CopilotCard } from '../../shared/copilot-card';
 import { CopilotMark } from '../../shared/copilot-mark';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
-import { answersToSave, fromKept, missingAnswers } from '../../core/editor/draft-answers';
+import { DraftPatch, asPatch, draftId, draftsToSave, fromKept, keptDrafts, missingDrafts } from '../../core/editor/draft-answers';
 import { RunMemory } from '../../core/editor/run-memory';
 import { RunWatch } from '../../core/editor/run-watch';
 import { KeptAnswers } from '../../shared/kept-answers';
@@ -42,7 +46,7 @@ import { StateTag } from '../../shared/state-tag';
 import { JournalRequestForm } from './journal-request';
 import { Steps } from './steps';
 
-type SaveState = 'saved' | 'waiting' | 'saving' | 'failed' | 'conflict';
+type SaveState = 'saved' | 'held' | 'waiting' | 'saving' | 'failed' | 'conflict';
 
 const SAVE_AFTER_MS = 1500;
 const PUBLICATION_ROWS: { key: PublicationKey; label: string; help: string; wide: boolean }[] = [
@@ -90,6 +94,8 @@ export class Editor implements HasUnsavedWork {
   private readonly router = inject(Router);
   private readonly title = inject(RegistryTitle);
   private readonly dialog = viewChild.required(ReasonDialog);
+
+  private readonly details = inject(DetailsLoader);
 
   readonly id = input.required<string>();
 
@@ -150,6 +156,8 @@ export class Editor implements HasUnsavedWork {
         return 'Saving';
       case 'failed':
         return 'Not saved';
+      case 'held':
+        return 'Saved, except for a detail that needs a correction';
       case 'conflict':
         return 'Not saved. Compare the two versions';
       default:
@@ -163,12 +171,24 @@ export class Editor implements HasUnsavedWork {
     return run?.state === 'running' && !this.locked() ? run : null;
   });
   /** Answers of an ended run that are not in the entry and were not cleared. */
-  protected readonly offer = computed<AnswerPatch[]>(() => {
+  protected readonly offer = computed<DraftPatch[]>(() => {
     const run = this.watch.run();
     const copy = this.copy();
     if (!run || !copy || run.state === 'running' || this.locked() || this.memory.isPutOff(run.runId)) return [];
-    return this.withoutMine(missingAnswers(run, copy, this.memory.handled(run.runId)));
+    return this.withoutMine(missingDrafts(run, copy, this.memory.handled(run.runId)));
   });
+  /** "answer" or "detail", for the texts about a run. */
+  protected readonly offerNoun = computed(() => (this.watch.run()?.task === 'details' ? 'detail' : 'answer'));
+  protected readonly draftedSoFar = computed(() => {
+    const run = this.drafting();
+    return run ? keptDrafts(run).length : 0;
+  });
+  protected readonly hasCopilotAnswers = computed(() =>
+    Object.entries(this.copy()?.provenance ?? {}).some(([id, a]) => !isDetail(id) && isDrafted(a)),
+  );
+  protected readonly hasDetailDrafts = computed(() =>
+    Object.entries(this.copy()?.provenance ?? {}).some(([id, a]) => isDetail(id) && isDrafted(a)),
+  );
   protected readonly adding = signal(false);
   protected readonly addProblem = signal('');
   private wasDrafting = false;
@@ -198,6 +218,7 @@ export class Editor implements HasUnsavedWork {
   }
 
   private async loadAll(id: string): Promise<void> {
+    void this.details.load();
     await this.load(id);
     if (this.canEdit()) await this.watch.start(id);
   }
@@ -237,14 +258,57 @@ export class Editor implements HasUnsavedWork {
   }
 
   protected edit(path: string, value: string): void {
-    const previous = this.edits().get(path);
-    this.setEdit(path, { ...previous, value });
+    const accepted = this.edits().get(path)?.accepted;
+    this.setEdit(path, accepted === undefined ? { value } : { value, accepted });
+  }
+
+  /** Why a typed detail is not saved, with the line it is about. */
+  protected readonly detailProblems = (id: string): LineProblem[] => {
+    const edit = this.edits().get(id);
+    const here = edit ? (readDetail(id, edit.value)?.problems ?? []) : [];
+    if (here.length) return here;
+    const there = this.problems().find((p) => normalisePath(p.path) === id);
+    return there ? [{ text: there.message }] : [];
+  };
+  protected readonly detailValue = (id: string): string => this.value(id);
+  protected readonly detailAnswer = (id: string): Answer | undefined => this.answer(id);
+  protected readonly detailStatus = (id: string): FieldStatus => this.status(id);
+
+  /** Leaving a detail shows the form the server keeps it in. */
+  protected leaveDetail(): void {
+    this.dropStored();
+    void this.save();
+  }
+
+  private dropStored(): void {
+    if ([...this.edits().values()].some((edit) => edit.stored)) {
+      this.edits.set(new Map([...this.edits()].filter(([, edit]) => !edit.stored)));
+    }
+  }
+
+  private heldBack(): boolean {
+    return unreadable(this.edits()).length > 0;
+  }
+
+  protected acceptDetail(id: string): void {
+    this.setEdit(id, { value: this.value(id), accepted: true });
+    this.announcer.say(`${pathLabel(id)} accepted. ${this.leftToCheck()}`);
+  }
+
+  protected clearDetail(id: string): void {
+    this.setEdit(id, { value: '' });
+    this.announcer.say(`${pathLabel(id)} cleared`);
+  }
+
+  protected undoDetail(id: string): void {
+    const copy = this.copy();
+    if (copy) this.setEdit(id, { value: savedValue(copy, id), accepted: false });
   }
 
   /** "Accept" says the person has checked the answer, with or without changing it. */
   protected accept(field: DomeField): void {
     this.setEdit(field.path, { value: this.value(field.path), accepted: true });
-    this.announcer.say(`${field.label} accepted. ${plural(this.waiting().length, 'answer')} left to check.`);
+    this.announcer.say(`${field.label} accepted. ${this.leftToCheck()}`);
   }
 
   protected clear(field: DomeField): void {
@@ -262,6 +326,10 @@ export class Editor implements HasUnsavedWork {
   protected setNote(value: string): void {
     this.changeNote.set(value);
     this.schedule();
+  }
+
+  private leftToCheck(): string {
+    return `${this.waiting().length} left to check.`;
   }
 
   private setEdit(path: string, edit: LocalEdit): void {
@@ -283,15 +351,15 @@ export class Editor implements HasUnsavedWork {
   }
 
   /** Never an answer for a field with unsaved text in it. */
-  private withoutMine(answers: AnswerPatch[]): AnswerPatch[] {
-    return answers.filter((answer) => !this.edits().get(answer.path)?.value.trim());
+  private withoutMine(drafts: DraftPatch[]): DraftPatch[] {
+    return drafts.filter((draft) => !this.edits().get(draftId(draft))?.value.trim());
   }
 
   private async addArrived(): Promise<void> {
     try {
       await this.addDrafted((copy) => {
         const run = this.watch.run();
-        return run ? answersToSave(fromKept(run), copy, this.memory.handled(run.runId)).answers : [];
+        return run ? draftsToSave(fromKept(run), copy, this.memory.handled(run.runId)).drafts : [];
       });
     } catch {
       // Not shown. The answers are kept, and they are tried again or offered later.
@@ -304,9 +372,9 @@ export class Editor implements HasUnsavedWork {
     try {
       const count = await this.addDrafted((copy) => {
         const run = this.watch.run();
-        return run ? missingAnswers(run, copy, this.memory.handled(run.runId)) : [];
+        return run ? missingDrafts(run, copy, this.memory.handled(run.runId)) : [];
       });
-      this.announcer.say(`${plural(count, 'answer')} added. Check each one.`);
+      this.announcer.say(`${plural(count, this.offerNoun())} added. Check each one.`);
     } catch (error) {
       this.addProblem.set(errorMessage(error));
     } finally {
@@ -320,19 +388,19 @@ export class Editor implements HasUnsavedWork {
   }
 
   /** Puts drafted answers into the entry. When someone saved in between, it picks once more. */
-  private addDrafted(pick: (copy: WorkingCopy) => AnswerPatch[]): Promise<number> {
+  private addDrafted(pick: (copy: WorkingCopy) => DraftPatch[]): Promise<number> {
     return this.exclusive(async () => {
       for (let attempt = 0; ; attempt++) {
         const copy = this.copy();
         const runId = this.watch.run()?.runId ?? '';
         if (!copy || this.locked() || this.saveState() === 'conflict') return 0;
-        const answers = this.withoutMine(pick(copy));
-        if (!answers.length) return 0;
+        const drafts = this.withoutMine(pick(copy));
+        if (!drafts.length) return 0;
         try {
-          const next = await firstValueFrom(this.api.save(copy.id, { rev: copy.rev, answers }));
-          this.memory.remember(runId, answers.map((answer) => answer.path));
+          const next = await firstValueFrom(this.api.save(copy.id, { rev: copy.rev, ...asPatch(drafts) }));
+          this.memory.remember(runId, drafts.map(draftId));
           this.copy.set(next);
-          return answers.length;
+          return drafts.length;
         } catch (error) {
           if (errorStatus(error) !== 409 || attempt) throw error;
           await this.stale(copy, error);
@@ -350,9 +418,10 @@ export class Editor implements HasUnsavedWork {
   private async saveNow(): Promise<boolean> {
     const copy = this.copy();
     if (!copy || this.saveState() === 'conflict') return false;
-    const patch = buildPatch(copy, this.edits(), this.changeNote());
+    const before = this.edits();
+    const patch = buildPatch(copy, before, this.changeNote());
     if (!patch) {
-      this.saveState.set('saved');
+      this.saveState.set(this.heldBack() ? 'held' : 'saved');
       return true;
     }
     this.saveState.set('saving');
@@ -360,14 +429,14 @@ export class Editor implements HasUnsavedWork {
     try {
       const next = await firstValueFrom(this.api.save(copy.id, patch));
       this.copy.set(next);
-      this.edits.set(settle(patch, next, this.edits()));
+      this.edits.set(settle(patch, next, this.edits(), before));
       this.submitProblems.set([]);
       this.savedAt.set(new Date());
       if (buildPatch(next, this.edits(), this.changeNote())) {
         this.schedule();
         return false;
       }
-      this.saveState.set('saved');
+      this.saveState.set(this.heldBack() ? 'held' : 'saved');
       return true;
     } catch (error) {
       if (errorStatus(error) === 409) await this.stale(copy, error);
@@ -387,6 +456,7 @@ export class Editor implements HasUnsavedWork {
       const latest = await firstValueFrom(this.api.working(base.id));
       const conflicts = findConflicts(base, latest, this.edits());
       this.copy.set(latest);
+      this.dropStored();
       if (!conflicts.length) {
         this.saveState.set('waiting');
         this.announcer.say('Someone else saved other fields. Their changes are now shown.');
@@ -501,6 +571,8 @@ export class Editor implements HasUnsavedWork {
     const id =
       clean === 'changeNote' ? 'note' : clean === 'content' ? `field-${DOME_FIELDS[0].path}` : `field-${clean}`;
     const target = this.document.getElementById(id) ?? this.document.getElementById('publication');
+    const closed = target?.closest('details');
+    if (closed) closed.open = true;
     target?.scrollIntoView({ block: 'center' });
     target?.focus({ preventScroll: true });
   }
@@ -515,7 +587,7 @@ export class Editor implements HasUnsavedWork {
     const copy = this.copy();
     return (
       !!copy &&
-      (yearIncomplete(this.edits()) || buildPatch(copy, this.edits(), this.changeNote()) !== null)
+      (yearIncomplete(this.edits()) || this.heldBack() || buildPatch(copy, this.edits(), this.changeNote()) !== null)
     );
   }
 

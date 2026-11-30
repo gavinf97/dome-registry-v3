@@ -1,6 +1,8 @@
 import { Injectable, signal } from '@angular/core';
 import { KeptRun, WorkingCopy } from '../api/types';
+import { asText } from '../dome/details';
 import { isDrafted } from '../dome/labels';
+import { draftId, keptDrafts } from './draft-answers';
 import { sameText, savedValue } from './editor-state';
 
 const KEY = 'registry-copilot-seen';
@@ -11,7 +13,7 @@ type Seen = Record<string, string[]>;
 /**
  * Remembers which drafted answers have already been in the entry, so an answer that the person
  * cleared is not offered again. The API does not say what was cleared, so this is kept in the
- * browser: run ids and field names, and no text.
+ * browser: run ids and the names of answers and details, and no text.
  */
 @Injectable({ providedIn: 'root' })
 export class RunMemory {
@@ -42,15 +44,13 @@ export class RunMemory {
   note(run: KeptRun, copy: WorkingCopy): void {
     this.remember(
       run.runId,
-      run.answers
-        .filter((answer) => {
-          const provenance = copy.provenance[answer.path];
-          return (
-            isDrafted(provenance) &&
-            (provenance.edited || sameText(savedValue(copy, answer.path), answer.value))
-          );
+      keptDrafts(run)
+        .filter((draft) => {
+          const id = draftId(draft);
+          const provenance = copy.provenance[id];
+          return isDrafted(provenance) && (provenance.edited || sameText(savedValue(copy, id), asText(draft.value)));
         })
-        .map((answer) => answer.path),
+        .map(draftId),
     );
   }
 
