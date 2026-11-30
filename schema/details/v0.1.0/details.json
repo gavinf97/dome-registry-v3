@@ -97,7 +97,7 @@
           "key": "distributionsDiffer",
           "type": "yes_no",
           "label": "Distributions differ",
-          "help": "Do the distributions of the sets differ?",
+          "help": "Do the types of data differ between the training and test sets?",
           "v2": "data.dataSplits.distributionsDifferent"
         },
         {
@@ -137,7 +137,7 @@
           "key": "comparedWithOthers",
           "type": "text",
           "label": "Comparison with other datasets",
-          "help": "How the distribution compares with earlier datasets.",
+          "help": "How the distribution compares with published machine learning datasets.",
           "v2": "data.redundancy.distributionComparison"
         }
       ]
@@ -186,10 +186,10 @@
           "v2": "optimization.algorithm.isAlgorithmNew"
         },
         {
-          "key": "whyHere",
+          "key": "whyChosen",
           "type": "text",
-          "label": "Why it is not in a machine learning journal",
-          "help": "Only for a new algorithm.",
+          "label": "Why it was chosen",
+          "help": "For a new algorithm: why it was chosen over better known ones.",
           "v2": "optimization.algorithm.newAlgorithmJustification"
         }
       ]
