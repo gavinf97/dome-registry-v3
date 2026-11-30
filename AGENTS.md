@@ -67,6 +67,10 @@ One agent owns one folder at a time, in its own git worktree. Only the lead edit
 - `registry-ws/src/app.module.ts`, `registry-ws/src/main.ts`
 - `registry-ui/src/app/app.routes.ts`
 
+## Save often
+
+The development computer crashes. Commit each small working step. `scripts/checkpoint.sh --loop` saves every worktree to `checkpoint/*` branches on GitHub every five minutes and changes nothing locally. To recover a lane: `git fetch origin` and `git diff HEAD origin/checkpoint/<branch>`. These branches are snapshots. Never merge one.
+
 ## Before you finish
 
 1. Run lint, tests and build for each folder you changed.
