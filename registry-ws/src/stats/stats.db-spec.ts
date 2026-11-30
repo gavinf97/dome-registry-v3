@@ -24,3 +24,24 @@ describe('GET /stats', () => {
     expect((await h.as(null).get('/stats')).body).toEqual(first.body);
   });
 });
+
+describe('GET /sitemap', () => {
+  let h: Harness;
+  beforeAll(async () => {
+    h = await Harness.start([StatsModule]);
+  });
+  afterAll(() => h.stop());
+
+  it('lists published entries and leaves out drafts and withdrawn ones', async () => {
+    const shown = await h.published();
+    const draft = await h.draft();
+    const withdrawn = await h.published();
+    await h.writer.withdraw(h.actors.admin, withdrawn, { reason: 'x' });
+    const res = await h.as(null).get('/sitemap');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('application/xml');
+    expect(res.text).toContain(`/review/${shown}</loc>`);
+    expect(res.text).not.toContain(draft.id);
+    expect(res.text).not.toContain(withdrawn);
+  });
+});
