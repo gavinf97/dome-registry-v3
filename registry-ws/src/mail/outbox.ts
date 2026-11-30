@@ -71,7 +71,7 @@ export class MailAlerts extends Alerts {
     data: Record<string, string>,
     key: string,
   ): Promise<void> {
-    await this.quietly(() => this.queueForAccount(accountId, template, data, key, 'owner'));
+    await this.quietly(() => this.queueForAccount(accountId, template, data, key));
   }
 
   async toReviewers(
@@ -95,7 +95,7 @@ export class MailAlerts extends Alerts {
           });
       }
       for (const id of people.values())
-        await this.quietly(() => this.queueForAccount(id, template, data, key, 'reviewer'));
+        await this.quietly(() => this.queueForAccount(id, template, data, key, { journalId }));
     });
   }
 
@@ -124,7 +124,7 @@ export class MailAlerts extends Alerts {
     template: MailTemplate,
     data: Record<string, string>,
     key: string,
-    audience: 'owner' | 'reviewer',
+    reviewing?: { journalId: string | null },
   ): Promise<void> {
     if (!isAlertTemplate(template)) return;
     const contact = await this.people.contact(accountId);
@@ -133,7 +133,11 @@ export class MailAlerts extends Alerts {
       key: `${key}:${String(accountId)}`,
       to: `account:${String(accountId)}`,
       template,
-      data: { ...alertData(data, audience) } as Record<string, string>,
+      data: {
+        ...alertData(data, reviewing ? 'reviewer' : 'owner'),
+        // Checked again when it is sent, because access can end while an alert waits.
+        ...(reviewing ? { scope: reviewing.journalId ?? '' } : {}),
+      } as Record<string, string>,
     };
     if (contact.alerts !== 'daily') return this.insert(job);
 

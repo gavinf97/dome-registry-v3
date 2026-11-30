@@ -155,6 +155,7 @@ export class MailWorker implements OnApplicationBootstrap, OnApplicationShutdown
     if (!verifyJob(this.config, job)) return { state: 'failed', reason: 'SIGNATURE' };
     // Reached when a crash used up the last attempt.
     if (job.attempts > MAX_ATTEMPTS) return { state: 'failed', reason: 'ATTEMPTS' };
+    if (!(await this.stillReviews(job))) return { state: 'blocked', reason: 'NO_ACCESS' };
     const address = await this.address(job);
     if (!address) return { state: 'blocked', reason: 'NO_ADDRESS' };
     if (!isSingleAddress(address)) return { state: 'blocked', reason: 'BAD_ADDRESS' };
@@ -177,10 +178,20 @@ export class MailWorker implements OnApplicationBootstrap, OnApplicationShutdown
     if (job.template === 'confirm-email') return job.to;
     const [kind, ...rest] = job.to.split(':');
     const id = rest.join(':');
-    if (kind === 'journal') return this.journals.alertMailbox(id);
+    if (kind === 'journal')
+      return (await this.journals.get(id))?.active ? this.journals.alertMailbox(id) : null;
     if (kind !== 'account' || !/^[0-9a-f]{24}$/.test(id)) return null;
     const contact = await this.people.contact(new Types.ObjectId(id));
     return contact && contact.alerts !== 'off' ? contact.email : null;
+  }
+
+  /** An alert for a reviewer is dropped when their access has ended since it was queued. */
+  private async stillReviews({ to, data }: Job): Promise<boolean> {
+    if (data.audience !== 'reviewer' || !to.startsWith('account:')) return true;
+    const id = to.slice('account:'.length);
+    if ((await this.people.adminIds()).some((admin) => String(admin) === id)) return true;
+    if (!data.scope) return false;
+    return (await this.journals.grantsFor(new Types.ObjectId(id))).includes(data.scope);
   }
 
   private async render(job: Job): Promise<Email | 'empty' | null> {
@@ -214,7 +225,15 @@ export class MailWorker implements OnApplicationBootstrap, OnApplicationShutdown
       .limit(DIGEST_MAX)
       .maxTimeMS(this.config.mongo.maxTimeMs)
       .lean<Job[]>();
-    return rows.filter((row) => verifyJob(this.config, row) && isAlertTemplate(row.template));
+    const kept: Job[] = [];
+    for (const row of rows)
+      if (
+        verifyJob(this.config, row) &&
+        isAlertTemplate(row.template) &&
+        (await this.stillReviews(row))
+      )
+        kept.push(row);
+    return kept;
   }
 
   private async retry(job: Job, reason: string): Promise<void> {

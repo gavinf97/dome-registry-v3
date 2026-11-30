@@ -52,6 +52,8 @@ describe('mail', () => {
     names: () => Promise.resolve(new Map([['j1', 'Test Journal']])),
     curatorsOf: () => Promise.resolve(curators),
     alertMailbox: () => Promise.resolve(mailbox),
+    grantsFor: (id: Types.ObjectId) =>
+      Promise.resolve(curators.some((curator) => curator.equals(id)) ? ['j1'] : []),
   } as unknown as JournalDirectory;
   const settings = { reminderDays: 7, digestHour: 6 };
 
@@ -201,6 +203,18 @@ describe('mail', () => {
     await makeDue();
     await worker().drain();
     expect(transport.calls).toBe(1);
+  });
+
+  it('drops a waiting alert when review access has ended', async () => {
+    contacts.delete(String(ADMIN));
+    mailbox = null;
+    await alerts.toReviewers('j1', 'new-submission', { entry: 'a', title: 'Private' }, 'k1');
+    contacts.set(String(CURATOR), { email: 'curator@example.org', alerts: 'daily' });
+    await alerts.toReviewers('j1', 'new-submission', { entry: 'b', title: 'Private' }, 'k2');
+    curators = [];
+    await makeDue();
+    await worker().drain();
+    expect(transport.calls).toBe(0);
   });
 
   it('does not send one job from two workers', async () => {
