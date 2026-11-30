@@ -54,7 +54,9 @@ services:
 
   # The only way out for registry-copilot. See docker/egress/squid.conf
   egress:
-    image: ubuntu/squid:latest
+    image: ubuntu/squid@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
     volumes: ["./docker/egress/squid.conf:/etc/squid/squid.conf:ro"]
     networks: [copilot, internet]
 
@@ -91,7 +93,11 @@ services:
 networks:
   front: { ipam: { config: [{ subnet: 192.168.238.0/28 }] } }
   data: { internal: true, ipam: { config: [{ subnet: 192.168.238.16/28 }] } }
-  copilot: { internal: true, ipam: { config: [{ subnet: 192.168.238.32/28 }] } }
+  # The gateway setting removes this computer's own address from the network. Needs Docker 28.
+  copilot:
+    internal: true
+    driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: isolated }
+    ipam: { config: [{ subnet: 192.168.238.32/28 }] }
   internet: { ipam: { config: [{ subnet: 192.168.238.48/28 }] } }
 
 volumes:

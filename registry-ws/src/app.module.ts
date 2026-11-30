@@ -11,6 +11,7 @@ import { AdminModule } from './admin/admin.module';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { BindingsModule } from './bindings.module';
+import { CopilotModule } from './copilot/copilot.module';
 import { EntriesModule } from './entries/entries.module';
 import { JournalsModule } from './journals/journals.module';
 import { LegacyModule } from './legacy/legacy.module';
@@ -40,6 +41,7 @@ import { StatsModule } from './stats/stats.module';
     BindingsModule,
     ReviewModule,
     AdminModule,
+    CopilotModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: IpThrottlerGuard }],
 })
