@@ -1,4 +1,5 @@
 import { Schema, Types } from 'mongoose';
+import { Details } from '../details/types';
 import { DomeContent } from '../scoring/fields';
 import { DomeScore } from '../scoring/score';
 
@@ -50,6 +51,9 @@ export interface Revision {
   schemaVersion: string;
   publication: Publication;
   content: DomeContent;
+  /** Optional details beside the answers. Missing on revisions from before they existed. */
+  details?: Details;
+  /** Keyed by a path for an answer and by path#key for a detail. */
   provenance: Record<string, AnswerProvenance>;
   score: DomeScore;
   changeNote: string;
@@ -177,6 +181,7 @@ export const revisionSchema = new Schema<Revision>(
     schemaVersion: { type: String, required: true },
     publication: { ...mixed, required: true },
     content: { ...mixed, required: true },
+    details: { ...mixed, default: {} },
     provenance: { ...mixed, default: {} },
     score: { ...mixed, required: true },
     changeNote: { type: String, default: '' },

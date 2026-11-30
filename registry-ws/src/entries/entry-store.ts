@@ -17,7 +17,7 @@ import type { CopilotAnswers, CopilotRun, Entry, Note, Revision, RevisionState }
 const DUPLICATE_KEY = 11000;
 const isDuplicate = (err: unknown): boolean => (err as { code?: unknown }).code === DUPLICATE_KEY;
 
-export type VersionRow = Omit<Revision, 'content' | 'provenance' | 'publication'>;
+export type VersionRow = Omit<Revision, 'content' | 'details' | 'provenance' | 'publication'>;
 
 /** Every database call of the write path. One document per call, because there are no transactions. */
 @Injectable()
@@ -78,7 +78,7 @@ export class EntryStore {
     return this.revisions
       .find(
         { entryId: entry._id, versionNumber: { $gte: 1, $lte: entry.publishedVersions } },
-        { content: 0, provenance: 0, publication: 0 },
+        { content: 0, details: 0, provenance: 0, publication: 0 },
       )
       .sort({ versionNumber: -1 })
       .limit(500)

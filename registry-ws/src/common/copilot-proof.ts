@@ -34,3 +34,42 @@ export function checkAnswer(
   const quoteVerified = match[1] === 'v';
   return verify(key, PURPOSE, signed(a, quoteVerified), match[2]) ? { quoteVerified } : null;
 }
+
+/** One drafted detail as Copilot sent it. `key` is the name of the detail within its path. */
+export interface DraftedDetail {
+  runId: string;
+  path: string;
+  key: string;
+  value: string | number | string[];
+  quote: string | null;
+  page: number | null;
+}
+
+const DETAIL_PURPOSE = 'copilot-detail';
+const signedDetail = (d: DraftedDetail, quoteVerified: boolean) => ({
+  runId: d.runId,
+  path: d.path,
+  key: d.key,
+  value: d.value,
+  quote: d.quote ?? null,
+  page: d.page ?? null,
+  quoteVerified,
+});
+
+/** The proof of a detail. The value is signed as canonical JSON, so 1 and "1" differ. */
+export const proveDetail = (key: string, d: DraftedDetail, quoteVerified: boolean): string =>
+  `${quoteVerified ? 'v' : 'u'}.${sign(key, DETAIL_PURPOSE, signedDetail(d, quoteVerified))}`;
+
+/** Null when the value, quote or page is not exactly what Copilot sent in that run. */
+export function checkDetail(
+  key: string,
+  d: DraftedDetail,
+  proof: string | undefined,
+): { quoteVerified: boolean } | null {
+  const match = /^([vu])\.([0-9a-f]{64})$/.exec(proof ?? '');
+  if (!match) return null;
+  const quoteVerified = match[1] === 'v';
+  return verify(key, DETAIL_PURPOSE, signedDetail(d, quoteVerified), match[2])
+    ? { quoteVerified }
+    : null;
+}

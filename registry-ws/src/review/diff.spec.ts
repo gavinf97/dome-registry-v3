@@ -36,8 +36,35 @@ describe('diffRevisions', () => {
     });
   });
 
+  it('lists details filled on either side, as text', () => {
+    const content = emptyContent();
+    const before = {
+      publication,
+      content,
+      details: { 'model/availability': { licences: ['MIT'] } },
+    };
+    const after = {
+      publication,
+      content,
+      details: { 'model/availability': { licences: ['MIT'], sourceReleased: 'not_reported' } },
+    };
+    expect(diffRevisions(before, after).slice(8 + 21)).toEqual([
+      {
+        path: 'model/availability#sourceReleased',
+        before: '',
+        after: 'Not reported',
+        changed: true,
+      },
+      { path: 'model/availability#licences', before: 'MIT', after: 'MIT', changed: false },
+    ]);
+  });
+
   it('survives stored values that are not text', () => {
-    const odd = { publication: null, content: { dataset: 'x', model: { output: { a: 1 } } } };
+    const odd = {
+      publication: null,
+      content: { dataset: 'x', model: { output: { a: 1 } } },
+      details: 'x',
+    };
     expect(diffRevisions(odd as never, odd as never).every((row) => !row.changed)).toBe(true);
   });
 });

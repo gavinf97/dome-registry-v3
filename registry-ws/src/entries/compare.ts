@@ -1,3 +1,5 @@
+import { compareDetails } from '../details/read';
+import type { Details } from '../details/types';
 import type { Publication } from '../models';
 import { DOME_FIELD_PATHS, DomeContent } from '../scoring/fields';
 import type { FieldDiffDto } from './dto/views';
@@ -6,6 +8,7 @@ import { fullContent, fullPublication } from './text';
 interface Comparable {
   publication: Partial<Publication>;
   content: Partial<DomeContent>;
+  details?: Details;
 }
 
 const PUBLICATION_FIELDS = [
@@ -19,7 +22,7 @@ const PUBLICATION_FIELDS = [
   'tags',
 ] as const;
 
-/** Every field of a revision as text, in display order. */
+/** Every fixed field of a revision as text, in display order. */
 export function flatten(source: Comparable | null): Map<string, string> {
   const publication = fullPublication(source?.publication);
   const content = fullContent(source?.content);
@@ -35,13 +38,14 @@ export function flatten(source: Comparable | null): Map<string, string> {
   return values;
 }
 
-/** Compares two revisions field by field. A missing revision counts as empty. */
+/** Compares two revisions field by field, then each detail filled on either side. */
 export function compareFields(from: Comparable | null, to: Comparable | null): FieldDiffDto[] {
   const before = flatten(from);
-  return [...flatten(to)].map(([path, after]) => {
+  const fixed = [...flatten(to)].map(([path, after]) => {
     const old = before.get(path) ?? '';
     return { path, before: old, after, changed: old !== after };
   });
+  return [...fixed, ...compareDetails(from?.details, to?.details)];
 }
 
 export function changedPaths(from: Comparable | null, to: Comparable | null): string[] {

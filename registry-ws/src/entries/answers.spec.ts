@@ -2,7 +2,8 @@ import { Types } from 'mongoose';
 import type { AnswerProvenance } from '../models';
 import { proveAnswer } from '../common/copilot-proof';
 import { emptyContent } from '../scoring/fields';
-import { AnswerContext, applyAnswers } from './answers';
+import { applyAnswers } from './answers';
+import type { ChangeContext } from './draft-rules';
 import type { AnswerInputDto } from './dto/inputs';
 
 const KEY = 'k'.repeat(64);
@@ -25,7 +26,7 @@ function apply(
   before: string,
   previous: AnswerProvenance | undefined,
   answer: Omit<AnswerInputDto, 'path'>,
-  editor: AnswerContext['editor'] = 'owner',
+  editor: ChangeContext['editor'] = 'owner',
 ) {
   const content = emptyContent();
   content.dataset.splits = before;
@@ -211,6 +212,7 @@ it('touches named answers only and leaves its input alone', () => {
     editor: 'owner',
     runs,
     now,
+    proofKey: KEY,
   });
   expect(result.changed).toEqual([PATH]);
   expect(result.content.model.output).toBe('Classes');

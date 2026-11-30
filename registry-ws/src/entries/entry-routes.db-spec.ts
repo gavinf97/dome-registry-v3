@@ -132,6 +132,7 @@ describe('Entry routes', () => {
         '/compare?from=1&to=1',
         '/trail',
         '/schema.json',
+        '/details.json',
         '/jsonld',
       ])
         for (const caller of [null, 'stranger', 'otherCurator'] as const)
@@ -148,6 +149,7 @@ describe('Entry routes', () => {
       '/api/entries',
       '/api/entries/{id}',
       '/api/entries/{id}/compare',
+      '/api/entries/{id}/details.json',
       '/api/entries/{id}/jsonld',
       '/api/entries/{id}/schema.json',
       '/api/entries/{id}/submit',
@@ -428,7 +430,7 @@ describe('Entry routes', () => {
       expect((await get<EntryDetailDto>('')).versions[1]).toMatchObject({ hidden: true });
 
       await h.writer.hideVersion(admin, id, { version: 2, reason: 'Also private' });
-      for (const path of ['', '/schema.json', '/jsonld'])
+      for (const path of ['', '/schema.json', '/details.json', '/jsonld'])
         expect((await h.as(null).get(`/entries/${id}${path}`)).status).toBe(410);
       for (const version of [1, 2])
         await h.writer.unhideVersion(admin, id, { version, reason: 'Cleared' });
@@ -452,6 +454,7 @@ describe('Entry routes', () => {
         '/compare?from=1&to=2',
         '/trail',
         '/schema.json',
+        '/details.json',
         '/jsonld',
       ]) {
         const res = await h.as(null).get(`/entries/${id}${path}`);

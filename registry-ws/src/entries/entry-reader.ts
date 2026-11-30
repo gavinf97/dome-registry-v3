@@ -9,6 +9,7 @@ import { compareFields } from './compare';
 import type {
   CompareDto,
   EntryDetailDto,
+  EntryDetailsDto,
   FieldDiffDto,
   PersonDto,
   TrailDto,
@@ -17,7 +18,7 @@ import type {
 } from './dto/views';
 import { EntryAccess, factsOf, notFound } from './entry-access';
 import { EntryStore } from './entry-store';
-import { EntryViews } from './entry-views';
+import { detailsView, EntryViews } from './entry-views';
 import { toJsonLd } from './jsonld';
 
 const hiddenVersion = (reason: string): GoneException =>
@@ -85,6 +86,12 @@ export class EntryReader {
   async schemaDocument(shortid: string, actor: Actor | null): Promise<SchemaDocument> {
     const { entry, revision } = await this.visible(shortid, actor);
     return toSchemaDocument(entry, revision);
+  }
+
+  async details(shortid: string, actor: Actor | null): Promise<EntryDetailsDto> {
+    const { entry, revision } = await this.visible(shortid, actor);
+    const version = revision.versionNumber ?? entry.publishedVersions;
+    return { entry: entry.shortid, version, ...detailsView(revision) };
   }
 
   async jsonLd(shortid: string): Promise<Record<string, unknown>> {
