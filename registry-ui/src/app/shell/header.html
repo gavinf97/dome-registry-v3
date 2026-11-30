@@ -1,0 +1,71 @@
+<header>
+  <div class="bar">
+    <a class="brand" routerLink="/">
+      <img src="assets/brand/registry-mark.svg" alt="" width="80" height="80" />
+      <span class="wordmark">
+        <span class="dome">DOME</span>
+        <span class="name">REGISTRY</span>
+      </span>
+      <span class="visually-hidden">home</span>
+    </a>
+
+    <button
+      #menuButton
+      type="button"
+      class="menu-button"
+      aria-controls="site-menu"
+      [attr.aria-expanded]="menuOpen()"
+      (click)="menuOpen.set(!menuOpen()); accountOpen.set(false)"
+    >
+      <i class="icon icon-common" [class]="menuOpen() ? 'icon-times' : 'icon-bars'" aria-hidden="true"></i>
+      <span>Menu</span>
+    </button>
+
+    <div id="site-menu" class="menu" [class.is-open]="menuOpen()">
+      <nav aria-label="Main">
+        <ul>
+          @for (link of links; track link.path) {
+            <li>
+              <a
+                [routerLink]="link.path"
+                routerLinkActive="is-active"
+                ariaCurrentWhenActive="page"
+                >{{ link.label }}</a
+              >
+            </li>
+          }
+        </ul>
+      </nav>
+
+      <div class="account">
+        @if (auth.account(); as account) {
+          <button
+            #accountButton
+            type="button"
+            class="account-button"
+            aria-controls="account-menu"
+            [attr.aria-expanded]="accountOpen()"
+            (click)="accountOpen.set(!accountOpen())"
+          >
+            <i class="icon icon-common icon-user-circle" aria-hidden="true"></i>
+            <span class="account-name">{{ account.name }}</span>
+            <i class="icon icon-common icon-angle-down" aria-hidden="true"></i>
+            <span class="visually-hidden">account menu</span>
+          </button>
+          <ul id="account-menu" class="account-menu" [class.is-open]="accountOpen()">
+            @for (link of accountLinks(); track link.path) {
+              <li>
+                <a [routerLink]="link.path" routerLinkActive="is-active" ariaCurrentWhenActive="page">{{
+                  link.label
+                }}</a>
+              </li>
+            }
+            <li><button type="button" (click)="signOut()">Sign out</button></li>
+          </ul>
+        } @else {
+          <a class="sign-in" routerLink="/sign-in" [queryParams]="returnTo()">Sign in</a>
+        }
+      </div>
+    </div>
+  </div>
+</header>

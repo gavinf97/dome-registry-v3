@@ -1,0 +1,154 @@
+<div class="page page-narrow">
+  <div class="page-head">
+    <h1>DOME agent skill</h1>
+    <p>Draft a DOME report for a paper in the coding agent you already use.</p>
+  </div>
+
+  <div class="notice is-caution narrow">
+    <h2>This is a prototype</h2>
+    <p>
+      It has not been benchmarked. The current version writes answers for a different DOME schema, so
+      its output does not fit this Registry until it is updated. Check every answer against the paper.
+    </p>
+  </div>
+
+  <hr class="section-divider" />
+
+  <section aria-labelledby="install">
+    <h2 id="install" class="section-heading">Install</h2>
+    <p class="measure">
+      You need Python 3.10 or later, and an agent that can read files and run commands.
+    </p>
+    <app-tabs label="Choose your agent" [tabs]="agents" [(active)]="active" />
+    @for (agent of agents; track agent.id) {
+      <div
+        role="tabpanel"
+        tabindex="0"
+        class="panel"
+        [id]="'panel-' + agent.id"
+        [attr.aria-labelledby]="'tab-' + agent.id"
+        [hidden]="active() !== agent.id"
+      >
+        @if (agent.beingPrepared) {
+          <div class="notice"><p><strong>Being prepared.</strong> {{ agent.beingPrepared }}</p></div>
+        }
+        <ol>
+          @for (step of agent.steps; track step) {
+            <li>{{ step }}</li>
+          }
+        </ol>
+        @for (command of agent.commands; track command.text) {
+          <p class="command-label">{{ command.label }}</p>
+          <div class="command">
+            <code>{{ command.text }}</code>
+            <app-copy-button [text]="command.text" [what]="command.label" />
+          </div>
+        }
+        @if (agent.commands.length) {
+          <p class="command-label">Install the Python packages</p>
+          <div class="command">
+            <code>pip install -r scripts/requirements.txt</code>
+            <app-copy-button text="pip install -r scripts/requirements.txt" what="Install the Python packages" />
+          </div>
+          <p class="muted small">Run this in the folder of the skill.</p>
+        }
+      </div>
+    }
+    <p>
+      The source is on GitHub:
+      <a href="https://github.com/gavinf97/dome-agent-skill">gavinf97/dome-agent-skill</a>
+    </p>
+  </section>
+
+  <hr class="section-divider" />
+
+  <section aria-labelledby="know">
+    <h2 id="know" class="section-heading">Before you use it</h2>
+    <dl class="know">
+      <div>
+        <dt>Cost</dt>
+        <dd>It uses your own subscription or API account. Reading a long paper with its supplements can use a lot of your allowance.</dd>
+      </div>
+      <div>
+        <dt>Privacy</dt>
+        <dd>The paper goes to the company behind your agent, under your agreement with them. The Registry does not see it.</dd>
+      </div>
+      <div>
+        <dt>Saving</dt>
+        <dd>Once it is updated for this Registry, it saves drafts only. You send the entry for review on this site, after you check the answers.</dd>
+      </div>
+      <div>
+        <dt>Access</dt>
+        <dd>
+          Saving a draft needs a personal token from your <a routerLink="/account">account page</a>. The token ends on the date
+          you choose.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <hr class="section-divider" />
+
+  <section aria-labelledby="compare">
+    <h2 id="compare" class="section-heading">Three ways to write an entry</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Comparison table">
+      <table class="table routes">
+        <thead>
+          <tr>
+            <td></td>
+            <th scope="col">By hand</th>
+            <th scope="col">DOME Copilot</th>
+            <th scope="col">Agent skill</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Your time</th>
+            <td>The longest. You read the paper for each question.</td>
+            <td>Drafting takes minutes. Checking takes longer.</td>
+            <td>Depends on the agent. Checking takes longer.</td>
+          </tr>
+          <tr>
+            <th scope="row">Cost</th>
+            <td>None</td>
+            <td>None with the default model, up to a daily limit. Your own key is charged to you.</td>
+            <td>Your own subscription or API account</td>
+          </tr>
+          <tr>
+            <th scope="row">Where the paper goes</th>
+            <td>Nowhere</td>
+            <td>The company that runs the model you choose</td>
+            <td>The company behind your agent</td>
+          </tr>
+          <tr>
+            <th scope="row">Confidential papers</th>
+            <td>Suitable</td>
+            <td>Use your own key if your agreement allows it</td>
+            <td>If your agreement allows it</td>
+          </tr>
+          <tr>
+            <th scope="row">Same result twice</th>
+            <td>Depends on the reader</td>
+            <td>The model and prompt are recorded. Answers can still vary.</td>
+            <td>Varies with the agent and its version</td>
+          </tr>
+          <tr>
+            <th scope="row">Evidence</th>
+            <td>You add it</td>
+            <td>A sentence and page for each answer, checked against the text</td>
+            <td>A source noted for each answer</td>
+          </tr>
+          <tr>
+            <th scope="row">Status</th>
+            <td>Available</td>
+            <td>In testing</td>
+            <td>Prototype, not benchmarked</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="button-row">
+      <a class="button button-accent" routerLink="/submit">Submit an entry</a>
+    </p>
+  </section>
+</div>

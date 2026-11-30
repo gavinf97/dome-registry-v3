@@ -1,0 +1,321 @@
+<div class="page">
+  @if (copy(); as c) {
+    <div class="work-head">
+      <p class="state-line">
+        <app-state-tag [state]="c.state" />
+        @if (c.publishedVersion) {
+          <span class="muted small">Version {{ c.publishedVersion }} is published and stays online</span>
+        }
+      </p>
+      <h1>{{ value('publication/title') || 'Untitled draft' }}</h1>
+    </div>
+
+    <app-steps [manual]="!hasDrafted()" [current]="c.state === 'submitted' ? 'send' : 'check'" />
+
+    @if (sent()) {
+      <div class="notice is-positive" role="status">
+        <h2>Sent for review</h2>
+        <p>
+          {{ c.journalRef ? 'The curators of ' + c.journalRef.name + ' can now see it.' : 'DOME admins can now see it.' }}
+          You will hear when it is approved or when a change is needed.
+        </p>
+        <p><a routerLink="/my-entries">Go to My entries</a></p>
+      </div>
+    } @else if (c.state === 'submitted') {
+      <div class="notice">
+        <h2>This entry is waiting for review</h2>
+        <p>The text is fixed while a reviewer reads it. To change something, take it back.</p>
+      </div>
+    }
+    @if (c.state === 'submitted' && c.can['entry.submit']) {
+      <p><button type="button" class="button" (click)="takeBack()">Take back from review</button></p>
+    }
+    @if (!canEdit()) {
+      <div class="notice is-caution"><p>You can read this draft but not change it.</p></div>
+    }
+
+    @if (ownerMessages().length) {
+      <section class="notice is-caution" aria-labelledby="messages">
+        <h2 id="messages">Messages from the reviewers</h2>
+        @for (m of ownerMessages(); track m.id) {
+          <p><strong>{{ m.from.name }}</strong>, {{ m.at | date: 'd MMM y' }}: {{ m.text }}</p>
+        }
+      </section>
+    }
+
+    @if (conflicts().length) {
+      <section id="conflict" class="notice is-caution" tabindex="-1" aria-labelledby="conflict-heading">
+        <h2 id="conflict-heading">Someone else saved this entry</h2>
+        <p>
+          We could not save your changes because {{ staleBy()?.updatedByName || 'someone else' }} saved this entry{{
+            staleBy()?.updatedAt ? ' at ' + (staleBy()!.updatedAt | date: 'HH:mm') : ''
+          }}. Your text is still here. Choose which text to keep for each field below.
+        </p>
+        @for (conflict of conflicts(); track conflict.path) {
+          <div class="conflict">
+            <h3>{{ label(conflict.path) }}</h3>
+            <app-diff-text [before]="conflict.theirs" [after]="conflict.mine" beforeLabel="Saved by someone else" afterLabel="Your text" />
+            <p class="button-row">
+              <button type="button" class="button button-small" (click)="resolve(conflict, 'mine')">
+                Keep my text<span class="visually-hidden"> for {{ label(conflict.path) }}</span>
+              </button>
+              <button type="button" class="button button-small" (click)="resolve(conflict, 'theirs')">
+                Use the saved text<span class="visually-hidden"> for {{ label(conflict.path) }}</span>
+              </button>
+            </p>
+          </div>
+        }
+      </section>
+    }
+
+    <div class="with-aside">
+      <div>
+        <section aria-labelledby="publication-heading" class="block">
+          <h2 class="section-heading" id="publication-heading">The paper</h2>
+          <div class="publication" id="publication" tabindex="-1">
+            @for (row of publicationRows; track row.key) {
+              @let path = 'publication/' + row.key;
+              <div class="field" [class.wide]="row.wide">
+                <label [for]="'field-' + path">{{ row.label }}</label>
+                @if (row.help) {
+                  <p class="field-help" [id]="'help-' + path">{{ row.help }}</p>
+                }
+                <input
+                  class="input"
+                  [id]="'field-' + path"
+                  [value]="value(path)"
+                  [readOnly]="locked()"
+                  [attr.aria-describedby]="row.help ? 'help-' + path : null"
+                  [attr.aria-invalid]="problemFor(path) ? true : null"
+                  (input)="edit(path, val($event))"
+                  (blur)="save()"
+                />
+                @if (problemFor(path); as text) {
+                  <p class="field-error">{{ text }}</p>
+                }
+              </div>
+            }
+            <div class="wide">
+              <p class="field-label">Journal</p>
+              @if (c.journalRef; as journal) {
+                <p>
+                  {{ journal.name }}
+                  <span class="muted small block-line">Set from the identifier. It decides who reviews the entry, so it cannot be changed here.</span>
+                </p>
+              } @else {
+                <p>
+                  {{ c.publication.journal || 'Not known' }}
+                  <span class="muted small block-line">Not in our list of journals. DOME admins review the entry.</span>
+                </p>
+                <app-journal-request [suggested]="c.publication.journal" [entryId]="c.id" />
+              }
+            </div>
+          </div>
+          @if (c.duplicates.length) {
+            <div class="notice is-caution">
+              <h3>This paper may already have an entry</h3>
+              <ul>
+                @for (d of c.duplicates; track d.id) {
+                  <li><a [routerLink]="['/review', d.id]">{{ d.title }}</a></li>
+                }
+              </ul>
+            </div>
+          }
+        </section>
+
+        @for (section of sections; track section.key) {
+          <section class="block" [id]="section.key" [attr.aria-labelledby]="'h-' + section.key">
+            <h2 class="section-heading" [id]="'h-' + section.key">{{ section.label }}</h2>
+            <p class="muted">{{ section.intro }}</p>
+            @for (field of section.fields; track field.path) {
+              @let s = status(field.path);
+              @let a = answer(field.path);
+              <div class="question" [class.has-evidence]="s.drafted">
+                <div class="answer">
+                  <label [for]="'field-' + field.path">
+                    <span class="code">{{ field.code }}</span> {{ field.question }}
+                  </label>
+                  <p class="field-help" [id]="'help-' + field.path">{{ field.help }}</p>
+                  <textarea
+                    class="input"
+                    rows="4"
+                    [id]="'field-' + field.path"
+                    [value]="value(field.path)"
+                    [readOnly]="locked()"
+                    [attr.aria-describedby]="'help-' + field.path + ' status-' + field.path"
+                    [attr.aria-invalid]="problemFor(field.path) ? true : null"
+                    (input)="edit(field.path, val($event))"
+                    (blur)="save()"
+                  ></textarea>
+                  @if (problemFor(field.path); as text) {
+                    <p class="field-error">{{ text }}</p>
+                  }
+                </div>
+                @if (s.drafted) {
+                  <div class="beside">
+                    <app-evidence [answer]="a" accepting />
+                  </div>
+                }
+                <div class="foot">
+                  <p class="answer-state" [id]="'status-' + field.path">
+                    @if (s.empty) {
+                      <span class="muted">No answer yet</span>
+                    } @else if (s.drafted && !s.accepted) {
+                      <span class="state is-caution">To check</span>
+                      <span class="muted small">{{ a?.source === 'copilot' ? 'Drafted by DOME Copilot' : 'Drafted with the agent skill' }}</span>
+                    } @else if (s.drafted) {
+                      <span class="state is-positive">Accepted</span>
+                      <span class="muted small">{{ a?.source === 'copilot' ? 'Drafted by DOME Copilot' : 'Drafted with the agent skill' }}</span>
+                    } @else {
+                      <span class="muted small">{{ a ? sourceLabel(a) : 'Written by you' }}</span>
+                    }
+                  </p>
+                  @if (s.drafted && !locked()) {
+                    <div class="button-row">
+                      @if (!s.accepted) {
+                        <button type="button" class="button button-small button-primary" (click)="accept(field)">
+                          <i class="icon icon-common icon-check" aria-hidden="true"></i> Accept<span class="visually-hidden"> {{ field.label }}</span>
+                        </button>
+                        <button type="button" class="button button-small" (click)="clear(field)">
+                          Clear<span class="visually-hidden"> {{ field.label }}</span>
+                        </button>
+                      } @else {
+                        <button type="button" class="link-button small" (click)="undo(field)">
+                          Check again<span class="visually-hidden"> {{ field.label }}</span>
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </section>
+        }
+
+        @if (!locked()) {
+          <section class="block" aria-labelledby="send-heading" id="send">
+            <h2 class="section-heading" id="send-heading">Send for review</h2>
+            <p class="measure">
+              {{ c.journalRef ? 'The entry goes to the curators of ' + c.journalRef.name + '.' : 'The entry goes to DOME admins.' }}
+              It becomes public after they approve it.
+            </p>
+            @if (problems().length || waiting().length) {
+              <div id="problems" class="notice is-caution" tabindex="-1">
+                <h3>Before you can send it</h3>
+                <ul>
+                  @if (waiting().length) {
+                    <li>
+                      <button type="button" class="link-button" (click)="goTo(waiting()[0])">
+                        {{ plural(waiting().length, 'drafted answer') }} to check
+                      </button>
+                    </li>
+                  }
+                  @for (p of problems(); track $index) {
+                    <li>
+                      <button type="button" class="link-button" (click)="goTo(p.path)">{{ p.message }}</button>
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+            <div class="field measure">
+              <label for="note">{{ needsNote() ? 'What changed (required)' : 'Note for the reviewers (optional)' }}</label>
+              <p class="field-help" id="note-help">
+                {{ needsNote() ? 'One or two sentences. They appear in the public list of versions.' : 'It also appears in the public list of versions.' }}
+              </p>
+              <textarea
+                id="note"
+                class="input note"
+                rows="3"
+                aria-describedby="note-help"
+                [value]="changeNote()"
+                (input)="setNote(val($event))"
+              ></textarea>
+            </div>
+            @if (askName()) {
+              <app-name-choice />
+            }
+            @if (submitError()) {
+              <div class="notice is-danger" role="alert"><p>{{ submitError() }}</p></div>
+            }
+            <div class="button-row">
+              <button
+                type="button"
+                class="button button-primary"
+                [disabled]="submitting() || waiting().length > 0 || conflicts().length > 0"
+                (click)="submit()"
+              >
+                {{ submitting() ? 'Sending' : 'Send for review' }}
+              </button>
+              @if (c.can['entry.deleteDraft']) {
+                <button type="button" class="button button-danger" (click)="discard()">Discard draft</button>
+              }
+            </div>
+          </section>
+        }
+      </div>
+
+      <aside aria-label="Progress">
+        <div class="sticky">
+          <div class="aside-block">
+            <app-score-bar [score]="c.score" [large]="true" />
+            <p class="muted small">Counted by the Registry each time the draft is saved. {{ answered() }} of 21 have text.</p>
+          </div>
+          @if (!locked()) {
+            <div class="aside-block">
+              <p class="save" role="status" [class.is-bad]="saveState() === 'failed' || saveState() === 'conflict'">
+                <strong>{{ saveText() }}</strong>&ngsp;
+                @if (saveState() === 'saved' && savedAt(); as at) {
+                  <span class="muted">at {{ at | date: 'HH:mm' }}</span>
+                }
+              </p>
+              @if (saveProblem()) {
+                <p class="field-error" role="alert">{{ saveProblem() }}</p>
+              }
+              <button type="button" class="button button-small" [disabled]="saveState() === 'saved' || saveState() === 'conflict'" (click)="save()">
+                Save draft
+              </button>
+            </div>
+          }
+          @if (hasDrafted()) {
+            <div class="aside-block">
+              <h2>Drafted answers</h2>
+              @if (waiting().length) {
+                <p>
+                  <strong>{{ waiting().length }}</strong> left to check.
+                  <button type="button" class="link-button" (click)="goTo(waiting()[0])">Go to the next one</button>
+                </p>
+              } @else {
+                <p>All drafted answers are checked.</p>
+              }
+            </div>
+          }
+          <nav class="aside-block" aria-label="Sections">
+            <ul class="plain-list">
+              @for (section of sections; track section.key) {
+                <li class="section-link">
+                  <a [routerLink]="[]" [fragment]="section.key">{{ section.label }}</a>
+                  <span class="muted">{{ sectionDone(section.key) }} of {{ section.fields.length }}</span>
+                </li>
+              }
+              @if (!locked()) {
+                <li class="section-link"><a [routerLink]="[]" fragment="send">Send for review</a></li>
+              }
+            </ul>
+          </nav>
+          @if (!locked()) {
+            <p class="small"><a [routerLink]="['/submit', c.id, 'copilot']">Draft answers with Copilot</a></p>
+          }
+        </div>
+      </aside>
+    </div>
+  } @else if (loadError()) {
+    <h1>Edit entry</h1>
+    <app-load-error [error]="loadError()" (retry)="load()" />
+    <p><a routerLink="/my-entries">Go to My entries</a></p>
+  } @else {
+    <h1 class="visually-hidden">Edit entry</h1>
+    <app-loading label="Loading the draft" [count]="4" />
+  }
+</div>
+<app-reason-dialog />

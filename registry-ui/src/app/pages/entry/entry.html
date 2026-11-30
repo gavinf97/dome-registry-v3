@@ -1,0 +1,267 @@
+@if (entry.hasValue()) {
+  @let e = entry.value();
+  <article>
+    <header class="band">
+      <div class="band-inner">
+        <p class="kind">DOME Registry entry {{ e.id }}</p>
+        <h1>{{ e.publication.title || e.title }}</h1>
+        <p class="authors">{{ e.publication.authors }}</p>
+        <dl class="record">
+          <div>
+            <dt>Journal</dt>
+            <dd>
+              @if (e.journalRef; as journal) {
+                <a [routerLink]="['/journals', journal.id]">{{ journal.name }}</a>
+              } @else {
+                {{ e.publication.journal || 'Not given' }}
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>Year</dt>
+            <dd>{{ e.publication.year }}</dd>
+          </div>
+          @if (e.publication.doi) {
+            <div>
+              <dt>DOI</dt>
+              <dd><a [href]="'https://doi.org/' + e.publication.doi">{{ e.publication.doi }}</a></dd>
+            </div>
+          }
+          @if (e.publication.pmid) {
+            <div>
+              <dt>PubMed</dt>
+              <dd><a [href]="'https://pubmed.ncbi.nlm.nih.gov/' + e.publication.pmid">{{ e.publication.pmid }}</a></dd>
+            </div>
+          }
+          @if (e.publication.pmcid) {
+            <div>
+              <dt>PubMed Central</dt>
+              <dd><a [href]="'https://europepmc.org/article/PMC/' + e.publication.pmcid">{{ e.publication.pmcid }}</a></dd>
+            </div>
+          }
+        </dl>
+      </div>
+    </header>
+
+    <div class="page">
+      @if (e.withdrawn; as w) {
+        <div class="notice is-caution">
+          <h2>This entry was withdrawn on {{ w.at | date: 'd MMMM y' }}</h2>
+          <p>Reason: {{ w.reason }}</p>
+          <p>The answers below are kept so that earlier citations still work.</p>
+        </div>
+      }
+      @if (!isPublic()) {
+        <div class="notice is-caution">
+          <h2>This entry is not published</h2>
+          <p>Only its author and the reviewers can see this page. <app-state-tag [state]="e.status" /></p>
+        </div>
+      }
+      @if (isOld()) {
+        <div class="notice">
+          <h2>You are viewing version {{ e.version }}</h2>
+          <p>
+            The current version is {{ latest() }}.
+            <a [routerLink]="['/review', e.id]">Open the current version</a> or
+            <a [routerLink]="['/review', e.id, 'compare']" [queryParams]="{ from: e.version, to: latest() }"
+              >see what changed</a
+            >.
+          </p>
+        </div>
+      }
+      @if (e.isAiGenerated && isPublic()) {
+        <div class="notice">
+          <h2>Answers drafted by software</h2>
+          <p>
+            {{ draftedCount() || 'Some' }} of the 21 answers were first drafted by DOME Copilot or an agent. A person checked
+            each one before it was published. The note under each answer says which.
+          </p>
+        </div>
+      }
+      @if (e.importedFromV1) {
+        <p class="muted small">Imported from Registry v1. Earlier edits were not recorded.</p>
+      }
+
+      <div class="with-aside">
+        <div>
+          @for (section of sections; track section.key) {
+            <section class="dome-section" [id]="section.key" [attr.aria-labelledby]="'h-' + section.key">
+              <h2 class="section-heading" [id]="'h-' + section.key">{{ section.label }}</h2>
+              @for (field of section.fields; track field.path) {
+                <div class="answer">
+                  <h3><span class="code">{{ field.code }}</span> {{ field.question }}</h3>
+                  <app-answer-text [text]="value(field.path)" />
+                  @if (value(field.path).trim() && answer(field.path); as a) {
+                    @if (a.quote) {
+                      <details>
+                        <summary>
+                          {{ sourceLabel(a) }}.
+                          <span class="show">See the sentence{{ a.page ? ' on page ' + a.page : ' in the paper' }}</span>
+                        </summary>
+                        <app-evidence [answer]="a" />
+                      </details>
+                    } @else {
+                      <p class="source">{{ sourceLabel(a) }}.</p>
+                    }
+                  }
+                </div>
+              }
+            </section>
+          }
+
+          @if (isPublic()) {
+          <section class="dome-section" aria-labelledby="h-trail">
+            <h2 class="section-heading" id="h-trail">History of this entry</h2>
+            @if (trail.hasValue()) {
+              @if (!trail.value().intact) {
+                <div class="notice is-caution">
+                  <p>The history does not match its checks. The Registry team has been told. Treat this list with care.</p>
+                </div>
+              }
+              <app-trail-list [events]="trail.value().events" />
+            } @else if (trail.error()) {
+              <app-load-error [error]="trail.error()" (retry)="trail.reload()" />
+            } @else {
+              <app-loading label="Loading the history" [count]="1" />
+            }
+          </section>
+          }
+        </div>
+
+        <aside aria-label="About this entry">
+          <div class="aside-block">
+            <app-score-bar [score]="e.score" [large]="true" />
+            <p class="muted small">The score counts what the paper reports. It does not judge the method.</p>
+          </div>
+
+          <nav class="aside-block" aria-label="Sections">
+            <h2>Sections</h2>
+            <ul class="plain-list section-links">
+              @for (section of sections; track section.key) {
+                <li>
+                  <a [routerLink]="[]" [fragment]="section.key">{{ section.label }}</a>
+                  <span class="muted">{{ sectionDone(section.key) ?? '' }} of {{ section.fields.length }}</span>
+                </li>
+              }
+            </ul>
+          </nav>
+
+          @if (e.can['entry.edit'] || e.can['entry.approve'] || e.can['entry.correct']) {
+            <div class="aside-block">
+              <h2>Work on this entry</h2>
+              <p class="button-row">
+                @if (e.can['entry.edit']) {
+                  <a class="button button-small" [routerLink]="['/submit', e.id]">Edit</a>
+                }
+                @if (e.can['entry.approve'] || e.can['entry.correct']) {
+                  <a class="button button-small" [routerLink]="['/reviewing', e.id]">Review</a>
+                }
+              </p>
+            </div>
+          }
+
+          @if (isPublic()) {
+          <div class="aside-block">
+            <h2>Versions</h2>
+            <ol class="plain-list versions" reversed>
+              @for (v of versions(); track v.version) {
+                <li>
+                  @if (v.hidden) {
+                    <span>Version {{ v.version }}</span>
+                    <span class="muted small">Hidden. {{ v.hiddenReason }}</span>
+                  } @else {
+                    <a
+                      [routerLink]="['/review', e.id, 'versions', v.version]"
+                      [attr.aria-current]="v.version === e.version ? 'true' : null"
+                      >Version {{ v.version }}</a
+                    >
+                    <span class="muted small">
+                      {{ v.publishedAt | date: 'd MMM y' }}, {{ v.score.total }} of 21.
+                      {{ v.changeNote }}
+                    </span>
+                  }
+                </li>
+              }
+            </ol>
+            @if (versions().length > 1) {
+              <p><a [routerLink]="['/review', e.id, 'compare']">Compare versions</a></p>
+            }
+          </div>
+          }
+
+          @if (cite(); as c) {
+            <div class="aside-block">
+              <h2>Cite this version</h2>
+              <p class="small cite-text">{{ c.text }}</p>
+              <p class="button-row">
+                <app-copy-button [text]="c.text" label="Copy text" what="of the citation" />
+                <app-copy-button [text]="c.bibtex" label="Copy BibTeX" />
+              </p>
+            </div>
+          }
+
+          <div class="aside-block">
+            <h2>Data</h2>
+            <ul class="plain-list">
+              <li><a [href]="'/api/entries/' + e.id + '/schema.json'">DOME schema JSON</a></li>
+              <li><a [href]="'/api/entries/' + e.id + '/jsonld'">JSON-LD for search engines</a></li>
+            </ul>
+            <p class="muted small">
+              Schema version {{ e.schemaVersion }}.
+              @if (e.owner; as owner) {
+                Entry by {{ owner.name }}.
+                @if (owner.orcid) {
+                  <a [href]="'https://orcid.org/' + owner.orcid">ORCID {{ owner.orcid }}</a>
+                }
+              }
+            </p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </article>
+} @else if (gone(); as g) {
+  <div class="page">
+    <div class="work-head">
+      @if (g.hidden) {
+        <h1>{{ g.version ? 'Version ' + g.version + ' is hidden' : 'This version is hidden' }}</h1>
+        <p>
+          A curator hid {{ g.version ? 'this version' : 'the current version' }} of entry {{ id() }}.
+          {{ g.version ? 'Other versions may still be available.' : 'An earlier version may still be available at its own address.' }}
+        </p>
+      } @else {
+        <h1>This entry was removed</h1>
+        <p>
+          Entry {{ id() }} was removed@if (g.at) { on {{ g.at | date: 'd MMMM y' }}}. Its address is kept so that links to it do not lead somewhere else.
+        </p>
+      }
+    </div>
+    @if (g.reason) {
+      <div class="notice"><p>Reason: {{ g.reason }}</p></div>
+    }
+    <p class="button-row">
+      @if (g.version) {
+        <a class="button button-primary" [routerLink]="['/review', id()]">Open the current version</a>
+      }
+      <a class="button" routerLink="/browse">Browse entries</a>
+    </p>
+  </div>
+} @else if (missing()) {
+  <div class="page">
+    <div class="work-head">
+      <h1>Entry not found</h1>
+      <p>No published entry has the id {{ id() }}. It may not be published yet, or the link may have a typing error.</p>
+    </div>
+    <p><a class="button button-primary" routerLink="/browse">Browse entries</a></p>
+  </div>
+} @else if (entry.error()) {
+  <div class="page">
+    <h1>Entry {{ id() }}</h1>
+    <app-load-error [error]="entry.error()" (retry)="entry.reload()" />
+  </div>
+} @else {
+  <div class="page">
+    <h1 class="visually-hidden">Entry {{ id() }}</h1>
+    <app-loading label="Loading the entry" [count]="4" />
+  </div>
+}

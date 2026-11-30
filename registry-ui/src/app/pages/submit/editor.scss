@@ -1,0 +1,140 @@
+.state-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.work-head {
+  margin-bottom: var(--space-5);
+
+  h1 {
+    font-size: clamp(1.5rem, 3.4vw, 2rem);
+  }
+}
+
+.block {
+  margin-bottom: var(--space-7);
+}
+
+.section-heading {
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-2);
+  border-bottom: 3px solid var(--dome-navy);
+}
+
+.publication {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 var(--space-5);
+
+  @media (min-width: 576px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    .wide {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+}
+
+.block-line {
+  display: block;
+}
+
+.conflict {
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--dome-surface);
+
+  .button-row {
+    margin: var(--space-3) 0 0;
+  }
+}
+
+// The answer on the left, the sentence from the paper beside it.
+.question {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--dome-border);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  @media (min-width: 768px) {
+    &.has-evidence {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+  }
+
+  label {
+    display: block;
+    color: var(--dome-navy);
+    font-size: 1.06rem;
+    font-weight: 700;
+  }
+
+  .input {
+    min-height: 5.5rem;
+  }
+}
+
+.code {
+  color: var(--dome-muted);
+  font-weight: 400;
+}
+
+.beside {
+  @media (min-width: 768px) {
+    padding-top: var(--space-6);
+  }
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+
+  .has-evidence & {
+    grid-column: 1 / -1;
+  }
+}
+
+.answer-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.note {
+  min-height: 5rem;
+}
+
+.save {
+  margin-bottom: var(--space-2);
+
+  &.is-bad strong {
+    color: var(--dome-danger);
+  }
+}
+
+.section-link {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}

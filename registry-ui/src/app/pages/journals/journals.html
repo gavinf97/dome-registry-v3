@@ -1,0 +1,59 @@
+<section class="search-band" aria-label="Search journals">
+  <div class="inner">
+    <h1>Journals</h1>
+    <p>Each entry belongs to the journal of its paper. The journal decides who reviews it.</p>
+    <form role="search" class="input-row" (submit)="search($event, text.value)">
+      <label class="visually-hidden" for="journal-search">Search journals by name or ISSN</label>
+      <input #text id="journal-search" type="search" class="input" placeholder="Journal name or ISSN" [value]="q() ?? ''" />
+      <button type="submit" class="button">
+        <i class="icon icon-common icon-search" aria-hidden="true"></i> Search
+      </button>
+    </form>
+  </div>
+</section>
+
+<div class="page">
+  @if (found.error()) {
+    <app-load-error [error]="found.error()" (retry)="found.reload()" />
+  } @else if (journals(); as list) {
+    <p class="visually-hidden" role="status">{{ list.length }} journals shown</p>
+    @if (list.length) {
+      <div class="table-wrap">
+        <table class="table">
+          <caption class="visually-hidden">Journals, best match first</caption>
+          <thead>
+            <tr>
+              <th scope="col">Journal</th>
+              <th scope="col" class="wide-only">ISSN</th>
+              <th scope="col" class="wide-only">Reviewed by</th>
+              <th scope="col" class="num">Entries</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (journal of list; track journal.id) {
+              <tr>
+                <th scope="row"><a [routerLink]="['/journals', journal.id]">{{ journal.name }}</a></th>
+                <td class="wide-only">{{ journal.issns.join(', ') || 'Not given' }}</td>
+                <td class="wide-only">{{ journal.active ? 'Journal team' : 'DOME admins' }}</td>
+                <td class="num">{{ journal.entries }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="empty">
+        <h2>No journal matches</h2>
+        <p>
+          Try part of the name, or the ISSN. If your journal is missing, you can ask for it when you
+          <a routerLink="/submit">submit an entry</a>.
+        </p>
+      </div>
+    }
+    <p class="muted small">
+      Journals are listed by their National Library of Medicine record. A search shows the first 50 matches.
+    </p>
+  } @else {
+    <app-loading label="Loading journals" [count]="5" />
+  }
+</div>

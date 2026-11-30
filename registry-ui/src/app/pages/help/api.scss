@@ -1,0 +1,22 @@
+.command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--dome-border);
+  border-radius: var(--radius-control);
+  background: var(--dome-surface-alt);
+}
+
+pre {
+  flex: 1 1 18rem;
+  min-width: 0;
+  margin: 0;
+  overflow-x: auto;
+}
+
+.table th {
+  overflow-wrap: anywhere;
+}

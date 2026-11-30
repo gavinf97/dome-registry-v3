@@ -1,0 +1,255 @@
+<div class="page">
+  <div class="work-head">
+    <h1>Draft with DOME Copilot</h1>
+    @if (working.hasValue()) {
+      <p>{{ working.value().publication.title || 'Untitled draft' }}</p>
+    }
+  </div>
+  <app-steps [current]="phase() === 'choose' ? 'model' : 'draft'" />
+
+  @if (phase() === 'choose') {
+    @if (options.hasValue()) {
+      @let o = options.value();
+      <form class="choose" (submit)="start($event)">
+        <section aria-labelledby="source">
+          <h2 id="source">What Copilot reads</h2>
+          @if (resolved()?.fullText) {
+            <div class="choice">
+              <input type="checkbox" id="fulltext" [checked]="useFullText()" (change)="useFullText.set(checked($event))" />
+              <label for="fulltext">Use the open full text</label>
+              <p class="field-help">The full text of this paper is open. If you also add a PDF, Copilot reads the PDF.</p>
+            </div>
+          }
+          <app-pdf-picker inputId="copilot-pdf" [maxMb]="o.maxPdfMb" [(files)]="pdfs" />
+        </section>
+
+        <section aria-labelledby="model">
+          <h2 id="model">Which model</h2>
+          <fieldset class="field">
+            <legend class="visually-hidden">Model</legend>
+            <div class="option" [class.is-chosen]="choice() === 'default'">
+              <div class="choice">
+                <input
+                  type="radio"
+                  name="choice"
+                  id="choice-default"
+                  [disabled]="!o.default.available"
+                  [checked]="choice() === 'default'"
+                  (change)="choose('default')"
+                />
+                <label for="choice-default"><strong>Default model</strong>, no charge</label>
+                <p class="field-help">
+                  {{ o.default.model ? o.default.model + ', run' : 'Run' }} by {{ o.default.provider }} in {{ o.default.country }}.
+                  @if (o.default.available) {
+                    You have {{ o.default.runsLeftToday }} {{ o.default.runsLeftToday === 1 ? 'run' : 'runs' }} left today.
+                  } @else {
+                    Not available now. {{ o.default.reason }}
+                  }
+                </p>
+              </div>
+            </div>
+            <div class="option" [class.is-chosen]="choice() === 'own'">
+              <div class="choice">
+                <input type="radio" name="choice" id="choice-own" [checked]="choice() === 'own'" (change)="choose('own')" />
+                <label for="choice-own"><strong>Your own key</strong>, charged to your account</label>
+                <p class="field-help">
+                  Choose this if you have an agreement with a model provider, or if the paper should not go to the default one.
+                </p>
+              </div>
+              @if (choice() === 'own') {
+                <div class="own">
+                  <div class="field">
+                    <label for="provider">Provider</label>
+                    <select id="provider" class="input" (change)="chooseProvider(val($event))">
+                      @for (p of o.ownKey; track p.id) {
+                        <option [value]="p.id" [selected]="p.id === own()?.id">{{ p.label }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="own-model">Model</label>
+                    <select id="own-model" class="input" (change)="model.set(val($event))">
+                      @for (m of own()?.models ?? []; track m) {
+                        <option [value]="m" [selected]="m === model()">{{ m }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="key">API key</label>
+                    <p class="field-help" id="key-help">
+                      The key stays in this page and is sent with this run only. It is not stored or logged, and it
+                      is cleared when the run starts or you leave.
+                      @if (own(); as p) {
+                        <a [href]="p.keyUrl" rel="noopener">Get a key from {{ p.label }}</a>
+                      }
+                    </p>
+                    <input
+                      id="key"
+                      type="password"
+                      class="input"
+                      autocomplete="off"
+                      spellcheck="false"
+                      data-1p-ignore
+                      data-lpignore="true"
+                      aria-describedby="key-help"
+                      [value]="key()"
+                      (input)="key.set(val($event))"
+                    />
+                  </div>
+                </div>
+              }
+            </div>
+          </fieldset>
+        </section>
+
+        <section aria-labelledby="agree" class="agree">
+          <h2 id="agree">Where your paper goes</h2>
+          @if (choice() === 'default') {
+            <dl class="facts">
+              <dt>Company</dt>
+              <dd>{{ o.default.company }}</dd>
+              <dt>Processed in</dt>
+              <dd>{{ o.default.country }}</dd>
+              @if (o.default.model) {
+                <dt>Model</dt>
+                <dd>{{ o.default.model }}</dd>
+              }
+            </dl>
+            <ul>
+              @for (line of o.default.disclosure; track line) {
+                <li>{{ line }}</li>
+              }
+            </ul>
+            <p>
+              <a routerLink="/privacy" fragment="copilot">More about Copilot and privacy</a>
+            </p>
+          } @else {
+            <ul>
+              <li>The text of the paper goes to {{ own()?.label }}, under your own agreement with them.</li>
+              <li>They charge your account. A long paper with supplements costs more.</li>
+              <li>Answers can differ from those of the default model. No model has been shown to be better for this task.</li>
+            </ul>
+          }
+          <div class="choice">
+            <input type="checkbox" id="consent" [checked]="consent()" (change)="consent.set(checked($event))" />
+            <label for="consent">
+              I am allowed to share this paper, and I agree to send its text to
+              {{ choice() === 'default' ? o.default.provider : own()?.label }}
+            </label>
+          </div>
+        </section>
+
+        @if (!hasSource()) {
+          <p class="muted">Add a PDF{{ resolved()?.fullText ? ' or use the open full text' : '' }} to start.</p>
+        }
+        <div class="button-row">
+          <button type="submit" class="button button-primary" [disabled]="!canStart()">Start drafting</button>
+          <a class="button" [routerLink]="['/submit', id()]">Answer by hand</a>
+        </div>
+      </form>
+    } @else if (options.error()) {
+      <app-load-error [error]="options.error()" (retry)="options.reload()" />
+      <p><a class="button" [routerLink]="['/submit', id()]">Answer by hand</a></p>
+    } @else {
+      <app-loading label="Loading the models" />
+    }
+  } @else {
+    <section aria-labelledby="progress">
+      <div class="progress-head">
+        <div>
+          <h2 id="progress" tabindex="-1">
+            @switch (phase()) {
+              @case ('running') { {{ run().stage }} }
+              @case ('saving') { Saving the drafted answers }
+              @case ('finished') { Draft ready }
+              @case ('stopped') { Drafting stopped }
+              @default { Drafting did not finish }
+            }
+          </h2>
+          <p>
+            {{ doneCount() }} of 21 questions done.
+            @if (phase() !== 'running' && missingCount()) {
+              Copilot found nothing in the paper for {{ missingCount() }} of them.
+            }
+            @if (run().model) {
+              <span class="muted">Model: {{ run().model }}</span>
+            }
+          </p>
+        </div>
+        <div class="button-row">
+          @if (phase() === 'running') {
+            <button type="button" class="button" (click)="cancel()">Stop drafting</button>
+          } @else if (phase() === 'finished') {
+            <button type="button" class="button button-primary" (click)="open()">Check the answers</button>
+          } @else if (phase() === 'stopped' || (phase() === 'failed' && !problem())) {
+            <button type="button" class="button button-primary" (click)="open()">
+              {{ doneCount() ? 'Check what was drafted' : 'Answer by hand' }}
+            </button>
+            <button type="button" class="button" (click)="again()">Try again</button>
+          }
+        </div>
+      </div>
+      <div
+        class="track"
+        role="progressbar"
+        aria-label="Questions drafted"
+        aria-valuemin="0"
+        aria-valuemax="21"
+        [attr.aria-valuenow]="doneCount()"
+      >
+        <div [style.width.%]="(100 * doneCount()) / 21"></div>
+      </div>
+
+      @if (run().failed) {
+        <div class="notice is-danger" role="alert">
+          <p>{{ run().failed }}</p>
+          <p>{{ doneCount() ? 'The answers that arrived are saved in your draft.' : 'Your draft is unchanged.' }}</p>
+        </div>
+      }
+      @if (problem()) {
+        <div class="notice is-danger" role="alert">
+          <p>The answers arrived but could not be saved. {{ problem() }} Keep this page open.</p>
+          <p><button type="button" class="button button-small" (click)="saveAgain()">Save again</button></p>
+        </div>
+      }
+      @if (run().notMachineLearning) {
+        <div class="notice is-caution">
+          <h3>This may not be a machine learning methods paper</h3>
+          <p>{{ run().notMachineLearning }} Check that you chose the right paper.</p>
+        </div>
+      }
+      @for (text of run().problems; track $index) {
+        <div class="notice is-caution"><p>{{ text }}</p></div>
+      }
+      @if (kept()) {
+        <div class="notice">
+          <p>{{ kept() }} {{ kept() === 1 ? 'answer' : 'answers' }} already in your draft {{ kept() === 1 ? 'was' : 'were' }} left as you wrote {{ kept() === 1 ? 'it' : 'them' }}.</p>
+        </div>
+      }
+
+      <div class="questions">
+        @for (section of sections; track section.key) {
+          <div>
+            <h3>{{ section.label }}</h3>
+            <ol class="plain-list">
+              @for (field of section.fields; track field.path) {
+                @let s = state(field.path);
+                <li [class]="s.tone">
+                  <span class="mark" aria-hidden="true">
+                    @if (s.tone === 'is-done') {
+                      <i class="icon icon-common icon-check"></i>
+                    }
+                  </span>
+                  <span>
+                    {{ field.question }}
+                    <span class="status">{{ s.text }}</span>
+                  </span>
+                </li>
+              }
+            </ol>
+          </div>
+        }
+      </div>
+    </section>
+  }
+</div>

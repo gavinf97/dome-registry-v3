@@ -10,3 +10,5 @@ Read the root `AGENTS.md`, `docs/design/DESIGN.md` and `docs/writing/STYLE.md` f
 - Show the API message for an error. Keep the person's text after a failed save.
 - Each page sets its title, has one `h1`, and has loading, empty and error states.
 - Test at 320, 768 and 1440 wide, by keyboard, and with axe.
+- `npx ng serve -c mock` shows every page with example data and a switch for who is looking. The mock code lives in `src/environments` and is swapped in at build time. `npx playwright test` uses the same build.
+- Two spans or links on separate lines lose the space between them. Write `&ngsp;` when the space matters.

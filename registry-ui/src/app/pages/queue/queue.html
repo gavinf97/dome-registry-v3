@@ -1,0 +1,129 @@
+<div class="page">
+  <div class="work-head">
+    <h1>Review queue</h1>
+    <p>Entries sent for review, and requests to withdraw one.</p>
+  </div>
+
+  <div class="with-filters">
+    <aside aria-label="Filters">
+      <button
+        type="button"
+        class="button filters-button"
+        aria-controls="queue-filters"
+        [attr.aria-expanded]="filtersOpen()"
+        (click)="filtersOpen.set(!filtersOpen())"
+      >
+        Filters
+        <i class="icon icon-common icon-angle-down" aria-hidden="true"></i>
+      </button>
+      <div id="queue-filters" class="filters" [class.is-open]="filtersOpen()">
+      <form role="search" class="field" (submit)="search($event, text.value)">
+        <label for="queue-q">Search the queue</label>
+        <input #text id="queue-q" type="search" class="input" [value]="q() ?? ''" />
+      </form>
+      <div class="field">
+        <label for="queue-assigned">Reviewer</label>
+        <select id="queue-assigned" class="input" (change)="set({ assigned: val($event) })">
+          <option value="" [selected]="!assigned()">Anyone</option>
+          <option value="me" [selected]="assigned() === 'me'">Assigned to me</option>
+          <option value="none" [selected]="assigned() === 'none'">Not assigned</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="queue-state">State</label>
+        <select id="queue-state" class="input" (change)="set({ state: val($event) })">
+          @for (option of states(); track option.id) {
+            <option [value]="option.id" [selected]="state() === option.id">{{ option.label }}</option>
+          }
+        </select>
+      </div>
+      @if (journalChoices().length > 1) {
+        <div class="field">
+          <label for="queue-journal">Journal</label>
+          <select id="queue-journal" class="input" (change)="set({ journal: val($event) })">
+            @for (choice of journalChoices(); track choice.id) {
+              <option [value]="choice.id" [selected]="(journal() ?? '') === choice.id">{{ choice.name }}</option>
+            }
+          </select>
+        </div>
+      }
+      <div class="field">
+        <label for="queue-ai">Drafted answers</label>
+        <select id="queue-ai" class="input" (change)="set({ ai: val($event) })">
+          <option value="" [selected]="!ai()">Any</option>
+          <option value="true" [selected]="ai() === 'true'">With drafted answers</option>
+          <option value="false" [selected]="ai() === 'false'">Written by people</option>
+        </select>
+      </div>
+      <div class="choice">
+        <input type="checkbox" id="queue-dup" [checked]="duplicate() === 'true'" (change)="set({ duplicate: duplicate() === 'true' ? '' : 'true' })" />
+        <label for="queue-dup">Only papers with another entry</label>
+      </div>
+      @if (filtered()) {
+        <p><button type="button" class="link-button" (click)="clear()">Clear the filters</button></p>
+      }
+      </div>
+    </aside>
+
+    <section aria-label="Entries in the queue">
+      <div class="bar">
+        <p role="status">{{ page() ? plural(page()!.total, 'entry', 'entries') : 'Loading' }}</p>
+        @if (canAssign()) {
+          <button type="button" class="button button-small" [disabled]="!chosen().size" (click)="openAssign()">
+            Assign {{ chosen().size ? plural(chosen().size, 'entry', 'entries') : 'chosen entries' }}
+          </button>
+        }
+        <div class="sort">
+          <label for="queue-sort">Sort by</label>
+          <select id="queue-sort" class="input" (change)="set({ sort: val($event) })">
+            <option value="" [selected]="!sort()">Waiting longest</option>
+            <option value="newest" [selected]="sort() === 'newest'">Newest first</option>
+            <option value="score" [selected]="sort() === 'score'">Most fields reported</option>
+            <option value="title" [selected]="sort() === 'title'">Title</option>
+          </select>
+        </div>
+      </div>
+
+      @if (assignFailures().length) {
+        <div class="notice is-caution" role="alert">
+          <h2>Some entries were not assigned</h2>
+          <ul>
+            @for (failure of assignFailures(); track failure.id) {
+              <li>{{ titleOf(failure.id) }}: {{ failure.message }}</li>
+            }
+          </ul>
+        </div>
+      }
+
+      @if (queue.error()) {
+        <app-load-error [error]="queue.error()" (retry)="queue.reload()" />
+      } @else if (page(); as p) {
+        @if (p.items.length) {
+          <app-queue-list [items]="p.items" [pick]="canAssign()" [(chosen)]="chosen" />
+          <app-pager [total]="p.total" [skip]="p.skip" [limit]="p.limit" (skipChange)="goTo($event)" />
+        } @else {
+          <div class="empty">
+            <h2>{{ filtered() ? 'Nothing matches these filters' : 'The queue is empty' }}</h2>
+            <p>{{ filtered() ? 'Remove a filter to see more.' : 'You will get an alert when an entry is sent for review.' }}</p>
+          </div>
+        }
+      } @else {
+        <app-loading label="Loading the queue" [count]="4" />
+      }
+    </section>
+  </div>
+</div>
+
+<app-dialog heading="Assign a reviewer">
+  <form (submit)="assign($event)">
+    <div class="field">
+      <label for="assignee">Person</label>
+      <p class="field-help" id="assignee-help">Type part of a name. The person gets an alert.</p>
+      <app-account-picker inputId="assignee" describedBy="assignee-help" (picked)="assignee.set($event)" />
+      @if (assignProblem()) {
+        <p class="field-error" role="alert">{{ assignProblem() }}</p>
+      }
+    </div>
+    <button type="submit" class="button button-primary">Assign</button>
+  </form>
+</app-dialog>

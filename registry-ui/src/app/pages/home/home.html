@@ -1,0 +1,110 @@
+<section class="hero">
+  <app-hero-art class="art art-left" />
+  <app-hero-art class="art art-right" />
+  <div class="hero-inner">
+    <h1>DOME Registry</h1>
+    <p class="subtitle">Reports on machine learning methods in biology</p>
+    <form role="search" class="search" (submit)="search($event, q.value)">
+      <label class="visually-hidden" for="home-search">Search entries by title, author, journal or DOI</label>
+      <input
+        #q
+        id="home-search"
+        type="search"
+        class="input"
+        placeholder="Title, author, journal or DOI"
+      />
+      <button type="submit" class="button button-primary">
+        <i class="icon icon-common icon-search" aria-hidden="true"></i> Search
+      </button>
+    </form>
+    <p class="also">
+      <a routerLink="/browse">Browse all entries</a>
+      <a routerLink="/submit">Submit an entry for your paper</a>
+    </p>
+  </div>
+</section>
+
+<section class="figures" aria-label="The Registry in figures">
+  <div class="figures-inner">
+    @if (stats.hasValue()) {
+      <dl>
+        <div>
+          <dt>published entries</dt>
+          <dd>{{ stats.value().entries | number }}</dd>
+        </div>
+        <div>
+          <dt>journals</dt>
+          <dd>{{ stats.value().journals | number }}</dd>
+        </div>
+        @if (meanReported(); as mean) {
+          <div>
+            <dt>of 21 fields reported on average</dt>
+            <dd>{{ mean | number: '1.1-1' }}</dd>
+          </div>
+        }
+      </dl>
+      <p>
+        Counted by the Registry on {{ stats.value().generated | date: 'd MMMM y' }}.
+        <a routerLink="/statistics">See the statistics</a>
+      </p>
+    } @else if (stats.error()) {
+      <p>The figures could not be loaded just now. <button type="button" class="link-button" (click)="stats.reload()">Try again</button></p>
+    } @else {
+      <p role="status">Loading the figures</p>
+    }
+  </div>
+</section>
+
+<div class="page">
+  <section aria-labelledby="latest-heading">
+    <h2 id="latest-heading" class="section-heading centred">Latest entries</h2>
+    @if (latest.hasValue()) {
+      @if (latest.value().items.length) {
+        <app-entry-list [entries]="latest.value().items" [showDate]="true" />
+        <p class="more"><a class="button button-accent" routerLink="/browse">Browse all entries</a></p>
+      } @else {
+        <div class="empty">
+          <h3>No entries yet</h3>
+          <p>The first entry will appear here once a curator approves it. <a routerLink="/submit">Submit an entry</a></p>
+        </div>
+      }
+    } @else if (latest.error()) {
+      <app-load-error [error]="latest.error()" (retry)="latest.reload()" />
+    } @else {
+      <app-loading label="Loading the latest entries" />
+    }
+  </section>
+
+  <hr class="section-divider" />
+
+  <section aria-labelledby="flow-heading">
+    <h2 id="flow-heading" class="section-heading centred">How an entry is made</h2>
+    <app-flow-strip [steps]="steps" />
+  </section>
+
+  <hr class="section-divider" />
+
+  <section class="about" aria-labelledby="about-heading">
+    <h2 id="about-heading" class="section-heading centred">What an entry tells you</h2>
+    <div class="about-grid">
+      <div class="measure">
+        <p>
+          Each entry describes one machine learning method from one paper. It answers the 21
+          questions of the DOME Recommendations, which cover data, optimisation, model and
+          evaluation.
+        </p>
+        <p>
+          The score counts how many of the questions the paper answers. It measures reporting. A
+          low score does not mean that the method is poor.
+        </p>
+      </div>
+      <div class="measure">
+        <p>
+          Every answer shows where it came from: a person, DOME Copilot or an earlier version of
+          the Registry. Drafted answers are published only after a person has accepted them.
+        </p>
+        <p><a routerLink="/about">Read about the Registry</a></p>
+      </div>
+    </div>
+  </section>
+</div>

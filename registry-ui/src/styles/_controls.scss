@@ -1,0 +1,234 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-5);
+  border: 2px solid var(--dome-navy);
+  border-radius: var(--radius-control);
+  background: var(--dome-surface);
+  color: var(--dome-navy);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    background: var(--dome-navy);
+    color: var(--dome-surface);
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    border-color: var(--dome-border);
+    background: var(--dome-surface-alt);
+    color: var(--dome-muted);
+    cursor: not-allowed;
+  }
+}
+
+.button-primary {
+  background: var(--dome-navy);
+  color: var(--dome-surface);
+
+  &:hover {
+    background: var(--dome-navy-deep);
+    border-color: var(--dome-navy-deep);
+  }
+}
+
+// The outlined orange button from dome-ml.org. The text is large and bold so the orange passes.
+.button-accent {
+  border-color: var(--dome-orange);
+  color: var(--dome-orange);
+  font-size: 1.17rem;
+
+  &:hover {
+    background: var(--dome-orange);
+    color: var(--dome-surface);
+  }
+}
+
+.button-danger {
+  border-color: var(--dome-danger);
+  color: var(--dome-danger);
+
+  &:hover {
+    background: var(--dome-danger);
+    color: var(--dome-surface);
+  }
+}
+
+.button-small {
+  min-height: 34px;
+  padding: var(--space-1) var(--space-3);
+  border-width: 1px;
+  font-size: var(--text-sm);
+}
+
+.link-button {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dome-navy);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--dome-orange-dark);
+  }
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.field {
+  margin-bottom: var(--space-5);
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.field-label,
+.field > label,
+legend {
+  display: block;
+  float: none;
+  width: auto;
+  margin-bottom: var(--space-1);
+  color: var(--dome-navy);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.field-help {
+  margin-bottom: var(--space-2);
+  color: var(--dome-muted);
+  font-size: var(--text-sm);
+}
+
+.field-error {
+  margin: var(--space-2) 0 0;
+  color: var(--dome-danger);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--dome-muted);
+  border-radius: var(--radius-control);
+  background: var(--dome-surface);
+  color: var(--dome-ink);
+  font: inherit;
+
+  &::placeholder {
+    color: var(--dome-muted);
+    opacity: 1;
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--dome-danger);
+    border-width: 2px;
+  }
+
+  &:disabled {
+    background: var(--dome-surface-alt);
+    color: var(--dome-muted);
+  }
+}
+
+textarea.input {
+  min-height: 7rem;
+  max-height: 32rem;
+  field-sizing: content;
+  resize: vertical;
+}
+
+select.input {
+  padding-right: var(--space-2);
+}
+
+.input-narrow {
+  max-width: 14rem;
+}
+
+.input-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+
+  .input {
+    flex: 1 1 14rem;
+    width: auto;
+  }
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  align-items: start;
+  margin-bottom: var(--space-3);
+
+  input {
+    width: 20px;
+    height: 20px;
+    margin: 4px 0 0;
+    accent-color: var(--dome-navy);
+  }
+
+  label {
+    cursor: pointer;
+  }
+
+  .field-help {
+    grid-column: 2;
+    margin-bottom: 0;
+  }
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 34px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--dome-navy);
+  border-radius: var(--radius-control);
+  background: var(--dome-surface);
+  color: var(--dome-navy);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--dome-navy-tint);
+  }
+}

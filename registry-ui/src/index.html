@@ -1,13 +1,25 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>RegistryUi</title>
-  <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
-</head>
-<body>
-  <app-root></app-root>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <title>DOME Registry</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="A public database of reports on machine learning methods in biology, written against the DOME Recommendations."
+    />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="icon" sizes="any" href="favicon.ico" />
+  </head>
+  <body>
+    <!-- nginx replaces the value with a new nonce for every page load. See nginx.conf -->
+    <app-root ngCspNonce="CSP_NONCE"></app-root>
+    <noscript>
+      <p>
+        The DOME Registry needs JavaScript to show its pages. The same data is available without it
+        from <a href="/api/entries">/api/entries</a>.
+      </p>
+    </noscript>
+  </body>
 </html>

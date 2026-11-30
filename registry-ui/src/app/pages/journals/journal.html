@@ -1,0 +1,80 @@
+<div class="page">
+  @if (journal.hasValue()) {
+    @let j = journal.value();
+    <div class="work-head">
+      <p><a routerLink="/journals">Journals</a></p>
+      <h1>{{ j.name }}</h1>
+      <p>
+        {{ plural(j.entries, 'published entry', 'published entries') }}.
+        {{ j.active ? 'The journal has its own team of curators.' : 'DOME admins review entries for this journal.' }}
+      </p>
+    </div>
+
+    <div class="with-aside">
+      <section aria-labelledby="journal-entries">
+        <h2 id="journal-entries" class="section-heading">Entries</h2>
+        @if (entries.hasValue()) {
+          @if (entries.value().items.length) {
+            <app-entry-list [entries]="entries.value().items" />
+            <app-pager [total]="entries.value().total" [skip]="skip()" [limit]="limit" (skipChange)="skip.set($event)" />
+          } @else {
+            <div class="empty">
+              <h3>No entries yet</h3>
+              <p>No paper from this journal has a published entry. <a routerLink="/submit">Submit an entry</a></p>
+            </div>
+          }
+        } @else if (entries.error()) {
+          <app-load-error [error]="entries.error()" (retry)="entries.reload()" />
+        } @else {
+          <app-loading label="Loading entries" />
+        }
+      </section>
+
+      <aside aria-label="About this journal">
+        <div class="aside-block">
+          <h2>Journal details</h2>
+          <dl class="facts">
+            @if (j.abbreviation) {
+              <dt>Short name</dt>
+              <dd>{{ j.abbreviation }}</dd>
+            }
+            <dt>ISSN</dt>
+            <dd>{{ j.issns.join(', ') || 'Not given' }}</dd>
+            <dt>NLM id</dt>
+            <dd>{{ j.id }}</dd>
+          </dl>
+        </div>
+        <div class="aside-block">
+          <h2>Curators</h2>
+          @if (j.curators?.length) {
+            <ul class="plain-list">
+              @for (person of j.curators; track person.id) {
+                <li>
+                  {{ person.name }}
+                  @if (person.orcid) {
+                    <br /><a class="small" [href]="'https://orcid.org/' + person.orcid">ORCID {{ person.orcid }}</a>
+                  }
+                </li>
+              }
+            </ul>
+            <p class="muted small">Only curators who show their name are listed.</p>
+          } @else {
+            <p class="muted">No curator is listed for this journal.</p>
+          }
+        </div>
+      </aside>
+    </div>
+  } @else if (status(journal.error()) === 404) {
+    <div class="work-head">
+      <h1>Journal not found</h1>
+      <p>There is no journal with the id {{ id() }} in the list.</p>
+    </div>
+    <p><a class="button button-primary" routerLink="/journals">Search journals</a></p>
+  } @else if (journal.error()) {
+    <h1>Journal</h1>
+    <app-load-error [error]="journal.error()" (retry)="journal.reload()" />
+  } @else {
+    <h1 class="visually-hidden">Journal</h1>
+    <app-loading label="Loading the journal" />
+  }
+</div>

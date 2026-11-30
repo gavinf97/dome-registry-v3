@@ -1,0 +1,99 @@
+<div class="page">
+  <div class="page-head">
+    <h1>Statistics</h1>
+    <p>What published entries report, counted from the Registry itself.</p>
+  </div>
+
+  @if (stats.hasValue()) {
+    @let s = stats.value();
+    <p class="centre muted">
+      {{ s.entries | number }} published entries from {{ s.journals | number }} journals, counted on
+      <time [attr.datetime]="s.generated">{{ s.generated | date: 'd MMMM y, HH:mm' }}</time>.
+    </p>
+
+    <hr class="section-divider" />
+
+    <section aria-labelledby="fields-heading">
+      <h2 id="fields-heading" class="section-heading centre">Which fields are reported</h2>
+      <p class="lead">Each bar shows the share of entries that answer the field.</p>
+      <div class="section-grid">
+        @for (section of sections(); track section.key) {
+          <figure class="card">
+            <figcaption>
+              <h3>{{ section.label }}</h3>
+              <p class="muted">
+                {{ section.meanDone | number: '1.1-1' }} of {{ section.max }} fields reported on average
+              </p>
+            </figcaption>
+            <app-share-chart [data]="section.fields" [summary]="section.summary" />
+            <details>
+              <summary>Show as a table<span class="visually-hidden"> {{ section.label }}</span></summary>
+              <table class="table">
+                <thead>
+                  <tr><th scope="col">Field</th><th scope="col" class="num">Entries that report it</th></tr>
+                </thead>
+                <tbody>
+                  @for (f of section.fields; track f.label) {
+                    <tr><th scope="row">{{ f.label }}</th><td class="num">{{ f.share | percent }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </details>
+          </figure>
+        }
+      </div>
+    </section>
+
+    <hr class="section-divider" />
+
+    <section aria-labelledby="scores-heading">
+      <h2 id="scores-heading" class="section-heading centre">Fields reported in each entry</h2>
+      <p class="lead">
+        The number counts fields with an answer, out of 21. It describes reporting and does not rank methods.
+      </p>
+      <app-column-chart [data]="scores()" axis="Fields reported" [summary]="scoreSummary()" />
+      <details>
+        <summary>Show as a table<span class="visually-hidden"> fields reported</span></summary>
+        <table class="table narrow">
+          <thead>
+            <tr><th scope="col">Fields reported</th><th scope="col" class="num">Entries</th></tr>
+          </thead>
+          <tbody>
+            @for (row of scores(); track row.label) {
+              <tr><th scope="row">{{ row.label }}</th><td class="num">{{ row.value }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </details>
+    </section>
+
+    <hr class="section-divider" />
+
+    <section aria-labelledby="years-heading">
+      <h2 id="years-heading" class="section-heading centre">Entries by year of the paper</h2>
+      <app-column-chart [data]="years()" axis="Year of the paper" [summary]="yearSummary()" />
+      <details>
+        <summary>Show as a table<span class="visually-hidden"> entries by year</span></summary>
+        <table class="table narrow">
+          <thead>
+            <tr><th scope="col">Year</th><th scope="col" class="num">Entries</th></tr>
+          </thead>
+          <tbody>
+            @for (row of years(); track row.label) {
+              <tr><th scope="row">{{ row.label }}</th><td class="num">{{ row.value }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </details>
+    </section>
+
+    <p class="muted small source">
+      The same figures are available as JSON from <a href="/api/stats">/api/stats</a>. See the
+      <a routerLink="/help/api">API page</a>.
+    </p>
+  } @else if (stats.error()) {
+    <app-load-error [error]="stats.error()" (retry)="stats.reload()" />
+  } @else {
+    <app-loading label="Loading the statistics" [count]="4" />
+  }
+</div>

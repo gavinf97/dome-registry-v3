@@ -1,0 +1,85 @@
+<div class="page">
+  <div class="head">
+    <div class="work-head">
+      <h1>My entries</h1>
+      <p>Drafts are visible only to you. Entries in review are also visible to the reviewers.</p>
+    </div>
+    <a class="button button-primary" routerLink="/submit">
+      <i class="icon icon-common icon-plus" aria-hidden="true"></i> New entry
+    </a>
+  </div>
+
+  @if (message()) {
+    <div class="notice is-positive" role="status"><p>{{ message() }}</p></div>
+  }
+
+  <div class="filter">
+    <label for="state">Show</label>
+    <select id="state" class="input" (change)="set({ state: val($event) || null, skip: null })">
+      <option value="" [selected]="!state()">All states</option>
+      @for (s of states; track s.id) {
+        <option [value]="s.id" [selected]="state() === s.id">{{ s.label }}</option>
+      }
+    </select>
+  </div>
+
+  @if (entries.hasValue()) {
+    @if (entries.value().items.length) {
+      <ul class="plain-list">
+        @for (entry of entries.value().items; track entry.id) {
+          <li class="row">
+            <div class="main">
+              <p class="state-line">
+                <app-state-tag [state]="entry.status" />
+                <span class="muted small">
+                  {{ publicNote(entry) }}
+                </span>
+              </p>
+              <h2>{{ entry.title || 'Untitled draft' }}</h2>
+              <p class="muted small">
+                {{ entry.journalRef?.name ?? entry.journal }}{{ entry.year ? ', ' + entry.year : '' }}. Last saved
+                {{ entry.updatedAt | date: 'd MMM y, HH:mm' }}
+              </p>
+              <app-score-bar class="score" [score]="entry.score" />
+            </div>
+            <div class="actions">
+              <a
+                class="button button-small"
+                [class.button-primary]="entry.status === 'draft' || entry.status === 'changes_requested'"
+                [routerLink]="['/submit', entry.id]"
+              >
+                {{ openLabel(entry) }}<span class="visually-hidden"> {{ entry.title }}</span>
+              </a>
+              @if (entry.version) {
+                <a class="button button-small" [routerLink]="['/review', entry.id]">
+                  Public page<span class="visually-hidden"> of {{ entry.title }}</span>
+                </a>
+              }
+              @if (entry.status === 'submitted') {
+                <button type="button" class="button button-small" (click)="takeBack(entry)">Take back from review</button>
+              }
+              @if (entry.status === 'published') {
+                <button type="button" class="button button-small" (click)="withdraw(entry)">Ask for withdrawal</button>
+              }
+              @if (entry.status === 'draft') {
+                <button type="button" class="button button-small button-danger" (click)="discard(entry)">Discard draft</button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+      <app-pager [total]="entries.value().total" [skip]="skip()" [limit]="limit" (skipChange)="set({ skip: $event || null })" />
+    } @else {
+      <div class="empty">
+        <h2>{{ state() ? 'No entry is in this state' : 'You have no entries yet' }}</h2>
+        <p>Start with the DOI or the PDF of your paper.</p>
+        <p><a class="button" routerLink="/submit">Submit an entry</a></p>
+      </div>
+    }
+  } @else if (entries.error()) {
+    <app-load-error [error]="entries.error()" (retry)="entries.reload()" />
+  } @else {
+    <app-loading label="Loading your entries" />
+  }
+</div>
+<app-reason-dialog />

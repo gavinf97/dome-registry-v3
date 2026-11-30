@@ -1,0 +1,32 @@
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4) var(--space-5);
+  margin-bottom: var(--space-5);
+  padding-bottom: var(--space-5);
+  border-bottom: 3px solid var(--dome-navy);
+
+  label {
+    display: block;
+    margin-bottom: var(--space-1);
+    font-weight: 700;
+  }
+
+  .choice {
+    margin-bottom: var(--space-2);
+
+    label {
+      font-weight: 400;
+    }
+  }
+}
+
+.change {
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--dome-border);
+
+  h2 {
+    font-size: var(--text-lg);
+  }
+}

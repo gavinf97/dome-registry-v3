@@ -1,0 +1,187 @@
+<div class="page">
+  <div class="work-head">
+    <h1>Submit an entry</h1>
+    <p>Describe the machine learning method in one paper. DOME Copilot can draft the answers for you to check.</p>
+  </div>
+
+  @if (!auth.loaded()) {
+    <p role="status">Checking your sign-in</p>
+  } @else if (!auth.signedIn()) {
+    @if (auth.unavailable()) {
+      <div class="notice is-caution" role="alert">
+        <p>We could not check whether you are signed in. <button type="button" class="link-button" (click)="auth.refresh()">Try again</button></p>
+      </div>
+    }
+    <div class="notice">
+      <p>Sign in first, so that your draft is kept.</p>
+      <p><a class="button button-primary" routerLink="/sign-in" [queryParams]="{ returnTo: '/submit' }">Sign in to start</a></p>
+    </div>
+    <h2 class="section-heading">Three ways to write an entry</h2>
+    <dl class="ways">
+      <div>
+        <dt>With DOME Copilot</dt>
+        <dd>Give a DOI or a PDF. Copilot drafts the 21 answers with a sentence from the paper beside each one. You check them.</dd>
+      </div>
+      <div>
+        <dt>By hand</dt>
+        <dd>Answer the questions yourself in the same form. The paper's details are filled in from its identifier.</dd>
+      </div>
+      <div>
+        <dt>With your own agent</dt>
+        <dd>Draft the answers in a coding agent with the <a routerLink="/agent-skill">DOME agent skill</a>. It is a prototype.</dd>
+      </div>
+    </dl>
+  } @else {
+    <app-steps current="paper" />
+    <div class="with-aside">
+      <div>
+        <section aria-labelledby="which">
+          <h2 id="which">Which paper?</h2>
+          @if (!byTitle()) {
+            <form (submit)="lookup($event)" novalidate>
+              <div class="field">
+                <label for="identifier">DOI, PubMed ID, PubMed Central ID or web address</label>
+                <p class="field-help" id="identifier-help">For example 10.5555/example.2031</p>
+                <div class="input-row">
+                  <input
+                    id="identifier"
+                    class="input"
+                    autocomplete="off"
+                    spellcheck="false"
+                    aria-describedby="identifier-help identifier-problem"
+                    [attr.aria-invalid]="lookupProblem() ? true : null"
+                    [value]="identifier()"
+                    (input)="identifier.set(val($event))"
+                  />
+                  <button type="submit" class="button" [disabled]="busy() === 'lookup'">
+                    {{ busy() === 'lookup' ? 'Looking' : 'Find paper' }}
+                  </button>
+                </div>
+                <p class="field-error" id="identifier-problem" role="alert">{{ lookupProblem() }}</p>
+              </div>
+            </form>
+            <p>
+              <button type="button" class="link-button" (click)="byTitle.set(true); resolved.set(null)">
+                The paper has no identifier yet
+              </button>
+            </p>
+          } @else {
+            <div class="field">
+              <label for="title">Title of the paper</label>
+              <p class="field-help" id="title-help">
+                You can add the other details later. Sending for review needs a DOI, or a reason why there is none.
+              </p>
+              <input id="title" class="input" aria-describedby="title-help" [value]="title()" (input)="title.set(val($event))" />
+            </div>
+            <p>
+              <button type="button" class="link-button" (click)="byTitle.set(false)">I have an identifier</button>
+            </p>
+          }
+
+          @if (resolved(); as r) {
+            <div class="found">
+              <h3>{{ r.publication.title }}</h3>
+              <p>{{ r.publication.authors }}</p>
+              <dl class="facts">
+                <dt>Year</dt>
+                <dd>{{ r.publication.year || 'Not given' }}</dd>
+                @if (r.publication.doi) {
+                  <dt>DOI</dt>
+                  <dd>{{ r.publication.doi }}</dd>
+                }
+                <dt>Journal</dt>
+                <dd>
+                  @switch (r.journalStatus) {
+                    @case ('resolved') {
+                      <strong>{{ r.journalRef?.name }}</strong>
+                      <p class="muted small">Set from the identifier. It decides who reviews the entry, so it cannot be changed here.</p>
+                    }
+                    @case ('preprint') {
+                      <strong>{{ r.publication.journal || 'Preprint' }}</strong>
+                      <p class="muted small">A preprint server. DOME admins review the entry.</p>
+                    }
+                    @case ('unlisted') {
+                      <strong>{{ r.publication.journal }}</strong>
+                      <p class="muted small">
+                        This journal is not in our list. You can go on. DOME admins review the entry in the meantime.
+                      </p>
+                      <app-journal-request [suggested]="r.publication.journal" />
+                    }
+                    @default {
+                      No journal found
+                      <p class="muted small">DOME admins review the entry.</p>
+                      <app-journal-request />
+                    }
+                  }
+                </dd>
+                <dt>Full text</dt>
+                <dd>
+                  @if (r.fullText) {
+                    Open full text is available{{ r.licence ? ' (' + r.licence + ')' : '' }}. You do not need a PDF.
+                  } @else {
+                    We found no open full text. Copilot needs a PDF.
+                  }
+                </dd>
+              </dl>
+              @if (r.duplicates.length) {
+                <div class="notice is-caution">
+                  <h3>This paper may already have an entry</h3>
+                  <ul>
+                    @for (d of r.duplicates; track d.id) {
+                      <li><a [routerLink]="['/review', d.id]">{{ d.title }}</a></li>
+                    }
+                  </ul>
+                  <p>You can go on if yours describes a different method from the same paper.</p>
+                </div>
+              }
+            </div>
+          }
+        </section>
+
+        <section aria-labelledby="file">
+          <h2 id="file">PDF</h2>
+          <app-pdf-picker inputId="pdf" label="PDF of the paper (only for Copilot)" [(files)]="pdfs" />
+        </section>
+
+        @if (startProblem()) {
+          <div class="notice is-danger" role="alert"><p>{{ startProblem() }}</p></div>
+        }
+        <div class="button-row">
+          <button type="button" class="button button-primary" [disabled]="!ready() || busy() !== ''" (click)="start('copilot')">
+            Draft with Copilot
+          </button>
+          <button type="button" class="button" [disabled]="!ready() || busy() !== ''" (click)="start('manual')">
+            Answer by hand
+          </button>
+        </div>
+        <p class="muted small after">{{ ready() ? '' : byTitle() ? 'Give the title first.' : 'Find the paper first.' }} The next page shows which model Copilot uses. Nothing is sent to it before you agree.</p>
+      </div>
+
+      <aside aria-label="Your drafts">
+        <div class="aside-block">
+          <h2>Continue a draft</h2>
+          @if (drafts.hasValue() && drafts.value()?.items?.length) {
+            <ul class="plain-list drafts">
+              @for (d of drafts.value()!.items; track d.id) {
+                <li>
+                  <a [routerLink]="['/submit', d.id]">{{ d.title || 'Untitled draft' }}</a>
+                  <span class="muted small">Saved {{ d.updatedAt | date: 'd MMM, HH:mm' }}</span>
+                </li>
+              }
+            </ul>
+            <p><a routerLink="/my-entries">All my entries</a></p>
+          } @else {
+            <p class="muted">You have no drafts.</p>
+          }
+        </div>
+        <div class="aside-block">
+          <h2>Confidential paper?</h2>
+          <p class="small">
+            The default model sends the text to a company outside the Registry. Use your own key, the
+            <a routerLink="/agent-skill">agent skill</a>, or answer by hand.
+          </p>
+        </div>
+      </aside>
+    </div>
+  }
+</div>
