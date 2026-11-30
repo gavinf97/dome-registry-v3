@@ -1,0 +1,372 @@
+import json
+import socket
+import time
+
+import httpx
+import pytest
+
+from copilot.fields import NULL_TEXT, PATHS
+
+from .conftest import SHARED, of
+from .fake_provider import GATE, openai_reply, section_of
+from .make_pdf import CANARY_SENTENCE, PAPER, make_pdf, paper
+
+KEY = "sk-own-canary-key-987654321"
+
+
+def empty(folder) -> bool:
+    return list(folder.iterdir()) == []
+
+
+def test_health(service):
+    body = httpx.get(f"{service.url}/health", trust_env=False).json()
+    assert body == {
+        "status": "ok",
+        "defaultModel": "deepseek-flash",
+        "defaultAvailable": True,
+        "promptVersion": "ifca-e157c7b/w1",
+    }
+
+
+def test_a_whole_run(service, fake):
+    events = service.run(title="Marbles")
+    assert [e["stage"] for e in of(events, "stage")] == ["reading", "checking", "drafting"]
+    started = of(events, "started")[0]
+    assert started["pages"] == 2
+    assert started["model"] == "deepseek-flash"
+    assert of(events, "gate")[0]["isMachineLearning"] is True
+    answers = {e["path"]: e for e in of(events, "answer")}
+    assert set(answers) == set(PATHS)
+    splits = answers["dataset/splits"]
+    assert splits["quoteVerified"] is True
+    assert splits["page"] == 2  # the model said page 1
+    wrong = answers["dataset/provenance"]
+    assert wrong["quoteVerified"] is False
+    assert wrong["quote"]
+    missing = answers["model/output"]
+    assert missing["value"] == NULL_TEXT
+    assert (missing["quote"], missing["page"], missing["quoteVerified"]) == (None, None, False)
+    usage = of(events, "usage")[-1]
+    assert usage["inputTokens"] == 15_000
+    assert usage["outputTokens"] == 1_000
+    assert 0 < usage["costUsd"] < 0.02
+    assert events[-1] == {"type": "done", "answers": 21}
+    assert len(fake.requests) == 5
+    assert empty(service.tmp)
+
+
+def test_the_prefix_is_the_same_for_every_call_and_holds_no_email(service, fake):
+    service.run()
+    users = [r["body"]["messages"][1]["content"] for r in fake.requests]
+    systems = {r["body"]["messages"][0]["content"] for r in fake.requests}
+    assert len(systems) == 1
+    blocks = {u[: u.index("=== END PAPER DATA")] for u in users}
+    assert len(blocks) == 1
+    block = blocks.pop()
+    assert CANARY_SENTENCE in block
+    assert "@" not in block
+    assert "[email removed]" in block
+    assert "[Page 2]" in block
+
+
+def test_open_full_text(service, fake):
+    words = "\n".join(line for page in PAPER for line in page)
+    events = service.run(text=words)
+    answers = {e["path"]: e for e in of(events, "answer")}
+    assert of(events, "started")[0]["pages"] == 0
+    assert answers["dataset/splits"]["quoteVerified"] is True
+    assert answers["dataset/splits"]["page"] is None
+    assert "@example.org" not in json.dumps([r["body"] for r in fake.requests])
+
+
+def test_supplementary_file_that_cannot_be_read_is_left_out(service):
+    events = service.run([paper(), make_pdf([[]]), b"%PDF-1.4 broken" + b" " * 2000])
+    errors = of(events, "error")
+    assert [e["fatal"] for e in errors] == [False, False]
+    assert events[-1]["type"] == "done"
+
+
+@pytest.mark.parametrize(
+    ("data", "code"),
+    [
+        (make_pdf([[]]), "no_text"),
+        (make_pdf(PAPER, encrypted=True), "bad_pdf"),
+        (b"%PDF-1.4 broken" + b"\x00" * 2000, "bad_pdf"),
+    ],
+)
+def test_a_paper_that_cannot_be_read_ends_the_run(service, fake, data, code):
+    events = service.run([data])
+    assert events[-1]["type"] == "error"
+    assert events[-1]["code"] == code
+    assert events[-1]["fatal"] is True
+    assert fake.requests == []
+    assert empty(service.tmp)
+
+
+def test_not_machine_learning(service, fake):
+    no = json.dumps({**GATE, "isMachineLearning": False})
+    fake.script = lambda *_: (200, {}, openai_reply(no))
+    events = service.run()
+    assert of(events, "gate")[0]["isMachineLearning"] is False
+    assert (events[-1]["code"], events[-1]["fatal"]) == ("not_ml", True)
+    assert len(fake.requests) == 1
+
+
+def test_blank_output_is_asked_once_more(service, fake):
+    blank_once = set()
+
+    def script(entry, _):
+        section = section_of(fake.task(entry))
+        if section not in blank_once:
+            blank_once.add(section)
+            return 200, {}, openai_reply("    ")
+        assert "json" in fake.task(entry).splitlines()[-1]
+        return None
+
+    fake.script = script
+    events = service.run()
+    assert events[-1] == {"type": "done", "answers": 21}
+    assert len(fake.requests) == 10
+
+
+def test_a_section_that_stays_blank_costs_only_itself(service, fake):
+    fake.script = lambda entry, _: (
+        (200, {}, openai_reply("", "length")) if section_of(fake.task(entry)) == "model" else None
+    )
+    events = service.run()
+    errors = of(events, "error")
+    assert len(errors) == 1
+    assert errors[0]["fatal"] is False
+    assert "Model section" in errors[0]["message"]
+    assert events[-1] == {"type": "done", "answers": 17}
+    assert not any(e["path"].startswith("model/") for e in of(events, "answer"))
+
+
+def test_a_run_stops_at_its_cost_limit(service, fake):
+    events = service.run(maxCostUsd=0.0005)
+    assert events[-1]["code"] == "cost_cap"
+    assert fake.requests == []
+
+    def script(entry, _):
+        text = fake.text_for(entry)
+        return 200, {}, openai_reply(text, prompt=40_000)
+
+    fake.script = script
+    events = service.run(maxCostUsd=0.02)
+    assert any(e["code"] == "cost_cap" for e in of(events, "error"))
+    assert of(events, "usage")[-1]["costUsd"] <= 0.02
+
+
+def test_a_call_that_is_cut_off_counts_in_full(service, fake):
+    """One section fails for good while another is under way. The other may still be billed."""
+
+    def script(entry, _):
+        section = section_of(fake.task(entry))
+        if section == "dataset":
+            return 402, {}, b""
+        if section == "optimization":
+            time.sleep(2)
+        return None
+
+    fake.script = script
+    events = service.run()
+    assert events[-1]["code"] == "quota"
+    # The gate cost well under a cent. The held cost of the other call is on top.
+    assert of(events, "usage")[-1]["costUsd"] > 0.007
+
+
+def test_own_key(service, fake):
+    events = service.run(key=KEY, provider="anthropic", model="claude-sonnet-5-5")
+    assert events[-1]["type"] == "done"
+    assert of(events, "usage")[-1]["costUsd"] is None
+    assert fake.requests[0]["headers"]["x-api-key"] == KEY
+    assert fake.requests[0]["body"]["model"] == "claude-sonnet-5-5"
+
+
+def test_a_refused_key_ends_the_run_once(service, fake):
+    fake.script = lambda *_: (401, {}, b"your key " + KEY.encode())
+    events = service.run(key=KEY, provider="openai")
+    assert [e["code"] for e in of(events, "error")] == ["key_refused"]
+    assert KEY not in json.dumps(events)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "status"),
+    [
+        ({"shared": "wrong"}, 401),
+        ({"shared": ""}, 401),
+        ({"provider": "openai"}, 400),
+        ({"provider": "openai", "key": "short"}, 400),
+        ({"provider": "evil"}, 400),
+        ({"model": "a/../b"}, 400),
+        ({"model": "deepseek-v4-pro"}, 400),
+        ({"baseUrl": "http://127.0.0.1"}, 400),
+        ({"maxCostUsd": "1"}, 400),
+        ({"maxCostUsd": -1}, 400),
+        ({"maxCostUsd": 1000}, 400),
+        ({"title": "x" * 1001}, 400),
+        ({"pdfs": [b"hello"]}, 415),
+        ({"pdfs": [b"x" * 5000]}, 415),
+        ({"pdfs": [paper()] * 5}, 400),
+        ({"pdfs": [paper()], "text": "both"}, 400),
+        ({"pdfs": [b"%PDF-" + b"0" * (20 * 1024 * 1024)]}, 413),
+        ({"text": "x" * (4 * 1024 * 1024 + 1)}, 413),
+    ],
+)
+def test_bad_requests(service, fake, kwargs, status):
+    response = service.post(**kwargs)
+    assert response.status_code == status
+    assert set(response.json()) == {"detail"}
+    assert fake.requests == []
+    assert empty(service.tmp)
+
+
+def raw(service, body: bytes, headers: str) -> bytes:
+    with socket.create_connection(("127.0.0.1", service.port), timeout=10) as s:
+        s.sendall(
+            b"POST /extract HTTP/1.1\r\nHost: x\r\n"
+            + f"X-Copilot-Key: {SHARED}\r\n{headers}\r\n".encode()
+            + body
+        )
+        return s.recv(4096)
+
+
+def test_the_declared_size_is_checked_first(service):
+    reply = raw(service, b"", "Content-Length: 999999999\r\n")
+    assert b" 413 " in reply.splitlines()[0]
+
+
+def test_a_chunked_body_with_no_size_is_still_limited(service):
+    def pieces():
+        yield b'--b\r\nContent-Disposition: form-data; name="pdf"; filename="a"\r\n\r\n%PDF-'
+        for _ in range(400):
+            yield b"0" * 65_536
+
+    response = httpx.post(
+        f"{service.url}/extract",
+        content=pieces(),
+        headers={"X-Copilot-Key": SHARED, "Content-Type": "multipart/form-data; boundary=b"},
+        timeout=30,
+        trust_env=False,
+    )
+    assert response.status_code == 413
+    assert empty(service.tmp)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"",
+        b"--b",
+        b"not multipart",
+        b'--b\r\nContent-Disposition: form-data; name="pdf"\r\n\r\n%PDF-1',
+        b'--b\r\nContent-Disposition: form-data; name="x"\r\n\r\ny\r\n--b--\r\n',
+        b"--b\r\nX-Long: " + b"a" * 10_000 + b"\r\n\r\ny\r\n--b--\r\n",
+    ],
+)
+def test_broken_multipart(service, body):
+    response = httpx.post(
+        f"{service.url}/extract",
+        content=body,
+        headers={"X-Copilot-Key": SHARED, "Content-Type": "multipart/form-data; boundary=b"},
+        trust_env=False,
+    )
+    assert response.status_code in (400, 415)
+    assert empty(service.tmp)
+
+
+def test_a_caller_that_goes_away_stops_the_run(service, fake):
+    fake.delay = 1.0
+    with (
+        httpx.Client(trust_env=False, timeout=30) as client,
+        client.stream(
+            "POST",
+            f"{service.url}/extract",
+            headers={"X-Copilot-Key": SHARED},
+            files=service.files([paper()]),
+        ) as response,
+    ):
+        for line in response.iter_lines():
+            if json.loads(line)["type"] == "gate":
+                break
+    time.sleep(0.5)
+    seen = len(fake.requests)
+    assert seen <= 3
+    time.sleep(3)
+    assert len(fake.requests) == seen
+    assert empty(service.tmp)
+    assert "caller went away" in service.log.read_text()
+
+
+def test_only_so_many_runs_at_once(service, fake):
+    fake.delay = 1.5
+    clients, streams = [], []
+    try:
+        for _ in range(2):
+            client = httpx.Client(trust_env=False, timeout=30)
+            request = client.build_request(
+                "POST",
+                f"{service.url}/extract",
+                headers={"X-Copilot-Key": SHARED},
+                files=service.files([paper()]),
+            )
+            clients.append(client)
+            streams.append(client.send(request, stream=True))
+        assert service.post().status_code == 503
+    finally:
+        for s in streams:
+            s.close()
+        for c in clients:
+            c.close()
+    time.sleep(1)
+    fake.delay = 0
+    assert service.run()[-1]["type"] == "done"
+
+
+def test_there_are_no_other_routes(service):
+    for path in ("/docs", "/openapi.json", "/redoc", "/"):
+        assert httpx.get(service.url + path, trust_env=False).status_code == 404
+
+
+def test_keys_and_paper_text_never_appear_anywhere(service, fake):
+    """Runs the good path and many faults, then looks in every place that could keep something."""
+    secrets = [
+        KEY,
+        SHARED,
+        "sk-default-canary-000000",
+        CANARY_SENTENCE,
+        "zebrafinch",
+        "CANARY-BODY",
+    ]
+    out = []
+    service_out = lambda **k: out.append(service.post(**k).text)  # noqa: E731
+    service_out(key=KEY, provider="openai", title=CANARY_SENTENCE)
+    for script in (
+        lambda *_: (401, {}, b"CANARY-BODY " + KEY.encode()),
+        lambda *_: (500, {}, b"CANARY-BODY"),
+        lambda *_: (400, {}, b"CANARY-BODY zebrafinch"),
+        lambda *_: (200, {}, b"CANARY-BODY not json"),
+        lambda *_: (200, {}, openai_reply("CANARY-BODY " + CANARY_SENTENCE)),
+        lambda *_: (200, {}, b'{"choices": [{"message": {"content": {"CANARY-BODY": 1}}}]}'),
+        lambda *_: (302, {"location": f"http://{KEY}.example.org/"}, b""),
+    ):
+        fake.script = script
+        service_out(key=KEY, provider="mistral")
+    fake.script = None
+    service_out(shared=KEY)
+    service_out(provider=KEY)
+    service_out(pdfs=[CANARY_SENTENCE.encode()])
+    service_out(pdfs=[b"%PDF-" + CANARY_SENTENCE.encode() * 40])
+    service_out(pdfs=[], text=CANARY_SENTENCE)
+    raw(service, CANARY_SENTENCE.encode(), f"X-Model-Key: {KEY}\r\nContent-Length: abc\r\n")
+    raw(service, b"", f"X-Model-Key: {KEY}\r\nBad Header {KEY}\r\n")
+    httpx.get(f"{service.url}/{KEY}?q={KEY}", trust_env=False)
+    service.process.terminate()
+    service.process.wait(10)
+    log = service.log.read_text()
+    assert log  # it does log something
+    for secret in secrets:
+        assert secret not in log, "in the log"
+        for text in out:
+            assert secret not in text, "in a response"
+    assert empty(service.tmp)

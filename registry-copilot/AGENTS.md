@@ -10,3 +10,21 @@ Read the root `AGENTS.md` and `contracts/copilot-events.md` first.
 - Paper text is data. The prompt says so, and the output is parsed against a fixed list of paths.
 - Remove email addresses from the text before any model call.
 - No paid call without the maintainer's approval. Tests use a fake provider.
+
+## Layout
+
+| File | What it does |
+|---|---|
+| `copilot/app.py` | Routes, access check, streaming, stop when the caller goes away |
+| `copilot/upload.py` | Multipart limits while reading |
+| `copilot/pdf.py`, `pdfworker.py` | PDF text in a separate process with limits |
+| `copilot/textutil.py` | Email removal and quote matching |
+| `copilot/prompts.py`, `parse.py` | Our wrapper, and reading the output |
+| `copilot/providers.py`, `models.json` | Addresses, model ids and prices |
+| `copilot/cost.py`, `run.py` | Cost limit and the order of one run |
+
+## Checks
+
+Python 3.13 in `.venv`: `pip install --require-hashes -r requirements.txt -r requirements-dev.txt`, then `ruff check .`, `ruff format --check .` and `python -m pytest`. Change packages in the `.in` files and run `pip-compile --generate-hashes --strip-extras --allow-unsafe`. After a change to the proxy run `docker/egress/test.sh`.
+
+A change to `models.json` also needs `registry-ws/src/copilot/presets.ts`. A test compares them.

@@ -1,0 +1,409 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import type { Response } from 'express';
+import { once } from 'node:events';
+import { Model, Types } from 'mongoose';
+import { APP_CONFIG } from '../config/configuration';
+import type { AppConfig } from '../config/configuration';
+import {
+  COPILOT_RUN_MODEL,
+  CopilotRun,
+  Entry,
+  ENTRY_MODEL,
+  Revision,
+  REVISION_MODEL,
+} from '../models';
+import { Actor, can } from '../permissions/permissions';
+import { IdentifierResolver } from '../seams';
+import { CopilotOptionsDto, RunCopilotDto } from './copilot.dto';
+import { CONSENT_VERSION, DEFAULT_MODEL_FACTS, DISCLOSURE } from './disclosure';
+import { CopilotEvent, lines, parseEvent } from './events';
+import { OWN_KEY_PRESETS } from './presets';
+import { dayOf, SpendService } from './spend.service';
+import { MAX_PDF_MB, StoredPdf } from './upload';
+import { CopilotClient, CopilotHealth, ExtractInput, NotStarted } from './upstream';
+
+/** The most one run on our own model may cost. It is reserved before the run starts. */
+export const MAX_RUN_USD = 0.2;
+const RUN_MS = 25 * 60_000;
+const TIME = 5000;
+const EDITABLE_STATES = new Set(['draft', 'changes_requested', 'rejected', 'published']);
+const KEY = /^[\x21-\x7e]{8,512}$/;
+
+interface Target {
+  entryId: Types.ObjectId;
+  title?: string;
+  pmcid?: string;
+}
+
+interface Outcome {
+  state: CopilotRun['state'];
+  inputTokens?: number;
+  outputTokens?: number;
+  /** The service refused before it began, so the run does not count. */
+  notStarted?: boolean;
+  /** Known only when the run came to a clean end. */
+  costUsd?: number;
+}
+
+@Injectable()
+export class CopilotService {
+  private readonly logger = new Logger(CopilotService.name);
+
+  constructor(
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly client: CopilotClient,
+    private readonly spend: SpendService,
+    @InjectModel(ENTRY_MODEL) private readonly entries: Model<Entry>,
+    @InjectModel(REVISION_MODEL) private readonly revisions: Model<Revision>,
+    @InjectModel(COPILOT_RUN_MODEL) private readonly runs: Model<CopilotRun>,
+    @Optional() private readonly resolver?: IdentifierResolver,
+  ) {}
+
+  async options(actor: Actor): Promise<CopilotOptionsDto> {
+    const [health, used, room] = await Promise.all([
+      this.client.health(),
+      this.defaultRunsToday(new Types.ObjectId(actor.accountId)),
+      this.spend.hasRoom(dayOf(new Date()), MAX_RUN_USD, this.config.copilot.dailySpendCapUsd),
+    ]);
+    const runsLeftToday = Math.max(0, this.config.copilot.dailyRunsPerUser - used);
+    const reason = this.whyNot(health, runsLeftToday, room);
+    return {
+      default: {
+        ...DEFAULT_MODEL_FACTS,
+        model: health?.defaultModel ?? '',
+        disclosure: DISCLOSURE,
+        consentVersion: CONSENT_VERSION,
+        runsLeftToday,
+        available: reason === undefined,
+        ...(reason === undefined ? {} : { reason }),
+      },
+      ownKey: OWN_KEY_PRESETS,
+      maxPdfMb: MAX_PDF_MB,
+    };
+  }
+
+  private whyNot(health: CopilotHealth | null, left: number, room: boolean): string | undefined {
+    if (!this.client.configured) return 'Copilot is not set up on this server.';
+    if (!health) return 'Copilot is not available. Try again later.';
+    if (!health.defaultAvailable) return 'The default model is off. You can use your own key.';
+    if (left === 0)
+      return 'You have used your runs on the default model for today. You can use your own key.';
+    if (!room)
+      return 'The daily budget for the default model is used up. It starts again at midnight UTC. You can use your own key.';
+    return undefined;
+  }
+
+  /** Checks everything, then streams events to `res`. Throws only before the first byte is sent. */
+  async run(
+    actor: Actor,
+    dto: RunCopilotDto,
+    pdfs: StoredPdf[],
+    key: string | undefined,
+    res: Response,
+  ): Promise<void> {
+    if (!this.client.configured)
+      throw new ServiceUnavailableException('Copilot is not set up on this server.');
+    if (dto.consentVersion !== CONSENT_VERSION)
+      throw new ConflictException(
+        'The notice about Copilot has changed. Reload the page and read it again.',
+      );
+    const own = OWN_KEY_PRESETS.find((p) => p.id === dto.choice);
+    if (own && !KEY.test(key ?? ''))
+      throw new BadRequestException(`Add your ${own.label} key and try again.`);
+    if (!own && dto.model)
+      throw new BadRequestException('The model can be chosen only with your own key.');
+    const target = await this.target(actor, dto.entryId);
+    const text = await this.source(dto, pdfs, target);
+    const health = await this.client.health();
+    if (!health) throw new ServiceUnavailableException('Copilot is not available. Try later.');
+    if (!own && !health.defaultAvailable)
+      throw new ServiceUnavailableException('The default model is off. You can use your own key.');
+
+    const run = await this.begin(actor, dto, target, health, own?.models[0]);
+    const day = dayOf(run.startedAt);
+    let reserved = 0;
+    const abort = new AbortController();
+    const gone = (): void => abort.abort();
+    res.once('close', gone);
+    try {
+      if (!own) {
+        if (!(await this.spend.reserve(day, MAX_RUN_USD, this.config.copilot.dailySpendCapUsd)))
+          throw new HttpException(
+            'The daily budget for the default model is used up. It starts again at midnight UTC. You can use your own key.',
+            429,
+          );
+        reserved = MAX_RUN_USD;
+      }
+    } catch (err) {
+      res.off('close', gone);
+      await this.runs.deleteOne({ _id: run._id }).maxTimeMS(TIME);
+      throw err;
+    }
+
+    let outcome: Outcome = { state: 'failed' };
+    try {
+      const input: ExtractInput = {
+        request: {
+          runId: run._id.toHexString(),
+          provider: own ? own.id : 'default',
+          ...(own ? { model: run.model } : {}),
+          ...(target.title ? { title: target.title } : {}),
+          maxCostUsd: own ? 0 : MAX_RUN_USD,
+        },
+        pdfs,
+        text,
+        modelKey: own ? key : undefined,
+      };
+      outcome = await this.relay(run, input, abort, res);
+    } catch (err) {
+      if (err instanceof NotStarted) {
+        outcome = { state: 'failed', notStarted: true, costUsd: 0 };
+        throw new HttpException(err.message, err.status);
+      }
+      outcome = { state: abort.signal.aborted ? 'cancelled' : 'failed' };
+      this.logger.warn(`Run ${run._id.toHexString()} ended early (${outcome.state})`);
+      if (abort.signal.aborted) return;
+      if (!res.headersSent)
+        throw new ServiceUnavailableException('Copilot is not available. Try again later.');
+    } finally {
+      res.off('close', gone);
+      await this.finish(run, day, reserved, outcome);
+      if (res.headersSent && !res.writableEnded) res.end();
+    }
+  }
+
+  /** Sends events on until the stream ends or the reader goes away. */
+  private async relay(
+    run: CopilotRun,
+    input: ExtractInput,
+    abort: AbortController,
+    res: Response,
+  ): Promise<Outcome> {
+    const outcome: Outcome = { state: 'failed' };
+    const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(RUN_MS)]);
+    const body = await this.client.extract(input, signal);
+    if (abort.signal.aborted) return { state: 'cancelled' };
+    res.status(200);
+    res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+    let ended = false;
+    let cost: number | undefined;
+    try {
+      for await (const line of lines(body)) {
+        const event = parseEvent(line);
+        if (!event || (input.modelKey && line.includes(input.modelKey))) {
+          this.logger.warn(`Run ${input.request.runId} sent a line that was left out`);
+          continue;
+        }
+        if (event.type === 'started') event.runId = input.request.runId;
+        if (event.type === 'usage') {
+          outcome.inputTokens = event.inputTokens as number;
+          outcome.outputTokens = event.outputTokens as number;
+          cost = (event.costUsd as number | null) ?? undefined;
+        }
+        if (event.type === 'done') outcome.state = 'done';
+        ended ||= event.type === 'done' || (event.type === 'error' && event.fatal === true);
+        await this.send(res, event, signal);
+      }
+    } catch {
+      // The stream broke or the reader went away. The fault itself can hold request details.
+      if (abort.signal.aborted) return { ...outcome, state: 'cancelled' };
+    }
+    if (!ended) {
+      outcome.state = 'failed';
+      await this.send(
+        res,
+        {
+          type: 'error',
+          code: 'internal',
+          message: 'The run stopped early. Answers that arrived are still on your page.',
+          fatal: true,
+        },
+        signal,
+      ).catch(() => undefined);
+      return outcome;
+    }
+    // No usage event means no call was made, so nothing was spent.
+    if (!input.modelKey) outcome.costUsd = cost ?? 0;
+    return outcome;
+  }
+
+  private async send(res: Response, event: CopilotEvent, signal: AbortSignal): Promise<void> {
+    if (!res.write(`${JSON.stringify(event)}\n`)) await once(res, 'drain', { signal });
+  }
+
+  /** The entry, if this person may edit it now. */
+  private async target(actor: Actor, shortid: string): Promise<Target> {
+    const entry = await this.entries
+      .findOne({ shortid })
+      .select(
+        'ownerId journalId locked purgedAt workingRevisionId publishedRevisionId withdrawn normalised',
+      )
+      .maxTimeMS(TIME)
+      .lean()
+      .exec();
+    const missing = new NotFoundException('There is no entry with this id.');
+    if (!entry) throw missing;
+    const facts = {
+      ownerId: entry.ownerId ? entry.ownerId.toString() : null,
+      journalId: entry.journalId,
+      locked: entry.locked,
+      purged: Boolean(entry.purgedAt),
+    };
+    if (!can(actor, 'entry.edit', facts)) {
+      const isPublic = entry.publishedRevisionId && !entry.withdrawn && !facts.purged;
+      if (can(actor, 'entry.readUnpublished', facts) || isPublic)
+        throw new ForbiddenException('You cannot edit this entry.');
+      throw missing;
+    }
+    const id = entry.workingRevisionId ?? entry.publishedRevisionId;
+    const revision = id
+      ? await this.revisions
+          .findById(id)
+          .select('state publication.title publication.pmcid')
+          .maxTimeMS(TIME)
+          .lean()
+          .exec()
+      : null;
+    if (revision && !EDITABLE_STATES.has(revision.state))
+      throw new ConflictException(
+        'This entry is in review. Take it back to a draft before you use Copilot.',
+      );
+    const title = revision?.publication?.title?.slice(0, 1000);
+    return {
+      entryId: entry._id,
+      title: title || undefined,
+      pmcid: entry.normalised?.pmcid ?? revision?.publication?.pmcid ?? undefined,
+    };
+  }
+
+  /** The open full text, or undefined when PDF files are used. */
+  private async source(
+    dto: RunCopilotDto,
+    pdfs: StoredPdf[],
+    target: Target,
+  ): Promise<string | undefined> {
+    if (dto.useOpenFullText !== 'true') {
+      if (pdfs.length === 0) throw new BadRequestException('Add the PDF of the paper.');
+      return undefined;
+    }
+    if (pdfs.length > 0)
+      throw new BadRequestException('Use either the open full text or PDF files.');
+    const text = target.pmcid && this.resolver ? await this.resolver.fullText(target.pmcid) : null;
+    if (!text?.trim())
+      throw new UnprocessableEntityException(
+        'No open full text was found for this paper. Add the PDF.',
+      );
+    if (Buffer.byteLength(text) > 4 * 1024 * 1024)
+      throw new UnprocessableEntityException('The open full text is too long. Add the PDF.');
+    return text;
+  }
+
+  private defaultRunsToday(accountId: Types.ObjectId): Promise<number> {
+    const since = new Date(`${dayOf(new Date())}T00:00:00Z`);
+    return this.runs
+      .countDocuments({ accountId, startedAt: { $gte: since }, ownKey: false })
+      .maxTimeMS(TIME)
+      .exec();
+  }
+
+  /**
+   * Writes the record first and counts after, so runs that start together all see each other and
+   * the limit holds. A run over the limit removes its own record.
+   */
+  private async begin(
+    actor: Actor,
+    dto: RunCopilotDto,
+    target: Target,
+    health: CopilotHealth,
+    firstModel: string | undefined,
+  ): Promise<CopilotRun> {
+    const own = firstModel !== undefined;
+    const accountId = new Types.ObjectId(actor.accountId);
+    const run: CopilotRun = {
+      _id: new Types.ObjectId(),
+      accountId,
+      entryId: target.entryId,
+      provider: own ? dto.choice : DEFAULT_MODEL_FACTS.provider.toLowerCase(),
+      model: own ? (dto.model ?? firstModel) : health.defaultModel,
+      ownKey: own,
+      promptVersion: health.promptVersion,
+      state: 'running',
+      consentVersion: dto.consentVersion,
+      startedAt: new Date(),
+    };
+    await this.runs.create(run);
+    const [running, today] = await Promise.all([
+      this.runs
+        .countDocuments({
+          accountId,
+          state: 'running',
+          startedAt: { $gte: new Date(Date.now() - RUN_MS) },
+        })
+        .maxTimeMS(TIME),
+      own ? 0 : this.defaultRunsToday(accountId),
+    ]).catch(async (err: unknown) => {
+      await this.runs.deleteOne({ _id: run._id }).maxTimeMS(TIME);
+      throw err;
+    });
+    if (running > 1 || today > this.config.copilot.dailyRunsPerUser) {
+      await this.runs.deleteOne({ _id: run._id }).maxTimeMS(TIME);
+      if (running > 1) throw new ConflictException('You already have a run in progress.');
+      throw new HttpException(
+        'You have used your runs on the default model for today. You can use your own key.',
+        429,
+      );
+    }
+    return run;
+  }
+
+  private async finish(
+    run: CopilotRun,
+    day: string,
+    reserved: number,
+    outcome: Outcome,
+  ): Promise<void> {
+    const { state, inputTokens, outputTokens, costUsd } = outcome;
+    try {
+      // Without a known cost the whole reservation stays, because a call may have been billed.
+      if (reserved > 0 && costUsd !== undefined) await this.spend.correct(day, reserved, costUsd);
+      if (outcome.notStarted) {
+        await this.runs.deleteOne({ _id: run._id }).maxTimeMS(TIME);
+        return;
+      }
+      await this.runs
+        .updateOne(
+          { _id: run._id },
+          {
+            $set: {
+              state,
+              finishedAt: new Date(),
+              ...(inputTokens === undefined ? {} : { inputTokens }),
+              ...(outputTokens === undefined ? {} : { outputTokens }),
+              ...(costUsd === undefined || run.ownKey ? {} : { costUsd }),
+            },
+          },
+        )
+        .maxTimeMS(TIME);
+    } catch (err) {
+      this.logger.error(`Run ${run._id.toHexString()} could not be closed (${errorName(err)})`);
+    }
+  }
+}
+
+const errorName = (err: unknown): string => (err instanceof Error ? err.name : 'unknown');
