@@ -85,7 +85,7 @@
                 <div class="answer">
                   <h3><span class="code">{{ field.code }}</span> {{ field.question }}</h3>
                   <app-answer-text [text]="value(field.path)" />
-                  @if (answer(field.path); as a) {
+                  @if (value(field.path).trim() && answer(field.path); as a) {
                     @if (a.quote) {
                       <details>
                         <summary>

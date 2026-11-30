@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, DOCUMENT, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -32,6 +32,7 @@ export class CopilotPage implements HasUnsavedWork {
   private readonly session = inject(SubmitSession);
   private readonly router = inject(Router);
   private readonly announcer = inject(Announcer);
+  private readonly document = inject(DOCUMENT);
 
   readonly id = input.required<string>();
   protected readonly sections = DOME_SECTIONS;
@@ -149,6 +150,11 @@ export class CopilotPage implements HasUnsavedWork {
     this.run.set(newRun());
     this.phase.set('running');
     this.abort = new AbortController();
+    // The form is gone, so start reading at the progress.
+    setTimeout(() => {
+      this.document.getElementById('progress')?.focus({ preventScroll: true });
+      this.document.defaultView?.scrollTo({ top: 0 });
+    });
     const key = this.key().trim();
     try {
       const events = this.copilot.run(

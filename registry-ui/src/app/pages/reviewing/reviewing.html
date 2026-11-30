@@ -73,7 +73,7 @@
         <div role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" tabindex="0" [hidden]="tab() !== 'notes'">
           <section class="conversation private" aria-labelledby="notes-heading">
             <h2 id="notes-heading">Notes between reviewers</h2>
-            <p class="who"><i class="icon icon-common icon-lock" aria-hidden="true"></i> The author cannot see these.</p>
+            <p class="who"><i class="icon icon-common icon-lock" aria-hidden="true"></i>&ngsp;The author cannot see these.</p>
             @for (m of toReviewers(); track m.id) {
               <p class="entry"><strong>{{ m.from.name }}</strong>, {{ m.at | date: 'd MMM y, HH:mm' }}<br />{{ m.text }}</p>
             } @empty {

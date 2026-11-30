@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, booleanAttribute, computed, input } from '@angular/core';
 import { Answer } from '../core/api/types';
 import { isDrafted } from '../core/dome/labels';
 
@@ -19,8 +19,8 @@ import { isDrafted } from '../core/dome/labels';
         </figure>
       } @else if (drafted()) {
         <p class="evidence">
-          Copilot found no sentence in the paper that supports this answer. Check it before you
-          accept it.
+          Copilot found no sentence in the paper that supports this answer.
+          {{ accepting() ? 'Check it before you accept it.' : '' }}
         </p>
       }
     }
@@ -28,5 +28,7 @@ import { isDrafted } from '../core/dome/labels';
 })
 export class Evidence {
   readonly answer = input<Answer | undefined>();
+  /** True where the reader is about to accept the answer. */
+  readonly accepting = input(false, { transform: booleanAttribute });
   protected readonly drafted = computed(() => isDrafted(this.answer()));
 }

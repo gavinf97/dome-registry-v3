@@ -53,6 +53,10 @@
   padding: var(--space-4);
   border-radius: var(--radius-control);
   background: var(--dome-surface);
+
+  .button-row {
+    margin: var(--space-3) 0 0;
+  }
 }
 
 // The answer on the left, the sentence from the paper beside it.

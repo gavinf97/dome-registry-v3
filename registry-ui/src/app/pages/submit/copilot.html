@@ -156,7 +156,7 @@
     <section aria-labelledby="progress">
       <div class="progress-head">
         <div>
-          <h2 id="progress">
+          <h2 id="progress" tabindex="-1">
             @switch (phase()) {
               @case ('running') { {{ run().stage }} }
               @case ('saving') { Saving the drafted answers }
