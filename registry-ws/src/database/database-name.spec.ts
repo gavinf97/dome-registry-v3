@@ -12,7 +12,7 @@ describe('database guard', () => {
     'dome_registry',
     'dome_registry_v3',
     'dome_registry_v3_prod',
-    'DOME_REGISTRY_V3_TEST',
+    'DOME_OBSERVATORY_TEST_REGISTRY',
     ' dome_observatory_test_registry',
     'dome_observatory_test_registry ',
     'dome_observatory_test_registry\n',

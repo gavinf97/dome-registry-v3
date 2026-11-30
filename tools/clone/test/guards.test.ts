@@ -37,11 +37,11 @@ describe('database names', () => {
 
   for (const name of [
     'dome_observatory_test_registry',
-    'DOME_REGISTRY_V3_TEST',
-    'Dome_Registry_v3_Test',
+    'DOME_OBSERVATORY_TEST_REGISTRY',
+    'Dome_Observatory_Test_Registry',
     ' dome_observatory_test_registry',
     'dome_observatory_test_registry\n',
-    'dome_registry_v3_ｔest',
+    'dome_observatory_ｔest_registry',
   ])
     it(`refuses ${JSON.stringify(name)} as the target`, () =>
       assert.throws(() => assertSourceDatabase(name), /same database/));
