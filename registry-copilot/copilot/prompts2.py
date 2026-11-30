@@ -12,7 +12,7 @@ from typing import Any
 from . import prompts
 from .fields import NULL_TEXT, PATHS, SECTION_LABELS, SECTIONS
 
-PROMPT_VERSION = "ifca-e157c7b/p2.1"
+PROMPT_VERSION = "ifca-e157c7b/p2.2"
 KINDS = ("wrong", "unsupported", "contradiction", "repeated", "wrong_field", "missed")
 NOTE_KINDS = ("contradiction", "repeated")
 
@@ -59,7 +59,8 @@ Look for these problems:
 * repeated: the same content is in several fields, and the question of one of them does not ask
   for it.
 * wrong_field: the content belongs in another field.
-* missed: the answer says nothing, or leaves out a main point, and the paper does give it.
+* missed: the answer says nothing, or leaves out a main point, and the paper states it plainly.
+  Do not stretch other content to fill a field.
 
 {rules}
 
@@ -79,7 +80,11 @@ Return one json object in this form, and nothing else:
   answer in the format of its field. To empty a field, value is "{null}" and quote is "".
 * A new answer needs a quote that is copied letter by letter from the paper data, as in the rules
   above. Without one it is not used.
-* Do not change an answer that is right, only to say it in other words.
+* Do not change an answer that is right. Other words, another order or a better quote are no
+  reason, and page numbers are corrected elsewhere. Leave such answers out of changes.
+* quoteFound is false where the quote is not in the paper word for word. If the answer is right,
+  give the same value with a quote that is. If nothing in the paper supports it, empty the field.
+* Most answers need no change. Change only what a careful reader of the paper would call wrong.
 * notes holds what you cannot settle from the paper. kind is contradiction or repeated.
 * When nothing needs a change, both lists are empty.
 """.strip()

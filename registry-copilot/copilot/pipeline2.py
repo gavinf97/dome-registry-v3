@@ -13,6 +13,7 @@ from . import hostile, parse, prompts, prompts2
 from .errors import RunError
 from .fields import NULL_TEXT, PATHS, SECTIONS
 from .run import Run
+from .textutil import fold
 
 log = logging.getLogger("copilot.run")
 
@@ -133,7 +134,12 @@ class Run2(Run):
             return []
         await self._stage("reviewing", "Checking the answers against each other.")
         rows = [
-            {"path": a.path, "value": a.value, "quote": a.quote or ""}
+            {
+                "path": a.path,
+                "value": a.value,
+                "quote": a.quote or "",
+                "quoteFound": a.value == NULL_TEXT or self._find(a) is not None,
+            }
             for a in (self._drafts[p] for p in PATHS if p in self._drafts)
         ]
         short = self._job.ledger.priced and not self._job.thinking
@@ -149,7 +155,7 @@ class Run2(Run):
             note = f"The final check was not made. {error.message}"
             await self._error(RunError(error.code, note), fatal=False)
             return []
-        told = [self._apply(change) for change in changes]
+        told = [said for change in changes if (said := self._apply(change))]
         # An answer that changed is not the one that a note was about.
         changed = {r["paths"][0] for r in told if r["changed"]}
         told += [
@@ -159,9 +165,16 @@ class Run2(Run):
         ]
         return told
 
-    def _apply(self, change: Change) -> dict[str, Any]:
+    def _apply(self, change: Change) -> dict[str, Any] | None:
+        """Uses the change or not. None when the person need not hear of it."""
         new, path = change.answer, change.answer.path
         old = self._drafts.get(path) or parse.Answer(path, NULL_TEXT, None, None, 0)
+        if fold(new.value) == fold(old.value):
+            # The same words. Only a quote that could not be found is worth another.
+            mends = self._find(old) is None and self._find(new) is not None
+            if mends and not self._guard.refuses(new.value, new.quote):
+                self._drafts[path] = parse.Answer(path, old.value, *parse.place_of(new))
+            return None
         if new.value == NULL_TEXT:
             use = old.value != NULL_TEXT and self._find(old) is None
         else:

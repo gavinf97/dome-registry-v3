@@ -9,7 +9,7 @@ from copilot.fields import NULL_TEXT, PATHS, SECTIONS
 
 from .conftest import of
 from .fake_provider import GATE, FakeProvider, good_answers, openai_reply
-from .make_pdf import hiding
+from .make_pdf import CANARY_SENTENCE, hiding
 
 PIPELINE_1 = "7c0a5beee7bafd149399068d15eb78473958794b921ccc180cc5e3802364a7ce"
 REVIEW = "Another step has filled the form"
@@ -124,6 +124,25 @@ def test_a_change_with_a_real_quote_is_used(service2, fake):
             "changed": True,
         }
     ]
+
+
+def test_the_same_words_only_mend_a_quote(service2, fake):
+    splits = "Split Counts: Train: 3000, Test: 1321"
+    changes = [
+        # Its quote was found, so another is of no use.
+        change("dataset/splits", splits, REAL),
+        # Its quote was not found.
+        change("dataset/provenance", "Total Data Points: N=9999", CANARY_SENTENCE, page=7),
+    ]
+    playing(fake, {"changes": changes, "notes": []})
+    events = service2.run()
+    answers = answers_of(events)
+    assert answers["dataset/splits"]["quote"] != REAL
+    mended = answers["dataset/provenance"]
+    assert (mended["quote"], mended["quoteVerified"], mended["page"]) == (CANARY_SENTENCE, True, 1)
+    assert of(events, "review") == []
+    review = FakeProvider.task(fake.requests[-1])
+    assert '"quoteFound": false' in review
 
 
 @pytest.mark.parametrize("quote", ["", "The area under the curve was 1.00 in every test we made."])

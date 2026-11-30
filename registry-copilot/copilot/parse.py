@@ -108,6 +108,10 @@ def answer(path: str, item: dict[str, Any]) -> Answer:
     return Answer(path, value, *location(item))
 
 
+def place_of(answer: Answer) -> tuple[str | None, int | None, int]:
+    return answer.quote, answer.page, answer.document
+
+
 def with_value(old: Answer, value: str) -> Answer:
     return Answer(old.path, value, old.quote, old.page, old.document)
 
