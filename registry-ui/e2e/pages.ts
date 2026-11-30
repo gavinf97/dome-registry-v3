@@ -12,6 +12,7 @@ export const PAGES: { name: string; path: string; as?: Viewer }[] = [
   { name: 'withdrawn entry', path: '/review/e7a5lv0jrm' },
   { name: 'removed entry', path: '/review/removed000' },
   { name: 'missing entry', path: '/review/nope' },
+  { name: 'entry that is not published', path: '/review/q2draft0aa', as: 'author' },
   { name: 'compare', path: '/review/kq7m2xd0aa/compare' },
   { name: 'journals', path: '/journals' },
   { name: 'journal', path: '/journals/9100001' },

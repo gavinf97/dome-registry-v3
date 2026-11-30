@@ -219,6 +219,17 @@ const routes: [string, RegExp, Handler][] = [
   }],
   ['GET', /^\/api\/entries\/([^/]+)$/, (_r, [, id]) => {
     if (id === 'removed000') throw new Fail(410, 'This entry was permanently removed.', { tombstone: { id, purgedAt: '2026-08-19T00:00:00Z' } });
+    // The author and the reviewers may also open an entry that has no published version.
+    const w = workings.find((x) => x.copy.id === id && !x.copy.publishedVersion);
+    if (w && canFor(w.ownerId, w.copy.journalRef?.id)['entry.edit']) {
+      const { publication, content, provenance, score, journalRef } = clone(w.copy);
+      const { title, authors, journal, year, doi } = publication;
+      return {
+        id, title, authors, journal, journalRef, year, doi, score, isAiGenerated: true, publishedAt: null, updatedAt: w.updatedAt, version: 0,
+        status: w.copy.state, publication, content, provenance, versions: [], schemaVersion: '1.0.0', importedFromV1: false,
+        owner: w.submitter ?? undefined, can: canFor(w.ownerId, journalRef?.id),
+      } as EntryDetail;
+    }
     const entry = findEntry(id);
     const d = clone(entry.detail);
     d.can = canFor(entry.ownerId, d.journalRef?.id);

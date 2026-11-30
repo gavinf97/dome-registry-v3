@@ -109,7 +109,7 @@ import { StateTag } from '../../shared/state-tag';
     }
     dl {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
       gap: var(--space-1) var(--space-4);
       margin: 0;
       font-size: var(--text-sm);

@@ -69,7 +69,7 @@
           </p>
         </div>
       }
-      @if (e.isAiGenerated) {
+      @if (e.isAiGenerated && isPublic()) {
         <div class="notice">
           <h2>Answers drafted by software</h2>
           <p>
