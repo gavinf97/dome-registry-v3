@@ -232,6 +232,6 @@ export class EntryStore {
           .lean<Revision[]>()
       : [];
     const counted = new Map(rows.map((r) => [String(r._id), computeScore(r.content)]));
-    return (r) => counted.get(String(r._id)) ?? (r.score as ScoreDto);
+    return (r) => counted.get(String(r._id)) ?? r.score;
   }
 }

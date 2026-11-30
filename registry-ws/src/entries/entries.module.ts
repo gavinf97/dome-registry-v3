@@ -42,6 +42,6 @@ import { WriterTools } from './writer-tools';
     AdminWriter,
     EntryWriter,
   ],
-  exports: [EntryWriter, EntryReader, EntryAccess],
+  exports: [EntryWriter, EntryReader, EntryAccess, EntryViews],
 })
 export class EntriesModule {}

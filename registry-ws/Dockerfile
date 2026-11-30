@@ -11,6 +11,7 @@ ENV NODE_ENV=production PORT=3100
 WORKDIR /app/registry-ws
 COPY --from=build --chown=root:root /app/registry-ws/node_modules ./node_modules
 COPY --from=build --chown=root:root /app/registry-ws/dist ./dist
+COPY --from=build --chown=root:root /app/registry-ws/assets ./assets
 COPY --from=build --chown=root:root /app/registry-ws/package.json ./
 COPY --from=build --chown=root:root /app/schema /app/schema
 USER node

@@ -182,9 +182,11 @@ describe('journals on MongoDB 4.2', () => {
           subject: String(_id),
           provider: 'keycloak',
           linkedAt: new Date(),
+          signature: '0'.repeat(64),
         },
       ],
       displayName: 'A Person',
+      showName: true,
       createdAt: new Date(),
       ...over,
     });
