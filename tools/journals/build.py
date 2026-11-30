@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 from collections import Counter, defaultdict
 
@@ -107,6 +108,36 @@ def index(records):
     return keys, issns, titles
 
 
+def add_from_evidence(records, by_nlm, evidence):
+    """Adds journals that Europe PMC gives one NLM id for and the NLM list does not hold.
+
+    J_Entrez.txt leaves out some journals that have an NLM id. Every paper that was asked about has
+    to agree on the id.
+    """
+    added = []
+    held = {issn for record in records.values() for issn in record["issns"]}
+    for name, found in sorted(evidence.items()):
+        ids = list(found["nlmIds"])
+        if len(ids) != 1 or ids[0] in by_nlm or found["nlmIds"][ids[0]] != found["same"]:
+            continue
+        issns = {i for i, n in found["issns"].items() if valid_issn(i) and n == found["same"]}
+        if not re.fullmatch(r"[0-9A-Z]{4,20}", ids[0]) or issns & held:
+            continue
+        records[ids[0]] = {
+            "id": ids[0],
+            "name": name,
+            "abbreviation": "",
+            "issns": issns,
+            "aliases": set(),
+            "kind": "journal",
+            "nlmIds": [],
+        }
+        by_nlm[ids[0]] = ids[0]
+        held |= issns
+        added.append([ids[0], name, sorted(issns)])
+    return added
+
+
 def add_observatory(records, by_nlm, names, evidence):
     """Attaches Observatory names. Returns the report rows."""
     keys, issns, titles = index(records)
@@ -175,6 +206,7 @@ def build(args):
             evidence = json.load(handle)
 
     records, by_nlm = base_records(nlm)
+    added = add_from_evidence(records, by_nlm, evidence)
     in_observatory, how, papers, report = add_observatory(records, by_nlm, names, evidence)
     keys, issns, _ = index(records)
     ambiguous_keys = {k: sorted(v) for k, v in sorted(keys.items()) if len(v) > 1}
@@ -212,6 +244,7 @@ def build(args):
     total_papers = sum(n[2] for n in names)
     counts = {
         "records": len(records),
+        "recordsAddedFromEuropePmc": len(added),
         "recordsInObservatory": len(in_observatory),
         "keys": len(keys),
         "ambiguousKeys": len(ambiguous_keys),
@@ -265,6 +298,7 @@ def build(args):
         "version": version,
         "counts": counts,
         "legend": {
+            "added": "[id, name, ISSNs] for journals from Europe PMC that the NLM list does not hold",
             "merged": "[id, name, [[Observatory name, how it was matched]]]",
             "unmatched": "[Observatory name, AI methods papers]",
             "ambiguous": "[Observatory name, AI methods papers, candidate ids]",
@@ -272,6 +306,7 @@ def build(args):
             "ambiguousKeys": "key to ids. The service answers null for these.",
             "sharedIssns": "ISSN to ids. The service answers null for these.",
         },
+        "added": added,
         "merged": report["merged"],
         "disagreed": report["disagreed"],
         "ambiguous": report["ambiguous"],

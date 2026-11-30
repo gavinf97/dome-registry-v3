@@ -1,0 +1,719 @@
+{
+"Acta ophthalmologica": {
+"hits": 9857,
+"issns": {
+"1755-375X": 10,
+"1755-3768": 10
+},
+"nlmIds": {
+"101468102": 10
+},
+"same": 10
+},
+"Advanced Information Systems Engineering": {
+"hits": 34,
+"issns": {},
+"nlmIds": {},
+"same": 10
+},
+"Advanced Science": {
+"hits": 21878,
+"issns": {
+"2198-3844": 10
+},
+"nlmIds": {},
+"same": 10
+},
+"Advances in Information Retrieval": {
+"hits": 144,
+"issns": {},
+"nlmIds": {},
+"same": 10
+},
+"Advances in Knowledge Discovery and Data Mining": {
+"hits": 135,
+"issns": {},
+"nlmIds": {},
+"same": 10
+},
+"Advances in Swarm Intelligence": {
+"hits": 64,
+"issns": {},
+"nlmIds": {},
+"same": 10
+},
+"Aging": {
+"hits": 8518,
+"issns": {
+"1945-4589": 10
+},
+"nlmIds": {
+"101508617": 10
+},
+"same": 10
+},
+"Agricultural and Forest Meteorology.": {
+"hits": 6343,
+"issns": {
+"0168-1923": 10
+},
+"nlmIds": {},
+"same": 10
+},
+"Agriculture, Ecosystems and Environment.": {
+"hits": 8460,
+"issns": {},
+"nlmIds": {},
+"same": 0
+},
+"Agronomy Journal.": {
+"hits": 25898,
+"issns": {
+"0002-1962": 10,
+"1435-0645": 10
+},
+"nlmIds": {
+"9882885": 10
+},
+"same": 10
+},
+"Alexandria Engineering Journal": {
+"hits": 115,
+"issns": {
+"1110-0168": 10
+},
+"nlmIds": {},
+"same": 10
+},
+"Antimicrobial agents and chemotherapy": {
+"hits": 35477,
+"issns": {
+"0066-4804": 10,
+"1098-6596": 10
+},
+"nlmIds": {
+"0315061": 10
+},
+"same": 10
+},
+"Aquacultural Engineering.": {
+"hits": 1425,
+"issns": {
+"0144-8609": 10
+},
+"nlmIds": {},
+"same": 10
+},
+"Aquaculture.": {
+"hits": 18927,
+"issns": {
+"0044-8486": 10
+},
+"nlmIds": {
+"9875921": 10
+},
+"same": 10
+},
+"Archiv der Pharmazie": {
+"hits": 5278,
+"issns": {
+"0365-6233": 10,
+"1521-4184": 10
+},
+"nlmIds": {
+"0330167": 10
+},
+"same": 10
+},
+"Archivos de bronconeumologia": {
+"hits": 6634,
+"issns": {
+"1579-2129": 10
+},
+"nlmIds": {
+"0354720": 10
+},
+"same": 10
+},
+"Artificial Intelligence Applications and Innovations": {
+"hits": 76,
+"issns": {},
+"nlmIds": {},
+"same": 10
+},
+"Artificial Intelligence Applications and Innovations. AIAI 2020 IFIP WG 12.5 International Workshops": {
+"hits": 21,
+"issns": {},
+"nlmIds": {},
+"same": 10
+},
+"Artificial Intelligence in Education": {
+"hits": 124,
+"issns": {},
+"nlmIds": {},
+"same": 10
+},
+"BMC Bioinformatics": {
+"hits": 13176,
+"issns": {
+"1471-2105": 10
+},
+"nlmIds": {
+"100965194": 10
+},
+"same": 10
+},
+"BMC Genomics": {
+"hits": 19616,
+"issns": {
+"1471-2164": 10
+},
+"nlmIds": {
+"100965258": 10
+},
+"same": 10
+},
+"Big Data Research": {
+"hits": 13,
+"issns": {
+"2214-5796": 8
+},
+"nlmIds": {},
+"same": 10
+},
+"Bioinformatics": {
+"hits": 19915,
+"issns": {},
+"nlmIds": {},
+"same": 0
+},
+"Biological Conservation.": {
+"hits": 7146,
+"issns": {
+"0006-3207": 10
+},
+"nlmIds": {
+"7502018": 10
+},
+"same": 10
+},
+"Biosensors": {
+"hits": 5699,
+"issns": {
+"2079-6374": 10
+},
+"nlmIds": {
+"101609191": 10
+},
+"same": 10
+},
+"Biosystems engineering.": {
+"hits": 4143,
+"issns": {
+"1537-5110": 10,
+"1537-5129": 10
+},
+"nlmIds": {
+"101142062": 10
+},
+"same": 10
+},
+"Comput Math Methods Med": {
+"hits": 5146,
+"issns": {},
+"nlmIds": {},
+"same": 0
+},
+"Computational Science \u2013 ICCS 2020": {
+"hits": 347,
+"issns": {},
+"nlmIds": {},
+"same": 10
+},
+"Computers and Electronics in Agriculture.": {
+"hits": 8986,
+"issns": {
+"0168-1699": 10
+},
+"nlmIds": {},
+"same": 10
+},
+"Computing": {
+"hits": 27,
+"issns": {
+"0010-485X": 10
+},
+"nlmIds": {},
+"same": 10
+},
+"Crop Science.": {
+"hits": 5641,
+"issns": {
+"0011-183X": 10,
+"1435-0653": 10
+},
+"nlmIds": {
+"100955697": 10
+},
+"same": 10
+},
+"Data Mining and Big Data": {
+"hits": 10,
+"issns": {},
+"nlmIds": {},
+"same": 10
+},
+"Data Science for COVID-19": {
+"hits": 73,
+"issns": {},
+"nlmIds": {},
+"same": 10
+},
+"Development (Cambridge, England)": {
+"hits": 16754,
+"issns": {
+"0950-1991": 10,
+"1477-9129": 10
+},
+"nlmIds": {
+"8701744": 10
+},
+"same": 10
+},
+"Displays": {
+"hits": 10,
+"issns": {
+"0141-9382": 10,
+"1872-7387": 10
+},
+"nlmIds": {
+"101165251": 10
+},
+"same": 10
+},
+"Euphytica.": {
+"hits": 6752,
+"issns": {
+"0014-2336": 10,
+"1573-5060": 10
+},
+"nlmIds": {
+"101091496": 10
+},
+"same": 10
+},
+"European Journal of Agronomy.": {
+"hits": 3342,
+"issns": {
+"1161-0301": 10
+},
+"nlmIds": {},
+"same": 10
+},
+"European Journal of Soil Science.": {
+"hits": 2745,
+"issns": {
+"1351-0754": 10
+},
+"nlmIds": {},
+"same": 10
+},
+"European food research & technology.": {
+"hits": 4567,
+"issns": {
+"1438-2377": 10
+},
+"nlmIds": {
+"100957634": 10
+},
+"same": 10
+},
+"European journal of operational research": {
+"hits": 68,
+"issns": {
+"0377-2217": 10
+},
+"nlmIds": {
+"100973201": 10
+},
+"same": 10
+},
+"Field Crops Research.": {
+"hits": 6319,
+"issns": {
+"0378-4290": 10,
+"1872-6852": 10
+},
+"nlmIds": {
+"101147219": 10
+},
+"same": 10
+},
+"Food and Bioproducts Processing.": {
+"hits": 2495,
+"issns": {
+"0960-3085": 10
+},
+"nlmIds": {},
+"same": 10
+},
+"Forest Ecology and Management.": {
+"hits": 15745,
+"issns": {
+"0378-1127": 10
+},
+"nlmIds": {
+"101132357": 10
+},
+"same": 10
+},
+"Genetic resources and crop evolution.": {
+"hits": 3382,
+"issns": {
+"0925-9864": 10,
+"1573-5109": 10
+},
+"nlmIds": {
+"100955222": 10
+},
+"same": 10
+},
+"Image and Signal Processing": {
+"hits": 40,
+"issns": {},
+"nlmIds": {},
+"same": 10
+},
+"Indian journal of ophthalmology": {
+"hits": 12315,
+"issns": {
+"0301-4738": 10,
+"1998-3689": 10
+},
+"nlmIds": {
+"0405376": 10
+},
+"same": 10
+},
+"Industrial Crops & Products.": {
+"hits": 16819,
+"issns": {
+"0926-6690": 7
+},
+"nlmIds": {},
+"same": 7
+},
+"Information Processing and Management of Uncertainty in Knowledge-Based Systems": {
+"hits": 176,
+"issns": {},
+"nlmIds": {},
+"same": 10
+},
+"Information sciences": {
+"hits": 51,
+"issns": {
+"0020-0255": 10,
+"1872-6291": 10
+},
+"nlmIds": {
+"9875661": 10
+},
+"same": 10
+},
+"International Journal of Cognitive Computing in Engineering": {
+"hits": 7,
+"issns": {
+"2666-3074": 7
+},
+"nlmIds": {},
+"same": 7
+},
+"International Journal of System Assurance Engineering and Management": {
+"hits": 48,
+"issns": {
+"0975-6809": 10,
+"0976-4348": 10
+},
+"nlmIds": {},
+"same": 10
+},
+"Iran Journal of Computer Science": {
+"hits": 7,
+"issns": {
+"2520-8438": 7,
+"2520-8446": 7
+},
+"nlmIds": {},
+"same": 7
+},
+"Journal of Applied Ecology.": {
+"hits": 4577,
+"issns": {},
+"nlmIds": {},
+"same": 0
+},
+"Journal of Food Engineering.": {
+"hits": 10259,
+"issns": {
+"0260-8774": 10
+},
+"nlmIds": {},
+"same": 10
+},
+"Journal of The Institution of Engineers (India): Series B": {
+"hits": 35,
+"issns": {
+"2250-2106": 10,
+"2250-2114": 10
+},
+"nlmIds": {},
+"same": 10
+},
+"Journal of epidemiology and community health": {
+"hits": 8810,
+"issns": {
+"0143-005X": 10,
+"1470-2738": 10
+},
+"nlmIds": {
+"7909766": 10
+},
+"same": 10
+},
+"Journal of food processing and preservation.": {
+"hits": 6118,
+"issns": {
+"0145-8892": 10
+},
+"nlmIds": {},
+"same": 10
+},
+"Journal of natural products": {
+"hits": 12822,
+"issns": {
+"0163-3864": 10,
+"1520-6025": 10
+},
+"nlmIds": {
+"7906882": 10
+},
+"same": 10
+},
+"Machine learning and knowledge extraction": {
+"hits": 5,
+"issns": {
+"2504-4990": 5
+},
+"nlmIds": {
+"101766567": 5
+},
+"same": 5
+},
+"Medicina intensiva": {
+"hits": 2953,
+"issns": {
+"2173-5727": 10
+},
+"nlmIds": {
+"101717568": 10
+},
+"same": 10
+},
+"Medicine": {
+"hits": 52569,
+"issns": {
+"0304-5412": 10,
+"1536-5964": 10
+},
+"nlmIds": {
+"2985248R": 10
+},
+"same": 10
+},
+"Membranes": {
+"hits": 5344,
+"issns": {
+"2077-0375": 10
+},
+"nlmIds": {
+"101577807": 10
+},
+"same": 10
+},
+"Nat Commun": {
+"hits": 93757,
+"issns": {},
+"nlmIds": {},
+"same": 0
+},
+"Natural Language Processing and Information Systems": {
+"hits": 25,
+"issns": {},
+"nlmIds": {},
+"same": 10
+},
+"Nutrient cycling in agroecosystems.": {
+"hits": 1782,
+"issns": {
+"1385-1314": 10,
+"1573-0867": 10
+},
+"nlmIds": {
+"101769232": 10
+},
+"same": 10
+},
+"PLoS Comput Biol": {
+"hits": 12883,
+"issns": {},
+"nlmIds": {},
+"same": 0
+},
+"PLoS One": {
+"hits": 344887,
+"issns": {
+"1932-6203": 10
+},
+"nlmIds": {
+"101285081": 10
+},
+"same": 10
+},
+"Pattern Recognition and Image Analysis": {
+"hits": 8,
+"issns": {
+"1054-6618": 8,
+"1555-6212": 8
+},
+"nlmIds": {},
+"same": 8
+},
+"Precision Agriculture": {
+"hits": 1465,
+"issns": {
+"1385-2256": 10
+},
+"nlmIds": {},
+"same": 10
+},
+"Preventive medicine": {
+"hits": 9393,
+"issns": {
+"0091-7435": 10,
+"1096-0260": 10
+},
+"nlmIds": {
+"0322116": 10
+},
+"same": 10
+},
+"Radiologia": {
+"hits": 1894,
+"issns": {
+"2173-5107": 10
+},
+"nlmIds": {
+"101770876": 10
+},
+"same": 10
+},
+"Remote Sensing of Environment": {
+"hits": 7240,
+"issns": {
+"0034-4257": 10,
+"1879-0704": 1
+},
+"nlmIds": {
+"101572538": 1
+},
+"same": 10
+},
+"Research on Biomedical Engineering": {
+"hits": 49,
+"issns": {
+"2446-4732": 10
+},
+"nlmIds": {},
+"same": 10
+},
+"Rough Sets": {
+"hits": 37,
+"issns": {},
+"nlmIds": {},
+"same": 10
+},
+"Schizophrenia bulletin": {
+"hits": 9154,
+"issns": {
+"1745-1701": 10,
+"1787-9965": 10
+},
+"nlmIds": {
+"0236760": 10
+},
+"same": 10
+},
+"The Analyst": {
+"hits": 17344,
+"issns": {
+"0003-2654": 10,
+"1364-5528": 10
+},
+"nlmIds": {
+"0372652": 10
+},
+"same": 10
+},
+"The Impact of Digital Technologies on Public Health in Developed and Developing Countries": {
+"hits": 40,
+"issns": {},
+"nlmIds": {},
+"same": 10
+},
+"The Semantic Web": {
+"hits": 39,
+"issns": {},
+"nlmIds": {},
+"same": 10
+},
+"Transfusion": {
+"hits": 16290,
+"issns": {
+"0041-1132": 10,
+"1537-2995": 10
+},
+"nlmIds": {
+"0417360": 10
+},
+"same": 10
+},
+"Virology": {
+"hits": 28299,
+"issns": {
+"1096-0341": 10,
+"2514-4138": 10
+},
+"nlmIds": {
+"0110674": 10
+},
+"same": 10
+},
+"Wetlands.": {
+"hits": 1340,
+"issns": {
+"0277-5212": 10
+},
+"nlmIds": {},
+"same": 10
+},
+"Zhonghua yi xue za zhi": {
+"hits": 19575,
+"issns": {
+"0376-2491": 10
+},
+"nlmIds": {
+"7511141": 10
+},
+"same": 10
+}
+}

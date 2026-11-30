@@ -22,6 +22,7 @@ Use Python 3 with no packages. Network use is GET only, with the User-Agent in `
 
 Read the difference of `tools/journals/report.json` with the maintainer before you commit.
 
+- `added`: journals Europe PMC gives an NLM id for and the NLM list does not hold.
 - `merged`: several Observatory names for one NLM record. Read the new ones.
 - `disagreed`: the name points to one record and Europe PMC to another. Europe PMC was used. Check each one by hand.
 - `ambiguous` and `ambiguousKeys`: two records share a name. The service answers null. Do not force a choice.

@@ -28,11 +28,13 @@ NAMES = [
     ("Advanced Science", 6, 5),
     ("Advanced Sciences", 2, 1),
     ("Shared three", 2, 1),
+    ("Newer journal", 2, 1),
     ("Computational Science \u2013 ICCS 2020", 1, 1),
 ]
 EVIDENCE = {
     "Advanced Science": {"hits": 5, "same": 5, "nlmIds": {}, "issns": {"2198-3844": 5}},
     "Shared three": {"hits": 2, "same": 2, "nlmIds": {}, "issns": {"0065-258X": 2}},
+    "Newer journal": {"hits": 3, "same": 3, "nlmIds": {"9875661": 3}, "issns": {"0020-0255": 3}},
     "PLOS ONE": {"hits": 1, "same": 1, "nlmIds": {"101285081": 1}, "issns": {}},
 }
 
@@ -89,9 +91,11 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(rows["server:biorxiv"][7], ["101680187"])
         self.assertNotIn("101680187", rows)
         self.assertIn("server:osf", rows)
+        self.assertEqual(rows["9875661"][1:4], ["Newer journal", "", ["0020-0255"]])
 
     def test_report(self):
         report = self.load("report.json")
+        self.assertEqual(report["added"], [["9875661", "Newer journal", ["0020-0255"]]])
         self.assertEqual([r[0] for r in report["merged"]], ["101285081"])
         self.assertIn("medicine", report["ambiguousKeys"])
         self.assertIn("0065-258X", report["sharedIssns"])
