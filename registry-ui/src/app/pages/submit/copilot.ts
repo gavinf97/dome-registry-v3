@@ -31,6 +31,7 @@ import { AboutCopilot } from '../../shared/about-copilot';
 import { CopilotMark } from '../../shared/copilot-mark';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
+import { RunNotes } from '../../shared/run-notes';
 import { PdfPicker } from './pdf-picker';
 import { Steps } from './steps';
 import { SubmitSession } from './submit-session';
@@ -51,6 +52,7 @@ type Phase = 'choose' | 'running' | 'saving' | 'finished' | 'stopped' | 'failed'
     Loading,
     PdfPicker,
     RouterLink,
+    RunNotes,
     Steps,
   ],
   providers: [RunWatch],

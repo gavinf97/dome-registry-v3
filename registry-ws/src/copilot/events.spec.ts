@@ -21,6 +21,10 @@ describe('Copilot events', () => {
     { type: 'usage', inputTokens: 1, outputTokens: 2, costUsd: null },
     { type: 'error', code: 'bad_pdf', message: 'm', fatal: true },
     { type: 'done', answers: 21 },
+    { type: 'stage', stage: 'reviewing', message: 'Checking.' },
+    { type: 'warning', code: 'hidden_text', message: 'm', document: 0, page: null },
+    { type: 'warning', code: 'ai_instructions', message: 'm', document: 1, page: 4 },
+    { type: 'review', kind: 'missed', paths: ['dataset/splits'], reason: '', changed: true },
   ])('keeps $type unchanged', (event) => {
     expect(parseEvent(JSON.stringify(event), 'answers')).toEqual(event);
   });
@@ -40,6 +44,39 @@ describe('Copilot events', () => {
     JSON.stringify({ type: 'error', code: 'other', message: 'm', fatal: true }),
     JSON.stringify({ type: 'usage', inputTokens: 1, outputTokens: 2, costUsd: -5 }),
     JSON.stringify({ type: 'done' }),
+    JSON.stringify({ type: 'warning', code: 'other', message: 'm', document: 0, page: 1 }),
+    JSON.stringify({ type: 'warning', code: 'scan', message: 'm', document: 0, page: 'x' }),
+    JSON.stringify({
+      type: 'warning',
+      code: 'scan',
+      message: 'm',
+      document: 0,
+      page: 1,
+      text: 'x',
+    }),
+    JSON.stringify({
+      type: 'review',
+      kind: 'other',
+      paths: ['dataset/splits'],
+      reason: '',
+      changed: true,
+    }),
+    JSON.stringify({ type: 'review', kind: 'missed', paths: [], reason: '', changed: true }),
+    JSON.stringify({ type: 'review', kind: 'missed', paths: ['x/y'], reason: '', changed: true }),
+    JSON.stringify({
+      type: 'review',
+      kind: 'missed',
+      paths: 'dataset/splits',
+      reason: '',
+      changed: true,
+    }),
+    JSON.stringify({
+      type: 'review',
+      kind: 'missed',
+      paths: ['dataset/splits'],
+      reason: 'x'.repeat(301),
+      changed: true,
+    }),
   ])('leaves out %p', (line) => {
     expect(parseEvent(line, 'answers')).toBeNull();
   });

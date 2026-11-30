@@ -1,5 +1,6 @@
 import { DOME_FIELD_PATHS } from '../scoring/fields';
 import { parseDetail } from '../details/values';
+import { WARNINGS } from './warnings';
 
 type Check = (value: unknown) => boolean;
 const text =
@@ -18,10 +19,16 @@ const oneOf =
   (v) =>
     typeof v === 'string' && values.includes(v);
 
+const paths: Check = (v) =>
+  Array.isArray(v) &&
+  v.length > 0 &&
+  v.length <= DOME_FIELD_PATHS.length &&
+  v.every((path) => typeof path === 'string' && DOME_FIELD_PATHS.includes(path));
+
 /** The events in contracts/copilot-events.md. A line that does not fit is not passed on. */
 const EVENTS: Record<string, Record<string, Check>> = {
   started: { model: text(100), promptVersion: text(100), pages: count, characters: count },
-  stage: { stage: oneOf('reading', 'checking', 'drafting'), message: text(500) },
+  stage: { stage: oneOf('reading', 'checking', 'drafting', 'reviewing'), message: text(500) },
   gate: { isMachineLearning: bool, reason: text(500) },
   answer: {
     path: (v) => typeof v === 'string' && DOME_FIELD_PATHS.includes(v),
@@ -30,6 +37,18 @@ const EVENTS: Record<string, Record<string, Check>> = {
     page: orNull(count),
     document: count,
     quoteVerified: bool,
+  },
+  warning: {
+    code: oneOf(...Object.keys(WARNINGS)),
+    message: text(500),
+    document: count,
+    page: orNull(count),
+  },
+  review: {
+    kind: oneOf('wrong', 'unsupported', 'contradiction', 'repeated', 'wrong_field', 'missed'),
+    paths,
+    reason: text(300),
+    changed: bool,
   },
   // The value is checked against schema/details below, with its path and key.
   detail: {

@@ -3,7 +3,15 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { APP_CONFIG } from '../config/configuration';
 import type { AppConfig } from '../config/configuration';
-import { ENTRY_MODEL, Entry, REVISION_MODEL, Revision } from '../models';
+import { explain } from '../copilot/warnings';
+import {
+  COPILOT_RUN_MODEL,
+  CopilotRun,
+  ENTRY_MODEL,
+  Entry,
+  REVISION_MODEL,
+  Revision,
+} from '../models';
 import { Action, Actor, can } from '../permissions/permissions';
 import { AuditLog, People } from '../seams';
 import { diffRevisions } from './diff';
@@ -43,6 +51,7 @@ export class ReviewingService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @InjectModel(ENTRY_MODEL) private readonly entries: Model<Entry>,
     @InjectModel(REVISION_MODEL) private readonly revisions: Model<Revision>,
+    @InjectModel(COPILOT_RUN_MODEL) private readonly runs: Model<CopilotRun>,
     private readonly scope: ReviewScope,
     private readonly views: ReviewViews,
     private readonly notes: NotesService,
@@ -60,12 +69,13 @@ export class ReviewingService {
     const [working, published] = await this.load(head);
     const shown = working ?? published;
     if (!entry || !shown) throw new NotFoundException('We could not find this entry.');
-    const [workingView, publishedView, notes, log, names] = await Promise.all([
+    const [workingView, publishedView, notes, log, names, warnings] = await Promise.all([
       this.views.working(entry, shown, actor),
       published ? this.views.detail(entry, published, actor) : null,
       this.notes.list(actor, head),
       this.audit.read(String(entry._id), { publicOnly: false }),
       this.people.publicNames([entry.assignedTo]),
+      this.warnings(entry),
     ]);
     const assignedTo = entry.assignedTo && names.get(String(entry.assignedTo));
     return {
@@ -76,6 +86,7 @@ export class ReviewingService {
       trail: await this.trail.events(log.events),
       trailIntact: log.intact,
       locked: head.locked,
+      copilotWarnings: explain(warnings),
       ...(assignedTo ? { assignedTo } : {}),
       can: Object.fromEntries(
         ACTIONS.map((action) => [
@@ -85,6 +96,18 @@ export class ReviewingService {
         ]),
       ),
     };
+  }
+
+  /** From every recent run on this entry, so that a clean run later does not hide an odd one. */
+  private async warnings(entry: Entry): Promise<NonNullable<CopilotRun['warnings']>> {
+    const runs = await this.runs
+      .find({ entryId: entry._id, 'warnings.0': { $exists: true } })
+      .sort({ startedAt: -1 })
+      .limit(20)
+      .select('warnings')
+      .maxTimeMS(this.config.mongo.maxTimeMs)
+      .lean<Pick<CopilotRun, 'warnings'>[]>();
+    return runs.flatMap((run) => run.warnings ?? []);
   }
 
   private async load(entry: EntryHead): Promise<[Revision | undefined, Revision | undefined]> {

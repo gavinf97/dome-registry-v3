@@ -504,7 +504,7 @@ const routes: [string, RegExp, Handler][] = [
       { seq: 89, at: '2026-11-17T15:02:00Z', actor: w.submitter, role: 'owner', action: 'saved', changedFields: ['evaluation/confidence', 'dataset/splits'] },
       ...(entry?.trail ?? []),
     ];
-    return { working: workingView(w), published: entry?.detail, diff: w.copy.state === 'published' ? [] : diff(entry?.detail, w.copy), notes: clone(w.notes), trail, trailIntact: true, locked: false,
+    return { working: workingView(w), published: entry?.detail, diff: w.copy.state === 'published' ? [] : diff(entry?.detail, w.copy), notes: clone(w.notes), trail, trailIntact: true, locked: false, copilotWarnings: [{ text: 'The PDF that Copilot read had hidden text that tries to direct AI tools. It was left out. Check every answer against the paper.', pages: [2] }],
       can: { ...can, ...(w.copy.state === 'submitted' ? {} : { 'entry.approve': false, 'entry.requestChanges': false, 'entry.reject': false }) }, assignedTo: w.assignedTo };
   }],
   ['POST', /^\/api\/reviewing\/([^/]+)\/(approve|request-changes|reject)$/, (r, [, id, action]) => {
@@ -655,6 +655,7 @@ export const mockStream: typeof fetch = async (_input, init) => {
       };
       send({ type: 'stage', stage: 'reading', message: 'Reading the paper' });
       send({ type: 'started', runId: run.runId, model: 'deepseek-flash', promptVersion: '2026-04', pages: 0, characters: 51_200 });
+      send({ type: 'warning', code: 'ai_instructions', message: 'The paper has text that speaks to AI tools. No answer may rest on it. Check every answer against the paper.', document: 0, page: 4 });
       send({ type: 'stage', stage: 'checking', message: 'Checking that the paper describes a machine learning method' });
       send({ type: 'gate', isMachineLearning: true, reason: 'The paper trains and tests a classifier.' });
       send({ type: 'stage', stage: 'drafting', message: run.task === 'details' ? 'Drafting details' : 'Drafting answers' });
@@ -672,6 +673,10 @@ export const mockStream: typeof fetch = async (_input, init) => {
         }
         if (stateOf(now) === 'cancelled') return controller.close();
         if (stateOf(now) === 'done') {
+          if (now.task !== 'details') {
+            send({ type: 'review', kind: 'contradiction', paths: ['dataset/splits', 'evaluation/method'], reason: 'The two answers give different numbers of test points.', changed: false });
+            send({ type: 'review', kind: 'missed', paths: ['optimization/regularization'], reason: 'The methods name a weight penalty.', changed: true });
+          }
           send({ type: 'done', answers: sent });
           return controller.close();
         }

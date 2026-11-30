@@ -35,6 +35,7 @@ import { CONSENT_VERSION, DEFAULT_MODEL_FACTS, DISCLOSURE } from './disclosure';
 import { CopilotEvent, lines, parseEvent, Task } from './events';
 import { OWN_KEY_PRESETS } from './presets';
 import { dayOf, SpendService } from './spend.service';
+import { explain, MAX_WARNINGS } from './warnings';
 import { MAX_PDF_MB, StoredPdf } from './upload';
 import { CopilotClient, CopilotHealth, ExtractInput, NotStarted } from './upstream';
 
@@ -216,6 +217,7 @@ export class CopilotService {
     res.flushHeaders();
     let ended = false;
     let cost: number | undefined;
+    let warned = 0;
     try {
       for await (const line of lines(body)) {
         const event = parseEvent(line, input.request.task);
@@ -236,6 +238,10 @@ export class CopilotService {
           event.proof = proveDetail(this.config.signingKey, detail, event.quoteVerified === true);
           await this.keep(run, event, 'details');
         }
+        if (event.type === 'review') await this.keep(run, event, 'reviews');
+        if (event.type === 'warning') await this.warn(run, event, ++warned);
+        if (event.type === 'started' && event.promptVersion !== run.promptVersion)
+          await this.setPromptVersion(run, event.promptVersion as string);
         if (event.type === 'usage') {
           outcome.inputTokens = event.inputTokens as number;
           outcome.outputTokens = event.outputTokens as number;
@@ -280,7 +286,7 @@ export class CopilotService {
     ]).finally(() => stop.abort());
   }
 
-  private async keep(run: CopilotRun, event: CopilotEvent, field: Task): Promise<void> {
+  private async keep(run: CopilotRun, event: CopilotEvent, field: Task | 'reviews'): Promise<void> {
     const draft: Record<string, unknown> = { ...event };
     delete draft.type;
     await this.kept
@@ -298,6 +304,23 @@ export class CopilotService {
       )
       .maxTimeMS(TIME)
       .catch(() => this.logger.error(`Run ${run._id.toHexString()} could not keep a draft`));
+  }
+
+  private async warn(run: CopilotRun, event: CopilotEvent, number: number): Promise<void> {
+    if (number > MAX_WARNINGS) return;
+    const { code, document, page } = event;
+    await this.runs
+      .updateOne({ _id: run._id }, { $push: { warnings: { code, document, page } } })
+      .maxTimeMS(TIME)
+      .catch(() => this.logger.error(`Run ${run._id.toHexString()} could not keep a warning`));
+  }
+
+  /** A details run keeps the words of pipeline 1, whatever the service uses for answers. */
+  private async setPromptVersion(run: CopilotRun, promptVersion: string): Promise<void> {
+    await this.runs
+      .updateOne({ _id: run._id }, { $set: { promptVersion } })
+      .maxTimeMS(TIME)
+      .catch(() => this.logger.error(`Run ${run._id.toHexString()} could not keep its version`));
   }
 
   /** The newest run of this person on this entry, with the answers or details it sent. */
@@ -324,6 +347,8 @@ export class CopilotService {
         state: lost ? 'failed' : run.state,
         model: run.model,
         startedAt: run.startedAt,
+        warnings: explain(run.warnings ?? []),
+        reviews: kept?.reviews ?? [],
         ...(run.finishedAt ? { finishedAt: run.finishedAt } : {}),
         ...(kept ? { expiresAt: kept.expiresAt } : {}),
         ...(task === 'details'

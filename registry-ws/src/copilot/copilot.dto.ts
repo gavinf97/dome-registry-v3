@@ -75,12 +75,26 @@ export class LatestRunQueryDto {
   entryId!: string;
 }
 
+export class CopilotWarningDto {
+  @ApiProperty() text!: string;
+  @ApiProperty({ type: [Number], description: 'Pages of the paper, when they are known.' })
+  pages!: number[];
+}
+
 export class KeptRunDto {
   @ApiProperty() runId!: string;
   @ApiProperty({ enum: ['running', 'done', 'failed', 'cancelled'] })
   state!: 'running' | 'done' | 'failed' | 'cancelled';
   @ApiProperty() model!: string;
   @ApiProperty() startedAt!: Date;
+  @ApiProperty({ type: [CopilotWarningDto], description: 'Anything odd in the paper.' })
+  warnings!: CopilotWarningDto[];
+  @ApiProperty({
+    type: 'array',
+    items: { type: 'object', additionalProperties: true },
+    description: 'What the final check found. Each one has kind, paths, reason and changed.',
+  })
+  reviews!: Record<string, unknown>[];
   @ApiPropertyOptional() finishedAt?: Date;
   @ApiPropertyOptional({ description: 'When the kept answers are deleted.' }) expiresAt?: Date;
   @ApiProperty({ enum: TASKS, description: 'What the run drafted.' }) task!: Task;

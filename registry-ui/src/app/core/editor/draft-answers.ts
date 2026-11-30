@@ -1,4 +1,4 @@
-import { AnswerPatch, CopilotEvent, DetailPatch, KeptAnswer, KeptDetail, KeptRun, Origin, Task, WorkingCopy } from '../api/types';
+import { AnswerPatch, CopilotEvent, CopilotReview, CopilotWarning, DetailPatch, KeptAnswer, KeptDetail, KeptRun, Origin, Task, WorkingCopy } from '../api/types';
 import { asText, detailId } from '../dome/details';
 import { DOME_FIELDS } from '../dome/fields';
 import { isDrafted } from '../dome/labels';
@@ -33,6 +33,8 @@ export interface RunState {
   total: number;
   notMachineLearning: string;
   problems: string[];
+  warnings: CopilotWarning[];
+  reviews: CopilotReview[];
   failed: string;
   finished: boolean;
 }
@@ -48,6 +50,8 @@ export function newRun(task: Task = 'answers'): RunState {
     total: 0,
     notMachineLearning: '',
     problems: [],
+    warnings: [],
+    reviews: [],
     failed: '',
     finished: false,
   };
@@ -69,6 +73,12 @@ export function applyEvent(run: RunState, event: CopilotEvent): RunState {
       const drafts = new Map(run.drafts).set(draftId(draft), draft as Drafted);
       return type === 'answer' ? { ...run, drafts, done: drafts.size } : { ...run, drafts };
     }
+    case 'warning':
+      return { ...run, warnings: withWarning(run.warnings, event.message, event.document ? null : event.page) };
+    case 'review': {
+      const { kind, paths, reason, changed } = event;
+      return { ...run, reviews: [...run.reviews, { kind, paths, reason, changed }] };
+    }
     case 'progress':
       return { ...run, done: Math.max(run.done, event.done), total: event.total };
     case 'error':
@@ -80,6 +90,14 @@ export function applyEvent(run: RunState, event: CopilotEvent): RunState {
     default:
       return run;
   }
+}
+
+/** Each sentence once, with all its pages. */
+function withWarning(list: CopilotWarning[], text: string, page: number | null): CopilotWarning[] {
+  const found = list.find((w) => w.text === text);
+  if (!found) return [...list, { text, pages: page ? [page] : [] }];
+  if (!page || found.pages.includes(page)) return list;
+  return list.map((w) => (w === found ? { ...w, pages: [...w.pages, page].sort((a, b) => a - b) } : w));
 }
 
 export function questionState(run: RunState, path: string): QuestionState {
@@ -102,6 +120,8 @@ export function fromKept(kept: KeptRun): RunState {
     model: kept.model,
     drafts,
     done: drafts.size,
+    warnings: kept.warnings ?? [],
+    reviews: kept.reviews ?? [],
     finished: kept.state !== 'running',
   };
 }

@@ -8,7 +8,14 @@ import { Connection, Types } from 'mongoose';
 import request from 'supertest';
 import { APP_CONFIG } from '../config/configuration';
 import { MODELS } from '../database/database.module';
-import { ENTRY_MODEL, Entry, NOTE_MODEL, REVISION_MODEL, Revision } from '../models';
+import {
+  COPILOT_RUN_MODEL,
+  ENTRY_MODEL,
+  Entry,
+  NOTE_MODEL,
+  REVISION_MODEL,
+  Revision,
+} from '../models';
 import type { Actor } from '../permissions/permissions';
 import { emptyContent } from '../scoring/fields';
 import { ActorRequest, Alerts, AuditLog, JournalDirectory, People } from '../seams';
@@ -600,7 +607,26 @@ describe('review', () => {
         ],
         intact: false,
       });
+      const run = {
+        accountId: OWNER,
+        provider: 'deepseek',
+        model: 'm',
+        ownKey: false,
+        promptVersion: 'p',
+        state: 'done' as const,
+        consentVersion: 'c',
+        startedAt: new Date(),
+      };
+      const odd = { code: 'hidden_instructions', document: 0, page: 3 };
+      await db.model(COPILOT_RUN_MODEL).create([
+        { ...run, entryId: entry!._id, warnings: [odd] },
+        { ...run, entryId: entry!._id },
+        { ...run, entryId: new Types.ObjectId(), warnings: [{ ...odd, code: 'scan' }] },
+      ]);
       const { body } = await as(CURATOR, 'get', `/reviewing/${id}`).expect(200);
+      expect(body.copilotWarnings).toEqual([
+        { text: expect.stringContaining('hidden text') as string, pages: [3] },
+      ]);
       expect(body.working).toEqual({ state: 'submitted' });
       expect(body.published).toEqual({ status: 'published' });
       expect(body.diff.filter((d: { changed: boolean }) => d.changed)).toEqual([

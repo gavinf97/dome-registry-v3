@@ -27,6 +27,7 @@
         <p>The history of this entry does not match its checks. Look at the History tab before you decide.</p>
       </div>
     }
+    <app-run-notes heading="DOME Copilot found something odd in the paper" [warnings]="r.copilotWarnings ?? []" />
     @if (message()) {
       <div class="notice is-positive"><p>{{ message() }}</p></div>
     }

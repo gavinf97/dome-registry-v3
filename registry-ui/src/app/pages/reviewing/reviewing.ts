@@ -25,6 +25,7 @@ import { DetailFields } from '../../shared/detail-fields';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { ReasonDialog, ReasonRequest } from '../../shared/reason-dialog';
+import { RunNotes } from '../../shared/run-notes';
 import { ScoreBar } from '../../shared/score-bar';
 import { StateTag } from '../../shared/state-tag';
 import { Tab, Tabs } from '../../shared/tabs';
@@ -49,6 +50,7 @@ import { AccountPicker } from '../admin/account-picker';
     NgTemplateOutlet,
     ReasonDialog,
     RouterLink,
+    RunNotes,
     ScoreBar,
     SourceLine,
     StateTag,

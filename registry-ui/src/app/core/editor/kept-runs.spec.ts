@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { CopilotApi } from '../api/copilot.api';
 import { Answer, KeptAnswer, KeptRun, WorkingCopy } from '../api/types';
-import { draftsToSave, fromKept, missingDrafts } from './draft-answers';
+import { applyEvent, draftsToSave, fromKept, missingDrafts, newRun } from './draft-answers';
 import { RunMemory } from './run-memory';
 import { REFRESH_MS, RunWatch } from './run-watch';
 
@@ -153,5 +153,24 @@ describe('RunWatch', () => {
     slow.complete();
     await first;
     expect(watch.run()).toBeNull();
+  });
+});
+
+describe('notes of a run', () => {
+  const warn = (page: number | null, document = 0) =>
+    ({ type: 'warning', code: 'ai_instructions', message: 'Odd text.', document, page }) as const;
+
+  it('say each thing once, with its pages', () => {
+    const run = [warn(9), warn(2), warn(2), warn(null), warn(5, 1)].reduce(applyEvent, newRun());
+    expect(run.warnings).toEqual([{ text: 'Odd text.', pages: [2, 9] }]);
+  });
+
+  it('keep what the final check found, also when a run is read back', () => {
+    const review = { kind: 'missed', paths: ['dataset/splits'], reason: 'x', changed: true } as const;
+    const found = { ...review, paths: [...review.paths] };
+    expect(applyEvent(newRun(), { type: 'review', ...found }).reviews).toEqual([found]);
+    expect(fromKept(kept({ reviews: [found], warnings: [{ text: 'a', pages: [] }] }))).toMatchObject({
+      reviews: [found], warnings: [{ text: 'a', pages: [] }],
+    });
   });
 });

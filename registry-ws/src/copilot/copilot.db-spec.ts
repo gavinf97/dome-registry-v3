@@ -281,7 +281,8 @@ describe('Copilot routes', () => {
       provider: 'deepseek',
       model: 'deepseek-flash',
       ownKey: false,
-      promptVersion: 'p1',
+      // What the run says, which can differ from what the service uses now.
+      promptVersion: 'p2',
       state: 'done',
       consentVersion: CONSENT_VERSION,
       inputTokens: 100,
@@ -641,6 +642,41 @@ describe('Copilot routes', () => {
       .expect(200);
     return (res.body as LatestRunDto).run;
   }
+
+  it('keeps the warnings and what the final check found', async () => {
+    const warning = {
+      type: 'warning',
+      code: 'hidden_instructions',
+      message: 'm',
+      document: 0,
+      page: 2,
+    };
+    const review = {
+      type: 'review',
+      kind: 'contradiction',
+      paths: ['dataset/splits', 'evaluation/method'],
+      reason: 'r',
+      changed: false,
+    };
+    respond = (res) =>
+      send(res, [
+        started,
+        ...Array.from({ length: 50 }, () => warning),
+        answer,
+        review,
+        ...GOOD.slice(2),
+      ]);
+    await post().expect(200);
+    const run = (await runs.findOne().lean())!;
+    expect(run.warnings).toHaveLength(30);
+    expect(run.warnings![0]).toEqual({ code: 'hidden_instructions', document: 0, page: 2 });
+    const read = (await latest())!;
+    expect(read.warnings).toHaveLength(1);
+    expect(read.warnings[0]!.pages).toEqual([2]);
+    const { type, ...found } = review;
+    expect(type).toBe('review');
+    expect(read.reviews).toEqual([found]);
+  });
 
   it('finishes the run and keeps the answers when the reader closes the page', async () => {
     let finish: () => void = () => undefined;

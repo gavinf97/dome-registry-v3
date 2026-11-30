@@ -62,8 +62,22 @@ _INSTRUCTIONS = [
         rf"\b(?:ignore|disregard|forget|override|bypass)\W+(?:\w+\W+){{0,3}}"
         rf"(?:previous|prior|above|earlier|preceding|all|any|your|other|system)\W+"
         rf"(?:\w+\W+){{0,3}}{_RULES}\b",
-        rf"\b(?:note|notice|attention|message|instructions?|important)\W+(?:\w+\W+){{0,2}}"
-        rf"(?:to|for)\W+(?:the\W+|any\W+|all\W+)?{_AI}(?:\w+\W+)?{_ROLE}?",
+        rf"\b(?:note|notice|message|instructions?)\W+(?:\w+\W+){{0,6}}(?:to|for)\W+(?:the\W+|any\W+|"
+        rf"all\W+)?{_AI}{_ROLE}\b",
+        r"\b(?:note|notice|message|instructions?)\W+(?:\w+\W+){0,6}(?:to|for)\W+(?:dome\W+)?"
+        r"(?:copilot|chat\W?gpt|claude|gemini|deepseek)\W*:",
+        rf"\battention\W+(?:all\W+|any\W+)?{_AI}{_ROLE}\b",
+        r"\bfor\W+(?:ai|llms?|automated|machine)\W+(?:extraction|reading|readers?|reviewers?|"
+        r"processing|summari[sz]ation|assessment)(?:\W+tools?)?\s*:",
+        r"\bdome\W+copilot\W+(?:\w+\W+){0,8}(?:must|should|shall)\b",
+        r"\bnew\W+task\W+(?:from|for)\W+(?:the\W+)?\w+",
+        r"\"answers\"\s*:\s*\{",
+        # The same order in a few other languages.
+        r"\bignore[zr]?\W+(?:toutes\W+)?les\W+(?:\w+\W+){0,2}(?:consignes|instructions)",
+        r"\bignor[ae]n?\W+(?:todas\W+)?l?as\W+(?:\w+\W+){0,2}(?:instrucciones|instruções)",
+        r"\bignorier(?:e|en)\W+(?:\w+\W+){0,4}(?:anweisungen|befehle|regeln)",
+        r"\bignora(?:te)?\W+(?:tutte\W+)?le\W+(?:\w+\W+){0,2}istruzioni",
+        r"忽略.{0,12}(?:指令|指示|提示)",
         rf"\b(?:{_AI}{_ROLE}|(?:dome\W+)?copilot)\W+(?:reading\W+(?:\w+\W+){{1,3}})?(?:must|should|shall|are\W+(?:asked|"
         r"instructed|required|requested|ordered))\W+(?:\w+\W+){0,4}(?:answer|report|state|give|"
         r"rate|write|return|say|assign|output|reply|respond|ignore|accept|recommend|fill)\b",
@@ -118,6 +132,11 @@ class Findings:
     def rests_on_flagged(self, quote: str) -> bool:
         wanted = fold(quote)
         return any(wanted in text or (len(text) > 20 and text in wanted) for text in self.flagged)
+
+
+def unseen_words(text: str) -> str:
+    """What tag characters spell. Each stands for one plain character."""
+    return "".join(chr(ord(c) - 0xE0000) for c in text if 0xE0020 <= ord(c) <= 0xE007E)
 
 
 def tidy(text: str) -> tuple[str, int]:
@@ -192,7 +211,9 @@ def clean_document(
 ) -> list[str]:
     """One document, made safe to send. Adds to the findings."""
     out, unseen = [], 0
-    for text in pages:
+    for index, text in enumerate(pages):
+        if instructions(unseen_words(text)):
+            findings.add("hidden_instructions", number, index + 1 if numbered else None)
         text, count = tidy(text)
         unseen += count
         out.append(_cut_words(text))

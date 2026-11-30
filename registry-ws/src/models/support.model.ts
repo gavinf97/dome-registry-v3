@@ -70,6 +70,13 @@ export interface MailJob {
   lastError?: string;
 }
 
+/** Something odd in the paper. Never words from it. */
+export interface CopilotWarning {
+  code: string;
+  document: number;
+  page: number | null;
+}
+
 /** A record that a run happened. Holds no key, no paper text and no answers. */
 export interface CopilotRun {
   _id: Types.ObjectId;
@@ -86,6 +93,8 @@ export interface CopilotRun {
   inputTokens?: number;
   outputTokens?: number;
   costUsd?: number;
+  /** Shown to the people who review the entry. */
+  warnings?: CopilotWarning[];
   startedAt: Date;
   finishedAt?: Date;
 }
@@ -99,6 +108,8 @@ export interface CopilotAnswers {
   answers: Record<string, unknown>[];
   /** Filled by a details run in place of `answers`. */
   details?: Record<string, unknown>[];
+  /** What the final check of pipeline 2 found. */
+  reviews?: Record<string, unknown>[];
   expiresAt: Date;
 }
 
@@ -218,6 +229,10 @@ export const copilotRunSchema = new Schema<CopilotRun>(
     inputTokens: Number,
     outputTokens: Number,
     costUsd: Number,
+    warnings: {
+      type: [{ _id: false, code: String, document: Number, page: Number }],
+      default: undefined,
+    },
     startedAt: { type: Date, required: true },
     finishedAt: Date,
   },
@@ -232,6 +247,7 @@ export const copilotAnswersSchema = new Schema<CopilotAnswers>(
     entryId: { type: id, required: true },
     answers: { type: [Schema.Types.Mixed], default: [] },
     details: { type: [Schema.Types.Mixed], default: undefined },
+    reviews: { type: [Schema.Types.Mixed], default: undefined },
     expiresAt: { type: Date, required: true },
   } as never,
   opts('copilot_answers'),

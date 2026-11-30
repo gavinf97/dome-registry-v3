@@ -6,7 +6,7 @@
 
 | Part | Content |
 |---|---|
-| `request` | `{ runId, provider: 'default'|'openai'|'anthropic'|'gemini'|'mistral', model?, title?, maxCostUsd }` |
+| `request` | `{ runId, provider: 'default'|'openai'|'anthropic'|'gemini'|'mistral', model?, title?, maxCostUsd, pipeline? }`. `pipeline` is for evaluation and `registry-ws` never sends it |
 | `pdf` | 1 to 4 files. The first is the paper. 20 MB each, checked by content |
 | `text` | Optional. Open full text as plain text, in place of `pdf` |
 
@@ -21,9 +21,11 @@ One JSON object on each line, `application/x-ndjson`. `registry-ws` passes these
 | `type` | Fields |
 |---|---|
 | `started` | `model`, `promptVersion`, `pages`, `characters` |
-| `stage` | `stage`: `reading`, `checking`, `drafting`; `message` |
+| `warning` | `code`: `hidden_instructions`, `hidden_text`, `ai_instructions`, `odd_characters`, `repeated_text`, `scan`, `not_drawn`, `answer_removed`; `message`; `document`; `page` or null |
+| `stage` | `stage`: `reading`, `checking`, `drafting`, `reviewing`; `message` |
 | `gate` | `isMachineLearning`: boolean, `reason` |
 | `answer` | `path` such as `dataset/provenance`, `value`, `quote` or null, `page` or null, `document`: 0 for the paper, `quoteVerified`: boolean |
+| `review` | Pipeline 2, after the answers. `kind`: `wrong`, `unsupported`, `contradiction`, `repeated`, `wrong_field`, `missed`; `paths`; `reason`; `changed`: true when the answer was replaced |
 | `progress` | `done`, `total` |
 | `usage` | `inputTokens`, `outputTokens`, `costUsd` or null |
 | `error` | `code`: `bad_pdf`, `no_text`, `not_ml`, `key_refused`, `quota`, `provider_down`, `too_long`, `cost_cap`, `internal`; `message`; `fatal`: boolean |
@@ -34,6 +36,14 @@ Rules
 - `value` is plain text for one schema field. When the paper says nothing, `value` is `Not enough information is available`, `quote` is null and `quoteVerified` is false.
 - `quoteVerified` is true only when the quote is found in the extracted text after white space, hyphen and ligature folding.
 - Messages are plain sentences. They never include provider response bodies, keys or paper text.
+
+## Hostile papers
+
+A paper is never trusted. Before any model call the service leaves out text that a reader cannot see, unseen characters, fake markers and padding. It refuses a file that is only padding. It finds sentences that speak to AI tools and reports their page. They stay in the text, but a value that rests on one of them is made blank. After a call, a link that is not in the paper is removed, and a value that repeats our prompt or an order is made blank. `warning` messages are fixed sentences. The codes and pages are kept with the run and shown to the people who review the entry.
+
+## Pipelines
+
+`COPILOT_PIPELINE` is `1` or `2`. Pipeline 1 sends each section's answers as they come. Pipeline 2 drafts, compares all 21 answers with the paper in one more call, and then sends them. The model only proposes: a change is used when its quote is in the paper, or when it empties an answer whose own quote is not. If that call fails, the drafts are sent with an `error` that is not fatal. A details run is the same in both. `promptVersion` in `started` says which words were used.
 
 ## Second step: details
 

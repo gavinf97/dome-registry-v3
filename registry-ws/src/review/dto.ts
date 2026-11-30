@@ -311,6 +311,12 @@ export class ReviewingDto {
   @ApiProperty({ description: 'False when the stored trail has been changed.' })
   trailIntact!: boolean;
   @ApiProperty() locked!: boolean;
+  @ApiProperty({
+    type: 'array',
+    items: ref('CopilotWarningDto'),
+    description: 'Anything odd in the papers that Copilot read for this entry.',
+  })
+  copilotWarnings!: object[];
   @ApiPropertyOptional({ allOf: [ref('PersonDto')] }) assignedTo?: object;
   @ApiProperty({
     type: 'object',

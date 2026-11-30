@@ -342,6 +342,7 @@ export interface Reviewing {
   trail: TrailEvent[];
   trailIntact: boolean;
   locked: boolean;
+  copilotWarnings?: CopilotWarning[];
   assignedTo?: Person;
   can: Can;
 }
@@ -436,6 +437,20 @@ export interface KeptDetail extends Omit<KeptAnswer, 'value'> {
 export type Task = 'answers' | 'details';
 
 /** A run as the API keeps it. Closing the page does not stop it. */
+/** Something odd in a paper, and where. */
+export interface CopilotWarning {
+  text: string;
+  pages: number[];
+}
+
+/** What the final check of all answers found. `changed` means the answer was replaced. */
+export interface CopilotReview {
+  kind: 'wrong' | 'unsupported' | 'contradiction' | 'repeated' | 'wrong_field' | 'missed';
+  paths: string[];
+  reason: string;
+  changed: boolean;
+}
+
 export interface KeptRun {
   runId: string;
   state: 'running' | 'done' | 'failed' | 'cancelled';
@@ -449,11 +464,13 @@ export interface KeptRun {
   answers?: KeptAnswer[];
   /** For a details run. */
   details?: KeptDetail[];
+  warnings?: CopilotWarning[];
+  reviews?: CopilotReview[];
 }
 
 export type CopilotEvent =
   | { type: 'started'; runId: string; model: string; promptVersion: string; pages: number; characters: number }
-  | { type: 'stage'; stage: 'reading' | 'checking' | 'drafting'; message: string }
+  | { type: 'stage'; stage: 'reading' | 'checking' | 'drafting' | 'reviewing'; message: string }
   | { type: 'gate'; isMachineLearning: boolean; reason: string }
   | {
       type: 'answer';
@@ -467,6 +484,8 @@ export type CopilotEvent =
       proof: string;
     }
   | ({ type: 'detail' } & KeptDetail)
+  | { type: 'warning'; code: string; message: string; document: number; page: number | null }
+  | ({ type: 'review' } & CopilotReview)
   | { type: 'progress'; done: number; total: number }
   | { type: 'usage'; inputTokens: number; outputTokens: number; costUsd: number | null }
   | { type: 'error'; code: string; message: string; fatal: boolean }

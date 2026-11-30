@@ -44,6 +44,9 @@
         <p><a [routerLink]="['/submit', c.id, 'copilot']">See the progress or stop it</a></p>
       </app-copilot-card>
     }
+    @if (notesRun(); as run) {
+      <app-run-notes [warnings]="run.warnings ?? []" [reviews]="run.reviews ?? []" />
+    }
     @if (offer().length) {
       <app-kept-answers
         [count]="offer().length"

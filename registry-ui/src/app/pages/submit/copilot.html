@@ -268,6 +268,7 @@
           <p>{{ run().notMachineLearning }} Check that you chose the right paper.</p>
         </div>
       }
+      <app-run-notes [warnings]="run().warnings" [reviews]="run().reviews" />
       @for (text of run().problems; track $index) {
         <div class="notice is-caution"><p>{{ text }}</p></div>
       }

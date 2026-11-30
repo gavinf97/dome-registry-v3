@@ -40,6 +40,7 @@ import { DraftPatch, asPatch, draftId, draftsToSave, fromKept, keptDrafts, missi
 import { RunMemory } from '../../core/editor/run-memory';
 import { RunWatch } from '../../core/editor/run-watch';
 import { KeptAnswers } from '../../shared/kept-answers';
+import { RunNotes } from '../../shared/run-notes';
 import { NameChoice } from '../../shared/name-choice';
 import { ReasonDialog } from '../../shared/reason-dialog';
 import { ScoreBar } from '../../shared/score-bar';
@@ -76,6 +77,7 @@ const PUBLICATION_ROWS: { key: PublicationKey; label: string; help: string; wide
     NameChoice,
     ReasonDialog,
     RouterLink,
+    RunNotes,
     ScoreBar,
     SourceLine,
     StateTag,
@@ -171,6 +173,11 @@ export class Editor implements HasUnsavedWork {
   protected readonly drafting = computed(() => {
     const run = this.watch.run();
     return run?.state === 'running' && !this.locked() ? run : null;
+  });
+  /** An ended run whose notes the person should see while checking its answers. */
+  protected readonly notesRun = computed(() => {
+    const run = this.watch.run();
+    return run && run.state !== 'running' && !this.locked() ? run : null;
   });
   /** Answers of an ended run that are not in the entry and were not cleared. */
   protected readonly offer = computed<DraftPatch[]>(() => {
