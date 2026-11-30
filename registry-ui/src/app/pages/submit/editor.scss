@@ -37,10 +37,24 @@
     }
   }
 
+  // Label, help, box and error share rows across the two columns, so they line up.
   .field {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    align-content: start;
+
+    .field-help {
+      grid-row: 2;
+    }
+
+    .input {
+      grid-row: 3;
+    }
+
+    .field-error {
+      grid-row: 4;
+    }
   }
 }
 
@@ -98,6 +112,10 @@
   @media (min-width: 768px) {
     padding-top: var(--space-6);
   }
+}
+
+.details {
+  grid-column: 1 / -1;
 }
 
 .foot {

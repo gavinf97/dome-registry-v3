@@ -120,6 +120,18 @@ export function isWebAddress(text: string): boolean {
   }
 }
 
+/** Rows of a comparison, with each detail under its answer. */
+export function withDetailsInPlace<T extends { path: string }>(rows: readonly T[]): T[] {
+  const details = rows.filter((row) => isDetail(row.path));
+  const answers = rows.filter((row) => !isDetail(row.path));
+  const known = new Set(answers.map((row) => row.path));
+  const under = (path: string): T[] => details.filter((row) => splitId(row.path).path === path);
+  return [
+    ...answers.flatMap((row) => [row, ...under(row.path)]),
+    ...details.filter((row) => !known.has(splitId(row.path).path)),
+  ];
+}
+
 /** The definition, loaded once. Everything works without it, and then no details are shown. */
 const definition = signal<DetailsSchema | null>(null);
 

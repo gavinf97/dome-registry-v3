@@ -3,6 +3,9 @@ import { Observable, delay, of, throwError } from 'rxjs';
 import {
   Can,
   CopilotEvent,
+  DetailPatch,
+  Details,
+  DetailsSchema,
   EntryDetail,
   EntrySummary,
   FieldChange,
@@ -12,6 +15,8 @@ import {
   WorkingCopy,
   WorkingPatch,
 } from '../../app/core/api/types';
+import detailsSchema from '../../../../schema/details/v0.1.0/details.json';
+import { asText, detailId, detailOf, parseDetail, yesNoLabel } from '../../app/core/dome/details';
 import { DOME_FIELDS, DOME_SECTIONS, contentValue } from '../../app/core/dome/fields';
 import {
   MockEntry,
@@ -29,7 +34,7 @@ import {
   workings,
 } from './data';
 import { persona, setPersona, wait } from './persona';
-import { answersOf, cancelRun, current, latestRun, proofOf, startRun, stateOf } from './runs';
+import { ALL_DETAILS, answersOf, cancelRun, current, detailsOf, latestRun, proofOf, startRun, stateOf } from './runs';
 
 type Handler = (request: HttpRequest<unknown>, match: string[], query: URLSearchParams) => unknown;
 
@@ -101,7 +106,7 @@ function findWorking(id: string): MockWorking {
     updatedAt: d.updatedAt,
     notes: [],
     copy: {
-      id: d.id, rev: 1, state: 'published', publication: clone(d.publication), content: clone(d.content), provenance: clone(d.provenance), score: d.score,
+      id: d.id, rev: 1, state: 'published', publication: clone(d.publication), content: clone(d.content), details: clone(d.details), detailsVersion: d.detailsVersion, provenance: clone(d.provenance), score: d.score,
       changeNote: '', journalRef: d.journalRef, journalSource: 'identifier', duplicates: [], publishedVersion: d.version, problems: [], can: {}, messages: [],
     },
   };
@@ -129,6 +134,8 @@ function at(v: number, entry: MockEntry): EntryDetail {
   if (!version) throw new Fail(404, `Entry ${d.id} has no version ${v}.`);
   if (version.hidden) throw new Fail(410, `Version ${v} of this entry is hidden.`, { hiddenReason: version.hiddenReason });
   d.content = clone(entry.contents.get(v)!);
+  // Earlier versions had fewer details.
+  if (v < entry.detail.version) d.details = Object.fromEntries(Object.entries(d.details).slice(0, v));
   d.score = version.score;
   d.version = v;
   d.publishedAt = version.publishedAt;
@@ -136,12 +143,56 @@ function at(v: number, entry: MockEntry): EntryDetail {
   return d;
 }
 
-function diff(before: EntryDetail['content'] | undefined, after: EntryDetail['content']): FieldChange[] {
-  return DOME_FIELDS.map((f) => {
-    const b = contentValue(before, f.path);
-    const a = contentValue(after, f.path);
-    return { path: f.path, before: b, after: a, changed: a !== b };
-  });
+type Compared = Pick<EntryDetail, 'content' | 'details'>;
+
+const detailText = (id: string, details: Details | undefined): string => {
+  const value = detailOf(details, id);
+  const text = asText(value);
+  return ALL_DETAILS.find((d) => d.id === id)?.type === 'yes_no' ? yesNoLabel(text) : text;
+};
+
+function diff(before: Compared | undefined, after: Compared): FieldChange[] {
+  const answers = DOME_FIELDS.map((f) => ({
+    path: f.path,
+    before: contentValue(before?.content, f.path),
+    after: contentValue(after.content, f.path),
+  }));
+  const details = ALL_DETAILS.map(({ id }) => ({
+    path: id,
+    before: detailText(id, before?.details),
+    after: detailText(id, after.details),
+  })).filter((d) => d.before || d.after);
+  return [...answers, ...details].map((row) => ({ ...row, changed: row.before !== row.after }));
+}
+
+/** The rules of registry-ws for details, close enough for the example. */
+function saveDetails(w: MockWorking, patches: DetailPatch[], curator = false): void {
+  const problems = [];
+  for (const d of patches) {
+    const id = detailId(d.path, d.key);
+    const slot = ALL_DETAILS.find((x) => x.id === id);
+    if (!slot) { problems.push({ path: id, message: 'There is no detail with this name.' }); continue; }
+    const read = parseDetail(slot.type, asText(d.value), (detailsSchema as DetailsSchema).types);
+    if (read.problems.length) problems.push({ path: id, message: read.problems[0].text });
+  }
+  if (problems.length) throw new Fail(400, 'Some details could not be saved.', { problems });
+  for (const d of patches) {
+    const id = detailId(d.path, d.key);
+    const group = (w.copy.details[d.path] ??= {});
+    // An address is kept in its standard form.
+    const value = Array.isArray(d.value) ? d.value.map((x) => (/^https?:/.test(x) ? new URL(x).href : x)) : d.value;
+    const previous = w.copy.provenance[id];
+    const drafted = previous && ['copilot', 'agent_skill'].includes(previous.source);
+    const same = asText(value) === asText(group[d.key]);
+    if (same) { if (drafted && d.accepted !== undefined) previous.accepted = d.accepted; continue; }
+    if (value === null) { delete group[d.key]; delete w.copy.provenance[id]; continue; }
+    group[d.key] = value;
+    if (curator) w.copy.provenance[id] = { source: 'curator', accepted: true };
+    else if (d.source === 'copilot' && (!drafted || (d.runId && d.runId !== previous.runId)))
+      w.copy.provenance[id] = { source: 'copilot', accepted: d.accepted ?? false, model: 'deepseek-flash', promptVersion: '2026-04', runId: d.runId, ...(d.quote ? { quote: d.quote, page: d.page, quoteVerified: true } : {}) };
+    else if (drafted) w.copy.provenance[id] = { ...previous, edited: true, accepted: d.accepted ?? false };
+    else w.copy.provenance[id] = { source: 'manual', accepted: true };
+  }
 }
 
 function queueItems(): QueueItem[] {
@@ -222,7 +273,7 @@ const routes: [string, RegExp, Handler][] = [
       const { title, authors, journal, year, doi } = publication;
       return {
         id, title, authors, journal, journalRef, year, doi, score, isAiGenerated: true, publishedAt: null, updatedAt: w.updatedAt, version: 0,
-        status: w.copy.state, publication, content, provenance, versions: [], schemaVersion: '1.0.0', importedFromV1: false,
+        status: w.copy.state, publication, content, details: w.copy.details, detailsVersion: w.copy.detailsVersion, provenance, versions: [], schemaVersion: '1.0.0', importedFromV1: false,
         owner: w.submitter ?? undefined, can: canFor(w.ownerId, journalRef?.id),
       } as EntryDetail;
     }
@@ -237,9 +288,14 @@ const routes: [string, RegExp, Handler][] = [
     const from = at(Number(q.get('from')), entry);
     const to = at(Number(q.get('to')), entry);
     const v = (n: number) => entry.detail.versions.find((x) => x.version === n)!;
-    return { from: v(from.version), to: v(to.version), fields: diff(from.content, to.content) };
+    return { from: v(from.version), to: v(to.version), fields: diff(from, to) };
   }],
   ['GET', /^\/api\/entries\/([^/]+)\/trail$/, (_r, [, id]) => ({ events: entries.find((e) => e.detail.id === id)?.trail ?? [], intact: true })],
+  ['GET', /^\/api\/details\/schema$/, () => detailsSchema],
+  ['GET', /^\/api\/entries\/([^/]+)\/details.json$/, (_r, [, id]) => {
+    const { detail } = findEntry(id);
+    return { entry: id, version: detail.version, detailsVersion: detail.detailsVersion, details: detail.details };
+  }],
   ['GET', /^\/api\/stats$/, () => {
     const list = entries.map((e) => e.detail).filter((d) => d.status === 'published');
     const years = list.map((d) => Number(d.year));
@@ -332,7 +388,7 @@ const routes: [string, RegExp, Handler][] = [
         publication: b.identifier
           ? { title: 'TideNet: predicting harmful algal blooms from coastal sensor arrays', authors: 'Lindqvist M, Stenmark J, Iwu C', journal: journals[0].name, year: '2026', doi: b.identifier, pmid: '90004410', pmcid: '', tags: [] }
           : { title: b.publication?.title ?? '', authors: '', journal: '', year: '', doi: '', pmid: '', pmcid: '', tags: [] },
-        content: emptyContent(), provenance: {}, score: scoreOf(emptyContent()), changeNote: '',
+        content: emptyContent(), details: {}, detailsVersion: '0.1.0', provenance: {}, score: scoreOf(emptyContent()), changeNote: '',
         journalRef: b.identifier ? { id: journals[0].id, name: journals[0].name } : undefined,
         journalSource: 'identifier', duplicates: [], problems: [], can: {}, messages: [],
       },
@@ -386,6 +442,7 @@ const routes: [string, RegExp, Handler][] = [
       } else if (drafted) w.copy.provenance[a.path] = { ...previous, edited: true, accepted: a.source ? (a.accepted ?? false) : true };
       else w.copy.provenance[a.path] = { source: 'manual', accepted: true };
     }
+    saveDetails(w, patch.details ?? []);
     if (patch.changeNote !== undefined) w.copy.changeNote = tidy(patch.changeNote);
     if (w.copy.state !== 'submitted') w.copy.state = 'draft';
     w.copy.score = scoreOf(w.copy.content);
@@ -447,7 +504,7 @@ const routes: [string, RegExp, Handler][] = [
       { seq: 89, at: '2026-11-17T15:02:00Z', actor: w.submitter, role: 'owner', action: 'saved', changedFields: ['evaluation/confidence', 'dataset/splits'] },
       ...(entry?.trail ?? []),
     ];
-    return { working: workingView(w), published: entry?.detail, diff: w.copy.state === 'published' ? [] : diff(entry?.detail.content, w.copy.content), notes: clone(w.notes), trail, trailIntact: true, locked: false,
+    return { working: workingView(w), published: entry?.detail, diff: w.copy.state === 'published' ? [] : diff(entry?.detail, w.copy), notes: clone(w.notes), trail, trailIntact: true, locked: false,
       can: { ...can, ...(w.copy.state === 'submitted' ? {} : { 'entry.approve': false, 'entry.requestChanges': false, 'entry.reject': false }) }, assignedTo: w.assignedTo };
   }],
   ['POST', /^\/api\/reviewing\/([^/]+)\/(approve|request-changes|reject)$/, (r, [, id, action]) => {
@@ -461,9 +518,10 @@ const routes: [string, RegExp, Handler][] = [
   }],
   ['PATCH', /^\/api\/reviewing\/([^/]+)\/correct$/, (r, [, id]) => {
     const w = findWorking(id);
-    const b = body<{ rev: number; answers: { path: string; value: string }[] }>(r);
+    const b = body<{ rev: number; answers?: { path: string; value: string }[]; details?: DetailPatch[] }>(r);
     checkRev(w, b.rev);
-    for (const a of b.answers) {
+    saveDetails(w, b.details ?? [], true);
+    for (const a of b.answers ?? []) {
       const [s, k] = a.path.split('/');
       w.copy.content[s as 'dataset'][k] = a.value;
       w.copy.provenance[a.path] = { source: 'curator', accepted: true };
@@ -582,7 +640,8 @@ export const mockInterceptor: HttpInterceptorFn = (request): Observable<HttpResp
 
 /** Sends the answers of a made-up run as real NDJSON, in small pieces, so the reader is tested too. */
 export const mockStream: typeof fetch = async (_input, init) => {
-  const run = startRun(String((init?.body as FormData).get('entryId')));
+  const form = init?.body as FormData;
+  const run = startRun(String(form.get('entryId')), form.get('task') === 'details' ? 'details' : 'answers');
   const encoder = new TextEncoder();
   const signal = init?.signal;
   const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -598,16 +657,17 @@ export const mockStream: typeof fetch = async (_input, init) => {
       send({ type: 'started', runId: run.runId, model: 'deepseek-flash', promptVersion: '2026-04', pages: 0, characters: 51_200 });
       send({ type: 'stage', stage: 'checking', message: 'Checking that the paper describes a machine learning method' });
       send({ type: 'gate', isMachineLearning: true, reason: 'The paper trains and tests a classifier.' });
-      send({ type: 'stage', stage: 'drafting', message: 'Drafting answers' });
+      send({ type: 'stage', stage: 'drafting', message: run.task === 'details' ? 'Drafting details' : 'Drafting answers' });
       let sent = 0;
       while (open) {
         // The page was left: the reader is gone, and the run goes on by the clock.
         if (signal?.aborted) return controller.error(new DOMException('Aborted', 'AbortError'));
         const now = current() ?? run;
-        for (const answer of answersOf(now).slice(sent)) {
-          send({ type: 'answer', ...answer });
+        const drafts = now.task === 'details' ? detailsOf(now) : answersOf(now);
+        for (const draft of drafts.slice(sent)) {
+          send('key' in draft ? { type: 'detail', ...draft } : { type: 'answer', ...draft });
           sent++;
-          send({ type: 'progress', done: sent, total: 21 });
+          send({ type: 'progress', done: sent, total: now.task === 'details' ? ALL_DETAILS.length : 21 });
           send({ type: 'usage', inputTokens: 2_000 + 640 * sent, outputTokens: 180 * sent, costUsd: 0.0002 * sent });
         }
         if (stateOf(now) === 'cancelled') return controller.close();

@@ -8,11 +8,13 @@ import { Answer } from '../../core/api/types';
 import { citation } from '../../core/dome/cite';
 import { DOME_SECTIONS, contentValue } from '../../core/dome/fields';
 import { isDrafted } from '../../core/dome/labels';
+import { DetailsLoader } from '../../core/dome/details';
 import { RegistryTitle } from '../../core/title.strategy';
 import { AnswerText } from '../../shared/answer-text';
 import { CopyButton } from '../../shared/copy-button';
 import { Evidence } from '../../shared/evidence';
 import { SourceLine } from '../../shared/source-line';
+import { DetailList } from '../../shared/detail-list';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { ScoreBar } from '../../shared/score-bar';
@@ -32,6 +34,7 @@ interface GoneBody {
     AnswerText,
     CopyButton,
     DatePipe,
+    DetailList,
     Evidence,
     LoadError,
     Loading,
@@ -48,6 +51,8 @@ export class Entry {
   private readonly api = inject(EntriesApi);
   private readonly title = inject(RegistryTitle);
   private readonly document = inject(DOCUMENT);
+
+  private readonly details = inject(DetailsLoader).load();
 
   readonly id = input.required<string>();
   readonly n = input<string>();

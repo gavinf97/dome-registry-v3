@@ -9,7 +9,7 @@ import { CopilotCard } from './copilot-card';
   template: `
     <app-copilot-card label="Answers from DOME Copilot">
       <p>
-        <strong>DOME Copilot drafted {{ plural(count(), 'answer') }} that {{ count() === 1 ? 'is' : 'are' }} not in this entry yet.</strong>
+        <strong>DOME Copilot drafted {{ plural(count(), noun()) }} that {{ count() === 1 ? 'is' : 'are' }} not in this entry yet.</strong>
         They fill empty fields only, and you check each one before it counts.
       </p>
       @if (problem()) {
@@ -26,6 +26,7 @@ import { CopilotCard } from './copilot-card';
 })
 export class KeptAnswers {
   readonly count = input.required<number>();
+  readonly noun = input('answer');
   readonly busy = input(false);
   readonly problem = input('');
   readonly add = output<void>();

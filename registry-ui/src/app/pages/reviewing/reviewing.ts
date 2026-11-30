@@ -8,9 +8,11 @@ import { errorMessage } from '../../core/api/api-error';
 import { ReviewApi } from '../../core/api/review.api';
 import { Answer, Journal, VersionSummary } from '../../core/api/types';
 import { Announcer } from '../../core/announcer';
-import { DOME_SECTIONS, contentValue, pathCode, pathLabel } from '../../core/dome/fields';
+import { DetailsLoader, LineProblem, isDetail, slotsOf, splitId, withDetailsInPlace } from '../../core/dome/details';
+import { DOME_SECTIONS, pathCode, pathLabel } from '../../core/dome/fields';
 import { plural } from '../../core/dome/labels';
 import { checked, val } from '../../core/dom';
+import { readDetail, savedValue } from '../../core/editor/editor-state';
 import { RegistryTitle } from '../../core/title.strategy';
 import { AnswerText } from '../../shared/answer-text';
 import { Dialog } from '../../shared/dialog';
@@ -18,6 +20,8 @@ import { DiffText } from '../../shared/diff-text';
 import { Evidence } from '../../shared/evidence';
 import { JournalPicker } from '../../shared/journal-picker';
 import { SourceLine } from '../../shared/source-line';
+import { DetailList } from '../../shared/detail-list';
+import { DetailFields } from '../../shared/detail-fields';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { ReasonDialog, ReasonRequest } from '../../shared/reason-dialog';
@@ -34,6 +38,8 @@ import { AccountPicker } from '../admin/account-picker';
     AccountPicker,
     AnswerText,
     DatePipe,
+    DetailFields,
+    DetailList,
     Dialog,
     DiffText,
     Evidence,
@@ -61,6 +67,8 @@ export class ReviewingPage {
   private readonly ask = viewChild.required(ReasonDialog);
   private readonly person = viewChild.required<Dialog>('personDialog');
   private readonly journalDialog = viewChild.required<Dialog>('journalDialog');
+
+  private readonly details = inject(DetailsLoader).load();
 
   readonly id = input.required<string>();
   protected readonly sections = DOME_SECTIONS;
@@ -90,7 +98,7 @@ export class ReviewingPage {
   });
   protected readonly working = computed(() => (this.review.hasValue() ? this.review.value().working : null));
   protected readonly changes = computed(() =>
-    this.review.hasValue() ? this.review.value().diff.filter((d) => d.changed) : [],
+    this.review.hasValue() ? withDetailsInPlace(this.review.value().diff).filter((d) => d.changed) : [],
   );
   protected readonly isNew = computed(() => this.review.hasValue() && !this.review.value().published);
   protected readonly toReviewers = computed(() =>
@@ -136,7 +144,8 @@ export class ReviewingPage {
   }
 
   protected value(path: string): string {
-    return contentValue(this.working()?.content, path);
+    const w = this.working();
+    return w ? savedValue(w, path) : '';
   }
 
   protected answer(path: string): Answer | undefined {
@@ -247,6 +256,28 @@ export class ReviewingPage {
     this.corrections.set(new Map(this.corrections()).set(path, value));
   }
 
+  // Details are corrected together, under their answer.
+
+  protected readonly correctingDetails = signal<ReadonlySet<string>>(new Set());
+  protected readonly detailValue = (id: string): string => this.corrections().get(id) ?? this.value(id);
+  protected readonly detailProblems = (id: string): LineProblem[] => {
+    const typed = this.corrections().get(id);
+    return typed === undefined ? [] : (readDetail(id, typed)?.problems ?? []);
+  };
+
+  protected hasDetails(path: string): boolean {
+    return slotsOf(path).length > 0;
+  }
+
+  protected correctDetails(path: string): void {
+    this.correctingDetails.set(new Set(this.correctingDetails()).add(path));
+  }
+
+  protected keepDetails(path: string): void {
+    this.correctingDetails.set(new Set([...this.correctingDetails()].filter((p) => p !== path)));
+    this.corrections.set(new Map([...this.corrections()].filter(([id]) => !isDetail(id) || splitId(id).path !== path)));
+  }
+
   protected dropCorrection(path: string): void {
     const next = new Map(this.corrections());
     next.delete(path);
@@ -256,26 +287,49 @@ export class ReviewingPage {
   protected saveCorrections(): void {
     const w = this.working();
     if (!w) return;
-    const answers = [...this.corrections()]
-      .filter(([path, value]) => value !== this.value(path))
-      .map(([path, value]) => ({ path, value }));
-    if (!answers.length) {
-      this.corrections.set(new Map());
+    this.correctionProblem.set('');
+    const changed = [...this.corrections()].filter(([path, value]) => value !== this.value(path));
+    const answers = changed.filter(([path]) => !isDetail(path)).map(([path, value]) => ({ path, value }));
+    const details = changed
+      .filter(([id]) => isDetail(id))
+      .map(([id, typed]) => ({ id, read: readDetail(id, typed) }));
+    if (details.some(({ read }) => !read || read.problems.length)) {
+      this.correctionProblem.set('One of the details cannot be read yet. Look for the note under it.');
+      return;
+    }
+    if (!changed.length) {
+      this.endCorrections();
       return;
     }
     this.request(
       {
-        heading: `Correct ${plural(answers.length, 'answer')}`,
+        heading: `Correct ${plural(changed.length, details.length ? 'field' : 'answer')}`,
         explain: 'Your change is recorded under your name as a curator edit. The author is told, with your reason.',
         reasonLabel: 'Reason',
         confirm: 'Save corrections',
       },
       async (reason) => {
-        await firstValueFrom(this.api.correct(w.id, { rev: w.rev, answers, reason }));
-        this.corrections.set(new Map());
+        await firstValueFrom(
+          this.api.correct(w.id, {
+            rev: w.rev,
+            ...(answers.length ? { answers } : {}),
+            ...(details.length
+              ? { details: details.map(({ id, read }) => ({ ...splitId(id), value: read?.value ?? null })) }
+              : {}),
+            reason,
+          }),
+        );
+        this.endCorrections();
       },
       'The corrections are saved.',
     );
+  }
+
+  protected readonly correctionProblem = signal('');
+
+  private endCorrections(): void {
+    this.corrections.set(new Map());
+    this.correctingDetails.set(new Set());
   }
 
   // Versions

@@ -13,8 +13,7 @@ import { Component, input } from '@angular/core';
             <p class="paper">{{ paper() }}</p>
           }
           <p>
-            DOME Copilot reads the paper and drafts the 21 answers, with a sentence from the paper beside each
-            one. You check them before anything is sent.
+            {{ text() || standard }}
           </p>
         </div>
       </div>
@@ -74,4 +73,8 @@ import { Component, input } from '@angular/core';
 export class CopilotBanner {
   readonly heading = input.required<string>();
   readonly paper = input('');
+  /** In place of the usual sentence. */
+  readonly text = input('');
+  protected readonly standard =
+    'DOME Copilot reads the paper and drafts the 21 answers, with a sentence from the paper beside each one. You check them before anything is sent.';
 }

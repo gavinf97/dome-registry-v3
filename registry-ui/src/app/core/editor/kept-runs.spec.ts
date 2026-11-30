@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { CopilotApi } from '../api/copilot.api';
 import { Answer, KeptAnswer, KeptRun, WorkingCopy } from '../api/types';
-import { answersToSave, fromKept, missingAnswers } from './draft-answers';
+import { draftsToSave, fromKept, missingDrafts } from './draft-answers';
 import { RunMemory } from './run-memory';
 import { REFRESH_MS, RunWatch } from './run-watch';
 
@@ -11,7 +11,7 @@ const answer = (path: string, value = `Drafted ${path}`): KeptAnswer => ({
 });
 
 const kept = (over: Partial<KeptRun> = {}): KeptRun => ({
-  runId: 'r1', state: 'done', model: 'm', startedAt: '2026-11-30T10:00:00Z',
+  runId: 'r1', task: 'answers', state: 'done', model: 'm', startedAt: '2026-11-30T10:00:00Z',
   answers: [answer('dataset/availability'), answer('dataset/provenance'), answer('dataset/splits')],
   ...over,
 });
@@ -26,7 +26,7 @@ const paths = (list: { path: string }[]) => list.map((a) => a.path);
 
 describe('answers kept from a run', () => {
   it('are offered for empty fields only, unchanged and not accepted', () => {
-    const offer = missingAnswers(kept(), copy({ provenance: 'My words' }, { 'dataset/provenance': { source: 'manual', accepted: true } }), new Set());
+    const offer = missingDrafts(kept(), copy({ provenance: 'My words' }, { 'dataset/provenance': { source: 'manual', accepted: true } }), new Set());
     expect(paths(offer)).toEqual(['dataset/availability', 'dataset/splits']);
     expect(offer[0]).toEqual({
       path: 'dataset/availability', value: 'Drafted dataset/availability', source: 'copilot', accepted: false, runId: 'r1',
@@ -35,25 +35,25 @@ describe('answers kept from a run', () => {
   });
 
   it('are not offered again after the person cleared them', () => {
-    expect(paths(missingAnswers(kept(), copy(), new Set(['dataset/splits'])))).toEqual(['dataset/availability', 'dataset/provenance']);
+    expect(paths(missingDrafts(kept(), copy(), new Set(['dataset/splits'])))).toEqual(['dataset/availability', 'dataset/provenance']);
   });
 
   it('never replace a draft that a person has edited', () => {
     const edited = copy({ splits: 'Edited' }, { 'dataset/splits': { source: 'copilot', accepted: false, edited: true } });
-    const { answers, kept: left } = answersToSave(fromKept(kept()), edited);
-    expect(paths(answers)).not.toContain('dataset/splits');
+    const { drafts, kept: left } = draftsToSave(fromKept(kept()), edited);
+    expect(paths(drafts)).not.toContain('dataset/splits');
     expect(left).toEqual(['dataset/splits']);
   });
 
   it('replace an untouched draft from an earlier run while a new one goes on', () => {
     const older = copy({ splits: 'Older draft' }, { 'dataset/splits': { source: 'copilot', accepted: false } });
-    expect(paths(answersToSave(fromKept(kept({ state: 'running' })), older).answers)).toContain('dataset/splits');
+    expect(paths(draftsToSave(fromKept(kept({ state: 'running' })), older).drafts)).toContain('dataset/splits');
   });
 
   it('leave out an answer that the entry holds already', () => {
     const same = copy({ splits: 'Drafted dataset/splits' }, { 'dataset/splits': { source: 'copilot', accepted: false } });
-    const { answers, kept: left } = answersToSave(fromKept(kept()), same);
-    expect(paths(answers)).not.toContain('dataset/splits');
+    const { drafts, kept: left } = draftsToSave(fromKept(kept()), same);
+    expect(paths(drafts)).not.toContain('dataset/splits');
     expect(left).toEqual([]);
   });
 });

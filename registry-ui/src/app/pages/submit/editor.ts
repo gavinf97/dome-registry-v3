@@ -28,6 +28,7 @@ import {
   yearIncomplete,
 } from '../../core/editor/editor-state';
 import { RegistryTitle } from '../../core/title.strategy';
+import { DetailFields } from '../../shared/detail-fields';
 import { DiffText } from '../../shared/diff-text';
 import { Evidence } from '../../shared/evidence';
 import { SourceLine } from '../../shared/source-line';
@@ -65,6 +66,7 @@ const PUBLICATION_ROWS: { key: PublicationKey; label: string; help: string; wide
     CopilotCard,
     CopilotMark,
     DatePipe,
+    DetailFields,
     DiffText,
     Evidence,
     JournalRequestForm,
@@ -495,6 +497,12 @@ export class Editor implements HasUnsavedWork {
       this.goTo(this.waiting()[0]);
       return;
     }
+    const [toCorrect] = unreadable(this.edits());
+    if (toCorrect) {
+      this.submitError.set('One of the details needs a correction first.');
+      this.goTo(toCorrect);
+      return;
+    }
     if (this.askName()) {
       this.submitError.set('Choose whether to show your name first.');
       this.focus('show-name-yes');
@@ -593,7 +601,7 @@ export class Editor implements HasUnsavedWork {
 
   async canLeave(): Promise<boolean> {
     if (!this.hasUnsaved()) return true;
-    if (this.saveState() !== 'conflict' && (await this.save())) return true;
+    if (this.saveState() !== 'conflict' && (await this.save()) && !this.hasUnsaved()) return true;
     return window.confirm('Some changes are not saved. If you leave this page they are lost.');
   }
 

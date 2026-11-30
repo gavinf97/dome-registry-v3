@@ -1,5 +1,6 @@
 <app-copilot-banner
-  heading="Draft with DOME Copilot"
+  [heading]="isDetails() ? 'Draft the details with DOME Copilot' : 'Draft with DOME Copilot'"
+  [text]="isDetails() ? 'DOME Copilot reads the paper again and drafts the optional details. You check them before anything is sent.' : ''"
   [paper]="working.hasValue() ? working.value().publication.title || 'Untitled draft' : ''"
 />
 <div class="page">
@@ -7,13 +8,14 @@
 
   @if (added()) {
     <div class="notice is-positive" role="status">
-      <p>{{ added() }} {{ added() === 1 ? 'answer was' : 'answers were' }} added to the entry. <a [routerLink]="['/submit', id()]">Check the answers</a></p>
+      <p>{{ added() }} {{ noun() }}{{ added() === 1 ? ' was' : 's were' }} added to the entry. <a [routerLink]="['/submit', id()]">Check {{ added() === 1 ? 'it' : 'them' }}</a></p>
     </div>
   }
   @if (phase() === 'choose') {
     @if (offer().length) {
       <app-kept-answers
         [count]="offer().length"
+        [noun]="watchedNoun()"
         [busy]="adding()"
         [problem]="addProblem()"
         (add)="addKept()"
@@ -22,6 +24,17 @@
     }
     @if (options.hasValue()) {
       @let o = options.value();
+      @if (isDetails()) {
+        <div class="notice optional">
+          <h2>An optional step</h2>
+          <p>
+            Details are short facts beside the 21 answers, such as links, licences and numbers. They never change
+            the score. Drafting them uses one more run, and the paper is sent again, so a PDF has to be chosen
+            again.
+          </p>
+          <p><a class="button button-primary" [routerLink]="['/submit', id()]">Skip this step</a></p>
+        </div>
+      }
       <form class="choose" (submit)="start($event)">
         <section aria-labelledby="source">
           <h2 id="source">What DOME Copilot reads</h2>
@@ -155,10 +168,10 @@
           <p id="start-missing"><strong>To start:</strong> {{ missing().join(', ') }}.</p>
         }
         <div class="button-row">
-          <button type="submit" class="button button-primary" [disabled]="!canStart()" aria-describedby="start-missing">
-            <app-copilot-mark /> Draft with DOME Copilot
+          <button type="submit" class="button" [class.button-primary]="!isDetails()" [disabled]="!canStart()" aria-describedby="start-missing">
+            <app-copilot-mark /> {{ isDetails() ? 'Draft the details' : 'Draft with DOME Copilot' }}
           </button>
-          <span>or <a [routerLink]="['/submit', id()]">answer by hand</a></span>
+          <span>or <a [routerLink]="['/submit', id()]">{{ isDetails() ? 'skip this step' : 'answer by hand' }}</a></span>
         </div>
       </form>
       <app-about-copilot [options]="o" />
@@ -175,15 +188,19 @@
           <h2 id="progress" tabindex="-1">
             @switch (phase()) {
               @case ('running') { {{ run().stage }} }
-              @case ('saving') { Saving the drafted answers }
+              @case ('saving') { Saving the drafted {{ noun() }}s }
               @case ('finished') { Draft ready }
               @case ('stopped') { Drafting stopped }
               @default { Drafting did not finish }
             }
           </h2>
           <p>
-            {{ doneCount() }} of 21 questions done.
-            @if (phase() !== 'running' && missingCount()) {
+            @if (isDetails()) {
+              {{ draftCount() }} details drafted. A detail that the paper does not report stays empty.
+            } @else {
+              {{ doneCount() }} of 21 questions done.
+            }
+            @if (!isDetails() && phase() !== 'running' && missingCount()) {
               DOME Copilot found nothing in the paper for {{ missingCount() }} of them.
             }
             @if (run().model) {
@@ -197,10 +214,10 @@
               {{ stopping() ? 'Stopping' : 'Stop drafting' }}
             </button>
           } @else if (phase() === 'finished') {
-            <button type="button" class="button button-primary" (click)="open()">Check the answers</button>
+            <button type="button" class="button button-primary" (click)="open()">Check the {{ noun() }}s</button>
           } @else if (phase() === 'stopped' || (phase() === 'failed' && !problem())) {
             <button type="button" class="button button-primary" (click)="open()">
-              {{ doneCount() ? 'Check what was drafted' : 'Answer by hand' }}
+              {{ draftCount() ? 'Check what was drafted' : isDetails() ? 'Back to the entry' : 'Answer by hand' }}
             </button>
             <button type="button" class="button" (click)="again()">Try again</button>
           }
@@ -209,17 +226,17 @@
       <div
         class="track"
         role="progressbar"
-        aria-label="Questions drafted"
+        [attr.aria-label]="isDetails() ? 'Details done' : 'Questions drafted'"
         aria-valuemin="0"
-        aria-valuemax="21"
+        [attr.aria-valuemax]="total()"
         [attr.aria-valuenow]="doneCount()"
       >
-        <div [style.width.%]="(100 * doneCount()) / 21"></div>
+        <div [style.width.%]="(100 * doneCount()) / total()"></div>
       </div>
 
       @if (phase() === 'running') {
         <p class="measure">
-          You can leave this page. Drafting continues, and the answers are kept for 30 days. Open the entry
+          You can leave this page. Drafting continues, and the {{ noun() }}s are kept for 30 days. Open the entry
           again to see them.
         </p>
       }
@@ -229,19 +246,19 @@
       @if (phase() === 'stopped') {
         <div class="notice is-positive">
           <p>
-            {{ doneCount() ? 'The answers so far are saved in your entry. Check each one before you send it.' : 'No answer had arrived, so your entry is unchanged.' }}
+            {{ draftCount() ? 'The ' + noun() + 's so far are saved in your entry. Check each one before you send it.' : 'Nothing had arrived, so your entry is unchanged.' }}
           </p>
         </div>
       }
       @if (run().failed) {
         <div class="notice is-danger" role="alert">
           <p>{{ run().failed }}</p>
-          <p>{{ doneCount() ? 'The answers that arrived are saved in your draft.' : 'Your draft is unchanged.' }}</p>
+          <p>{{ draftCount() ? 'The ' + noun() + 's that arrived are saved in your draft.' : 'Your draft is unchanged.' }}</p>
         </div>
       }
       @if (problem()) {
         <div class="notice is-danger" role="alert">
-          <p>The answers arrived but could not be saved in the entry. {{ problem() }} The Registry keeps them for 30 days.</p>
+          <p>The {{ noun() }}s arrived but could not be saved in the entry. {{ problem() }} The Registry keeps them for 30 days.</p>
           <p><button type="button" class="button button-small" (click)="saveAgain()">Save again</button></p>
         </div>
       }
@@ -256,7 +273,19 @@
       }
       @if (kept()) {
         <div class="notice">
-          <p>{{ kept() }} {{ kept() === 1 ? 'answer' : 'answers' }} already in your draft {{ kept() === 1 ? 'was' : 'were' }} left as you wrote {{ kept() === 1 ? 'it' : 'them' }}.</p>
+          <p>{{ kept() }} {{ noun() }}{{ kept() === 1 ? '' : 's' }} already in your draft {{ kept() === 1 ? 'was' : 'were' }} left as you wrote {{ kept() === 1 ? 'it' : 'them' }}.</p>
+        </div>
+      }
+
+      @if (phase() === 'finished' && !isDetails() && detailCount()) {
+        <div class="notice optional">
+          <h3>Draft the details too (optional)</h3>
+          <p>
+            DOME Copilot can also draft {{ detailCount() }} optional details, such as links, licences and numbers.
+            They never change the score. It uses one more run and the paper is sent again, so a PDF has to be
+            chosen again. Most people go straight to checking the answers.
+          </p>
+          <p><button type="button" class="button button-small" (click)="draftDetails()">Draft the details too</button></p>
         </div>
       }
 
@@ -266,7 +295,7 @@
             <h3>{{ section.label }}</h3>
             <ol class="plain-list">
               @for (field of section.fields; track field.path) {
-                @let s = state(field.path);
+                @let s = isDetails() ? detailState(field.path) : state(field.path);
                 <li [class]="s.tone">
                   <span class="mark" aria-hidden="true">
                     @if (s.tone === 'is-done') {
@@ -274,7 +303,7 @@
                     }
                   </span>
                   <span>
-                    {{ field.question }}
+                    {{ isDetails() ? field.label : field.question }}
                     <span class="status">{{ s.text }}</span>
                   </span>
                 </li>

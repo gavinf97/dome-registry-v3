@@ -98,6 +98,7 @@
               "sourceMap": true
             },
             "mock": {
+              "tsConfig": "tsconfig.mock.json",
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true,

@@ -105,10 +105,11 @@ describe('requests', () => {
   });
 
   it('send a model key as a header for one run and keep it out of the body', async () => {
-    const run: RunRequest = { entryId: 'e1', choice: 'mistral', consentVersion: '1', pdfs: [], useOpenFullText: true, key: 'k' };
+    const run: RunRequest = { entryId: 'e1', task: 'details', choice: 'mistral', consentVersion: '1', pdfs: [], useOpenFullText: true, key: 'k' };
     await collect(TestBed.inject(CopilotApi).run(run, new AbortController().signal));
     expect(calls[0].headers.get('X-Model-Key')).toBe('k');
     expect(calls[0].headers.get('X-CSRF-Token')).toBe('tok');
+    expect(calls[0].body.get('task')).toBe('details');
     expect([...calls[0].body.entries()].some(([, value]) => value === 'k')).toBe(false);
     await collect(TestBed.inject(CopilotApi).run({ ...run, key: undefined }, new AbortController().signal));
     expect(calls[1].headers.has('X-Model-Key')).toBe(false);
