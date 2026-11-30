@@ -1,0 +1,290 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { DOME_FIELD_PATHS } from '../scoring/fields';
+
+export const QUEUE_STATUSES = [
+  'draft',
+  'submitted',
+  'changes_requested',
+  'published',
+  'rejected',
+  'withdrawn',
+] as const;
+export type QueueStatus = (typeof QUEUE_STATUSES)[number];
+export const QUEUE_STATES = ['waiting', 'all', 'withdrawal_requested', ...QUEUE_STATUSES] as const;
+export const QUEUE_SORTS = ['waiting', 'newest', 'score', 'title'] as const;
+
+const trim = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' ? value.trim() : value;
+const bool = ({ value }: { value: unknown }): unknown =>
+  value === 'true' ? true : value === 'false' ? false : value;
+
+export class QueueQueryDto {
+  @ApiPropertyOptional({ description: 'A journal id, or "none" for entries with no journal.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  journal?: string;
+
+  @ApiPropertyOptional({
+    enum: QUEUE_STATES,
+    default: 'waiting',
+    description: '"waiting" is submitted entries and requests to withdraw.',
+  })
+  @IsOptional()
+  @IsIn(QUEUE_STATES)
+  state: (typeof QUEUE_STATES)[number] = 'waiting';
+
+  @ApiPropertyOptional({
+    description: 'Entries with drafted answers, or marked as drafted with AI.',
+  })
+  @IsOptional()
+  @Transform(bool)
+  @IsBoolean()
+  ai?: boolean;
+
+  @ApiPropertyOptional({ description: 'Entries that share an identifier with another entry.' })
+  @IsOptional()
+  @Transform(bool)
+  @IsBoolean()
+  duplicate?: boolean;
+
+  @ApiPropertyOptional({ enum: ['me', 'none'] })
+  @IsOptional()
+  @IsIn(['me', 'none'])
+  assigned?: 'me' | 'none';
+
+  @ApiPropertyOptional({ maxLength: 200 })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(200)
+  q?: string;
+
+  @ApiPropertyOptional({ enum: QUEUE_SORTS, default: 'waiting' })
+  @IsOptional()
+  @IsIn(QUEUE_SORTS)
+  sort: (typeof QUEUE_SORTS)[number] = 'waiting';
+
+  @ApiPropertyOptional({ default: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100_000)
+  skip: number = 0;
+
+  @ApiPropertyOptional({ default: 20, maximum: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit: number = 20;
+}
+
+const REV = { description: 'The rev of the copy you read.' };
+
+export class ReviewRevDto {
+  @ApiProperty(REV)
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000)
+  rev!: number;
+}
+
+export class ApproveDto extends ReviewRevDto {
+  @ApiPropertyOptional({ maxLength: 2000, description: 'A message to the author.' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(2000)
+  note?: string;
+}
+
+export class ReviewMessageDto extends ReviewRevDto {
+  @ApiProperty({ maxLength: 5000 })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'Please write a message to the author.' })
+  @MaxLength(5000)
+  message!: string;
+}
+
+export class ReviewReasonDto {
+  @ApiProperty({ maxLength: 1000 })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'Please give a reason.' })
+  @MaxLength(1000)
+  reason!: string;
+}
+
+export class CorrectionPublicationDto {
+  @ApiPropertyOptional({ maxLength: 1000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  title?: string;
+
+  @ApiPropertyOptional({ maxLength: 10000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(10000)
+  authors?: string;
+
+  @ApiPropertyOptional({ example: '2024' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^(\d{4})?$/, { message: 'The year must have four digits.' })
+  year?: string;
+
+  @ApiPropertyOptional({ maxLength: 300 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  doi?: string;
+
+  @ApiPropertyOptional({ maxLength: 40 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  pmid?: string;
+
+  @ApiPropertyOptional({ maxLength: 40 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  pmcid?: string;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  @MaxLength(100, { each: true })
+  tags?: string[];
+}
+
+export class CorrectionAnswerDto {
+  @ApiProperty({ enum: DOME_FIELD_PATHS })
+  @IsIn(DOME_FIELD_PATHS)
+  path!: string;
+
+  @ApiProperty({ maxLength: 20000 })
+  @IsString()
+  @MaxLength(20000)
+  value!: string;
+}
+
+export class CorrectionDto extends ReviewRevDto {
+  @ApiPropertyOptional({ type: CorrectionPublicationDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CorrectionPublicationDto)
+  publication?: CorrectionPublicationDto;
+
+  @ApiPropertyOptional({ type: [CorrectionAnswerDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(DOME_FIELD_PATHS.length)
+  @ArrayUnique((answer: CorrectionAnswerDto) => answer?.path)
+  @ValidateNested({ each: true })
+  @Type(() => CorrectionAnswerDto)
+  answers?: CorrectionAnswerDto[];
+
+  @ApiProperty({ maxLength: 1000 })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'Please give a reason.' })
+  @MaxLength(1000)
+  reason!: string;
+}
+
+export class NewNoteDto {
+  @ApiProperty({
+    enum: ['reviewers', 'owner'],
+    description: '"reviewers" is private to reviewers. "owner" is a message to the author.',
+  })
+  @IsIn(['reviewers', 'owner'])
+  audience!: 'reviewers' | 'owner';
+
+  @ApiProperty({ maxLength: 5000 })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'Please write some text.' })
+  @MaxLength(5000)
+  text!: string;
+}
+
+/** Shapes owned by the entries folder. */
+const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+
+export class WithdrawalRequestDto {
+  @ApiProperty() reason!: string;
+}
+
+export class QueueItemDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() authors!: string;
+  @ApiProperty() journal!: string;
+  @ApiPropertyOptional({ allOf: [ref('JournalRefDto')] }) journalRef?: { id: string; name: string };
+  @ApiProperty() year!: string;
+  @ApiProperty() doi!: string;
+  @ApiProperty({ allOf: [ref('ScoreDto')] }) score!: object;
+  @ApiProperty({ type: Boolean, nullable: true }) isAiGenerated!: boolean | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) publishedAt!: Date | null;
+  @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;
+  @ApiProperty() version!: number;
+  @ApiProperty({ enum: QUEUE_STATUSES }) status!: QueueStatus;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) submittedAt!: Date | null;
+  @ApiProperty({ description: 'Whole days since it was submitted. 0 when it is not waiting.' })
+  waitingDays!: number;
+  @ApiProperty({ allOf: [ref('PersonDto')], nullable: true }) submitter!: object | null;
+  @ApiPropertyOptional({ allOf: [ref('PersonDto')] }) assignedTo?: object;
+  @ApiProperty() duplicates!: number;
+  @ApiProperty() aiAnswers!: number;
+  @ApiPropertyOptional({ type: WithdrawalRequestDto }) withdrawalRequested?: WithdrawalRequestDto;
+}
+
+export class QueuePageDto {
+  @ApiProperty({ type: [QueueItemDto] }) items!: QueueItemDto[];
+  @ApiProperty() total!: number;
+  @ApiProperty() skip!: number;
+  @ApiProperty() limit!: number;
+  @ApiProperty({
+    type: 'object',
+    description: 'Entries in each state for the other filters in use.',
+    additionalProperties: { type: 'number' },
+  })
+  counts!: Record<string, number>;
+}
+
+export class ReviewingDto {
+  @ApiProperty({ allOf: [ref('WorkingCopyDto')], nullable: true }) working!: object | null;
+  @ApiPropertyOptional({ allOf: [ref('EntryDetailDto')] }) published?: object;
+  @ApiProperty({ type: 'array', items: ref('FieldDiffDto') }) diff!: object[];
+  @ApiProperty({ type: 'array', items: ref('MessageDto') }) notes!: object[];
+  @ApiProperty({ type: 'array', items: ref('TrailEventDto') }) trail!: object[];
+  @ApiProperty({ description: 'False when the stored trail has been changed.' })
+  trailIntact!: boolean;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'boolean' } })
+  can!: Record<string, boolean>;
+}
