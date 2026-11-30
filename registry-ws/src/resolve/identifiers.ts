@@ -175,7 +175,11 @@ function fromEuropePmc(path: string): Identifier | null {
 /** A publisher page with the DOI in its path or in a query value. */
 function fromAnyUrl(url: URL, path: string): Identifier | null {
   const inPath = DOI.exec(path);
-  if (inPath) return asDoi(inPath[0]);
+  if (inPath) {
+    // Oxford puts its own article number after the DOI.
+    const isOxford = url.hostname.toLowerCase() === 'academic.oup.com';
+    return asDoi(isOxford ? inPath[0].replace(/(\/[^/]+)\/\d+\/?$/, '$1') : inPath[0]);
+  }
   for (const value of url.searchParams.values()) {
     const found = DOI.exec(value);
     if (found) return asDoi(found[0]);

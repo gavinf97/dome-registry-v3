@@ -62,6 +62,10 @@ describe('reading identifiers', () => {
       'https://onlinelibrary.wiley.com/doi/abs/10.1002/advs.202000001',
       'doi:10.1002/advs.202000001',
     ],
+    [
+      'https://academic.oup.com/bioinformatics/article/doi/10.1093/bioinformatics/btaa123/5800000',
+      'doi:10.1093/bioinformatics/btaa123',
+    ],
     // PubMed
     ['30356217', 'pmid:30356217'],
     ['PMID: 30356217', 'pmid:30356217'],
