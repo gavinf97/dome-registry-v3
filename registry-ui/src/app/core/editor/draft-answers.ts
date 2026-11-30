@@ -1,5 +1,6 @@
 import { AnswerPatch, CopilotEvent, WorkingCopy } from '../api/types';
 import { DOME_FIELDS } from '../dome/fields';
+import { isDrafted } from '../dome/labels';
 import { savedValue } from './editor-state';
 
 export type QuestionState = 'waiting' | 'drafted' | 'unverified' | 'missing';
@@ -32,7 +33,8 @@ export function newRun(): RunState {
 export function applyEvent(run: RunState, event: CopilotEvent): RunState {
   switch (event.type) {
     case 'started':
-      return { ...run, runId: event.runId, model: event.model, stage: 'Reading the paper' };
+      // The first stage arrives before this event, so the stage is left as it is.
+      return { ...run, runId: event.runId, model: event.model };
     case 'stage':
       return { ...run, stage: event.message };
     case 'gate':
@@ -58,21 +60,23 @@ export function questionState(run: RunState, path: string): QuestionState {
 }
 
 /**
- * What to save from a run. Text a person wrote is never replaced: those fields are returned
+ * What to save from a run, exactly as Copilot sent it. The server checks `proof` against the value,
+ * quote and page, and drops the evidence when any of them changed. Text a person wrote is never replaced: those fields are returned
  * separately so the page can say which answers were left alone.
  */
 export function answersToSave(
   run: RunState,
   copy: WorkingCopy,
+  alreadySaved: ReadonlySet<string> = new Set(),
 ): { answers: AnswerPatch[]; kept: string[] } {
   const answers: AnswerPatch[] = [];
   const kept: string[] = [];
   for (const field of DOME_FIELDS) {
     const drafted = run.answers.get(field.path);
-    if (!drafted) continue;
+    if (!drafted || alreadySaved.has(field.path)) continue;
     const provenance = copy.provenance[field.path];
     const existing = savedValue(copy, field.path).trim();
-    const replaceable = !existing || (provenance?.source === 'copilot' && !provenance.accepted);
+    const replaceable = !existing || (isDrafted(provenance) && !provenance.accepted);
     if (!replaceable) {
       kept.push(field.path);
       continue;
@@ -85,6 +89,7 @@ export function answersToSave(
       ...(run.runId ? { runId: run.runId } : {}),
       ...(drafted.quote ? { quote: drafted.quote } : {}),
       ...(drafted.page !== null ? { page: drafted.page } : {}),
+      ...(drafted.proof ? { proof: drafted.proof } : {}),
     });
   }
   return { answers, kept };

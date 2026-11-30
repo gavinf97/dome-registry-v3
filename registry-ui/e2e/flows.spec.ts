@@ -161,6 +161,9 @@ test.describe('writing an entry', () => {
     await page.getByRole('button', { name: 'Check the answers' }).click();
 
     await expect(page.getByText('21 left to check')).toBeVisible();
+    // The evidence survived, so value, quote, page and proof went back as they came.
+    await expect(page.getByText('We collected 11,842 chains')).toBeVisible();
+    await expect(page.getByText('then edited')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Send for review' })).toBeDisabled();
     await page.getByRole('button', { name: 'Accept Data availability' }).click();
     await page.getByRole('button', { name: 'Clear Redundancy' }).click();
@@ -170,6 +173,10 @@ test.describe('writing an entry', () => {
     }
     await expect(page.getByText('All drafted answers are checked.')).toBeVisible();
     await expect(page.locator('.save')).toContainText('Saved');
+    await page.getByRole('button', { name: 'Send for review' }).click();
+    await expect(page.getByText('Choose whether to show your name first.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show my name' })).toBeFocused();
+    await page.getByRole('button', { name: 'Keep it hidden' }).click();
     await page.getByRole('button', { name: 'Send for review' }).click();
     await expect(page.getByRole('heading', { name: 'Sent for review' })).toBeVisible();
     await expectAccessible(page);
@@ -254,7 +261,80 @@ test.describe('writing an entry', () => {
   });
 });
 
+test.describe('account', () => {
+  test('a failed login says what happened and offers the services again', async ({ page }) => {
+    await page.goto('/login?error=login_expired');
+    await expect(page.getByRole('alert')).toContainText('took too long');
+    await expect(page.getByRole('button', { name: 'Continue with ORCID' })).toBeVisible();
+  });
+
+  test('"sign in again" works while signed in and leads back to the account', async ({ page }) => {
+    await page.goto(url('/login?error=sign_in_again', 'author'));
+    await expect(page.getByRole('alert')).toContainText('within 15 minutes');
+    await page.getByRole('button', { name: 'Continue with ORCID' }).click();
+    await expect(page.getByRole('heading', { name: 'Account', level: 1 })).toBeVisible();
+  });
+
+  test('an email link is confirmed by a press, and the token leaves the address', async ({ page }) => {
+    await page.goto('/account/confirm-email?fast&as=author#token=abc');
+    await expect(page.getByRole('button', { name: 'Confirm this address' })).toBeVisible();
+    await expect(page).not.toHaveURL(/token/);
+    await page.getByRole('button', { name: 'Confirm this address' }).click();
+    await expect(page.getByText('Your address is confirmed.')).toBeVisible();
+  });
+
+  test('an email link opened signed out asks to sign in and does not pass the token on', async ({ page }) => {
+    await page.goto('/account/confirm-email?fast&as=visitor#token=abc');
+    await expect(page.getByText('Then open the link in your email again.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sign in' }).last()).not.toHaveAttribute('href', /abc/);
+  });
+
+  test('the name question is asked once', async ({ page }) => {
+    await page.goto(url('/account', 'author'));
+    await page.getByRole('button', { name: 'Keep it hidden' }).click();
+    await expect(page.getByText('Show your name?')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Account', level: 1 })).toBeVisible();
+    await expect(page.getByText('Show your name?')).toHaveCount(0);
+  });
+});
+
 test.describe('reviewing', () => {
+  for (const [path, as, heading] of [
+    ['/reviewing/s1y9ka5pqd', 'curator', 'Learning protein interaction sites'],
+    ['/queue', 'curator', 'Review queue'],
+    ['/submit/q3back0bb1', 'author', 'Predicting metal binding sites'],
+    ['/my-entries', 'author', 'My entries'],
+    ['/review/kq7m2xd0aa', 'author', 'FoldMosaic'],
+  ] as const) {
+    test(`the address ${path} used in emails opens`, async ({ page }) => {
+      await page.goto(url(path, as));
+      await expect(page.getByRole('heading', { level: 1 })).toContainText(heading);
+    });
+  }
+
+  test('assigning several entries reports the ones that failed', async ({ page }) => {
+    await page.goto(url('/queue', 'admin'));
+    await page.getByLabel('Choose Learning protein interaction sites').check();
+    await page.getByLabel('Choose SplicePath').check();
+    await page.getByRole('button', { name: 'Assign 2 entries' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox').fill('kwame');
+    await expect(dialog.getByRole('option', { name: /Kwame Osafo/ })).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await dialog.getByRole('button', { name: 'Assign', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('SplicePath');
+    await expect(page.getByRole('alert')).toContainText('does not review for the journal');
+    await expectAccessible(page);
+  });
+
+  test('a request to withdraw shows its reason, also without an owner', async ({ page }) => {
+    await page.goto(url('/queue?state=withdrawal_requested', 'admin'));
+    await expect(page.getByText('Reason given: The journal retracted the paper.')).toBeVisible();
+    await expect(page.getByText('No owner.')).toBeVisible();
+  });
+
   test('a curator approves, with a tick before the button works', async ({ page }) => {
     await page.goto(url('/queue', 'curator'));
     await page.getByRole('link', { name: 'Learning protein interaction sites' }).click();

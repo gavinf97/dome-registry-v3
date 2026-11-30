@@ -1,8 +1,8 @@
 import { DatePipe } from '@angular/common';
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { TrailEvent } from '../core/api/types';
 import { pathLabel } from '../core/dome/fields';
-import { actionLabel, roleLabel } from '../core/dome/labels';
+import { actionLabel, detailLine, roleLabel } from '../core/dome/labels';
 
 /** The provenance trail, newest first. */
 @Component({
@@ -10,7 +10,7 @@ import { actionLabel, roleLabel } from '../core/dome/labels';
   imports: [DatePipe],
   template: `
     <ol class="trail">
-      @for (event of events(); track event.seq) {
+      @for (event of newest(); track event.seq) {
         <li>
           <p class="what">
             <strong>{{ action(event.action) }}</strong>
@@ -25,8 +25,8 @@ import { actionLabel, roleLabel } from '../core/dome/labels';
           @if (event.reason) {
             <p class="more">Reason: {{ event.reason }}</p>
           }
-          @if (event.detail) {
-            <p class="more">{{ event.detail }}</p>
+          @if (detail(event.detail); as text) {
+            <p class="more">Details: {{ text }}</p>
           }
           @if (event.changedFields.length) {
             <p class="more">Fields: {{ fields(event) }}</p>
@@ -79,7 +79,9 @@ import { actionLabel, roleLabel } from '../core/dome/labels';
 })
 export class TrailList {
   readonly events = input.required<readonly TrailEvent[]>();
+  protected readonly newest = computed(() => [...this.events()].sort((a, b) => b.seq - a.seq));
   protected readonly action = actionLabel;
+  protected readonly detail = detailLine;
   protected readonly role = roleLabel;
 
   protected fields(event: TrailEvent): string {

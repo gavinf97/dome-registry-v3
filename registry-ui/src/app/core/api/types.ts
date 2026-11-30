@@ -137,7 +137,8 @@ export interface TrailEvent {
   reason?: string;
   scoreBefore?: number;
   scoreAfter?: number;
-  detail?: string;
+  /** Extra facts for reviewers and admins. Never sent on the public trail. */
+  detail?: Record<string, unknown>;
 }
 
 export interface Trail {
@@ -190,7 +191,7 @@ export interface Journal {
   name: string;
   abbreviation?: string;
   issns: string[];
-  kind: string;
+  kind: JournalKind;
   active: boolean;
   entries: number;
   curators?: Person[];
@@ -221,6 +222,22 @@ export interface Provider {
   label: string;
 }
 
+/** An entry from the earlier Registry that names the person's ORCID iD. */
+export interface Claimable {
+  id: string;
+  title: string;
+  authors: string;
+  journal: string;
+  year: string;
+  doi: string;
+  published: boolean;
+}
+
+export interface ClaimResult {
+  claimed: string[];
+  refused: string[];
+}
+
 export interface ApiToken {
   id: string;
   name: string;
@@ -246,6 +263,8 @@ export interface AnswerPatch {
   runId?: string;
   quote?: string;
   page?: number;
+  /** From the Copilot event. Goes back unchanged, or the server does not keep the evidence. */
+  proof?: string;
 }
 
 export interface WorkingPatch {
@@ -263,13 +282,19 @@ export interface MyEntry extends EntrySummary {
 
 export interface QueueItem extends EntrySummary {
   status: PublicStatus;
-  submittedAt: string;
+  submittedAt: string | null;
+  /** 0 when the entry is not waiting. */
   waitingDays: number;
-  submitter: Person;
+  submitter: Person | null;
   assignedTo?: Person;
   duplicates: number;
   aiAnswers: number;
   withdrawalRequested?: { reason: string };
+}
+
+/** Entries in each state, for the other filters in use. */
+export interface QueuePage extends Page<QueueItem> {
+  counts: Record<string, number>;
 }
 
 export interface Reviewing {
@@ -278,22 +303,28 @@ export interface Reviewing {
   diff: FieldChange[];
   notes: Message[];
   trail: TrailEvent[];
-  can: Can;
-  /** Not in the outline yet. The page works without them. */
-  locked?: boolean;
+  trailIntact: boolean;
+  locked: boolean;
   assignedTo?: Person;
+  can: Can;
 }
 
 export interface AdminAccount {
   id: string;
   name: string;
   orcid?: string;
+  email?: string;
+  emailConfirmed: boolean;
   suspended: boolean;
-  isAdmin?: boolean;
-  curatorOf?: JournalRef[];
-  entries?: number;
-  createdAt?: string;
-  lastSeenAt?: string;
+  providers: string[];
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
+export interface AssignResult {
+  id: string;
+  ok: boolean;
+  message?: string;
 }
 
 export interface AdminJournal extends Journal {
@@ -302,10 +333,15 @@ export interface AdminJournal extends Journal {
 
 export interface Grant {
   id: string;
+  journalId: string;
   account: Person;
-  grantedAt?: string;
-  endsAt?: string | null;
-  valid?: boolean;
+  grantedBy: Person;
+  grantedAt: string;
+  endsAt?: string;
+  revokedAt?: string;
+  state: 'live' | 'ended' | 'revoked' | 'invalid';
+  /** True when the grant gives rights while its journal is open for review. */
+  valid: boolean;
 }
 
 export interface JournalRequest {
@@ -314,13 +350,18 @@ export interface JournalRequest {
   issn?: string;
   url?: string;
   entryId?: string;
-  requestedBy?: Person;
-  at: string;
-  state: 'open' | 'accepted' | 'declined';
+  requestedBy: Person;
+  createdAt: string;
+  state: JournalRequestState;
 }
+
+export type JournalRequestState = 'open' | 'added' | 'declined';
+export type JournalKind = 'journal' | 'preprint' | 'other';
 
 export interface AuditEvent extends TrailEvent {
   stream: string;
+  /** The short id, when the stream is an entry. */
+  entry?: string;
   intact: boolean;
 }
 
@@ -352,6 +393,8 @@ export type CopilotEvent =
       page: number | null;
       document: number;
       quoteVerified: boolean;
+      /** Added by the API. Proves that the answer and its evidence came from this run. */
+      proof: string;
     }
   | { type: 'progress'; done: number; total: number }
   | { type: 'usage'; inputTokens: number; outputTokens: number; costUsd: number | null }

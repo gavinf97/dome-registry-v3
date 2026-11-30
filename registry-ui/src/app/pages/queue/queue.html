@@ -1,7 +1,7 @@
 <div class="page">
   <div class="work-head">
     <h1>Review queue</h1>
-    <p>Entries sent for review that you can read and decide on.</p>
+    <p>Entries sent for review, and requests to withdraw one.</p>
   </div>
 
   <div class="with-filters">
@@ -32,21 +32,17 @@
       <div class="field">
         <label for="queue-state">State</label>
         <select id="queue-state" class="input" (change)="set({ state: val($event) })">
-          <option value="" [selected]="!state()">All open</option>
-          <option value="submitted" [selected]="state() === 'submitted'">Awaiting review</option>
-          <option value="changes_requested" [selected]="state() === 'changes_requested'">Changes requested</option>
-          <option value="published" [selected]="state() === 'published'">Published</option>
-          <option value="rejected" [selected]="state() === 'rejected'">Declined</option>
-          <option value="withdrawn" [selected]="state() === 'withdrawn'">Withdrawn</option>
+          @for (option of states(); track option.id) {
+            <option [value]="option.id" [selected]="state() === option.id">{{ option.label }}</option>
+          }
         </select>
       </div>
-      @if (myJournals().length > 1) {
+      @if (journalChoices().length > 1) {
         <div class="field">
           <label for="queue-journal">Journal</label>
           <select id="queue-journal" class="input" (change)="set({ journal: val($event) })">
-            <option value="" [selected]="!journal()">All my journals</option>
-            @for (j of myJournals(); track j.id) {
-              <option [value]="j.id" [selected]="journal() === j.id">{{ j.name }}</option>
+            @for (choice of journalChoices(); track choice.id) {
+              <option [value]="choice.id" [selected]="(journal() ?? '') === choice.id">{{ choice.name }}</option>
             }
           </select>
         </div>
@@ -82,10 +78,22 @@
           <select id="queue-sort" class="input" (change)="set({ sort: val($event) })">
             <option value="" [selected]="!sort()">Waiting longest</option>
             <option value="newest" [selected]="sort() === 'newest'">Newest first</option>
+            <option value="score" [selected]="sort() === 'score'">Most fields reported</option>
             <option value="title" [selected]="sort() === 'title'">Title</option>
           </select>
         </div>
       </div>
+
+      @if (assignFailures().length) {
+        <div class="notice is-caution" role="alert">
+          <h2>Some entries were not assigned</h2>
+          <ul>
+            @for (failure of assignFailures(); track failure.id) {
+              <li>{{ titleOf(failure.id) }}: {{ failure.message }}</li>
+            }
+          </ul>
+        </div>
+      }
 
       @if (queue.error()) {
         <app-load-error [error]="queue.error()" (retry)="queue.reload()" />

@@ -39,7 +39,7 @@
                 />
                 <label for="choice-default"><strong>Default model</strong>, no charge</label>
                 <p class="field-help">
-                  {{ o.default.model }}, run by {{ o.default.company }} in {{ o.default.country }}.
+                  {{ o.default.model ? o.default.model + ', run' : 'Run' }} by {{ o.default.provider }} in {{ o.default.country }}.
                   @if (o.default.available) {
                     You have {{ o.default.runsLeftToday }} {{ o.default.runsLeftToday === 1 ? 'run' : 'runs' }} left today.
                   } @else {
@@ -110,8 +110,10 @@
               <dd>{{ o.default.company }}</dd>
               <dt>Processed in</dt>
               <dd>{{ o.default.country }}</dd>
-              <dt>Model</dt>
-              <dd>{{ o.default.model }}</dd>
+              @if (o.default.model) {
+                <dt>Model</dt>
+                <dd>{{ o.default.model }}</dd>
+              }
             </dl>
             <ul>
               @for (line of o.default.disclosure; track line) {
@@ -119,7 +121,6 @@
               }
             </ul>
             <p>
-              Do not use this model for a paper that is confidential or under review.
               <a routerLink="/privacy" fragment="copilot">More about Copilot and privacy</a>
             </p>
           } @else {
@@ -132,8 +133,8 @@
           <div class="choice">
             <input type="checkbox" id="consent" [checked]="consent()" (change)="consent.set(checked($event))" />
             <label for="consent">
-              I am allowed to share this paper, and I agree that its text is sent to
-              {{ choice() === 'default' ? o.default.company : own()?.label }}.
+              I am allowed to share this paper, and I agree to send its text to
+              {{ choice() === 'default' ? o.default.provider : own()?.label }}
             </label>
           </div>
         </section>

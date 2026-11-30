@@ -1,43 +1,43 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { QueryValue, toParams } from './query';
-import { AnswerPatch, Page, Publication, QueueItem, Reviewing } from './types';
+import { AnswerPatch, Message, Publication, QueuePage, Reviewing } from './types';
 
 @Injectable({ providedIn: 'root' })
 export class ReviewApi {
   private readonly http = inject(HttpClient);
 
   queue(query: Record<string, QueryValue>) {
-    return this.http.get<Page<QueueItem>>('/api/queue', { params: toParams(query) });
+    return this.http.get<QueuePage>('/api/queue', { params: toParams(query) });
   }
   get(id: string) {
     return this.http.get<Reviewing>(`/api/reviewing/${id}`);
   }
   approve(id: string, rev: number, note?: string) {
-    return this.http.post<void>(`/api/reviewing/${id}/approve`, { rev, ...(note ? { note } : {}) });
+    return this.http.post<Reviewing>(`/api/reviewing/${id}/approve`, { rev, ...(note ? { note } : {}) });
   }
   requestChanges(id: string, rev: number, message: string) {
-    return this.http.post<void>(`/api/reviewing/${id}/request-changes`, { rev, message });
+    return this.http.post<Reviewing>(`/api/reviewing/${id}/request-changes`, { rev, message });
   }
   reject(id: string, rev: number, message: string) {
-    return this.http.post<void>(`/api/reviewing/${id}/reject`, { rev, message });
+    return this.http.post<Reviewing>(`/api/reviewing/${id}/reject`, { rev, message });
   }
   correct(
     id: string,
     body: { rev: number; publication?: Partial<Publication>; answers?: AnswerPatch[]; reason: string },
   ) {
-    return this.http.patch<void>(`/api/reviewing/${id}/correct`, body);
+    return this.http.patch<Reviewing>(`/api/reviewing/${id}/correct`, body);
   }
   withdraw(id: string, reason: string) {
-    return this.http.post<void>(`/api/reviewing/${id}/withdraw`, { reason });
+    return this.http.post<Reviewing>(`/api/reviewing/${id}/withdraw`, { reason });
   }
   reinstate(id: string, reason: string) {
-    return this.http.post<void>(`/api/reviewing/${id}/reinstate`, { reason });
+    return this.http.post<Reviewing>(`/api/reviewing/${id}/reinstate`, { reason });
   }
   version(id: string, n: number, action: 'hide' | 'unhide' | 'restore', reason: string) {
-    return this.http.post<void>(`/api/reviewing/${id}/versions/${n}/${action}`, { reason });
+    return this.http.post<Reviewing>(`/api/reviewing/${id}/versions/${n}/${action}`, { reason });
   }
   note(id: string, audience: 'reviewers' | 'owner', text: string) {
-    return this.http.post<void>(`/api/reviewing/${id}/notes`, { audience, text });
+    return this.http.post<Message>(`/api/reviewing/${id}/notes`, { audience, text });
   }
 }

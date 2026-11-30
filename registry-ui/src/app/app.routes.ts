@@ -46,6 +46,8 @@ export const routes: Routes = [
   },
   { path: 'privacy', title: 'Privacy', loadComponent: () => import('./pages/privacy/privacy').then((m) => m.Privacy) },
 
+  // The API sends failed logins here, with a code.
+  { path: 'login', title: 'Sign in', loadComponent: () => import('./pages/account/sign-in').then((m) => m.SignIn) },
   { path: 'sign-in', title: 'Sign in', loadComponent: () => import('./pages/account/sign-in').then((m) => m.SignIn) },
   {
     path: 'account/confirm-email',

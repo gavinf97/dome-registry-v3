@@ -17,7 +17,7 @@ import { StateTag } from '../../shared/state-tag';
             <input
               type="checkbox"
               [id]="'pick-' + item.id"
-              [attr.aria-label]="'Choose ' + item.title"
+              [attr.aria-label]="'Choose ' + (item.title || item.id)"
               [checked]="chosen().has(item.id)"
               (change)="toggle(item.id, checked($event))"
             />
@@ -28,11 +28,16 @@ import { StateTag } from '../../shared/state-tag';
               @if (item.withdrawalRequested) {
                 <span class="state is-caution">Withdrawal requested</span>
               }
-              <span class="small"><strong>{{ waiting(item) }}</strong></span>
+              @if (item.status === 'submitted') {
+                <span class="small"><strong>{{ waiting(item) }}</strong></span>
+              }
             </p>
-            <h2><a [routerLink]="['/reviewing', item.id]">{{ item.title }}</a></h2>
+            <h2><a [routerLink]="['/reviewing', item.id]">{{ item.title || 'Untitled entry' }}</a></h2>
+            @if (item.withdrawalRequested; as request) {
+              <p class="small">Reason given: {{ request.reason }}</p>
+            }
             <p class="muted small">
-              {{ item.journalRef?.name ?? item.journal ?? 'No journal' }}, {{ item.year }}. Sent by {{ item.submitter.name }}.
+              {{ item.journalRef?.name || item.journal || 'No journal' }}{{ item.year ? ', ' + item.year : '' }}. {{ item.submitter ? 'Sent by ' + item.submitter.name + '.' : 'No owner.' }}
             </p>
           </div>
           <dl>

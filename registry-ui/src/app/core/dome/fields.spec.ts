@@ -1,7 +1,9 @@
 import schema from '../../../../../schema/vendor/v1.0.0/dome-registry-schema.json';
 import { DOME_FIELDS, DOME_SECTIONS, fieldByPath, pathLabel } from './fields';
 
-type Section = { properties: Record<string, { type: string; description: string }> };
+interface Section {
+  properties: Record<string, { type: string; description: string }>;
+}
 const properties = schema.properties as unknown as Record<string, Section>;
 
 describe('the 21 DOME fields', () => {

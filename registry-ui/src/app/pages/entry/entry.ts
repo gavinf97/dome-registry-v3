@@ -15,20 +15,19 @@ import { Evidence } from '../../shared/evidence';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { ScoreBar } from '../../shared/score-bar';
+import { StateTag } from '../../shared/state-tag';
 import { TrailList } from '../../shared/trail-list';
 
 interface GoneBody {
   message: string;
   hiddenReason: string;
-  reason: string;
-  at: string;
-  tombstone: { at?: string; reason?: string };
+  tombstone: { id: string; purgedAt: string };
 }
 
 /** One entry, at its latest version or at the version in the address. */
 @Component({
   selector: 'app-entry',
-  imports: [AnswerText, CopyButton, DatePipe, Evidence, LoadError, Loading, RouterLink, ScoreBar, TrailList],
+  imports: [AnswerText, CopyButton, DatePipe, Evidence, LoadError, Loading, RouterLink, ScoreBar, StateTag, TrailList],
   templateUrl: './entry.html',
   styleUrl: './entry.scss',
 })
@@ -48,8 +47,12 @@ export class Entry {
     stream: ({ params }) =>
       params.n ? this.api.version(params.id, params.n) : this.api.get(params.id),
   });
+  protected readonly isPublic = computed(
+    () => this.entry.hasValue() && this.entry.value().versions.length > 0,
+  );
+  /** Only a published entry has a public trail. */
   protected readonly trail = rxResource({
-    params: () => this.id(),
+    params: () => (this.isPublic() ? this.id() : undefined),
     stream: ({ params }) => this.api.trail(params),
   });
 
@@ -59,10 +62,12 @@ export class Entry {
     const error = this.entry.error();
     if (errorStatus(error) !== 410) return null;
     const body = errorBody<GoneBody>(error);
+    const hidden = body.hiddenReason !== undefined;
     return {
+      hidden,
       version: this.n(),
-      reason: body.hiddenReason ?? body.tombstone?.reason ?? body.reason ?? '',
-      at: body.tombstone?.at ?? body.at ?? '',
+      reason: body.hiddenReason ?? '',
+      at: body.tombstone?.purgedAt ?? '',
       message: errorMessage(error),
     };
   });
@@ -77,7 +82,7 @@ export class Entry {
     () => !!this.n() && this.entry.hasValue() && this.entry.value().version !== this.latest(),
   );
   protected readonly cite = computed(() =>
-    this.entry.hasValue() ? citation(this.entry.value(), this.document.location.origin) : null,
+    this.entry.hasValue() && this.isPublic() ? citation(this.entry.value(), this.document.location.origin) : null,
   );
   protected readonly draftedCount = computed(() =>
     this.entry.hasValue() ? Object.values(this.entry.value().provenance).filter(isDrafted).length : 0,

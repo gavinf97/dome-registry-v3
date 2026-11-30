@@ -2,7 +2,7 @@ import { Component, DOCUMENT, DestroyRef, computed, effect, inject, input, signa
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { errorMessage } from '../../core/api/api-error';
+import { errorMessage, errorStatus } from '../../core/api/api-error';
 import { CopilotApi } from '../../core/api/copilot.api';
 import { EntriesApi } from '../../core/api/entries.api';
 import { Announcer } from '../../core/announcer';
@@ -15,6 +15,8 @@ import { Loading } from '../../shared/loading';
 import { PdfPicker } from './pdf-picker';
 import { Steps } from './steps';
 import { SubmitSession } from './submit-session';
+
+const SAVE_AFTER_MS = 1500;
 
 type Phase = 'choose' | 'running' | 'saving' | 'finished' | 'stopped' | 'failed';
 
@@ -57,6 +59,11 @@ export class CopilotPage implements HasUnsavedWork {
   protected readonly run = signal<RunState>(newRun());
   protected readonly kept = signal(0);
   private abort: AbortController | null = null;
+  private saveTimer: ReturnType<typeof setTimeout> | undefined;
+  private saving: Promise<void> = Promise.resolve();
+  /** Saved in this run. An answer is sent once, because a second copy would count as an edit. */
+  private readonly saved = new Set<string>();
+  private readonly keptPaths = new Set<string>();
 
   protected readonly resolved = computed(() =>
     this.session.entryId() === this.id() ? this.session.resolved() : this.found(),
@@ -99,6 +106,7 @@ export class CopilotPage implements HasUnsavedWork {
     });
     inject(DestroyRef).onDestroy(() => {
       this.abort?.abort();
+      clearTimeout(this.saveTimer);
       this.forgetKey();
     });
   }
@@ -148,6 +156,9 @@ export class CopilotPage implements HasUnsavedWork {
     const own = this.choice() === 'own' ? this.own() : undefined;
     this.problem.set('');
     this.run.set(newRun());
+    this.saved.clear();
+    this.keptPaths.clear();
+    this.kept.set(0);
     this.phase.set('running');
     this.abort = new AbortController();
     // The form is gone, so start reading at the progress.
@@ -174,6 +185,7 @@ export class CopilotPage implements HasUnsavedWork {
       let announced = 0;
       for await (const e of events) {
         this.run.update((run) => applyEvent(run, e));
+        if (e.type === 'answer') this.scheduleSave();
         if (this.doneCount() >= announced + 7) {
           announced = this.doneCount();
           this.announcer.say(`${announced} of 21 questions done`);
@@ -192,18 +204,51 @@ export class CopilotPage implements HasUnsavedWork {
     this.abort?.abort();
   }
 
-  /** Whatever arrived is saved as drafted answers, so a stop or a fault loses nothing. */
+  /** Called a moment after answers arrive. Each batch goes as one save, so a run makes a few. */
+  private scheduleSave(): void {
+    if (this.saveTimer) return;
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = undefined;
+      // A fault here is not shown. The answers stay on the page and are sent again at the end.
+      void this.saveArrived().catch(() => undefined);
+    }, SAVE_AFTER_MS);
+  }
+
+  /**
+   * Saves every answer that has arrived and is not saved yet, exactly as Copilot sent it and not
+   * accepted. Tries once more when someone else saved in between.
+   */
+  private saveArrived(): Promise<void> {
+    return (this.saving = this.saving
+      .catch(() => undefined)
+      .then(async () => {
+        try {
+          await this.saveOnce();
+        } catch (error) {
+          if (errorStatus(error) !== 409) throw error;
+          await this.saveOnce();
+        }
+      }));
+  }
+
+  private async saveOnce(): Promise<void> {
+    const latest = await firstValueFrom(this.entries.working(this.id()));
+    const { answers, kept } = answersToSave(this.run(), latest, this.saved);
+    for (const path of kept) this.keptPaths.add(path);
+    this.kept.set(this.keptPaths.size);
+    if (!answers.length) return;
+    await firstValueFrom(this.entries.save(this.id(), { rev: latest.rev, answers }));
+    for (const answer of answers) this.saved.add(answer.path);
+  }
+
   private async finish(stopped: boolean): Promise<void> {
     const run = this.run();
+    clearTimeout(this.saveTimer);
+    this.saveTimer = undefined;
     if (run.answers.size) {
       this.phase.set('saving');
       try {
-        const latest = await firstValueFrom(this.entries.working(this.id()));
-        const { answers, kept } = answersToSave(run, latest);
-        this.kept.set(kept.length);
-        if (answers.length) {
-          await firstValueFrom(this.entries.save(this.id(), { rev: latest.rev, answers }));
-        }
+        await this.saveArrived();
       } catch (error) {
         this.problem.set(errorMessage(error));
         this.phase.set('failed');

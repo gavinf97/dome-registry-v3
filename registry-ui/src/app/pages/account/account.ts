@@ -9,9 +9,12 @@ import { AlertChoice } from '../../core/api/types';
 import { Announcer } from '../../core/announcer';
 import { AuthStore } from '../../core/auth/auth.store';
 import { checked, val } from '../../core/dom';
+import { plural } from '../../core/dome/labels';
 import { CopyButton } from '../../shared/copy-button';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
+import { NameAsked } from '../../core/auth/name-asked';
+import { NameChoice } from '../../shared/name-choice';
 import { ReasonDialog } from '../../shared/reason-dialog';
 
 const ALERTS: { id: AlertChoice; label: string; help: string }[] = [
@@ -22,7 +25,7 @@ const ALERTS: { id: AlertChoice; label: string; help: string }[] = [
 
 @Component({
   selector: 'app-account',
-  imports: [CopyButton, DatePipe, LoadError, Loading, ReasonDialog, RouterLink],
+  imports: [CopyButton, DatePipe, LoadError, Loading, NameChoice, ReasonDialog, RouterLink],
   templateUrl: './account.html',
   styleUrl: './account.scss',
 })
@@ -31,6 +34,8 @@ export class AccountPage {
   private readonly announcer = inject(Announcer);
   private readonly router = inject(Router);
   protected readonly auth = inject(AuthStore);
+  private readonly nameAsked = inject(NameAsked);
+  protected readonly askName = this.nameAsked.pending;
   private readonly dialog = viewChild.required(ReasonDialog);
 
   protected readonly val = val;
@@ -69,6 +74,7 @@ export class AccountPage {
 
   protected async saveProfile(event: Event): Promise<void> {
     event.preventDefault();
+    this.nameAsked.done();
     await this.save({ name: this.name().trim(), showName: this.showName() }, this.profileMessage, 'Profile saved.');
   }
 
@@ -146,10 +152,12 @@ export class AccountPage {
   protected async claim(): Promise<void> {
     this.claimMessage.set('');
     try {
-      await firstValueFrom(this.api.claim([...this.chosenClaims()]));
+      const { claimed, refused } = await firstValueFrom(this.api.claim([...this.chosenClaims()]));
       this.chosenClaims.set(new Set());
       this.claims.reload();
-      this.claimMessage.set('Done. The entries are now in My entries.');
+      const done = claimed.length ? `${plural(claimed.length, 'entry is', 'entries are')} now in My entries.` : '';
+      const not = refused.length ? `These could not be claimed: ${refused.join(', ')}.` : '';
+      this.claimMessage.set([done, not].filter(Boolean).join(' '));
     } catch (error) {
       this.claimMessage.set(errorMessage(error));
     }

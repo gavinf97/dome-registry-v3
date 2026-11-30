@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Account, AlertChoice, ApiToken, EntrySummary, Me, Provider } from './types';
+import { Account, AlertChoice, ApiToken, ClaimResult, Claimable, Me, Provider } from './types';
 
 export interface AccountPatch {
   name?: string;
@@ -29,16 +29,16 @@ export class AccountApi {
     return this.http.post<void>('/api/account/confirm-email', { token });
   }
   claims() {
-    return this.http.get<EntrySummary[]>('/api/account/claims');
+    return this.http.get<Claimable[]>('/api/account/claims');
   }
   claim(ids: string[]) {
-    return this.http.post<void>('/api/account/claims', { ids });
+    return this.http.post<ClaimResult>('/api/account/claims', { ids });
   }
   tokens() {
     return this.http.get<ApiToken[]>('/api/account/tokens');
   }
   createToken(name: string, days: number) {
-    return this.http.post<{ token: string }>('/api/account/tokens', { name, days });
+    return this.http.post<ApiToken & { token: string }>('/api/account/tokens', { name, days });
   }
   revokeToken(id: string) {
     return this.http.delete<void>(`/api/account/tokens/${id}`);

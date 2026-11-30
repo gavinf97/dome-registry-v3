@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { QueryValue, toParams } from './query';
-import { AdminAccount, AdminJournal, AuditEvent, Grant, JournalRequest, Page } from './types';
+import { AdminAccount, AdminJournal, AssignResult, AuditEvent, EntryDetail, Grant, JournalKind, JournalRequest, Page } from './types';
 
 @Injectable({ providedIn: 'root' })
 export class AdminApi {
@@ -11,16 +11,16 @@ export class AdminApi {
     return this.http.get<Page<AdminAccount>>('/api/admin/accounts', { params: toParams(query) });
   }
   suspend(id: string, suspended: boolean, reason: string) {
-    return this.http.patch<void>(`/api/admin/accounts/${id}`, { suspended, reason });
+    return this.http.patch<AdminAccount>(`/api/admin/accounts/${id}`, { suspended, reason });
   }
 
   journals(query: Record<string, QueryValue>) {
     return this.http.get<AdminJournal[]>('/api/admin/journals', { params: toParams(query) });
   }
-  updateJournal(id: string, body: { active?: boolean; alertMailbox?: string }) {
-    return this.http.patch<void>(`/api/admin/journals/${id}`, body);
+  updateJournal(id: string, body: { active?: boolean; alertMailbox?: string | null }) {
+    return this.http.patch<AdminJournal>(`/api/admin/journals/${id}`, body);
   }
-  addJournal(body: { name: string; issns: string[]; kind: string }) {
+  addJournal(body: { name: string; issns: string[]; kind: JournalKind }) {
     return this.http.post<AdminJournal>('/api/admin/journals', body);
   }
   grants(journalId: string) {
@@ -36,32 +36,34 @@ export class AdminApi {
     return this.http.delete<void>(`/api/admin/grants/${id}`, { body: { reason } });
   }
   journalRequests() {
-    return this.http.get<JournalRequest[]>('/api/admin/journal-requests');
+    return this.http.get<JournalRequest[]>('/api/admin/journal-requests', {
+      params: toParams({ state: 'open', limit: 100 }),
+    });
   }
-  decideJournalRequest(id: string, state: 'accepted' | 'declined', journalId?: string) {
-    return this.http.patch<void>(`/api/admin/journal-requests/${id}`, {
+  decideJournalRequest(id: string, state: 'added' | 'declined', journalId?: string) {
+    return this.http.patch<JournalRequest>(`/api/admin/journal-requests/${id}`, {
       state,
       ...(journalId ? { journalId } : {}),
     });
   }
 
   lock(id: string, locked: boolean, reason: string) {
-    return this.http.post<void>(`/api/admin/entries/${id}/lock`, { locked, reason });
+    return this.http.post<EntryDetail>(`/api/admin/entries/${id}/lock`, { locked, reason });
   }
   transfer(id: string, accountId: string, reason: string) {
-    return this.http.post<void>(`/api/admin/entries/${id}/transfer`, { accountId, reason });
+    return this.http.post<EntryDetail>(`/api/admin/entries/${id}/transfer`, { accountId, reason });
   }
   setJournal(id: string, journalId: string | null, reason: string) {
-    return this.http.post<void>(`/api/admin/entries/${id}/journal`, { journalId, reason });
+    return this.http.post<EntryDetail>(`/api/admin/entries/${id}/journal`, { journalId, reason });
   }
   assign(id: string, accountId: string | null) {
-    return this.http.post<void>(`/api/admin/entries/${id}/assign`, { accountId });
+    return this.http.post<EntryDetail>(`/api/admin/entries/${id}/assign`, { accountId });
   }
   assignMany(ids: string[], accountId: string) {
-    return this.http.post<void>('/api/admin/entries/assign', { ids, accountId });
+    return this.http.post<{ results: AssignResult[] }>('/api/admin/entries/assign', { ids, accountId });
   }
   purge(id: string, confirm: string, reason: string) {
-    return this.http.post<void>(`/api/admin/entries/${id}/purge`, { confirm, reason });
+    return this.http.post<{ id: string; purgedAt: string }>(`/api/admin/entries/${id}/purge`, { confirm, reason });
   }
   audit(query: Record<string, QueryValue>) {
     return this.http.get<Page<AuditEvent>>('/api/admin/audit', { params: toParams(query) });

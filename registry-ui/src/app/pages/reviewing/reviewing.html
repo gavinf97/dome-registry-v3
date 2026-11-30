@@ -22,6 +22,11 @@
       </p>
     </div>
 
+    @if (!r.trailIntact) {
+      <div class="notice is-danger" role="alert">
+        <p>The history of this entry does not match its checks. Look at the History tab before you decide.</p>
+      </div>
+    }
     @if (message()) {
       <div class="notice is-positive"><p>{{ message() }}</p></div>
     }
@@ -151,6 +156,11 @@
         }
 
         <div role="tabpanel" id="panel-trail" aria-labelledby="tab-trail" tabindex="0" [hidden]="tab() !== 'trail'">
+          @if (!r.trailIntact) {
+            <div class="notice is-danger">
+              <p>This history does not match its checks. A row may have been changed outside the Registry. Tell the maintainer before you decide.</p>
+            </div>
+          }
           <app-trail-list [events]="r.trail" />
         </div>
 

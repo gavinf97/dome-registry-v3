@@ -4,7 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AdminApi } from '../../core/api/admin.api';
 import { errorMessage } from '../../core/api/api-error';
-import { AdminJournal } from '../../core/api/types';
+import { AdminJournal, JournalKind } from '../../core/api/types';
 import { checked, val } from '../../core/dom';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
@@ -79,7 +79,7 @@ import { Loading } from '../../shared/loading';
         </div>
         <div class="field">
           <label for="new-kind">Kind</label>
-          <select id="new-kind" class="input input-narrow" (change)="kind.set(val($event))">
+          <select id="new-kind" class="input input-narrow" (change)="setKind(val($event))">
             @for (k of kinds; track k.id) {
               <option [value]="k.id" [selected]="kind() === k.id">{{ k.label }}</option>
             }
@@ -106,24 +106,28 @@ export class AdminJournals {
 
   protected readonly val = val;
   protected readonly checked = checked;
-  protected readonly kinds = [
+  protected readonly kinds: { id: JournalKind; label: string }[] = [
     { id: 'journal', label: 'Journal' },
-    { id: 'conference', label: 'Conference' },
     { id: 'preprint', label: 'Preprint server' },
+    { id: 'other', label: 'Conference or other' },
   ];
   protected readonly name = signal('');
   protected readonly issns = signal('');
-  protected readonly kind = signal('journal');
+  protected readonly kind = signal<JournalKind>('journal');
   protected readonly message = signal('');
 
   protected readonly journals = rxResource({
-    params: () => ({ q: this.q(), active: this.active() }),
+    params: () => ({ q: this.q(), active: this.active(), limit: 100 }),
     stream: ({ params }) => this.api.journals(params),
   });
   protected readonly list = linkedSignal<AdminJournal[] | undefined, AdminJournal[] | undefined>({
     source: () => (this.journals.hasValue() ? this.journals.value() : undefined),
     computation: (value, previous) => value ?? previous?.value,
   });
+
+  protected setKind(value: string): void {
+    this.kind.set(this.kinds.find((k) => k.id === value)?.id ?? 'journal');
+  }
 
   protected set(queryParams: Record<string, string | null>): void {
     void this.router.navigate([], { queryParams, queryParamsHandling: 'merge' });

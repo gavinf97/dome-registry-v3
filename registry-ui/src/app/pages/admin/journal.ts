@@ -37,21 +37,27 @@ import { AccountPicker } from './account-picker';
             @if (grants.hasValue()) {
               @if (grants.value().length) {
                 <ul class="plain-list team">
-                  @for (g of grants.value(); track g.id) {
+                  @for (g of sortedGrants(); track g.id) {
                     <li>
                       <span>
                         <strong>{{ g.account.name }}</strong><br />
                         <span class="muted small">
-                          {{ g.grantedAt ? 'Since ' + (g.grantedAt | date: 'd MMM y') + '.' : '' }}
-                          {{ g.endsAt ? 'Ends on ' + (g.endsAt | date: 'd MMM y') + '.' : 'No end date.' }}
-                          @if (g.valid === false) {
-                            This grant failed its check and gives no access.
+                          Since {{ g.grantedAt | date: 'd MMM y' }}.
+                          @switch (g.state) {
+                            @case ('live') {
+                              {{ g.endsAt ? 'Ends on ' + (g.endsAt | date: 'd MMM y') + '.' : 'No end date.' }}
+                            }
+                            @case ('ended') { Ended on {{ g.endsAt | date: 'd MMM y' }}. }
+                            @case ('revoked') { Removed{{ g.revokedAt ? ' on ' + (g.revokedAt | date: 'd MMM y') : '' }}. }
+                            @default { This grant does not match its check and gives no access. Tell the maintainer. }
                           }
                         </span>
                       </span>
-                      <button type="button" class="button button-small button-danger" (click)="remove(g)">
-                        Remove<span class="visually-hidden"> {{ g.account.name }}</span>
-                      </button>
+                      @if (g.state === 'live') {
+                        <button type="button" class="button button-small button-danger" (click)="remove(g)">
+                          Remove<span class="visually-hidden"> {{ g.account.name }}</span>
+                        </button>
+                      }
                     </li>
                   }
                 </ul>
@@ -169,7 +175,7 @@ export class AdminJournalPage {
     stream: ({ params }) =>
       this.entries.journal(params).pipe(
         switchMap((journal) =>
-          this.api.journals({ q: journal.name }).pipe(
+          this.api.journals({ q: journal.name, limit: 100 }).pipe(
             map((list) => ({ ...journal, ...list.find((j) => j.id === journal.id) })),
             catchError(() => of<AdminJournal>(journal)),
           ),
@@ -180,6 +186,14 @@ export class AdminJournalPage {
     params: () => this.id(),
     stream: ({ params }) => this.api.grants(params),
   });
+  /** Live grants first, then the past ones. */
+  protected readonly sortedGrants = computed(() =>
+    this.grants.hasValue()
+      ? [...this.grants.value()].sort(
+          (a, b) => Number(b.state === 'live') - Number(a.state === 'live') || b.grantedAt.localeCompare(a.grantedAt),
+        )
+      : [],
+  );
   private readonly name = computed(() => (this.journal.hasValue() ? this.journal.value().name : ''));
   protected readonly mailbox = linkedSignal(() =>
     this.journal.hasValue() ? (this.journal.value().alertMailbox ?? '') : '',
@@ -238,7 +252,7 @@ export class AdminJournalPage {
   protected async saveMailbox(event: Event): Promise<void> {
     event.preventDefault();
     try {
-      await firstValueFrom(this.api.updateJournal(this.id(), { alertMailbox: this.mailbox().trim() }));
+      await firstValueFrom(this.api.updateJournal(this.id(), { alertMailbox: this.mailbox().trim() || null }));
       this.message.set('The mailbox is saved.');
       this.announcer.say('The mailbox is saved');
     } catch (error) {

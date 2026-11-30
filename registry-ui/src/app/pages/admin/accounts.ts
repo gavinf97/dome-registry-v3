@@ -17,10 +17,10 @@ import { ReasonDialog } from '../../shared/reason-dialog';
   template: `
     <div class="work-head">
       <h1>Accounts</h1>
-      <p>Journal access is given on the page of each journal. Admins are set in the server's configuration.</p>
+      <p>Journal access is given on the page of each journal. Admins are set in the server's configuration. Only admins see email addresses.</p>
     </div>
     <form role="search" class="field measure" (submit)="search($event, text.value)">
-      <label for="account-q">Name or ORCID iD</label>
+      <label for="account-q">Name, email or ORCID iD</label>
       <div class="input-row">
         <input #text id="account-q" type="search" class="input" [value]="q() ?? ''" />
         <button type="submit" class="button">Search</button>
@@ -35,9 +35,9 @@ import { ReasonDialog } from '../../shared/reason-dialog';
             <thead>
               <tr>
                 <th scope="col">Name</th>
-                <th scope="col">Journals</th>
-                <th scope="col" class="num">Entries</th>
-                <th scope="col">Last seen</th>
+                <th scope="col">Email</th>
+                <th scope="col">Logins</th>
+                <th scope="col">Last sign-in</th>
                 <th scope="col">State</th>
                 <th scope="col"><span class="visually-hidden">Actions</span></th>
               </tr>
@@ -51,14 +51,12 @@ import { ReasonDialog } from '../../shared/reason-dialog';
                       <br /><span class="muted small thin">{{ a.orcid }}</span>
                     }
                   </th>
-                  <td>{{ journals(a) }}</td>
-                  <td class="num">{{ a.entries ?? '' }}</td>
-                  <td class="nowrap">{{ a.lastSeenAt ? (a.lastSeenAt | date: 'd MMM y') : '' }}</td>
+                  <td>{{ a.email ?? 'None' }}{{ a.email && !a.emailConfirmed ? ' (not confirmed)' : '' }}</td>
+                  <td>{{ a.providers.join(', ') }}</td>
+                  <td class="nowrap">{{ a.lastLoginAt ? (a.lastLoginAt | date: 'd MMM y') : 'Never' }}</td>
                   <td>
                     @if (a.suspended) {
                       <span class="state is-danger">Suspended</span>
-                    } @else if (a.isAdmin) {
-                      <span class="state is-navy">Admin</span>
                     } @else {
                       Active
                     }
@@ -104,10 +102,6 @@ export class Accounts {
     source: () => (this.accounts.hasValue() ? this.accounts.value() : undefined),
     computation: (value, previous) => value ?? previous?.value,
   });
-
-  protected journals(account: AdminAccount): string {
-    return account.curatorOf?.map((j) => j.name).join(', ') || 'None';
-  }
 
   protected set(queryParams: Record<string, string | number | null>): void {
     void this.router.navigate([], { queryParams, queryParamsHandling: 'merge' });

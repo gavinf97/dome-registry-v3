@@ -1,6 +1,6 @@
 import { CopilotEvent, WorkingCopy } from '../api/types';
 import { answersToSave, applyEvent, newRun, questionState } from './draft-answers';
-import { LocalEdit, buildPatch, fieldStatus, findConflicts, settle, unaccepted } from './editor-state';
+import { LocalEdit, buildPatch, fieldStatus, findConflicts, settle, unaccepted, yearIncomplete } from './editor-state';
 
 function copy(over: Partial<WorkingCopy> = {}): WorkingCopy {
   return {
@@ -52,6 +52,13 @@ describe('buildPatch', () => {
     expect(patch?.answers?.[0]).toMatchObject({ value: 'Yes.', accepted: true, source: 'copilot' });
   });
 
+  it('holds back a year that is half typed, and sends the rest', () => {
+    const half = edits({ 'publication/year': { value: '20' }, 'publication/title': { value: 'New' } });
+    expect(buildPatch(copy(), half)?.publication).toEqual({ title: 'New' });
+    expect(yearIncomplete(half)).toBe(true);
+    expect(yearIncomplete(edits({ 'publication/year': { value: '2025' } }))).toBe(false);
+  });
+
   it('treats a cleared draft as the person leaving it empty', () => {
     const patch = buildPatch(copy(), edits({ 'dataset/availability': { value: '' } }));
     expect(patch?.answers).toEqual([{ path: 'dataset/availability', value: '', source: 'manual', accepted: true }]);
@@ -63,8 +70,23 @@ describe('settle', () => {
     const before = edits({ 'dataset/splits': { value: 'Five' } });
     const sent = buildPatch(copy(), before)!;
     const during = edits({ 'dataset/splits': { value: 'Five folds' }, 'dataset/provenance': { value: 'New' } });
-    expect([...settle(sent, during).keys()]).toEqual(['dataset/splits', 'dataset/provenance']);
-    expect(settle(sent, before).size).toBe(0);
+    expect([...settle(sent, copy(), during).keys()]).toEqual(['dataset/splits', 'dataset/provenance']);
+    const base = copy();
+    const saved = copy({ content: { ...base.content, dataset: { ...base.content.dataset, splits: 'Five' } } });
+    expect(settle(sent, saved, before).size).toBe(0);
+  });
+
+  it('leaves a space at the end on screen without saving it again and again', () => {
+    const typed = edits({ 'dataset/splits': { value: 'Five ' } });
+    const sent = buildPatch(copy(), typed, 'note ')!;
+    const base = copy();
+    const saved = copy({
+      changeNote: 'note',
+      content: { ...base.content, dataset: { ...base.content.dataset, splits: 'Five' } },
+    });
+    const left = settle(sent, saved, typed);
+    expect(left.get('dataset/splits')?.value).toBe('Five ');
+    expect(buildPatch(saved, left, 'note ')).toBeNull();
   });
 });
 
@@ -97,9 +119,10 @@ describe('unaccepted answers', () => {
 
 describe('a Copilot run', () => {
   const answer = (path: string, over: Partial<Extract<CopilotEvent, { type: 'answer' }>> = {}): CopilotEvent => ({
-    type: 'answer', path, value: 'Drafted', quote: 'A sentence', page: 4, document: 0, quoteVerified: true, ...over,
+    type: 'answer', path, value: 'Drafted', quote: 'A sentence', page: 4, document: 0, quoteVerified: true, proof: `proof-${path}`, ...over,
   });
   const run = [
+    { type: 'stage', stage: 'reading', message: 'Reading the paper' } as CopilotEvent,
     { type: 'started', runId: 'r1', model: 'm', promptVersion: 'p', pages: 1, characters: 2 } as CopilotEvent,
     answer('dataset/availability'),
     answer('dataset/provenance', { quoteVerified: false }),
@@ -114,6 +137,28 @@ describe('a Copilot run', () => {
     expect(questionState(run, 'dataset/splits')).toBe('waiting');
     expect(run.problems).toEqual(['One question was skipped.']);
     expect(run.failed).toBe('');
+  });
+
+  it('keeps the stage that arrived before it started', () => {
+    expect(run.stage).toBe('Reading the paper');
+    expect(run.runId).toBe('r1');
+  });
+
+  it('sends value, quote, page and proof back unchanged', () => {
+    const { answers } = answersToSave(run, copy({ provenance: {}, content: { ...copy().content, dataset: {} } }));
+    expect(answers[0]).toEqual({
+      path: 'dataset/availability', value: 'Drafted', quote: 'A sentence', page: 4, proof: 'proof-dataset/availability',
+      source: 'copilot', accepted: false, runId: 'r1',
+    });
+    // No quote and no page: the keys are left out, and the proof still goes back.
+    expect(answers[2]).toEqual({
+      path: 'dataset/redundancy', value: 'Drafted', proof: 'proof-dataset/redundancy', source: 'copilot', accepted: false, runId: 'r1',
+    });
+  });
+
+  it('sends an answer once, because a second copy would count as an edit', () => {
+    const { answers } = answersToSave(run, copy(), new Set(['dataset/availability']));
+    expect(answers.map((a) => a.path)).not.toContain('dataset/availability');
   });
 
   it('never replaces words a person wrote, and saves the rest as not accepted', () => {

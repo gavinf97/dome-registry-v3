@@ -223,7 +223,7 @@ export const entries: MockEntry[] = seeds.map((seed, i) => {
 
   trail.push(
     seed.v1
-      ? { seq: 1, at: at(1).toISOString(), actor: null, role: 'system', action: 'imported', version: 1, changedFields: [], detail: 'Earlier edits were not recorded.' }
+      ? { seq: 1, at: at(1).toISOString(), actor: null, role: 'system', action: 'imported', version: 1, changedFields: [] }
       : { seq: 1, at: new Date(at(1).getTime() - 9 * 86_400_000).toISOString(), actor: owner, role: 'owner', action: 'created', changedFields: [] },
   );
   for (let v = 1; v <= last; v++) {
@@ -241,11 +241,11 @@ export const entries: MockEntry[] = seeds.map((seed, i) => {
     });
     if (!(seed.v1 && v === 1)) {
       trail.push({ seq: trail.length + 1, at: new Date(at(v).getTime() - 3 * 86_400_000).toISOString(), actor: owner, role: 'owner', action: 'submitted', changedFields: v > 1 ? ['evaluation/confidence', 'model/availability'] : [] });
-      trail.push({ seq: trail.length + 1, at: at(v).toISOString(), actor: people.ines, role: 'curator', action: 'approved', version: v, changedFields: [], scoreBefore: v > 1 ? versions[v - 2].score.total : undefined, scoreAfter: versions[v - 1].score.total });
+      trail.push({ seq: trail.length + 1, at: at(v).toISOString(), actor: people.ines, role: 'curator', action: 'published', version: v, changedFields: [], scoreBefore: v > 1 ? versions[v - 2].score.total : undefined, scoreAfter: versions[v - 1].score.total });
     }
   }
   if (seed.hidden) {
-    trail.push({ seq: trail.length + 1, at: new Date(published.getTime() + 86_400_000).toISOString(), actor: people.ines, role: 'curator', action: 'version_hidden', version: seed.hidden, changedFields: [], reason: 'It named a collaborator who had not agreed.' });
+    trail.push({ seq: trail.length + 1, at: new Date(published.getTime() + 86_400_000).toISOString(), actor: people.ines, role: 'curator', action: 'version-hidden', version: seed.hidden, changedFields: [], reason: 'It named a collaborator who had not agreed.' });
   }
   const publication: Publication = {
     title: seed.title,
@@ -261,7 +261,7 @@ export const entries: MockEntry[] = seeds.map((seed, i) => {
   const content = contents.get(last)!;
   return {
     contents,
-    trail: trail.reverse(),
+    trail,
     ownerId: seed.owner?.id ?? null,
     detail: {
       id: seed.id,
@@ -324,7 +324,7 @@ function copilotDraft(acceptedUpTo: number): Pick<WorkingCopy, 'content' | 'prov
 export interface MockWorking {
   copy: WorkingCopy;
   ownerId: string;
-  submitter: Person;
+  submitter: Person | null;
   submittedAt?: string;
   updatedAt: string;
   assignedTo?: Person;
@@ -345,7 +345,7 @@ function workingFrom(entry: MockEntry, state: WorkingCopy['state'], change: (c: 
     score: scoreOf(content),
     changeNote: note,
     journalRef: entry.detail.journalRef,
-    journalSource: 'doi',
+    journalSource: 'identifier',
     duplicates: [],
     publishedVersion: entry.detail.version,
     problems: [],
@@ -370,7 +370,7 @@ export const workings: MockWorking[] = [
       ...copilotDraft(8),
       changeNote: '',
       journalRef: { id: journals[0].id, name: journals[0].name },
-      journalSource: 'doi',
+      journalSource: 'identifier',
       duplicates: [],
       problems: [],
       can: {},
@@ -390,7 +390,7 @@ export const workings: MockWorking[] = [
       ...copilotDraft(21),
       changeNote: '',
       journalRef: { id: journals[0].id, name: journals[0].name },
-      journalSource: 'doi',
+      journalSource: 'identifier',
       duplicates: [],
       problems: [],
       can: {},
@@ -432,7 +432,7 @@ export const workings: MockWorking[] = [
       ...copilotDraft(21),
       changeNote: 'First version. Drafted with Copilot and checked against the paper.',
       journalRef: { id: journals[0].id, name: journals[0].name },
-      journalSource: 'doi',
+      journalSource: 'identifier',
       duplicates: [{ id: 'z1w3dq9hxc', title: 'Cell type annotation from sparse single cell profiles by contrastive learning' }],
       problems: [],
       can: {},
@@ -445,18 +445,25 @@ export const workings: MockWorking[] = [
     submittedAt: '2026-11-30T07:15:00Z',
     updatedAt: '2026-11-30T07:15:00Z',
     notes: [],
-    withdrawalRequested: undefined,
     copy: {
       ...workingFrom(entries[2], 'submitted', (c) => { c.model['duration'] = 'Training takes 6 hours on one GPU with 16 GB.'; }, 'Added the computing time.'),
     },
   },
+  {
+    ownerId: '',
+    submitter: null,
+    updatedAt: '2026-11-25T10:00:00Z',
+    notes: [],
+    withdrawalRequested: { reason: 'The journal retracted the paper.' },
+    copy: workingFrom(entries[9], 'published', () => undefined, ''),
+  },
 ];
 
-export const myStates = { withdrawalRequested: new Map<string, string>() };
+
 
 export const accounts: Record<string, Account> = {
   author: {
-    id: people.mara.id, name: people.mara.name, showName: true, orcid: people.mara.orcid, email: 'mara@example.org', emailConfirmed: true, alerts: 'immediate',
+    id: people.mara.id, name: people.mara.name, showName: false, orcid: people.mara.orcid, email: 'mara@example.org', emailConfirmed: true, alerts: 'immediate',
     identities: [{ provider: 'orcid', linkedAt: '2026-03-04T10:00:00Z' }], isAdmin: false, curatorOf: [],
   },
   curator: {
@@ -470,27 +477,35 @@ export const accounts: Record<string, Account> = {
   },
 };
 
+const account = (person: Person, email: string | undefined, lastLoginAt: string | null, over: Partial<AdminAccount> = {}): AdminAccount => ({
+  ...person, email, emailConfirmed: !!email, suspended: false, providers: ['orcid'], createdAt: '2026-01-20T09:00:00Z', lastLoginAt, ...over,
+});
+
 export const adminAccounts: AdminAccount[] = [
-  { id: 'acc-admin', name: 'Rowan Ellery', suspended: false, isAdmin: true, curatorOf: [], entries: 0, lastSeenAt: '2026-11-30T08:00:00Z' },
-  { ...people.ines, suspended: false, curatorOf: [{ id: journals[0].id, name: journals[0].name }], entries: 1, lastSeenAt: '2026-11-29T17:40:00Z' },
-  { ...people.kwame, suspended: false, curatorOf: [{ id: journals[0].id, name: journals[0].name }], entries: 1, lastSeenAt: '2026-11-30T07:15:00Z' },
-  { ...people.yuki, suspended: false, curatorOf: [{ id: journals[1].id, name: journals[1].name }], entries: 2, lastSeenAt: '2026-11-26T08:40:00Z' },
-  { ...people.mara, suspended: false, curatorOf: [], entries: 6, lastSeenAt: '2026-11-29T16:20:00Z' },
-  { ...people.tomas, suspended: false, curatorOf: [], entries: 4, lastSeenAt: '2026-11-18T11:00:00Z' },
-  { id: 'acc-piet', name: 'Piet Vantongeren', suspended: true, curatorOf: [], entries: 0, lastSeenAt: '2026-08-02T12:00:00Z' },
+  account({ id: 'acc-admin', name: 'Rowan Ellery' }, 'rowan@example.org', '2026-11-30T08:00:00Z', { providers: ['keycloak'], emailConfirmed: false }),
+  account(people.ines, 'ines@example.org', '2026-11-29T17:40:00Z', { providers: ['orcid', 'lslogin'] }),
+  account(people.kwame, undefined, '2026-11-30T07:15:00Z', { providers: ['lslogin'] }),
+  account(people.yuki, 'yuki@example.org', '2026-11-26T08:40:00Z'),
+  account(people.mara, 'mara@example.org', '2026-11-29T16:20:00Z'),
+  account(people.tomas, 'tomas@example.org', '2026-11-18T11:00:00Z'),
+  account({ id: 'acc-piet', name: 'Piet Vantongeren' }, undefined, '2026-08-02T12:00:00Z', { suspended: true }),
 ];
 
+const admin: Person = { id: 'acc-admin', name: 'A registered user' };
 export const grants: Record<string, Grant[]> = {
   [journals[0].id]: [
-    { id: 'g1', account: people.ines, grantedAt: '2026-02-12T09:00:00Z', endsAt: null },
-    { id: 'g2', account: people.kwame, grantedAt: '2026-09-01T09:00:00Z', endsAt: '2027-03-31T20:00:00Z' },
+    { id: 'g1', journalId: journals[0].id, account: people.ines, grantedBy: admin, grantedAt: '2026-02-12T09:00:00Z', state: 'live', valid: true },
+    { id: 'g2', journalId: journals[0].id, account: people.kwame, grantedBy: admin, grantedAt: '2026-09-01T09:00:00Z', endsAt: '2027-03-31T20:00:00Z', state: 'live', valid: true },
+    { id: 'g4', journalId: journals[0].id, account: people.tomas, grantedBy: admin, grantedAt: '2026-01-10T09:00:00Z', endsAt: '2026-06-30T20:00:00Z', state: 'ended', valid: false },
   ],
-  [journals[1].id]: [{ id: 'g3', account: people.yuki, grantedAt: '2026-06-15T09:00:00Z', endsAt: null }],
+  [journals[1].id]: [
+    { id: 'g3', journalId: journals[1].id, account: people.yuki, grantedBy: admin, grantedAt: '2026-06-15T09:00:00Z', state: 'live', valid: true },
+  ],
 };
 
 export const journalRequests: JournalRequest[] = [
-  { id: 'jr1', name: 'Invented Conference on Machine Learning for Oceans', url: 'https://conference.example.org', entryId: 'q4new0cc2', requestedBy: people.mara, at: '2026-11-27T10:12:00Z', state: 'open' },
-  { id: 'jr2', name: 'Quarterly of Made Up Immunology', issn: '0000-0124', requestedBy: people.tomas, at: '2026-11-22T15:30:00Z', state: 'open' },
+  { id: 'jr1', name: 'Invented Conference on Machine Learning for Oceans', url: 'https://conference.example.org', entryId: 'q4new0cc2', requestedBy: people.mara, createdAt: '2026-11-27T10:12:00Z', state: 'open' },
+  { id: 'jr2', name: 'Quarterly of Made Up Immunology', issn: '0000-0124', requestedBy: people.tomas, createdAt: '2026-11-22T15:30:00Z', state: 'open' },
 ];
 
 export const tokens = [

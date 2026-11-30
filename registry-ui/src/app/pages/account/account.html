@@ -5,6 +5,9 @@
   </div>
 
   @if (account(); as a) {
+    @if (askName()) {
+      <app-name-choice />
+    }
     <div class="blocks">
       <section aria-labelledby="profile">
         <h2 id="profile" class="section-heading">Profile</h2>
@@ -83,7 +86,7 @@
 
       <section aria-labelledby="logins">
         <h2 id="logins" class="section-heading">Linked logins</h2>
-        <p>Each of these opens this account.</p>
+        <p>Each of these opens this account. To add one, you must have signed in within the last 15 minutes.</p>
         <ul class="plain-list rows">
           @for (identity of a.identities; track identity.provider) {
             <li>
@@ -116,7 +119,12 @@
                 />
                 <label [for]="'claim-' + entry.id">{{ entry.title }}</label>
                 <p class="field-help">
-                  {{ entry.journal }}, {{ entry.year }}. <a [routerLink]="['/review', entry.id]">Open {{ entry.id }}</a>
+                  {{ entry.journal }}, {{ entry.year }}.
+                  @if (entry.published) {
+                    <a [routerLink]="['/review', entry.id]">Open {{ entry.id }}</a>
+                  } @else {
+                    Not published.
+                  }
                 </p>
               </div>
             }

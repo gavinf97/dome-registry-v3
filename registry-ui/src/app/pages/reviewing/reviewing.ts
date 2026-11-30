@@ -105,6 +105,7 @@ export class ReviewingPage {
   );
   protected readonly unchecked = computed(() => {
     const w = this.working();
+    // `accepted` is true for anything a person wrote, so this counts drafted answers only.
     return w ? Object.values(w.provenance).filter((a) => !a.accepted).length : 0;
   });
   /** Only a submitted copy can be approved, sent back or declined. */
@@ -164,7 +165,8 @@ export class ReviewingPage {
       {
         heading: `Publish version ${next}`,
         explain: `The entry becomes public as version ${next}. The author is told. A published version cannot be changed, but a newer one can replace it.`,
-        reasonLabel: 'Note for the history',
+        reasonLabel: 'Message to the author',
+        reasonHelp: 'The author sees this.',
         reasonOptional: true,
         confirm: 'Approve and publish',
         tick: 'I have read the answers and compared the drafted ones with their evidence',

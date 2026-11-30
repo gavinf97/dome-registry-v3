@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AdminApi } from '../../core/api/admin.api';
 import { ReviewApi } from '../../core/api/review.api';
-import { Page, QueueItem } from '../../core/api/types';
+import { AssignResult, QueuePage } from '../../core/api/types';
 import { Announcer } from '../../core/announcer';
 import { AuthStore } from '../../core/auth/auth.store';
 import { val } from '../../core/dom';
@@ -52,7 +52,35 @@ export class Queue {
 
   /** The outline gives no `can` for the queue, so this is the one hint taken from the account. */
   protected readonly canAssign = computed(() => !!this.auth.account()?.isAdmin);
-  protected readonly myJournals = computed(() => this.auth.account()?.curatorOf ?? []);
+  protected readonly assignFailures = signal<AssignResult[]>([]);
+
+  /** A curator with one journal has nothing to choose. An admin can ask for entries with none. */
+  protected readonly journalChoices = computed(() => {
+    const account = this.auth.account();
+    if (!account) return [];
+    const choices = [{ id: '', name: account.isAdmin ? 'All journals' : 'All my journals' }, ...account.curatorOf];
+    if (account.isAdmin) choices.push({ id: 'none', name: 'No journal' });
+    const chosen = this.journal();
+    if (chosen && !choices.some((c) => c.id === chosen)) choices.push({ id: chosen, name: chosen });
+    return !account.isAdmin && account.curatorOf.length < 2 ? [] : choices;
+  });
+
+  /** Each state with the number of entries in it, for the other filters in use. */
+  protected readonly states = computed(() => {
+    const counts = this.page()?.counts;
+    const n = (id: string): string => (counts?.[id] === undefined ? '' : ` (${counts[id]})`);
+    return [
+      { id: '', label: 'Waiting for a decision' },
+      { id: 'submitted', label: `Awaiting review${n('submitted')}` },
+      { id: 'withdrawal_requested', label: `Withdrawal requested${n('withdrawal_requested')}` },
+      { id: 'changes_requested', label: `Changes requested${n('changes_requested')}` },
+      { id: 'draft', label: `Drafts${n('draft')}` },
+      { id: 'published', label: `Published${n('published')}` },
+      { id: 'rejected', label: `Declined${n('rejected')}` },
+      { id: 'withdrawn', label: `Withdrawn${n('withdrawn')}` },
+      { id: 'all', label: 'All states' },
+    ];
+  });
 
   protected readonly queue = rxResource({
     params: () => ({
@@ -68,7 +96,7 @@ export class Queue {
     }),
     stream: ({ params }) => this.api.queue(params),
   });
-  protected readonly page = linkedSignal<Page<QueueItem> | undefined, Page<QueueItem> | undefined>({
+  protected readonly page = linkedSignal<QueuePage | undefined, QueuePage | undefined>({
     source: () => (this.queue.hasValue() ? this.queue.value() : undefined),
     computation: (value, previous) => value ?? previous?.value,
   });
@@ -96,7 +124,12 @@ export class Queue {
     void this.router.navigate([], { queryParams: { skip: skip || null }, queryParamsHandling: 'merge' });
   }
 
+  protected titleOf(id: string): string {
+    return this.page()?.items.find((i) => i.id === id)?.title || id;
+  }
+
   protected openAssign(): void {
+    this.assignFailures.set([]);
     this.assignee.set(null);
     this.assignProblem.set('');
     this.dialog().open();
@@ -110,9 +143,11 @@ export class Queue {
       return;
     }
     try {
-      const count = this.chosen().size;
-      await firstValueFrom(this.admin.assignMany([...this.chosen()], person.id));
-      this.chosen.set(new Set());
+      const { results } = await firstValueFrom(this.admin.assignMany([...this.chosen()], person.id));
+      const failed = results.filter((r) => !r.ok);
+      const count = results.length - failed.length;
+      this.assignFailures.set(failed);
+      this.chosen.set(new Set(failed.map((r) => r.id)));
       this.dialog().close();
       this.queue.reload();
       this.announcer.say(`${plural(count, 'entry', 'entries')} assigned to ${person.name}`);

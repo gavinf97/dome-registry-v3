@@ -219,7 +219,7 @@
               </div>
             }
             <div class="field measure">
-              <label for="note">{{ needsNote() ? 'What changed' : 'Note for the reviewers (optional)' }}</label>
+              <label for="note">{{ needsNote() ? 'What changed (required)' : 'Note for the reviewers (optional)' }}</label>
               <p class="field-help" id="note-help">
                 {{ needsNote() ? 'One or two sentences. They appear in the public list of versions.' : 'It also appears in the public list of versions.' }}
               </p>
@@ -232,6 +232,9 @@
                 (input)="setNote(val($event))"
               ></textarea>
             </div>
+            @if (askName()) {
+              <app-name-choice />
+            }
             @if (submitError()) {
               <div class="notice is-danger" role="alert"><p>{{ submitError() }}</p></div>
             }

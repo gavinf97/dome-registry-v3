@@ -51,6 +51,12 @@
           <p>The answers below are kept so that earlier citations still work.</p>
         </div>
       }
+      @if (!isPublic()) {
+        <div class="notice is-caution">
+          <h2>This entry is not published</h2>
+          <p>Only its author and the reviewers can see this page. <app-state-tag [state]="e.status" /></p>
+        </div>
+      }
       @if (isOld()) {
         <div class="notice">
           <h2>You are viewing version {{ e.version }}</h2>
@@ -103,6 +109,7 @@
             </section>
           }
 
+          @if (isPublic()) {
           <section class="dome-section" aria-labelledby="h-trail">
             <h2 class="section-heading" id="h-trail">History of this entry</h2>
             @if (trail.hasValue()) {
@@ -118,6 +125,7 @@
               <app-loading label="Loading the history" [count]="1" />
             }
           </section>
+          }
         </div>
 
         <aside aria-label="About this entry">
@@ -152,6 +160,7 @@
             </div>
           }
 
+          @if (isPublic()) {
           <div class="aside-block">
             <h2>Versions</h2>
             <ol class="plain-list versions" reversed>
@@ -178,6 +187,7 @@
               <p><a [routerLink]="['/review', e.id, 'compare']">Compare versions</a></p>
             }
           </div>
+          }
 
           @if (cite(); as c) {
             <div class="aside-block">
@@ -213,9 +223,12 @@
 } @else if (gone(); as g) {
   <div class="page">
     <div class="work-head">
-      @if (g.version) {
-        <h1>Version {{ g.version }} is hidden</h1>
-        <p>A curator hid this version of entry {{ id() }}. Other versions are still available.</p>
+      @if (g.hidden) {
+        <h1>{{ g.version ? 'Version ' + g.version + ' is hidden' : 'This version is hidden' }}</h1>
+        <p>
+          A curator hid {{ g.version ? 'this version' : 'the current version' }} of entry {{ id() }}.
+          {{ g.version ? 'Other versions may still be available.' : 'An earlier version may still be available at its own address.' }}
+        </p>
       } @else {
         <h1>This entry was removed</h1>
         <p>

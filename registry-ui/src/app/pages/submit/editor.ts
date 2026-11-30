@@ -7,6 +7,7 @@ import { EntriesApi } from '../../core/api/entries.api';
 import { Answer, Problem, WorkingCopy } from '../../core/api/types';
 import { Announcer } from '../../core/announcer';
 import { HasUnsavedWork } from '../../core/auth/guards';
+import { NameAsked } from '../../core/auth/name-asked';
 import { DOME_FIELDS, DOME_SECTIONS, DomeField, normalisePath, pathLabel } from '../../core/dome/fields';
 import { plural, sourceLabel } from '../../core/dome/labels';
 import { val } from '../../core/dom';
@@ -20,12 +21,14 @@ import {
   savedValue,
   settle,
   unaccepted,
+  yearIncomplete,
 } from '../../core/editor/editor-state';
 import { RegistryTitle } from '../../core/title.strategy';
 import { DiffText } from '../../shared/diff-text';
 import { Evidence } from '../../shared/evidence';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
+import { NameChoice } from '../../shared/name-choice';
 import { ReasonDialog } from '../../shared/reason-dialog';
 import { ScoreBar } from '../../shared/score-bar';
 import { StateTag } from '../../shared/state-tag';
@@ -54,6 +57,7 @@ const PUBLICATION_ROWS: { key: PublicationKey; label: string; help: string; wide
     JournalRequestForm,
     LoadError,
     Loading,
+    NameChoice,
     ReasonDialog,
     RouterLink,
     ScoreBar,
@@ -66,6 +70,7 @@ const PUBLICATION_ROWS: { key: PublicationKey; label: string; help: string; wide
 })
 export class Editor implements HasUnsavedWork {
   private readonly api = inject(EntriesApi);
+  private readonly nameAsked = inject(NameAsked);
   private readonly announcer = inject(Announcer);
   private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
@@ -96,6 +101,8 @@ export class Editor implements HasUnsavedWork {
   protected readonly sent = signal(false);
   private timer: ReturnType<typeof setTimeout> | undefined;
 
+  /** Asked once, before the first submission, because names are hidden by default. */
+  protected readonly askName = this.nameAsked.pending;
   protected readonly canEdit = computed(() => !!this.copy()?.can['entry.edit']);
   /** Waiting for review: the text is fixed until the author takes it back. */
   protected readonly locked = computed(
@@ -174,6 +181,7 @@ export class Editor implements HasUnsavedWork {
   }
 
   protected problemFor(path: string): string {
+    if (path === 'publication/year' && yearIncomplete(this.edits())) return 'Write the year with four digits.';
     return this.problems().find((p) => normalisePath(p.path) === path)?.message ?? '';
   }
 
@@ -235,7 +243,7 @@ export class Editor implements HasUnsavedWork {
     try {
       const next = await firstValueFrom(this.api.save(copy.id, patch));
       this.copy.set(next);
-      this.edits.set(settle(patch, this.edits()));
+      this.edits.set(settle(patch, next, this.edits()));
       this.submitProblems.set([]);
       this.savedAt.set(new Date());
       if (buildPatch(next, this.edits(), this.changeNote())) {
@@ -247,8 +255,10 @@ export class Editor implements HasUnsavedWork {
     } catch (error) {
       if (errorStatus(error) === 409) await this.stale(copy, error);
       else {
+        const problems = errorBody<{ problems: Problem[] }>(error).problems ?? [];
+        if (problems.length) this.submitProblems.set(problems);
         this.saveState.set('failed');
-        this.saveProblem.set(errorMessage(error));
+        this.saveProblem.set([errorMessage(error), ...problems.map((p) => p.message)].join(' '));
       }
       return false;
     }
@@ -296,6 +306,11 @@ export class Editor implements HasUnsavedWork {
     this.submitError.set('');
     if (this.waiting().length) {
       this.goTo(this.waiting()[0]);
+      return;
+    }
+    if (this.askName()) {
+      this.submitError.set('Choose whether to show your name first.');
+      this.focus('show-name-yes');
       return;
     }
     this.submitting.set(true);
@@ -365,7 +380,9 @@ export class Editor implements HasUnsavedWork {
 
   protected goTo(path: string): void {
     const clean = normalisePath(path);
-    const id = `field-${clean}`;
+    // Two rules are about the whole entry and have no field of their own.
+    const id =
+      clean === 'changeNote' ? 'note' : clean === 'content' ? `field-${DOME_FIELDS[0].path}` : `field-${clean}`;
     const target = this.document.getElementById(id) ?? this.document.getElementById('publication');
     target?.scrollIntoView({ block: 'center' });
     target?.focus({ preventScroll: true });
@@ -379,7 +396,10 @@ export class Editor implements HasUnsavedWork {
 
   private hasUnsaved(): boolean {
     const copy = this.copy();
-    return !!copy && buildPatch(copy, this.edits(), this.changeNote()) !== null;
+    return (
+      !!copy &&
+      (yearIncomplete(this.edits()) || buildPatch(copy, this.edits(), this.changeNote()) !== null)
+    );
   }
 
   async canLeave(): Promise<boolean> {

@@ -102,7 +102,7 @@ function findWorking(id: string): MockWorking {
     notes: [],
     copy: {
       id: d.id, rev: 1, state: 'published', publication: clone(d.publication), content: clone(d.content), provenance: clone(d.provenance), score: d.score,
-      changeNote: '', journalRef: d.journalRef, journalSource: 'doi', duplicates: [], publishedVersion: d.version, problems: [], can: {}, messages: [],
+      changeNote: '', journalRef: d.journalRef, journalSource: 'identifier', duplicates: [], publishedVersion: d.version, problems: [], can: {}, messages: [],
     },
   };
 }
@@ -147,7 +147,6 @@ function diff(before: EntryDetail['content'] | undefined, after: EntryDetail['co
 function queueItems(): QueueItem[] {
   const account = me();
   return workings
-    .filter((w) => w.submittedAt || w.copy.state === 'changes_requested')
     .filter((w) => account?.isAdmin || account?.curatorOf.some((j) => j.id === w.copy.journalRef?.id))
     .map((w) => ({
       id: w.copy.id,
@@ -163,8 +162,8 @@ function queueItems(): QueueItem[] {
       updatedAt: w.updatedAt,
       version: w.copy.publishedVersion ?? 0,
       status: w.copy.state as PublicStatus,
-      submittedAt: w.submittedAt ?? w.updatedAt,
-      waitingDays: Math.max(0, Math.floor((Date.parse('2026-11-30T12:00:00Z') - Date.parse(w.submittedAt ?? w.updatedAt)) / 86_400_000)),
+      submittedAt: w.submittedAt ?? null,
+      waitingDays: w.copy.state === 'submitted' ? Math.max(0, Math.floor((Date.parse('2026-11-30T12:00:00Z') - Date.parse(w.submittedAt ?? w.updatedAt)) / 86_400_000)) : 0,
       submitter: w.submitter,
       assignedTo: w.assignedTo,
       duplicates: w.copy.duplicates.length,
@@ -186,6 +185,10 @@ function checkRev(w: MockWorking, rev: number): void {
     });
   }
 }
+
+/** Stands in for the signature that the API puts on each drafted answer. */
+const proofOf = (path: string, value: string, quote: string | null, page: number | null) =>
+  `v.${JSON.stringify([path, value, quote, page]).length}`;
 
 const body = <T>(request: HttpRequest<unknown>) => request.body as T;
 
@@ -215,7 +218,7 @@ const routes: [string, RegExp, Handler][] = [
     return { ...page(list.map(summary), q), facets };
   }],
   ['GET', /^\/api\/entries\/([^/]+)$/, (_r, [, id]) => {
-    if (id === 'removed000') throw new Fail(410, 'This entry was removed.', { tombstone: { at: '2026-08-19T00:00:00Z', reason: 'Removed after a legal request from the publisher.' } });
+    if (id === 'removed000') throw new Fail(410, 'This entry was permanently removed.', { tombstone: { id, purgedAt: '2026-08-19T00:00:00Z' } });
     const entry = findEntry(id);
     const d = clone(entry.detail);
     d.can = canFor(entry.ownerId, d.journalRef?.id);
@@ -275,16 +278,20 @@ const routes: [string, RegExp, Handler][] = [
     return clone(me());
   }],
   ['POST', /^\/api\/account\/confirm-email$/, (r) => {
-    if (body<{ token: string }>(r).token === 'expired') throw new Fail(400, 'This link has expired. Ask for a new one on your account page.');
+    if (body<{ token: string }>(r).token === 'expired') throw new Fail(400, 'This link was already used or has expired. Save your email address again to get a new one.');
     return null;
   }],
-  ['GET', /^\/api\/account\/claims$/, () => (persona() === 'author' ? [summary(findEntry('c2t9ph1vwa').detail)] : [])],
-  ['POST', /^\/api\/account\/claims$/, () => null],
+  ['GET', /^\/api\/account\/claims$/, () => {
+    if (persona() !== 'author') return [];
+    const { id, title, authors, journal, year, doi } = findEntry('c2t9ph1vwa').detail;
+    return [{ id, title, authors, journal, year, doi, published: true }];
+  }],
+  ['POST', /^\/api\/account\/claims$/, (r) => ({ claimed: body<{ ids: string[] }>(r).ids, refused: [] })],
   ['GET', /^\/api\/account\/tokens$/, () => clone(tokens)],
   ['POST', /^\/api\/account\/tokens$/, (r) => {
     const { name, days } = body<{ name: string; days: number }>(r);
     tokens.push({ id: `t${Date.now()}`, name, expiresAt: new Date(Date.now() + days * 86_400_000).toISOString(), lastUsedAt: null as unknown as string });
-    return { token: 'dome_example_4hTq9vWc2LmZx7Rk' };
+    return { ...tokens.at(-1), token: 'dome_example_4hTq9vWc2LmZx7Rk' };
   }],
   ['DELETE', /^\/api\/account\/tokens\/(.+)$/, (_r, [, id]) => { tokens.splice(tokens.findIndex((t) => t.id === id), 1); return null; }],
   ['DELETE', /^\/api\/account$/, () => { setPersona('visitor'); return null; }],
@@ -320,7 +327,7 @@ const routes: [string, RegExp, Handler][] = [
           : { title: b.publication?.title ?? '', authors: '', journal: '', year: '', doi: '', pmid: '', pmcid: '', tags: [] },
         content: emptyContent(), provenance: {}, score: scoreOf(emptyContent()), changeNote: '',
         journalRef: b.identifier ? { id: journals[0].id, name: journals[0].name } : undefined,
-        journalSource: 'doi', duplicates: [], problems: [], can: {}, messages: [],
+        journalSource: 'identifier', duplicates: [], problems: [], can: {}, messages: [],
       },
     };
     workings.push(w);
@@ -346,24 +353,34 @@ const routes: [string, RegExp, Handler][] = [
     const w = findWorking(id);
     const patch = body<WorkingPatch>(r);
     checkRev(w, patch.rev);
-    Object.assign(w.copy.publication, patch.publication ?? {});
+    const tidy = (text: string) => text.replace(/\r\n?/g, '\n').trim();
+    if (patch.publication?.year && !/^\d{4}$/.test(patch.publication.year)) throw new Fail(400, 'The year must have four digits.');
+    for (const [key, value] of Object.entries(patch.publication ?? {}))
+      if (typeof value === 'string') (w.copy.publication as unknown as Record<string, string>)[key] = tidy(value);
+    // The rules of registry-ws/src/entries/answers.ts, for an owner.
     for (const a of patch.answers ?? []) {
       const [s, k] = a.path.split('/');
-      const before = w.copy.provenance[a.path];
-      const changed = w.copy.content[s as 'dataset'][k] !== a.value;
-      w.copy.content[s as 'dataset'][k] = a.value;
-      if (!a.value) delete w.copy.provenance[a.path];
-      else {
-        w.copy.provenance[a.path] = {
-          ...(a.source === 'copilot' ? before : {}),
-          source: a.source ?? 'manual', accepted: a.accepted ?? true,
-          ...(a.source === 'copilot' ? { edited: !!before && (before.edited || changed), model: 'deepseek-flash', promptVersion: '2026-04' } : {}),
-          ...(a.quote ? { quote: a.quote, page: a.page, quoteVerified: true } : {}),
-        };
+      const section = w.copy.content[s as 'dataset'];
+      const value = tidy(a.value);
+      const previous = w.copy.provenance[a.path];
+      const drafted = previous && ['copilot', 'agent_skill'].includes(previous.source);
+      if (value === section[k]) {
+        if (drafted && a.accepted !== undefined) previous.accepted = a.accepted;
+        continue;
       }
+      section[k] = value;
+      if (!value) delete w.copy.provenance[a.path];
+      else if (a.source === 'copilot' && (!drafted || (a.runId && a.runId !== previous.runId))) {
+        const proven = a.proof === proofOf(a.path, a.value, a.quote ?? null, a.page ?? null);
+        w.copy.provenance[a.path] = {
+          source: 'copilot', accepted: a.accepted ?? false, model: 'deepseek-flash', promptVersion: '2026-04', runId: a.runId,
+          ...(proven ? (a.quote ? { quote: a.quote, page: a.page, quoteVerified: true } : {}) : { edited: true }),
+        };
+      } else if (drafted) w.copy.provenance[a.path] = { ...previous, edited: true, accepted: a.source ? (a.accepted ?? false) : true };
+      else w.copy.provenance[a.path] = { source: 'manual', accepted: true };
     }
-    if (patch.changeNote !== undefined) w.copy.changeNote = patch.changeNote;
-    if (w.copy.state === 'published') w.copy.state = 'draft';
+    if (patch.changeNote !== undefined) w.copy.changeNote = tidy(patch.changeNote);
+    if (w.copy.state !== 'submitted') w.copy.state = 'draft';
     w.copy.score = scoreOf(w.copy.content);
     touch(w);
     return workingView(w);
@@ -373,9 +390,10 @@ const routes: [string, RegExp, Handler][] = [
     const b = body<{ rev: number; changeNote: string }>(r);
     checkRev(w, b.rev);
     const problems = [];
-    if (!w.copy.publication.doi) problems.push({ path: 'publication/doi', message: 'Give the DOI of the paper, or say in the note why there is none.' });
-    if (w.copy.publishedVersion && !b.changeNote) problems.push({ path: 'changeNote', message: 'Say what changed.' });
-    if (problems.length) throw new Fail(422, 'The entry cannot be sent yet.', { problems });
+    if (!w.copy.publication.doi && !b.changeNote) problems.push({ path: 'publication/doi', message: 'Enter a DOI or PMID. If the paper has none, say why in the change note.' });
+    if (w.copy.publishedVersion && !b.changeNote) problems.push({ path: 'changeNote', message: 'Say what changed in this version.' });
+    if (!w.copy.score.total) problems.push({ path: 'content', message: 'Answer at least one question.' });
+    if (problems.length) throw new Fail(422, 'This entry is not ready to send. Fix the points listed and try again.', { problems });
     w.copy.state = 'submitted';
     w.copy.changeNote = b.changeNote;
     w.submittedAt = new Date().toISOString();
@@ -394,14 +412,22 @@ const routes: [string, RegExp, Handler][] = [
     let items = queueItems();
     const text = (q.get('q') ?? '').toLowerCase();
     if (text) items = items.filter((i) => i.title.toLowerCase().includes(text));
-    if (q.get('journal')) items = items.filter((i) => i.journalRef?.id === q.get('journal'));
-    if (q.get('state')) items = items.filter((i) => i.status === q.get('state'));
+    if (q.get('journal')) items = items.filter((i) => (i.journalRef?.id ?? 'none') === q.get('journal'));
     if (q.get('assigned') === 'me') items = items.filter((i) => i.assignedTo?.id === me()!.id);
     if (q.get('assigned') === 'none') items = items.filter((i) => !i.assignedTo);
     if (q.get('duplicate') === 'true') items = items.filter((i) => i.duplicates);
     if (q.get('ai')) items = items.filter((i) => String(i.aiAnswers > 0) === q.get('ai'));
+    const counts: Record<string, number> = { withdrawal_requested: items.filter((i) => i.withdrawalRequested).length };
+    for (const i of items) counts[i.status] = (counts[i.status] ?? 0) + 1;
+    const state = q.get('state') ?? 'waiting';
+    items = items.filter((i) =>
+      state === 'all' ? true
+      : state === 'waiting' ? i.status === 'submitted' || !!i.withdrawalRequested
+      : state === 'withdrawal_requested' ? !!i.withdrawalRequested
+      : i.status === state,
+    );
     items.sort((a, b) => (q.get('sort') === 'title' ? a.title.localeCompare(b.title) : q.get('sort') === 'newest' ? a.waitingDays - b.waitingDays : b.waitingDays - a.waitingDays));
-    return page(items, q);
+    return { ...page(items, q), counts };
   }],
   ['GET', /^\/api\/reviewing\/([^/]+)$/, (_r, [, id]) => {
     need();
@@ -410,11 +436,12 @@ const routes: [string, RegExp, Handler][] = [
     if (!can['entry.note']) throw new Fail(403, 'This entry belongs to a journal that you do not review for.');
     const entry = entries.find((e) => e.detail.id === id);
     const trail: TrailEvent[] = [
-      { seq: 90, at: w.submittedAt ?? w.updatedAt, actor: w.submitter, role: 'owner', action: 'submitted', changedFields: [] },
+      { seq: 90, at: w.submittedAt ?? w.updatedAt, actor: w.submitter, role: 'owner', action: 'submitted', changedFields: [], detail: { revisionId: '0123456789abcdef01234567', state: 'submitted' } },
       { seq: 89, at: '2026-11-17T15:02:00Z', actor: w.submitter, role: 'owner', action: 'saved', changedFields: ['evaluation/confidence', 'dataset/splits'] },
       ...(entry?.trail ?? []),
     ];
-    return { working: workingView(w), published: entry?.detail, diff: diff(entry?.detail.content, w.copy.content), notes: clone(w.notes), trail, can, locked: false, assignedTo: w.assignedTo };
+    return { working: workingView(w), published: entry?.detail, diff: w.copy.state === 'published' ? [] : diff(entry?.detail.content, w.copy.content), notes: clone(w.notes), trail, trailIntact: true, locked: false,
+      can: { ...can, ...(w.copy.state === 'submitted' ? {} : { 'entry.approve': false, 'entry.requestChanges': false, 'entry.reject': false }) }, assignedTo: w.assignedTo };
   }],
   ['POST', /^\/api\/reviewing\/([^/]+)\/(approve|request-changes|reject)$/, (r, [, id, action]) => {
     const w = findWorking(id);
@@ -448,7 +475,7 @@ const routes: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/admin\/accounts$/, (_r, _m, q) => {
     needAdmin();
     const text = (q.get('q') ?? '').toLowerCase();
-    return page(adminAccounts.filter((a) => `${a.name} ${a.orcid ?? ''}`.toLowerCase().includes(text)), q, 25);
+    return page(adminAccounts.filter((a) => `${a.name} ${a.orcid ?? ''} ${a.email ?? ''}`.toLowerCase().includes(text)), q, 25);
   }],
   ['PATCH', /^\/api\/admin\/accounts\/(.+)$/, (r, [, id]) => { const a = adminAccounts.find((x) => x.id === id); if (a) a.suspended = body<{ suspended: boolean }>(r).suspended; return null; }],
   ['GET', /^\/api\/admin\/journals$/, (_r, _m, q) => {
@@ -457,32 +484,38 @@ const routes: [string, RegExp, Handler][] = [
     return clone(journals.filter((j) => `${j.name} ${j.issns.join(' ')}`.toLowerCase().includes(text) && (q.get('active') !== 'true' || j.active)));
   }],
   ['PATCH', /^\/api\/admin\/journals\/(.+)$/, (r, [, id]) => { Object.assign(journals.find((j) => j.id === id)!, r.body); return null; }],
-  ['POST', /^\/api\/admin\/journals$/, (r) => { const j = { id: `91000${journals.length + 1}0`, active: false, entries: 0, ...body<{ name: string; issns: string[]; kind: string }>(r) }; journals.push(j); return j; }],
+  ['POST', /^\/api\/admin\/journals$/, (r) => { const j = { id: `91000${journals.length + 1}0`, active: false, entries: 0, ...body<{ name: string; issns: string[]; kind: 'journal' }>(r) }; journals.push(j); return j; }],
   ['GET', /^\/api\/admin\/journals\/([^/]+)\/grants$/, (_r, [, id]) => { needAdmin(); return clone(grants[id] ?? []); }],
   ['POST', /^\/api\/admin\/journals\/([^/]+)\/grants$/, (r, [, id]) => {
     const b = body<{ accountId: string; endsAt?: string }>(r);
     const a = adminAccounts.find((x) => x.id === b.accountId)!;
-    (grants[id] ??= []).push({ id: `g${Date.now()}`, account: { id: a.id, name: a.name }, grantedAt: new Date().toISOString(), endsAt: b.endsAt ?? null });
-    return null;
+    const grant = { id: `g${Date.now()}`, journalId: id, account: { id: a.id, name: a.name }, grantedBy: people.lena, grantedAt: new Date().toISOString(), endsAt: b.endsAt, state: 'live' as const, valid: true };
+    (grants[id] ??= []).push(grant);
+    return clone(grant);
   }],
-  ['DELETE', /^\/api\/admin\/grants\/(.+)$/, (_r, [, id]) => { for (const key of Object.keys(grants)) grants[key] = grants[key].filter((g) => g.id !== id); return null; }],
-  ['GET', /^\/api\/admin\/journal-requests$/, () => { needAdmin(); return clone(journalRequests); }],
-  ['PATCH', /^\/api\/admin\/journal-requests\/(.+)$/, (r, [, id]) => { journalRequests.find((x) => x.id === id)!.state = body<{ state: 'accepted' }>(r).state; return null; }],
+  ['DELETE', /^\/api\/admin\/grants\/(.+)$/, (_r, [, id]) => { for (const list of Object.values(grants)) for (const g of list) if (g.id === id) Object.assign(g, { state: 'revoked', valid: false, revokedAt: new Date().toISOString() }); return null; }],
+  ['GET', /^\/api\/admin\/journal-requests$/, () => { needAdmin(); return clone(journalRequests.filter((x) => x.state === 'open')); }],
+  ['PATCH', /^\/api\/admin\/journal-requests\/(.+)$/, (r, [, id]) => { journalRequests.find((x) => x.id === id)!.state = body<{ state: 'added' }>(r).state; return null; }],
   ['POST', /^\/api\/admin\/entries\/([^/]+)\/assign$/, (r, [, id]) => { const a = adminAccounts.find((x) => x.id === body<{ accountId: string }>(r).accountId); findWorking(id).assignedTo = a ? { id: a.id, name: a.name } : undefined; return null; }],
   ['POST', /^\/api\/admin\/entries\/assign$/, (r) => {
     const b = body<{ ids: string[]; accountId: string }>(r);
     const a = adminAccounts.find((x) => x.id === b.accountId)!;
-    for (const id of b.ids) findWorking(id).assignedTo = { id: a.id, name: a.name };
-    return null;
+    const results = b.ids.map((id) => {
+      const w = findWorking(id);
+      if (w.ownerId === a.id) return { id, ok: false, message: 'This person does not review for the journal of this entry. Give them access first.' };
+      w.assignedTo = { id: a.id, name: a.name };
+      return { id, ok: true };
+    });
+    return { results };
   }],
   ['POST', /^\/api\/admin\/entries\/.+$/, () => null],
   ['GET', /^\/api\/admin\/audit$/, (_r, _m, q) => {
     needAdmin();
     const all = entries
-      .flatMap((e) => e.trail.map((t) => ({ ...t, stream: e.detail.id, intact: q.get('stream') !== 'broken' })))
+      .flatMap((e) => e.trail.map((t) => ({ ...t, stream: `stream-of-${e.detail.id}`, entry: e.detail.id, intact: q.get('stream') !== 'broken' })))
       .filter((t) => !q.get('stream') || q.get('stream') === 'broken' || t.stream.includes(q.get('stream')!))
-      .filter((t) => !q.get('actor') || t.actor?.name.toLowerCase().includes(q.get('actor')!.toLowerCase()))
-      .filter((t) => !q.get('action') || t.action.includes(q.get('action')!.toLowerCase()))
+      .filter((t) => !q.get('actor') || t.actor?.id === q.get('actor'))
+      .filter((t) => !q.get('action') || t.action === q.get('action'))
       .sort((a, b) => b.at.localeCompare(a.at));
     return page(all, q, 50);
   }],
@@ -492,18 +525,23 @@ const routes: [string, RegExp, Handler][] = [
     need();
     return {
       default: {
-        provider: 'deepseek', model: 'deepseek-flash', company: 'DeepSeek', country: 'China', consentVersion: '1', runsLeftToday: 4, available: true,
+        provider: 'DeepSeek', model: 'deepseek-flash', company: 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.', country: 'China', consentVersion: '2026-11-30.1', runsLeftToday: 4, available: true,
         disclosure: [
-          'The text of the paper is sent to DeepSeek and processed in China, under Chinese law.',
-          'The terms of the company do not rule out using the text for training.',
-          'The company does not state how long it keeps the text.',
-          'Email addresses are removed from the text before it is sent.',
+          'The default model is DeepSeek Flash. Hangzhou DeepSeek Artificial Intelligence Co., Ltd. runs it, in China.',
+          'The text of your paper is sent to that company. Its privacy policy of 10 February 2026 says it processes and stores personal data in China.',
+          'Its platform terms, in effect since 29 April 2026, do not exclude the use of what you send to train models.',
+          'It gives no fixed period after which it deletes data.',
+          'The law of mainland China governs its terms.',
+          'The Registry removes email addresses from the text before sending it. Author names and other details in the paper stay in the text.',
+          'Do not send a confidential paper or one under review. Use your own model or the agent skill for those.',
+          'Copilot makes mistakes. Check every answer against the paper before you accept it.',
+          'These facts were checked on 30 November 2026.',
         ],
       },
       ownKey: [
         { id: 'openai', label: 'OpenAI', models: ['example-large', 'example-small'], keyUrl: 'https://keys.example.org/openai' },
         { id: 'anthropic', label: 'Anthropic', models: ['example-large'], keyUrl: 'https://keys.example.org/anthropic' },
-        { id: 'gemini', label: 'Gemini', models: ['example-flash'], keyUrl: 'https://keys.example.org/gemini' },
+        { id: 'gemini', label: 'Google Gemini', models: ['example-flash'], keyUrl: 'https://keys.example.org/gemini' },
         { id: 'mistral', label: 'Mistral', models: ['example-medium'], keyUrl: 'https://keys.example.org/mistral' },
       ],
       maxPdfMb: 20,
@@ -540,17 +578,21 @@ export const mockStream: typeof fetch = async (_input, init) => {
   const speed = wait() ? 260 : 15;
   const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   const missing = ['optimization/parameters', 'dataset/redundancy', 'evaluation/confidence'];
+  const drafted = (path: string): CopilotEvent => {
+    const draft = draftFor(path, 0, missing);
+    return { type: 'answer', document: 0, ...draft, proof: proofOf(path, draft.value, draft.quote, draft.page) };
+  };
   const events: CopilotEvent[] = [
-    { type: 'started', runId: 'run-example', model: 'deepseek-flash', promptVersion: '2026-04', pages: 12, characters: 51_200 },
     { type: 'stage', stage: 'reading', message: 'Reading the paper' },
+    { type: 'started', runId: 'run-example', model: 'deepseek-flash', promptVersion: '2026-04', pages: 0, characters: 51_200 },
     { type: 'stage', stage: 'checking', message: 'Checking that the paper describes a machine learning method' },
     { type: 'gate', isMachineLearning: true, reason: 'The paper trains and tests a classifier.' },
     { type: 'stage', stage: 'drafting', message: 'Drafting answers' },
     ...DOME_FIELDS.flatMap((f, i): CopilotEvent[] => [
-      { type: 'answer', document: 0, ...draftFor(f.path, 0, missing) },
+      drafted(f.path),
       { type: 'progress', done: i + 1, total: 21 },
+      { type: 'usage', inputTokens: 2_000 + 640 * i, outputTokens: 180 * (i + 1), costUsd: 0.0002 * (i + 1) },
     ]),
-    { type: 'usage', inputTokens: 15_400, outputTokens: 3_900, costUsd: 0.004 },
     { type: 'done', answers: 21 },
   ];
   const stream = new ReadableStream<Uint8Array>({

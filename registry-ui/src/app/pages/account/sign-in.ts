@@ -3,6 +3,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { AccountApi } from '../../core/api/account.api';
 import { AuthStore, localPath } from '../../core/auth/auth.store';
+import { loginProblem } from '../../core/auth/login-problems';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 
@@ -16,8 +17,16 @@ import { Loading } from '../../shared/loading';
         <p>You need an account to write or review entries. Reading is open to everyone.</p>
       </div>
       <div class="box">
+        @if (problem()) {
+          <div class="notice is-caution" role="alert"><p>{{ problem() }}</p></div>
+        }
         @if (auth.account(); as account) {
-          <p>You are signed in as {{ account.name }}.</p>
+          @if (problem()) {
+            <p>You are still signed in as {{ account.name }}. <a routerLink="/account">Go to your account</a></p>
+          }
+        }
+        @if (auth.account() && !problem()) {
+          <p>You are signed in as {{ auth.account()?.name }}.</p>
           <p><a class="button button-primary" [routerLink]="target()">Continue</a></p>
         } @else if (providers.hasValue()) {
           @if (providers.value().length) {
@@ -67,6 +76,11 @@ export class SignIn {
   protected readonly auth = inject(AuthStore);
   private readonly api = inject(AccountApi);
   readonly returnTo = input<string>();
-  protected readonly target = computed(() => localPath(this.returnTo()));
+  readonly error = input<string>();
+  protected readonly problem = computed(() => loginProblem(this.error()));
+  /** After "sign in again" the person wants to be back where they add a login. */
+  protected readonly target = computed(() =>
+    localPath(this.returnTo() ?? (this.error() === 'sign_in_again' ? '/account' : '/')),
+  );
   protected readonly providers = rxResource({ stream: () => this.api.providers() });
 }

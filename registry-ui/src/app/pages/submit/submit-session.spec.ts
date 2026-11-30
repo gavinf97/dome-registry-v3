@@ -1,4 +1,5 @@
 import { columnPath } from '../statistics/column-chart';
+import { everyYear } from '../statistics/statistics';
 import { fileSize, pdfProblem } from './submit-session';
 
 const file = (name: string, size: number, type = 'application/pdf') => {
@@ -22,6 +23,14 @@ describe('pdfProblem', () => {
   it('writes sizes for people', () => {
     expect(fileSize(10)).toBe('1 KB');
     expect(fileSize(5 * 1024 * 1024)).toBe('5.0 MB');
+  });
+});
+
+describe('everyYear', () => {
+  it('shows years with no entries as zero', () => {
+    const rows = [{ year: '2021', count: 2 }, { year: '2023', count: 1 }];
+    expect(everyYear(rows).map((c) => c.value)).toEqual([2, 0, 1]);
+    expect(everyYear([])).toEqual([]);
   });
 });
 

@@ -41,44 +41,74 @@ export function sourceLabel(answer: Answer | undefined): string {
   return answer.edited ? `${base}, then edited by the author` : `${base}, accepted by the author`;
 }
 
+/** Action names from the API's trail. Unknown ones are shown as plain words. */
 const ACTIONS: Record<string, string> = {
   created: 'Started the entry',
+  opened: 'Started a new version',
   saved: 'Saved changes',
   submitted: 'Sent for review',
   unsubmitted: 'Took back from review',
   discarded: 'Discarded a draft',
-  approved: 'Approved and published',
-  published: 'Published',
-  changes_requested: 'Asked for changes',
+  published: 'Approved and published',
+  'changes-requested': 'Asked for changes',
   rejected: 'Declined',
   corrected: 'Corrected the entry',
   withdrawn: 'Withdrew the entry',
-  withdrawal_requested: 'Asked for withdrawal',
+  'withdrawal-requested': 'Asked for withdrawal',
   reinstated: 'Reinstated the entry',
-  version_hidden: 'Hid a version',
-  version_unhidden: 'Showed a version again',
-  version_restored: 'Restored an earlier version',
+  'version-hidden': 'Hid a version',
+  'version-shown': 'Showed a version again',
+  'version-restored': 'Started again from an earlier version',
   locked: 'Locked the entry',
   unlocked: 'Unlocked the entry',
   transferred: 'Changed the owner',
-  journal_changed: 'Changed the journal',
+  'journal-set': 'Changed the journal',
   assigned: 'Assigned a reviewer',
   purged: 'Removed the entry',
   imported: 'Imported from Registry v1',
-  claimed: 'Claimed the entry',
-  copilot_run: 'Drafted answers with DOME Copilot',
-  granted: 'Added a curator',
-  grant_removed: 'Removed a curator',
-  account_suspended: 'Suspended an account',
-  account_restored: 'Restored an account',
+  'message-sent': 'Wrote to the author',
+  'note-added': 'Added a note for reviewers',
+  'entry.claimed': 'Claimed the entry',
+  'grant.given': 'Added a curator',
+  'grant.revoked': 'Removed a curator',
+  'journal.added': 'Added a journal',
+  'journal.opened': 'Started a journal team',
+  'journal.closed': 'Stopped a journal team',
+  'journal.mailbox-set': 'Set the alert mailbox',
+  'journal.mailbox-removed': 'Removed the alert mailbox',
+  'journal-request.made': 'Asked for a journal',
+  'journal-request.decided': 'Answered a journal request',
+  'account.created': 'Made an account',
+  'account.changed': 'Changed account details',
+  'account.deleted': 'Deleted an account',
+  'account.suspended': 'Suspended an account',
+  'account.reinstated': 'Restored an account',
+  'account.email_confirmed': 'Confirmed an email address',
+  'account.identity_added': 'Added a login',
+  'account.token_created': 'Made a token',
+  'account.token_deleted': 'Removed a token',
 };
 
+export const KNOWN_ACTIONS: readonly [string, string][] = Object.entries(ACTIONS);
+
 export function actionLabel(action: string): string {
-  const key = action.replace(/^(entry|version|journal|grant|account)\./, '').replaceAll('.', '_');
-  const known = ACTIONS[action] ?? ACTIONS[action.replaceAll('.', '_')] ?? ACTIONS[key];
+  const known = ACTIONS[action];
   if (known) return known;
-  const words = key.replace(/([a-z])([A-Z])/g, '$1 $2').replaceAll('_', ' ').toLowerCase();
+  const words = action
+    .replace(/^[a-z-]+\./, '')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[._-]/g, ' ')
+    .toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** One line from the extra facts of an event. Lists, objects and database ids are left out. */
+export function detailLine(detail: Record<string, unknown> | undefined): string {
+  return Object.entries(detail ?? {})
+    .filter(([, value]) => ['string', 'number', 'boolean'].includes(typeof value))
+    .filter(([, value]) => !/^[0-9a-f]{24}$/.test(String(value)))
+    .map(([key, value]) => `${key.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}: ${value}`)
+    .join(', ');
 }
 
 const ROLES: Record<string, string> = {

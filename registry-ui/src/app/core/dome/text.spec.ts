@@ -1,6 +1,6 @@
 import { EntryDetail } from '../api/types';
 import { citation } from './cite';
-import { actionLabel, plural, sourceLabel, stateLabel } from './labels';
+import { actionLabel, detailLine, plural, sourceLabel, stateLabel } from './labels';
 import { linkify } from './linkify';
 import { wordDiff } from './word-diff';
 
@@ -79,8 +79,10 @@ describe('labels', () => {
   it('give every state a word and show unknown actions plainly', () => {
     expect(stateLabel('submitted').text).toBe('Awaiting review');
     expect(stateLabel('something').text).toBe('something');
-    expect(actionLabel('entry.approved')).toBe('Approved and published');
+    expect(actionLabel('published')).toBe('Approved and published');
+    expect(actionLabel('changes-requested')).toBe('Asked for changes');
     expect(actionLabel('entry.newThing')).toBe('New thing');
+    expect(detailLine({ revisionId: '0123456789abcdef01234567', state: 'added', list: [1] })).toBe('state: added');
     expect(plural(1, 'entry', 'entries')).toBe('1 entry');
     expect(plural(1200, 'entry', 'entries')).toBe('1,200 entries');
   });

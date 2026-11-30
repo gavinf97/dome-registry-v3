@@ -7,8 +7,21 @@ import { DOME_SECTIONS, fieldByPath } from '../../core/dome/fields';
 import { plural } from '../../core/dome/labels';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
-import { ColumnChart } from './column-chart';
+import { Column, ColumnChart } from './column-chart';
 import { ShareChart } from './share-chart';
+
+/** The API leaves out years with no entries. A gap in time should look like one. */
+export function everyYear(rows: { year: string; count: number }[]): Column[] {
+  const years = rows.map((r) => Number(r.year)).filter((y) => Number.isInteger(y) && y > 1900);
+  if (!years.length) return rows.map((r) => ({ label: r.year, value: r.count }));
+  const first = Math.min(...years);
+  const span = Math.min(Math.max(...years) - first, 100);
+  const counts = new Map(rows.map((r) => [r.year, r.count]));
+  return Array.from({ length: span + 1 }, (_, i) => {
+    const label = String(first + i);
+    return { label, value: counts.get(label) ?? 0 };
+  });
+}
 
 @Component({
   selector: 'app-statistics',
@@ -21,9 +34,7 @@ export class Statistics {
   protected readonly stats = rxResource({ stream: () => this.api.stats() });
 
   protected readonly years = computed(() =>
-    this.stats.hasValue()
-      ? this.stats.value().byYear.map((y) => ({ label: y.year, value: y.count }))
-      : [],
+    this.stats.hasValue() ? everyYear(this.stats.value().byYear) : [],
   );
   protected readonly scores = computed(() =>
     this.stats.hasValue()

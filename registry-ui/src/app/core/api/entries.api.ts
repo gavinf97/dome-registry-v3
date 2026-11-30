@@ -82,9 +82,9 @@ export class EntriesApi {
     return this.http.delete<void>(`/api/entries/${id}/working`, { body: { rev } });
   }
   requestWithdrawal(id: string, reason: string) {
-    return this.http.post<void>(`/api/entries/${id}/withdrawal-request`, { reason });
+    return this.http.post<EntryDetail>(`/api/entries/${id}/withdrawal-request`, { reason });
   }
   requestJournal(body: { name: string; issn?: string; url?: string; entryId?: string }) {
-    return this.http.post<void>('/api/journal-requests', body);
+    return this.http.post<{ id: string; state: 'open' }>('/api/journal-requests', body);
   }
 }

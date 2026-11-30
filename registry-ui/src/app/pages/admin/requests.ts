@@ -26,7 +26,7 @@ import { Loading } from '../../shared/loading';
           <div>
             <h2>{{ r.name }}</h2>
             <p class="muted small">
-              Asked by {{ r.requestedBy?.name ?? 'a registered user' }} on {{ r.at | date: 'd MMM y' }}.
+              Asked by {{ r.requestedBy.name }} on {{ r.createdAt | date: 'd MMM y' }}.
               {{ r.issn ? 'ISSN ' + r.issn + '.' : 'No ISSN given.' }}
               @if (r.url) {
                 <a [href]="r.url" rel="noopener nofollow">{{ r.url }}</a>.&ngsp;
@@ -127,7 +127,7 @@ export class Requests {
       this.problem.set('Choose a journal from the list.');
       return;
     }
-    await this.decide(request, 'accepted', journal.id);
+    await this.decide(request, 'added', journal.id);
   }
 
   protected async decline(request: JournalRequest): Promise<void> {
@@ -135,14 +135,14 @@ export class Requests {
     await this.decide(request, 'declined');
   }
 
-  private async decide(request: JournalRequest, state: 'accepted' | 'declined', journalId?: string): Promise<void> {
+  private async decide(request: JournalRequest, state: 'added' | 'declined', journalId?: string): Promise<void> {
     this.problem.set('');
     try {
       await firstValueFrom(this.api.decideJournalRequest(request.id, state, journalId));
       this.dialog().close();
       this.current.set(null);
       this.requests.reload();
-      this.announcer.say(state === 'accepted' ? 'Request accepted' : 'Request declined');
+      this.announcer.say(state === 'added' ? 'Request accepted' : 'Request declined');
     } catch (error) {
       this.problem.set(errorMessage(error));
     }
