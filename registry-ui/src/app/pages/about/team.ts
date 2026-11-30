@@ -51,7 +51,7 @@ export class AboutTeam {
     },
     {
       name: 'Omar A Attafi',
-      role: 'Lead Developer & PhD Researcher',
+      role: 'Lead Developer',
       affiliation: 'University of Padova',
       photo: 'omar-attafi.webp',
       links: [orcid('0009-0002-2327-9430'), github('Abdelghaniomar')],

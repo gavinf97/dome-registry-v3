@@ -85,4 +85,4 @@ Do not edit or delete a document. Give the maintainer the failed check and the s
 
 ## 8. Finish
 
-Ask the maintainer to close the VPN and remove the address and key files. Report the counts, the lists that still need a decision, and the removal date in `reports/data-note.md`. Once the migration is signed off, ask whether the raw `users` collection can be removed earlier than that date. The service never reads it.
+Ask the maintainer to close the VPN and remove the address and key files. Report the counts and the lists that still need a decision. The copy has no removal date.

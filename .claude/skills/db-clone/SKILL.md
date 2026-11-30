@@ -74,23 +74,10 @@ Do not delete, drop, retry or resume anything. Tell the maintainer the exit code
 
 A target that holds part of a copy is removed only by the maintainer, by hand, after checking the database name twice.
 
-## 6. Data note
+## 6. The data
 
-The copy holds real names and email addresses on a server with no login. Save this as `reports/data-note.md`, which git ignores:
-
-```
-Data copy: dome_observatory_test_registry
-Copied on:            by:
-Holds: account names, email addresses, ORCIDs, unpublished entries
-Why: testing DOME Registry v3
-Who can reach it: anyone on the lab network
-Mail: only addresses on the test allowlist. Imported addresses are never used
-Remove on:            by:
-Removed on:           checked by:
-```
-
-The maintainer set the removal date on 30 November 2026: at most six months after the copy. On that date the maintainer removes the database by hand and fills in the last line.
+The copy holds real names and email addresses on a server with no login. Mail goes only to addresses on the test allowlist, and imported addresses are never used. The maintainer decided on 30 November 2026 that the copy has no removal date.
 
 ## 7. Finish
 
-Ask the maintainer to close the VPN and remove the address files. Report the counts, the exit code, the report file name and the removal date. Then use `db-migrate`.
+Ask the maintainer to close the VPN and remove the address files. Report the counts, the exit code and the report file name. Then use `db-migrate`.
