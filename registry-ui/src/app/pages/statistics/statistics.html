@@ -89,7 +89,7 @@
 
     <p class="muted small source">
       The same figures are available as JSON from <a href="/api/stats">/api/stats</a>. See the
-      <a routerLink="/help/api">API page</a>.
+      <a routerLink="/download/api">API page</a>.
     </p>
   } @else if (stats.error()) {
     <app-load-error [error]="stats.error()" (retry)="stats.reload()" />

@@ -1,0 +1,157 @@
+// A group of pages with links beside them and bands that reach both edges, as on the Observatory.
+.section-layout {
+  --rail-width: 250px;
+  --rail-gap: var(--space-6);
+  --rail-inset: var(--space-5);
+  --rail: calc(var(--rail-inset) + var(--rail-width) + var(--rail-gap));
+
+  display: grid;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  column-gap: var(--rail-gap);
+  padding-left: var(--rail-inset);
+
+  > app-side-nav {
+    padding-top: var(--space-5);
+  }
+
+  @media (min-width: 992px) and (max-width: 1199px) {
+    --rail-width: 220px;
+    --rail-gap: var(--space-4);
+    --rail-inset: var(--space-4);
+  }
+
+  @media (max-width: 991px) {
+    --rail: 0px;
+
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: 0;
+
+    > app-side-nav {
+      min-width: 0;
+      padding: var(--space-3) var(--space-4) 0;
+    }
+  }
+}
+
+.section-content {
+  min-width: 0;
+}
+
+.band {
+  margin-left: calc(-1 * var(--rail));
+  padding: var(--space-6) var(--space-4) var(--space-6) calc(var(--rail) + var(--space-4));
+
+  @media (min-width: 768px) {
+    padding-right: var(--space-5);
+    padding-left: calc(var(--rail) + var(--space-5));
+  }
+
+  // Colours alternate, starting with white under the header.
+  &:nth-of-type(even) {
+    background: var(--dome-surface-alt);
+  }
+
+  &:last-child {
+    padding-bottom: var(--space-8);
+  }
+
+  > * {
+    max-width: 1080px;
+    margin-inline: auto;
+  }
+
+  > * > :last-child {
+    margin-bottom: 0;
+  }
+
+  h1 {
+    font-size: clamp(2rem, 5vw, 2.7rem);
+  }
+
+  h2 {
+    margin-bottom: var(--space-4);
+    color: var(--dome-orange);
+  }
+
+  h3 {
+    margin: var(--space-5) 0 var(--space-2);
+  }
+
+  p,
+  ul,
+  ol {
+    max-width: var(--measure);
+  }
+
+  li {
+    margin-bottom: var(--space-1);
+  }
+
+  .lead {
+    max-width: 46rem;
+    font-size: var(--text-lg);
+  }
+
+  // Orange on the tinted band is just under 3 to 1.
+  &:nth-of-type(even) h2 {
+    color: var(--dome-navy);
+  }
+}
+
+// Cards side by side that share the width.
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-5);
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    margin: 0;
+  }
+
+  .card {
+    height: 100%;
+  }
+
+  h3:first-child {
+    margin-top: 0;
+  }
+
+  .card > :last-child {
+    margin-bottom: 0;
+  }
+}
+
+.references {
+  padding-left: 0;
+  list-style: none;
+
+  li {
+    margin-bottom: var(--space-4);
+  }
+
+  .title {
+    display: block;
+    color: var(--dome-navy);
+    font-weight: 700;
+  }
+}
+
+.faq {
+  max-width: 52rem;
+
+  details {
+    border-bottom: 1px solid var(--dome-border);
+  }
+
+  summary {
+    padding: var(--space-3) 0;
+  }
+
+  details > :last-child {
+    margin-bottom: var(--space-4);
+  }
+}

@@ -9,6 +9,8 @@ import { AuthStore } from '../core/auth/auth.store';
 interface NavLink {
   path: string;
   label: string;
+  /** Pages of the same group that have an address of their own. */
+  also?: string[];
 }
 
 @Component({
@@ -34,8 +36,9 @@ export class Header {
     { path: '/submit', label: 'Submit' },
     { path: '/journals', label: 'Journals' },
     { path: '/statistics', label: 'Statistics' },
-    { path: '/about', label: 'About' },
-    { path: '/help', label: 'Help' },
+    { path: '/download', label: 'Download' },
+    { path: '/about', label: 'About', also: ['/news'] },
+    { path: '/help', label: 'Help', also: ['/guidelines', '/training', '/agent-skill'] },
   ];
 
   protected readonly accountLinks = computed<NavLink[]>(() => {
@@ -50,10 +53,23 @@ export class Header {
     ];
   });
 
+  private readonly path = signal('');
+
   constructor() {
-    this.router.events
-      .pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed())
-      .subscribe(() => this.closeAll());
+    this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe((e) => {
+      this.path.set(e.urlAfterRedirects.split(/[?#]/)[0]);
+      this.closeAll();
+    });
+  }
+
+  /** True on the page itself and on every page of its group. */
+  protected inGroup(link: NavLink): boolean {
+    return [link.path, ...(link.also ?? [])].some((p) => this.path() === p || this.path().startsWith(`${p}/`));
+  }
+
+  protected current(link: NavLink): 'page' | 'true' | null {
+    if (this.path() === link.path) return 'page';
+    return this.inGroup(link) ? 'true' : null;
   }
 
   protected returnTo(): Record<string, string> {

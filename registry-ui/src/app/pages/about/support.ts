@@ -2,8 +2,8 @@ import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 @Component({
-  selector: 'app-privacy',
+  selector: 'app-about-support',
   imports: [RouterLink],
-  templateUrl: './privacy.html',
+  templateUrl: './support.html',
 })
-export class Privacy {}
+export class AboutSupport {}

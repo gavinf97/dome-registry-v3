@@ -39,6 +39,16 @@ test.describe('finding entries', () => {
     ['/search', '/browse'],
     ['/stats', '/statistics'],
     ['/DSW', '/submit'],
+    ['/teams', '/about/team'],
+    ['/governance', '/about/governance'],
+    ['/policies', '/about/policies'],
+    ['/integrations', '/about/integrations'],
+    ['/privacy', '/about/privacy'],
+    ['/privacy#copilot', '/about/privacy#copilot'],
+    ['/support', '/about/support'],
+    ['/faq', '/about/support#faq'],
+    ['/api', '/download/api'],
+    ['/help/api', '/download/api'],
   ]) {
     test(`the old address ${from} leads to ${to}`, async ({ page }) => {
       await page.goto(from);

@@ -1,35 +1,50 @@
-<div class="page">
-  <div class="page-head">
+<section class="band">
+  <div>
     <h1>About the Registry</h1>
-    <p>A public database of reports on machine learning methods in biology.</p>
+    <p class="lead">
+      The DOME Registry is a public database of reports on machine learning methods in biology. Each
+      entry describes one supervised method from one paper.
+    </p>
   </div>
+</section>
 
-  <hr class="section-divider" />
-
-  <div class="prose">
-    <h2>What it holds</h2>
+<section class="band" aria-labelledby="holds">
+  <div>
+    <h2 id="holds">What it holds</h2>
     <p>
-      Each entry describes one supervised machine learning method from one paper. It answers the 21
-      questions of the DOME Recommendations, published in
+      An entry answers the 21 questions of the DOME Recommendations, published in
       <a href="https://doi.org/10.1038/s41592-021-01205-4">Nature Methods in 2021</a>. DOME stands for
-      data, optimisation, model and evaluation.
+      data, optimisation, model and evaluation. The <a routerLink="/guidelines">Guidelines</a> page
+      lists the questions.
+    </p>
+    <p>
+      Papers often leave out details that a reader needs to understand, compare or repeat a method. An
+      entry has room for them, and puts them in the same place each time.
     </p>
     <p>
       Entries follow DOME schema v1.0.0. They are available to everyone under the
-      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> licence.
+      <a routerLink="/about/policies">CC BY 4.0</a> licence.
     </p>
+  </div>
+</section>
 
-    <h2>The score</h2>
+<section class="band" aria-labelledby="score">
+  <div>
+    <h2 id="score">The score</h2>
     <p>
       The score counts how many of the 21 fields have an answer. Empty answers, and answers such as
       "not available", do not count. "No" counts, because it tells the reader something.
     </p>
     <p>
-      The score measures what a paper reports. It does not measure how good the method is. Scores
-      are computed by the Registry, and each one records the version of the rule that made it.
+      The score measures what a paper reports. It does not measure how good the method is. The Registry
+      computes each score and records the version of the rule that made it.
     </p>
+  </div>
+</section>
 
-    <h2>How entries are reviewed</h2>
+<section class="band" aria-labelledby="review">
+  <div>
+    <h2 id="review">How entries are reviewed</h2>
     <p>
       Anyone with an account can write an entry. When it is sent for review, it goes to the curators
       of the paper's journal. If the journal has no team in the Registry, DOME admins review it.
@@ -38,8 +53,7 @@
       The journal is set from the paper's identifier. An author cannot choose who reviews an entry,
       and curators cannot approve their own.
     </p>
-
-    <h2>Versions and history</h2>
+    <h3>Versions and history</h3>
     <p>
       A published version never changes. An edit becomes a new version once it is approved, and each
       version has its own address to cite. You can compare any two versions field by field.
@@ -49,26 +63,46 @@
       Notes between reviewers stay private. A curator can hide a version for a stated reason, and the
       list still shows that the version existed.
     </p>
-
-    <h2>Entries from the first Registry</h2>
+    <h3>Entries from the first Registry</h3>
     <p>
       Entries from Registry v1 keep their short ids, so citations and links still work. Earlier edits
       were not recorded there. These entries start at version 1 and say where they came from.
     </p>
+  </div>
+</section>
 
-    <h2>The DOME family</h2>
+<section class="band" aria-labelledby="story">
+  <div>
+    <h2 id="story">Where it comes from</h2>
+    <p>
+      DOME began in the <a href="https://elixir-europe.org/focus-groups/machine-learning">ELIXIR Machine
+      Learning Focus Group</a>, where over 50 specialists agreed on what a paper should report. The
+      Registry puts their recommendations into practice for authors, reviewers and publishers.
+    </p>
     <p>
       The <a href="https://dome-ml.org">DOME Recommendations</a> say what to report. The Registry
       publishes the reports. The <a href="https://observatory.dome-ml.org">DOME Observatory</a> shows
       the wider literature, and <a href="https://osai.dome-ml.org">OSAI</a> gives guidance on open and
-      sustainable AI. See the <a href="https://dome-ml.org/ecosystem">Ecosystem page</a>.
-    </p>
-
-    <h2>How to cite the Registry</h2>
-    <p>
-      Cite the Registry paper,
-      <a href="https://doi.org/10.1093/gigascience/giae094">GigaScience, 2024</a>. To cite one entry,
-      use the text on its page, which names the version you read.
+      sustainable AI. The <a href="https://dome-ml.org/ecosystem">Ecosystem page</a> shows how they
+      fit together.
     </p>
   </div>
-</div>
+</section>
+
+<section class="band" aria-labelledby="publications">
+  <div>
+    <h2 id="publications">Key publications</h2>
+    <ul class="references">
+      @for (p of publications; track p.doi) {
+        <li>
+          <span class="title">{{ p.title }}</span>
+          {{ p.authors }} <em>{{ p.journal }}</em> ({{ p.year }}).
+          <a [href]="'https://doi.org/' + p.doi">doi.org/{{ p.doi }}</a>
+        </li>
+      }
+    </ul>
+    <p>
+      <a routerLink="/about/policies" fragment="cite">How to cite the Registry or an entry</a>
+    </p>
+  </div>
+</section>

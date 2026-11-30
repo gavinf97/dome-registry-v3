@@ -1,0 +1,18 @@
+.past {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-4) var(--space-6);
+  max-width: none;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+  }
+
+  strong {
+    color: var(--dome-navy);
+  }
+}

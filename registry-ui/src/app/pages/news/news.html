@@ -1,0 +1,43 @@
+<section class="band">
+  <div>
+    <h1>News</h1>
+    <p class="lead">
+      News and events about the Registry. <a href="https://dome-ml.org/news">dome-ml.org</a> has news from
+      the whole DOME family.
+    </p>
+  </div>
+</section>
+
+@for (group of years(); track group.year) {
+  <section class="band" [attr.aria-labelledby]="'year-' + group.year">
+    <div>
+      <h2 [id]="'year-' + group.year">{{ group.year }}</h2>
+      <ul class="items">
+        @for (item of group.items; track item.title) {
+          <li>
+            <p class="when">
+              <time [attr.datetime]="item.date">{{ item.date | date: 'd MMMM y' }}</time>
+              <span class="muted">{{ item.kind }}</span>
+            </p>
+            <div>
+              <h3>{{ item.title }}</h3>
+              <p>{{ item.text }}</p>
+              @if (item.link; as link) {
+                <p><a [href]="link.href" [attr.aria-label]="link.label + ': ' + item.title">{{ link.label }}</a></p>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    </div>
+  </section>
+} @empty {
+  <section class="band">
+    <div>
+      <div class="empty">
+        <h2>No news yet</h2>
+        <p>News from the whole DOME family is on <a href="https://dome-ml.org/news">dome-ml.org</a>.</p>
+      </div>
+    </div>
+  </section>
+}

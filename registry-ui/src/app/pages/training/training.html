@@ -1,0 +1,63 @@
+<section class="band">
+  <div>
+    <h1>Training</h1>
+    <p class="lead">
+      Courses, videos and talks about DOME reporting and the Registry. The full list is on the
+      <a href="https://dome-ml.org/training">Training page of dome-ml.org</a>.
+    </p>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="course">
+  <div>
+    <h2 id="course">Publishing Reusable AI/ML Models in the Life Sciences</h2>
+    <p>
+      A hands-on tutorial on reporting supervised machine learning, given at MAQC 2026 at the University of
+      Brescia on 23 September 2026. It takes 90 minutes and is written for researchers, curators, editors
+      and reviewers. At the end you have a DOME report of your own.
+    </p>
+    <ul class="links">
+      @for (link of courseLinks; track link.href) {
+        <li><a [href]="link.href">{{ link.label }}</a></li>
+      }
+    </ul>
+    <h3>Chapters</h3>
+    <ol>
+      @for (chapter of chapters; track chapter.href) {
+        <li><a [href]="chapter.href">{{ chapter.label }}</a></li>
+      }
+    </ol>
+    <h3>Cite the tutorial</h3>
+    <p>{{ citation }}</p>
+    <p><app-copy-button [text]="citation" what="the reference for the tutorial" /></p>
+    <p class="muted small">The materials are under CC BY-SA 4.0.</p>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="more">
+  <div>
+    <h2 id="more">More training</h2>
+    <ul class="more">
+      @for (item of more; track item.title) {
+        <li>
+          <p class="muted small">{{ item.kind }}, {{ item.date }}</p>
+          <h3>{{ item.title }}</h3>
+          <p>{{ item.text }}</p>
+          <p><a [href]="item.link.href" [attr.aria-label]="item.link.label + ': ' + item.title">{{ item.link.label }}</a></p>
+        </li>
+      }
+    </ul>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="teach">
+  <div>
+    <h2 id="teach">Teach it yourself</h2>
+    <p>
+      DOME materials are listed on
+      <a href="https://tess.elixir-europe.org/materials?q=DOME">ELIXIR TeSS</a>. To plan a session with the
+      DOME team, write to <a href="mailto:contact&#64;dome-ml.org">contact&#64;dome-ml.org</a>.
+    </p>
+    <p>To see how an entry is written, open <a routerLink="/help">Using the Registry</a>.</p>
+  </div>
+</section>

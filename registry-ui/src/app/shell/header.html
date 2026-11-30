@@ -28,8 +28,8 @@
             <li>
               <a
                 [routerLink]="link.path"
-                routerLinkActive="is-active"
-                ariaCurrentWhenActive="page"
+                [class.is-active]="inGroup(link)"
+                [attr.aria-current]="current(link)"
                 >{{ link.label }}</a
               >
             </li>

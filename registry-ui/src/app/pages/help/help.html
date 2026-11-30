@@ -1,23 +1,47 @@
-<div class="page">
-  <div class="page-head">
-    <h1>Help</h1>
-    <p>How to find, write and change an entry.</p>
+<section class="band">
+  <div>
+    <h1>Using the Registry</h1>
+    <p class="lead">How to find, write, change and review an entry.</p>
   </div>
+</section>
 
-  <hr class="section-divider" />
-
-  <div class="prose">
-    <h2>Find an entry</h2>
+<section class="band" aria-labelledby="find">
+  <div>
+    <h2 id="find">Find an entry</h2>
     <p>
       Search on the <a routerLink="/browse">Browse</a> page by title, author, journal or DOI. The
       filters narrow the list. The address of the page holds your search, so you can bookmark it or
       send it to someone.
     </p>
+  </div>
+</section>
 
-    <h2>Submit your paper</h2>
+<section class="band" aria-labelledby="what">
+  <div>
+    <h2 id="what">What you can submit</h2>
+    <p>The Registry takes supervised machine learning methods in biology that are described in:</p>
+    <ul>
+      <li>a journal article or conference paper, or</li>
+      <li>a preprint, for example on arXiv or bioRxiv.</li>
+    </ul>
+    <p>
+      The paper needs a DOI or another public identifier. You do not have to be its author. Give enough
+      detail for another expert to understand how the method was built, and add what the paper has no room
+      for.
+    </p>
+    <p>
+      The report can help others to find, understand and repeat the method. It is linked to your ORCID iD
+      when you sign in with ORCID and show your name.
+    </p>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="submit">
+  <div>
+    <h2 id="submit">Submit a paper</h2>
     <ol>
       <li><a routerLink="/sign-in">Sign in</a>. You need an account so that you can come back to your draft.</li>
-      <li>Give the DOI, PubMed ID or PDF of your paper on the <a routerLink="/submit">Submit</a> page.</li>
+      <li>Give the DOI, PubMed ID or PDF of the paper on the <a routerLink="/submit">Submit</a> page.</li>
       <li>Answer the questions yourself, or let DOME Copilot draft them.</li>
       <li>Check each drafted answer against the paper. Accept it, edit it or clear it.</li>
       <li>Send the entry for review. You will hear when it is approved or when a change is needed.</li>
@@ -26,48 +50,68 @@
       You can also prepare a draft with the <a routerLink="/agent-skill">DOME agent skill</a> in your
       own coding agent.
     </p>
-
-    <h2>Answer the questions</h2>
+    <h3>Answer the questions</h3>
     <p>
       Write what the paper says. If the paper does not say, write "Not reported". Give a link when
-      data, code or a model is public. Short answers are fine.
+      data, code or a model is public. Short answers are fine. The
+      <a routerLink="/guidelines">Guidelines</a> page lists every question.
     </p>
-
-    <h2>Your draft is saved as you type</h2>
+    <h3>Your draft is saved as you type</h3>
     <p>
       The page saves a few seconds after you stop typing and says when it has. If someone else saved
       the entry in the meantime, your text stays on the page. You can compare the two and choose.
     </p>
+    <h3>Deposit your data and models</h3>
+    <p>
+      For long-term storage of datasets and models, the DOME team recommends
+      <a href="https://www.ebi.ac.uk/biostudies/bioairepo-submit">BioAIrepo</a>. Link the deposited record
+      in your answers about availability.
+    </p>
+  </div>
+</section>
 
-    <h2>Change a published entry</h2>
+<section class="band" aria-labelledby="change">
+  <div>
+    <h2 id="change">Change, claim or withdraw an entry</h2>
+    <h3>Change a published entry</h3>
     <p>
       Open your entry from <a routerLink="/my-entries">My entries</a> and choose Edit. The published
       version stays online until the new one is approved.
     </p>
-
-    <h2>Claim an entry from Registry v1</h2>
+    <h3>Claim an entry from Registry v1</h3>
     <p>
       Sign in with ORCID. If an imported entry belongs to your ORCID iD, your
       <a routerLink="/account">account page</a> lists it and asks you to confirm.
     </p>
-
-    <h2>Withdraw an entry</h2>
+    <h3>Withdraw an entry</h3>
     <p>
       Choose "Ask for withdrawal" in My entries and give a reason. A curator decides. A withdrawn
       entry keeps its address and shows the reason.
     </p>
+  </div>
+</section>
 
-    <h2>Review entries for a journal</h2>
+<section class="band" aria-labelledby="journal">
+  <div>
+    <h2 id="journal">Review entries for a journal</h2>
     <p>
       A journal office takes part through named people. A DOME admin gives each person access to the
       journal's entries, with an end date if needed. Shared logins are not offered, because the
       history must say who acted. A shared mailbox can receive the alerts.
     </p>
     <p>
-      To start, write to the DOME team through <a href="https://dome-ml.org">dome-ml.org</a>.
+      To start, write to <a href="mailto:contact&#64;dome-ml.org">contact&#64;dome-ml.org</a>.
     </p>
-
-    <h2>Use the data</h2>
-    <p>Every entry is available as JSON. The <a routerLink="/help/api">API page</a> lists the addresses.</p>
   </div>
-</div>
+</section>
+
+<section class="band" aria-labelledby="more">
+  <div>
+    <h2 id="more">More help</h2>
+    <p>
+      <a routerLink="/about/support">Support</a> has answers to common questions and ways to reach us.
+      <a routerLink="/training">Training</a> lists courses and videos. Every entry is also available as
+      JSON, and the <a routerLink="/download/api">API page</a> lists the addresses.
+    </p>
+  </div>
+</section>

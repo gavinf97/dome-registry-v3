@@ -45,7 +45,7 @@ import { Loading } from '../../shared/loading';
             </p>
             <p class="muted small">
               If you wrote entries in the earlier Registry, sign in with ORCID to claim them.
-              <a routerLink="/privacy">How we use your data</a>
+              <a routerLink="/about/privacy">How we use your data</a>
             </p>
           } @else {
             <div class="empty"><p>No login service is set up at the moment. Try again later.</p></div>

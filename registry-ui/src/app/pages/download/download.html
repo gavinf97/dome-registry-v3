@@ -1,0 +1,102 @@
+<section class="band">
+  <div>
+    <h1>Download</h1>
+    <p class="lead">
+      Every published entry can be downloaded, one by one, through the API or as a copy of the whole
+      Registry.
+    </p>
+    @if (stats.hasValue()) {
+      <p>
+        The Registry holds {{ stats.value().entries | number }} published entries from
+        {{ stats.value().journals | number }} journals, counted on
+        {{ stats.value().generated | date: 'd MMMM y' }}.
+      </p>
+    }
+  </div>
+</section>
+
+<section class="band" aria-labelledby="ways">
+  <div>
+    <h2 id="ways">Choose a way</h2>
+    <ul class="card-grid">
+      <li>
+        <div class="card">
+          <h3>One entry</h3>
+          <p>
+            Open the entry and use the links under Data. They give the latest published version.
+          </p>
+          <p><a routerLink="/browse">Find an entry</a></p>
+        </div>
+      </li>
+      <li>
+        <div class="card">
+          <h3>The API</h3>
+          <p>For a search, a lookup in a tool, or entries as they are today. It answers in JSON and needs no key.</p>
+          <p><a routerLink="/download/api">API page</a></p>
+        </div>
+      </li>
+      <li>
+        <div class="card">
+          <h3>The whole Registry</h3>
+          <p>
+            For a fixed copy you can cite. Copies are archived on Zenodo, each with its own DOI.
+          </p>
+          <p><a href="https://doi.org/10.5281/zenodo.18301460">The Registry on Zenodo</a></p>
+        </div>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="formats">
+  <div>
+    <h2 id="formats">Formats of one entry</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Table of formats">
+      <table class="table">
+        <thead>
+          <tr><th scope="col">Format</th><th scope="col">What it holds</th><th scope="col">Address</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">DOME schema</th>
+            <td>The 21 answers as a DOME schema v1.0.0 document.</td>
+            <td><code>/api/entries/&#123;id&#125;/schema.json</code></td>
+          </tr>
+          <tr>
+            <th scope="row">JSON-LD</th>
+            <td>The entry as schema.org and Bioschemas data.</td>
+            <td><code>/api/entries/&#123;id&#125;/jsonld</code></td>
+          </tr>
+          <tr>
+            <th scope="row">JSON</th>
+            <td>The answers with where each one came from, the score and the list of versions.</td>
+            <td><code>/api/entries/&#123;id&#125;</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="copies">
+  <div>
+    <h2 id="copies">Copies on Zenodo</h2>
+    <p>
+      The copies on Zenodo so far come from the first Registry, so they hold its entries in its format. Each
+      copy has a DOI of its own and does not change, which makes it the right source for work that others
+      should be able to repeat.
+    </p>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="terms">
+  <div>
+    <h2 id="terms">Licence and citation</h2>
+    <p>
+      The data are available under
+      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Please say which version of an
+      entry, or which copy, you used. The <a routerLink="/about/policies">Policies</a> page has the licence
+      and the references to cite.
+    </p>
+  </div>
+</section>

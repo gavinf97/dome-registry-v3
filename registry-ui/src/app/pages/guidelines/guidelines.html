@@ -1,0 +1,55 @@
+<section class="band">
+  <div>
+    <h1>Guidelines</h1>
+    <p class="lead">
+      What the DOME Recommendations ask a paper to report. The full text of each one, and why it matters,
+      is on <a href="https://dome-ml.org/guidelines">dome-ml.org</a>.
+    </p>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="levels">
+  <div>
+    <h2 id="levels">Two levels</h2>
+    <p>
+      A <strong>requirement</strong> is essential for a transparent and reproducible method. A
+      <strong>recommendation</strong> adds to the quality of the report. The Registry's score counts both
+      the same.
+    </p>
+    <p>
+      <a href="https://github.com/MachineLearning-ELIXIR/dome-ml">The checklist on GitHub</a> is the place to
+      discuss the Recommendations. They were published in
+      <a href="https://doi.org/10.1038/s41592-021-01205-4">Nature Methods in 2021</a>.
+    </p>
+  </div>
+</section>
+
+@for (section of sections; track section.key) {
+  <section class="band" [attr.aria-labelledby]="section.key">
+    <div>
+      <h2 [id]="section.key">{{ section.label }}</h2>
+      <p>{{ section.intro }}</p>
+      <dl class="questions">
+        @for (field of section.fields; track field.path) {
+          <div>
+            <dt>{{ field.question }}</dt>
+            <dd>
+              <p>{{ field.help }}</p>
+              <p class="level" [class.is-required]="field.level === 'Requirement'">{{ field.level }}</p>
+            </dd>
+          </div>
+        }
+      </dl>
+    </div>
+  </section>
+}
+
+<section class="band" aria-labelledby="use">
+  <div>
+    <h2 id="use">Use them</h2>
+    <p>
+      <a routerLink="/submit">Submit an entry</a> for a published method, or keep the list beside you when
+      you write or review a paper. The <a routerLink="/training">Training</a> page lists courses.
+    </p>
+  </div>
+</section>
