@@ -1,6 +1,6 @@
 ---
 name: db-clone
-description: Copy a Registry database into dome_registry_v3_test with tools/clone. Use for "clone the database", "copy the live data", "rehearse the copy". Needs the maintainer's approval before any step that touches another machine. Never use it to write to a live database.
+description: Copy a Registry database into dome_observatory_test_registry with tools/clone. Use for "clone the database", "copy the live data", "rehearse the copy". Needs the maintainer's approval before any step that touches another machine. Never use it to write to a live database.
 ---
 
 # Copy the database
@@ -49,7 +49,7 @@ Give the maintainer the collection names, counts, sizes and any line that starts
 
 ## 4. Copy
 
-**STOP.** Say: "The dry run found these collections and counts. The next command writes to dome_registry_v3_test only. Please run it yourself and type the name when it asks." Wait for a yes. Do not run it for them, and do not imitate a terminal.
+**STOP.** Say: "The dry run found these collections and counts. The next command writes to dome_observatory_test_registry only. Please run it yourself and type the name when it asks." Wait for a yes. Do not run it for them, and do not imitate a terminal.
 
 ```
 npm run clone -- --source-uri-file <file> --target-uri-file <file> --source-db <name> --remote-approved --confirm
@@ -79,7 +79,7 @@ A target that holds part of a copy is removed only by the maintainer, by hand, a
 The copy holds real names and email addresses on a server with no login. Save this as `reports/data-note.md`, which git ignores:
 
 ```
-Data copy: dome_registry_v3_test
+Data copy: dome_observatory_test_registry
 Copied on:            by:
 Holds: account names, email addresses, ORCIDs, unpublished entries
 Why: testing DOME Registry v3

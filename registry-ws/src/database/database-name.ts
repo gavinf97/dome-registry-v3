@@ -2,7 +2,10 @@
  * The only databases this service may open. Other projects share the lab server, including the
  * live Registry and the Observatory. Adding a name here is a reviewed change, never a setting.
  */
-export const ALLOWED_DATABASES = ['dome_registry_v3_dev', 'dome_registry_v3_test'] as const;
+export const ALLOWED_DATABASES = [
+  'dome_registry_v3_dev',
+  'dome_observatory_test_registry',
+] as const;
 export type AllowedDatabase = (typeof ALLOWED_DATABASES)[number];
 
 export function assertAllowedDatabase(name: unknown): AllowedDatabase {

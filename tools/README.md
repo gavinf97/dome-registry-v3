@@ -2,7 +2,7 @@
 
 Commands run by a maintainer. Services never import them.
 
-- `clone/` copies the live Registry database into `dome_registry_v3_test`, byte for byte.
+- `clone/` copies the live Registry database into `dome_observatory_test_registry`, byte for byte.
 - `migrate/` turns that copy into the v3 collections `entries`, `revisions` and `audit_events`.
 
 Both are dry run by default. Both need the maintainer's approval in the current conversation before they touch another machine. Follow the skills `db-clone` and `db-migrate`, which hold the steps and the stops.
@@ -90,7 +90,7 @@ npm run typecheck
 npm test
 ```
 
-The tests need two throwaway MongoDB 4.2 servers on this machine, on ports 27155 and 27165. Change them with `REGISTRY_TOOLS_SOURCE_PORT` and `REGISTRY_TOOLS_TARGET_PORT`, within 27100 to 27199. The tests empty `dome_registry_v3_dev` and `dome_registry_v3_test` on those two servers.
+The tests need two throwaway MongoDB 4.2 servers on this machine, on ports 27155 and 27165. Change them with `REGISTRY_TOOLS_SOURCE_PORT` and `REGISTRY_TOOLS_TARGET_PORT`, within 27100 to 27199. The tests empty `dome_registry_v3_dev` and `dome_observatory_test_registry` on those two servers.
 
 The migration reads the score rule, the field list and the signing helper from `registry-ws/src`. It holds its own copy of the audit seal and the schema projection, and tests compare them with `registry-ws`. Set `REGISTRY_WS_DIR` to compare with another checkout.
 
