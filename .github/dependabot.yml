@@ -1,0 +1,6 @@
+version: 2
+updates:
+  - { package-ecosystem: npm, directory: /registry-ws, schedule: { interval: weekly }, ignore: [{ dependency-name: mongoose, update-types: ["version-update:semver-major"] }] }
+  - { package-ecosystem: npm, directory: /registry-ui, schedule: { interval: weekly } }
+  - { package-ecosystem: pip, directory: /registry-copilot, schedule: { interval: weekly } }
+  - { package-ecosystem: github-actions, directory: /, schedule: { interval: weekly } }

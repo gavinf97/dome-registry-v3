@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs before each commit. Turn on with: git config core.hooksPath .githooks
+set -e
+npm run -s check
+docker run -v "$(git rev-parse --show-toplevel):/repo" zricethezav/gitleaks:v8.30.0 git /repo --staged --redact --no-banner

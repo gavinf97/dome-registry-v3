@@ -1,0 +1,36 @@
+# Copilot contract
+
+## registry-ws to registry-copilot
+
+`POST http://registry-copilot:8000/extract`, multipart. Header `X-Copilot-Key` holds the shared key. Header `X-Model-Key` holds the reader's own key when there is one. Neither header is ever logged.
+
+| Part | Content |
+|---|---|
+| `request` | `{ runId, provider: 'default'|'openai'|'anthropic'|'gemini'|'mistral', model?, title?, maxCostUsd }` |
+| `pdf` | 1 to 4 files. The first is the paper. 20 MB each, checked by content |
+| `text` | Optional. Open full text as plain text, in place of `pdf` |
+
+`GET /health` returns `{ status, defaultModel, defaultAvailable, promptVersion }`.
+
+The service keeps nothing after the response ends. If the caller goes away, the run stops.
+
+## Events
+
+One JSON object on each line, `application/x-ndjson`. `registry-ws` passes these to the browser unchanged, except that it adds `runId` to `started`.
+
+| `type` | Fields |
+|---|---|
+| `started` | `model`, `promptVersion`, `pages`, `characters` |
+| `stage` | `stage`: `reading`, `checking`, `drafting`; `message` |
+| `gate` | `isMachineLearning`: boolean, `reason` |
+| `answer` | `path` such as `dataset/provenance`, `value`, `quote` or null, `page` or null, `document`: 0 for the paper, `quoteVerified`: boolean |
+| `progress` | `done`, `total` |
+| `usage` | `inputTokens`, `outputTokens`, `costUsd` or null |
+| `error` | `code`: `bad_pdf`, `no_text`, `not_ml`, `key_refused`, `quota`, `provider_down`, `too_long`, `cost_cap`, `internal`; `message`; `fatal`: boolean |
+| `done` | `answers`: count |
+
+Rules
+
+- `value` is plain text for one schema field. When the paper says nothing, `value` is `Not enough information is available`, `quote` is null and `quoteVerified` is false.
+- `quoteVerified` is true only when the quote is found in the extracted text after white space, hyphen and ligature folding.
+- Messages are plain sentences. They never include provider response bodies, keys or paper text.

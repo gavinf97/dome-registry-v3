@@ -1,0 +1,45 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version-file: .nvmrc }
+      - run: npm run check
+      - name: Secret scan of the full history
+        run: docker run -v "$PWD:/repo" zricethezav/gitleaks:v8.30.0 git /repo --redact --no-banner
+
+  api:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: registry-ws } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version-file: .nvmrc, cache: npm, cache-dependency-path: registry-ws/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: docker compose -f ../docker-compose-test.yml up -d --wait
+      - run: npm run test:db -- --passWithNoTests
+      - run: npm run build
+
+  ui:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: registry-ui } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version-file: .nvmrc, cache: npm, cache-dependency-path: registry-ui/package-lock.json }
+      - run: npm ci
+      - run: npm test -- --watch=false
+      - run: npm run build

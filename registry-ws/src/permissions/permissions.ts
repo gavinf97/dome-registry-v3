@@ -1,0 +1,106 @@
+/**
+ * Every permission decision in the service. Controllers call `can()` and do not look at roles.
+ * The table in docs/decisions/0002-permissions.md is the same table in words.
+ */
+export type Action =
+  | 'entry.readUnpublished'
+  | 'entry.edit'
+  | 'entry.submit'
+  | 'entry.deleteDraft'
+  | 'entry.approve'
+  | 'entry.requestChanges'
+  | 'entry.reject'
+  | 'entry.correct'
+  | 'entry.withdraw'
+  | 'entry.requestWithdrawal'
+  | 'version.hide'
+  | 'version.restore'
+  | 'entry.lock'
+  | 'entry.transfer'
+  | 'entry.setJournal'
+  | 'entry.purge'
+  | 'entry.note'
+  | 'entry.assign'
+  | 'queue.read'
+  | 'journal.manage'
+  | 'grant.manage'
+  | 'account.manage'
+  | 'audit.read';
+
+export interface Actor {
+  accountId: string;
+  isAdmin: boolean;
+  /** Journals with a live, correctly signed grant. */
+  curatorOf: readonly string[];
+  /** Set when the request used a personal API token. */
+  viaToken?: boolean;
+  suspended?: boolean;
+}
+
+export interface EntryFacts {
+  ownerId: string | null;
+  journalId: string | null;
+  locked: boolean;
+  purged?: boolean;
+}
+
+const ADMIN_ONLY: ReadonlySet<Action> = new Set([
+  'entry.lock',
+  'entry.transfer',
+  'entry.setJournal',
+  'entry.purge',
+  'entry.assign',
+  'journal.manage',
+  'grant.manage',
+  'account.manage',
+  'audit.read',
+]);
+const OWNER: ReadonlySet<Action> = new Set([
+  'entry.readUnpublished',
+  'entry.edit',
+  'entry.submit',
+  'entry.deleteDraft',
+  'entry.requestWithdrawal',
+]);
+const CURATOR: ReadonlySet<Action> = new Set([
+  'entry.readUnpublished',
+  'entry.approve',
+  'entry.requestChanges',
+  'entry.reject',
+  'entry.correct',
+  'entry.withdraw',
+  'version.hide',
+  'version.restore',
+  'entry.note',
+]);
+/** A curator may not decide on their own entry. An admin may, and the trail shows it. */
+const NOT_OWN: ReadonlySet<Action> = new Set(['entry.approve', 'entry.reject', 'entry.correct']);
+/** A locked entry can only be read, unlocked, or handled by an admin. */
+const BLOCKED_BY_LOCK: ReadonlySet<Action> = new Set([
+  'entry.edit',
+  'entry.submit',
+  'entry.deleteDraft',
+  'entry.approve',
+  'entry.correct',
+  'version.restore',
+]);
+const TOKEN_ALLOWED: ReadonlySet<Action> = new Set(['entry.readUnpublished', 'entry.edit']);
+
+export function can(actor: Actor | null, action: Action, entry?: EntryFacts): boolean {
+  if (!actor || actor.suspended) return false;
+  if (actor.viaToken && !TOKEN_ALLOWED.has(action)) return false;
+  if (action === 'queue.read') return actor.isAdmin || actor.curatorOf.length > 0;
+  if (ADMIN_ONLY.has(action)) return actor.isAdmin;
+  if (!entry || entry.purged) return false;
+
+  const owns = entry.ownerId !== null && entry.ownerId === actor.accountId;
+  if (NOT_OWN.has(action) && owns && !actor.isAdmin) return false;
+  if (entry.locked && BLOCKED_BY_LOCK.has(action)) return false;
+  // A token acts for its owner and never uses that person's curator or admin rights.
+  if (actor.viaToken) return owns && OWNER.has(action);
+  if (actor.isAdmin) return OWNER.has(action) || CURATOR.has(action);
+  if (owns && OWNER.has(action)) return true;
+  return (
+    entry.journalId !== null && actor.curatorOf.includes(entry.journalId) && CURATOR.has(action)
+  );
+}

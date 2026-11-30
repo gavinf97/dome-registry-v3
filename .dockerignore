@@ -1,0 +1,15 @@
+**/.git
+**/.env
+**/.env.*
+**/node_modules
+**/dist
+**/.angular
+**/coverage
+**/__pycache__
+**/.venv
+secrets
+data
+dumps
+backups
+reports
+**/*.md

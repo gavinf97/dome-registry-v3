@@ -1,0 +1,16 @@
+# MongoDB 4.2 for tests. Data lives in memory and goes away with the container.
+name: dome-registry-v3-test
+services:
+  mongo-test:
+    image: mongo:4.2
+    ports: ["127.0.0.1:27142:27017"]
+    tmpfs: [/data/db, /data/configdb]
+    networks: [test]
+    healthcheck:
+      test: ["CMD", "mongo", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+networks:
+  test:
+    ipam: { config: [{ subnet: 192.168.238.128/28 }] }

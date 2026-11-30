@@ -1,0 +1,33 @@
+# Secrets and local configuration. Never commit these.
+.env
+.env.*
+!.env.example
+secrets/*
+!secrets/README.md
+*.pem
+*.key
+production-context.local.md
+
+# Data copies, backups and reports that may hold personal data
+data/
+dumps/
+backups/
+reports/
+*.bson
+*.archive
+
+node_modules/
+dist/
+coverage/
+.angular/
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+test-results/
+playwright-report/
+.DS_Store
+.idea/
+.vscode/
+.claude/settings.local.json
+.claude/worktrees/

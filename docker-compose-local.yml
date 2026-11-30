@@ -1,0 +1,109 @@
+# Local development. Every port is bound to this machine only.
+# First run: scripts/init-local-secrets.sh
+name: dome-registry-v3
+
+services:
+  registry-ui:
+    build: { context: ., dockerfile: registry-ui/Dockerfile }
+    ports: ["127.0.0.1:8180:8080"]
+    networks: [front]
+    depends_on: { registry-ws: { condition: service_healthy } }
+
+  registry-ws:
+    build: { context: ., dockerfile: registry-ws/Dockerfile }
+    init: true
+    environment:
+      REGISTRY_STAGE: local
+      REGISTRY_DB_URI: mongodb://mongo:27017
+      REGISTRY_DB_NAME: dome_registry_v3_dev
+      REGISTRY_PUBLIC_ORIGIN: http://localhost:8180
+      REGISTRY_PROVIDERS: ${REGISTRY_PROVIDERS:-keycloak}
+      REGISTRY_KEYCLOAK_ISSUER: http://localhost:8181/realms/dome
+      REGISTRY_KEYCLOAK_INTERNAL_ORIGIN: http://keycloak:8080
+      REGISTRY_KEYCLOAK_CLIENT_ID: dome-registry
+      REGISTRY_ORCID_CLIENT_ID: ${REGISTRY_ORCID_CLIENT_ID:-}
+      REGISTRY_ORCID_ISSUER: ${REGISTRY_ORCID_ISSUER:-}
+      REGISTRY_LSLOGIN_CLIENT_ID: ${REGISTRY_LSLOGIN_CLIENT_ID:-}
+      REGISTRY_EOSC_CLIENT_ID: ${REGISTRY_EOSC_CLIENT_ID:-}
+      REGISTRY_EOSC_ISSUER: ${REGISTRY_EOSC_ISSUER:-}
+      REGISTRY_ADMINS: ${REGISTRY_ADMINS:-http://localhost:8181/realms/dome|00000000-0000-4000-8000-000000000001}
+      REGISTRY_COPILOT_URL: http://registry-copilot:8000
+      REGISTRY_MAIL_MODE: allowlist
+      REGISTRY_MAIL_HOST: mailpit
+      REGISTRY_MAIL_PORT: "1025"
+      REGISTRY_MAIL_ALLOWLIST: ${REGISTRY_MAIL_ALLOWLIST:-admin@example.org,curator@example.org,author@example.org,giga@example.org}
+    secrets: [session_key, signing_key, copilot_shared_key, oidc_keycloak_secret, oidc_orcid_secret, oidc_lslogin_secret, oidc_eosc_secret, smtp_password]
+    networks: [front, data, copilot]
+    depends_on:
+      mongo: { condition: service_healthy }
+
+  registry-copilot:
+    build: { context: ., dockerfile: registry-copilot/Dockerfile }
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    environment:
+      HTTPS_PROXY: http://egress:3128
+      COPILOT_DEFAULT_BASE_URL: https://api.deepseek.com
+      COPILOT_DEFAULT_MODEL: ${COPILOT_DEFAULT_MODEL:-deepseek-flash}
+    secrets: [copilot_shared_key, deepseek_api_key]
+    networks: [copilot]
+
+  # The only way out for registry-copilot. See docker/egress/squid.conf
+  egress:
+    image: ubuntu/squid:latest
+    volumes: ["./docker/egress/squid.conf:/etc/squid/squid.conf:ro"]
+    networks: [copilot, internet]
+
+  mongo:
+    image: mongo:4.2
+    volumes: ["mongo-data:/data/db"]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "mongo", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Invented people for local testing. Refused in production by the API.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    entrypoint: ["/bin/bash", "-c"]
+    command: ["export REGISTRY_LOCAL_OIDC_SECRET=$$(cat /run/secrets/oidc_keycloak_secret); exec /opt/keycloak/bin/kc.sh start-dev --import-realm"]
+    user: "1000:0"
+    secrets: [oidc_keycloak_secret]
+    environment:
+      KC_HOSTNAME: http://localhost:8181
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      JAVA_OPTS_APPEND: -Dkeycloak.migration.replace-placeholders=true
+    volumes: ["./docker/keycloak/import:/opt/keycloak/data/import:ro"]
+    ports: ["127.0.0.1:8181:8080"]
+    networks: [front]
+
+  mailpit:
+    image: axllent/mailpit:v1.28
+    ports: ["127.0.0.1:8182:8025"]
+    networks: [front]
+
+networks:
+  front: { ipam: { config: [{ subnet: 192.168.238.0/28 }] } }
+  data: { internal: true, ipam: { config: [{ subnet: 192.168.238.16/28 }] } }
+  copilot: { internal: true, ipam: { config: [{ subnet: 192.168.238.32/28 }] } }
+  internet: { ipam: { config: [{ subnet: 192.168.238.48/28 }] } }
+
+volumes:
+  mongo-data:
+
+secrets:
+  session_key: { file: ./secrets/session_key }
+  signing_key: { file: ./secrets/signing_key }
+  copilot_shared_key: { file: ./secrets/copilot_shared_key }
+  oidc_keycloak_secret: { file: ./secrets/oidc_keycloak_secret }
+  oidc_orcid_secret: { file: ./secrets/oidc_orcid_secret }
+  oidc_lslogin_secret: { file: ./secrets/oidc_lslogin_secret }
+  oidc_eosc_secret: { file: ./secrets/oidc_eosc_secret }
+  deepseek_api_key: { file: ./secrets/deepseek_api_key }
+  smtp_password: { file: ./secrets/smtp_password }

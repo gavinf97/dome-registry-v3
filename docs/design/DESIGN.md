@@ -1,0 +1,60 @@
+# Design standard
+
+The Registry belongs to the DOME family. Someone moving between dome-ml.org, the Observatory and the Registry should feel they are on one site.
+
+## Tokens
+
+Defined once in `registry-ui/src/styles/_tokens.scss`. Components use the token and never the value.
+
+| Token | Value | Use |
+|---|---|---|
+| `--dome-navy` | `#103344` | Header, headings, primary buttons |
+| `--dome-navy-deep` | `#0b2735` | Page titles, hover |
+| `--dome-orange` | `#f66729` | Rules, large headings, outlined buttons |
+| `--dome-orange-dark` | `#b8410f` | Orange text at body size |
+| `--dome-pale` | `#cfe3ec` | Logo lines, text on navy |
+| `--dome-ink` | `#1f2933` | Body text |
+| `--dome-muted` | `#52606d` | Secondary text |
+| `--dome-surface-alt` | `#f5f7f9` | Page background bands |
+| `--dome-border` | `#dde3e8` | Card and table borders |
+| `--dome-positive` | `#1b7a4d` | Confirmed state, always with a word |
+| `--dome-caution` | `#8a5508` | Needs attention, always with a word |
+| `--dome-danger` | `#b3261e` | Errors and destructive actions |
+
+`#f66729` on white has a contrast of about 3 to 1. Use it for text only at 24px, or 19px bold, and larger. Use `--dome-orange-dark` below that.
+
+- Font: Lato 400 and 700, hosted with the site. Base size 17px, line height 1.6, measure up to 70 characters.
+- Spacing: steps of 4px. Radius: 8px for cards, 4px for buttons and fields.
+- Icons: EBI icon font subset only. An icon goes where it helps someone find or recognise an action. It does not decorate labels.
+- Logo: the Registry mark from the DOME set in `src/assets/brand`.
+
+## Layout
+
+- Header: 90px, navy, 3px orange rule below. Logo left, links centre, account right.
+- Page head: navy title, one sentence under it. Section headings in orange.
+- Cards: white, 1px border, no shadow at rest. A card that is a link shows an underline on its title and a border change on hover.
+- Footer: navy, four columns, DOME family links, CC BY line.
+- Forms: one column, label above, help text under the label, error under the field.
+
+## Scores
+
+Show the number and what it counts: "17 of 21 fields reported". Use one navy bar. Do not use red, amber and green, because a low score is not a fault in the science.
+
+## States
+
+Every state has a word. Colour supports the word. Draft, Awaiting review, Changes requested, Published, Declined, Withdrawn.
+
+## Accessibility
+
+WCAG 2.2 AA. Skip link. One `h1`. Focus ring `--dome-focus` on every control. Targets at least 24px. Works at 320px wide and 400% zoom. `prefers-reduced-motion` respected. Status messages use a live region. Dialogs trap and return focus.
+
+## Avoid
+
+- Gradients, glows, glass effects and purple
+- Robot, sparkle, wand and lightning icons
+- Small capitals with wide spacing above headings
+- Rows of identical cards with an icon, a heading and a vague sentence
+- Every card lifting on hover
+- Pill badges for things that are not states
+- Fake terminals, typing effects, counters that animate up
+- Large empty hero areas. The search box is the hero

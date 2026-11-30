@@ -1,0 +1,3 @@
+# Paths agents must not leave in git are listed in .gitignore.
+[extend]
+useDefault = true

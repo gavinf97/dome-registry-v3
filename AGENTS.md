@@ -1,0 +1,98 @@
+# AGENTS.md
+
+Read this before changing anything. It holds for people and for coding agents. If it disagrees with the code, trust the code and fix this file.
+
+## What this is
+
+DOME Registry v3. A public database of reports on machine learning methods in biology, written against DOME schema v1.0.0. It replaces the v1 Registry, which is still live and is a separate project.
+
+| Folder | What it does | Rules |
+|---|---|---|
+| `registry-ws` | NestJS API. The only service that talks to the database | `registry-ws/AGENTS.md` |
+| `registry-ui` | Angular site served by nginx. Calls `/api` on the same origin | `registry-ui/AGENTS.md` |
+| `registry-copilot` | Python service that drafts answers from a paper | `registry-copilot/AGENTS.md` |
+| `schema` | Pinned copy of DOME schema v1.0.0. The only copy in the project | `schema/README.md` |
+| `contracts` | `openapi.json` and the Copilot event format. The interface between services | Lead only |
+| `tools` | Database copy and migration. Never imported by a service | `tools/README.md` |
+
+The services share no code package. A type needed on both sides is written on both sides and checked against the contract.
+
+## Safety rules
+
+These have no exceptions without a written instruction from the maintainer for that one action.
+
+1. **v1 is look only.** Never push, branch, open an issue or pull request, or make any write call on `BioComputingUP/dome-registry`.
+2. **Two databases only.** Code may open `dome_registry_v3_dev` and `dome_registry_v3_test`. The list lives in `registry-ws/src/database/database-name.ts` and in `tools/`. Never add `dome` or `dome_observatory`.
+3. **No connection to the lab database host** until the maintainer has opened the VPN and approved that step in the current conversation.
+4. **No secrets in git or in output.** Do not print `.env` files or anything in `secrets/`. Do not run `docker compose config` or `docker inspect` on running services, because both print secrets.
+5. **No personal data in git.** Tests use invented people and `example.org` addresses. Database reports go in `reports/`, which is ignored.
+6. **Never drop or replace a collection.** Scripts that write are dry run by default and need a typed confirmation.
+7. **Paid model calls need approval** for anything larger than a single test paper.
+8. **CI never deploys.**
+
+## Security model
+
+The lab database has no login and shares its host with other services. Anyone on the network could edit a row, so the API never trusts a row for authority.
+
+- Admins are listed in server config by issuer and subject. The database cannot create one.
+- Journal grants, sessions and API tokens carry an HMAC made with a server key. A row with a bad HMAC is ignored and logged.
+- Audit events are hash chained for each entry.
+- The Copilot container sits on an internal network. Its only way out is the egress proxy, which allows named providers on port 443.
+- Accounts are matched by issuer and subject. Never by email.
+- Every permission decision goes through `registry-ws/src/permissions`. Controllers do not check roles themselves.
+- Request bodies are DTOs with unknown fields refused. Never spread a body into a document.
+
+## Database rules
+
+- The server is MongoDB 4.2, standalone. Keep Mongoose on 8.x. Driver 7 cannot connect. There are no transactions.
+- `autoIndex` and `autoCreate` stay off. Indexes are created by `npm run indexes`.
+- Write the revision first, then switch the pointer on the entry with a compare and set. A crash between the two leaves a harmless orphan.
+- Store dates as dates and ids as ids. `toSchemaDocument()` makes the form that DOME schema v1.0.0 validates.
+- Short ids never change. identifiers.org, EBI Search and published citations use them.
+
+## Writing
+
+`docs/writing/STYLE.md` applies to every word a person reads: pages, errors, emails, README files and commit messages. `npm run check:copy` enforces part of it. The main points: plain words, short sentences, British spelling, no em or en dashes, no emoji, no sales language.
+
+## Design
+
+`docs/design/DESIGN.md` is the visual standard, shared with dome-ml.org and the Observatory. Use the tokens. Do not add colours, fonts or icon sets.
+
+## Working in parallel
+
+One agent owns one folder at a time, in its own git worktree. Only the lead edits these files; others ask for the change in their report:
+
+- `contracts/**`, root compose files, `.github/**`, `scripts/**`
+- lock files and `package.json`
+- `registry-ws/src/app.module.ts`, `registry-ws/src/main.ts`
+- `registry-ui/src/app/app.routes.ts`
+
+## Before you finish
+
+1. Run lint, tests and build for each folder you changed.
+2. Run `npm run check` at the root. It runs the copy, private data and schema checks.
+3. Try the change in the running app. A passing test is not enough for a page.
+4. Say what you did not test.
+
+Commits are plain sentences in the imperative. No tool credits or co-author lines for AI tools.
+
+## Mistakes already made
+
+Each of these happened in v1, v2 or the Observatory.
+
+| Mistake | Guard here |
+|---|---|
+| Request body spread into a document, so anyone could publish or change the owner | DTOs with unknown fields refused |
+| Session cookie decoded without checking the signature | Server-side sessions with an HMAC |
+| A public endpoint that created users with any role | Admins come from config only |
+| Boot log printed the database password | Config is never logged |
+| `findOneAndUpdate` skipped the save hook, so scores went stale | Score is computed in one function, called by the one write path |
+| The same paper entered under two ids | Identifiers are normalised in one module and duplicates are reported |
+| Journal grants dropped at login, so journal queues were always empty | Grants are read on every request and tested |
+| User text passed to `$regex` | Text is escaped |
+| A Docker network took the address of the lab database | Subnets are pinned |
+| Rate limiter configured with no guard registered | A test checks for a 429 |
+| Two score functions that disagreed | The API computes the score and the site displays it |
+| Copilot text saved over a whole section | The server accepts named fields one at a time |
+| mongorestore with a wrong namespace rule can write into the source | `tools/clone` has a read-only source type |
+| Passing tests that never ran against MongoDB 4.2 | Tests run on 4.2 |

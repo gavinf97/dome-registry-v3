@@ -1,0 +1,90 @@
+{
+  "realm": "dome",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "clients": [
+    {
+      "clientId": "dome-registry",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${REGISTRY_LOCAL_OIDC_SECRET}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8180/api/auth/callback/keycloak"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin@example.org",
+      "firstName": "Ada",
+      "lastName": "Admin",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "username": "curator",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "curator@example.org",
+      "firstName": "Cleo",
+      "lastName": "Curator",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "curator",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "username": "author",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "author@example.org",
+      "firstName": "Arun",
+      "lastName": "Author",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "author",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "username": "giga",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "giga@example.org",
+      "firstName": "Gia",
+      "lastName": "Reviewer",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "giga",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

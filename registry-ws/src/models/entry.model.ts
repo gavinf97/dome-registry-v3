@@ -1,0 +1,196 @@
+import { Schema, Types } from 'mongoose';
+import { DomeContent } from '../scoring/fields';
+
+export const REVISION_STATES = [
+  'draft',
+  'submitted',
+  'changes_requested',
+  'published',
+  'rejected',
+  'superseded',
+] as const;
+export type RevisionState = (typeof REVISION_STATES)[number];
+
+export interface Publication {
+  title: string;
+  authors: string;
+  journal: string;
+  year: string;
+  doi: string;
+  pmid: string;
+  pmcid: string;
+  tags: string[];
+}
+
+export type AnswerSource =
+  'manual' | 'copilot' | 'agent_skill' | 'curator' | 'v1_import' | 'wizard';
+
+/** Where one answer came from, keyed by a path such as "dataset/provenance". */
+export interface AnswerProvenance {
+  source: AnswerSource;
+  acceptedBy?: Types.ObjectId;
+  acceptedAt?: Date;
+  runId?: Types.ObjectId;
+  model?: string;
+  promptVersion?: string;
+  quote?: string;
+  page?: number;
+  quoteVerified?: boolean;
+  edited?: boolean;
+}
+
+/** One saved state of an entry. Immutable once it leaves draft. */
+export interface Revision {
+  _id: Types.ObjectId;
+  entryId: Types.ObjectId;
+  state: RevisionState;
+  /** Set on publication: 1, 2, 3. */
+  versionNumber?: number;
+  schemaVersion: string;
+  publication: Publication;
+  content: DomeContent;
+  provenance: Record<string, AnswerProvenance>;
+  score: { version: number; total: number; max: number };
+  changeNote: string;
+  basedOn?: Types.ObjectId;
+  createdBy: Types.ObjectId | null;
+  createdAt: Date;
+  updatedAt: Date;
+  submittedAt?: Date;
+  decidedBy?: Types.ObjectId;
+  decidedAt?: Date;
+  publishedAt?: Date;
+  hidden?: { by: Types.ObjectId; at: Date; reason: string };
+  /** Increases on each draft save. A save must name the value it read. */
+  rev: number;
+}
+
+export interface Entry {
+  _id: Types.ObjectId;
+  /** Public id in URLs and citations. Never changes. */
+  shortid: string;
+  uuid: string;
+  ownerId: Types.ObjectId | null;
+  journalId: string | null;
+  journalSource: 'identifier' | 'admin' | 'import' | 'none';
+  publishedRevisionId: Types.ObjectId | null;
+  workingRevisionId: Types.ObjectId | null;
+  publishedVersions: number;
+  withdrawn?: { by: Types.ObjectId; at: Date; reason: string };
+  purgedAt?: Date;
+  locked: boolean;
+  assignedTo?: Types.ObjectId;
+  withdrawalRequested?: { by: Types.ObjectId; at: Date; reason: string };
+  isAiGenerated: boolean | null;
+  normalised: { doi?: string; pmid?: string; pmcid?: string };
+  legacy?: {
+    v1Id: string;
+    sourceHash: string;
+    ownerOrcid?: string;
+    journalText?: string;
+    score?: number | null;
+    /** The ratio the v1 list endpoint returned. */
+    listScore?: number | null;
+    created?: Date;
+    updated?: Date;
+  };
+  /** Increases on each pointer or status change. Used for compare and set. */
+  rev: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export const ENTRY_MODEL = 'Entry';
+export const REVISION_MODEL = 'Revision';
+
+const mixed = { type: Schema.Types.Mixed };
+const actorReason = new Schema(
+  {
+    by: { type: Schema.Types.ObjectId, required: true },
+    at: { type: Date, required: true },
+    reason: { type: String, required: true },
+  },
+  { _id: false },
+);
+
+export const entrySchema = new Schema<Entry>(
+  {
+    shortid: { type: String, required: true, immutable: true },
+    uuid: { type: String, required: true, immutable: true },
+    ownerId: { type: Schema.Types.ObjectId, default: null },
+    journalId: { type: String, default: null },
+    journalSource: {
+      type: String,
+      enum: ['identifier', 'admin', 'import', 'none'],
+      default: 'none',
+    },
+    publishedRevisionId: { type: Schema.Types.ObjectId, default: null },
+    workingRevisionId: { type: Schema.Types.ObjectId, default: null },
+    publishedVersions: { type: Number, default: 0 },
+    withdrawn: actorReason,
+    withdrawalRequested: actorReason,
+    purgedAt: Date,
+    locked: { type: Boolean, default: false },
+    assignedTo: Schema.Types.ObjectId,
+    isAiGenerated: { type: Boolean, default: null },
+    normalised: { doi: String, pmid: String, pmcid: String },
+    legacy: {
+      type: new Schema(
+        {
+          v1Id: String,
+          sourceHash: String,
+          ownerOrcid: String,
+          journalText: String,
+          score: Number,
+          listScore: Number,
+          created: Date,
+          updated: Date,
+        },
+        { _id: false },
+      ),
+    },
+    rev: { type: Number, default: 0 },
+    createdAt: { type: Date, required: true },
+    updatedAt: { type: Date, required: true },
+  },
+  { collection: 'entries', strict: 'throw', versionKey: false, minimize: false },
+);
+entrySchema.index({ shortid: 1 }, { unique: true });
+entrySchema.index({ uuid: 1 }, { unique: true });
+entrySchema.index({ 'legacy.v1Id': 1 }, { unique: true, sparse: true });
+entrySchema.index({ ownerId: 1, updatedAt: -1 });
+entrySchema.index({ journalId: 1, updatedAt: -1 });
+// Not unique. Two entries for one paper are reported to a person and never refused.
+entrySchema.index({ 'normalised.doi': 1 }, { sparse: true });
+entrySchema.index({ 'normalised.pmid': 1 }, { sparse: true });
+
+export const revisionSchema = new Schema<Revision>(
+  {
+    entryId: { type: Schema.Types.ObjectId, required: true, immutable: true },
+    state: { type: String, enum: REVISION_STATES, required: true },
+    versionNumber: Number,
+    schemaVersion: { type: String, required: true },
+    publication: { ...mixed, required: true },
+    content: { ...mixed, required: true },
+    provenance: { ...mixed, default: {} },
+    score: { ...mixed, required: true },
+    changeNote: { type: String, default: '' },
+    basedOn: Schema.Types.ObjectId,
+    createdBy: { type: Schema.Types.ObjectId, default: null },
+    createdAt: { type: Date, required: true },
+    updatedAt: { type: Date, required: true },
+    submittedAt: Date,
+    decidedBy: Schema.Types.ObjectId,
+    decidedAt: Date,
+    publishedAt: Date,
+    hidden: actorReason,
+    rev: { type: Number, default: 0 },
+  },
+  { collection: 'revisions', strict: 'throw', versionKey: false, minimize: false },
+);
+revisionSchema.index({ entryId: 1, createdAt: -1 });
+revisionSchema.index(
+  { entryId: 1, versionNumber: 1 },
+  { unique: true, partialFilterExpression: { versionNumber: { $exists: true } } },
+);
+revisionSchema.index({ state: 1, submittedAt: 1 });
