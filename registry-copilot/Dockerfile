@@ -18,6 +18,8 @@ COPY --from=build --chown=root:root /opt/venv /opt/venv
 WORKDIR /app
 COPY --chown=root:root registry-copilot/copilot ./copilot
 COPY --chown=root:root registry-copilot/vendor ./vendor
+# Checked against copilot/details.lock.json when the service starts.
+COPY --chown=root:root schema/details ./schema/details
 USER 1000:1000
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=4s --start-period=10s --retries=4 \

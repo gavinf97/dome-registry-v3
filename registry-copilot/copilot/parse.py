@@ -27,7 +27,7 @@ class Answer:
     document: int
 
 
-def _load(text: str) -> dict[str, Any]:
+def load_object(text: str) -> dict[str, Any]:
     text = _FENCE.sub("", text).strip()
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end < start:
@@ -59,8 +59,19 @@ def _number(value: Any) -> int | None:
     return None
 
 
+def location(item: dict[str, Any]) -> tuple[str | None, int | None, int]:
+    """The quote, page and document that came with a value."""
+    quote = item.get("quote")
+    quote = clean(quote).strip() if isinstance(quote, str) else ""
+    return (
+        quote if quote and len(quote) <= MAX_QUOTE else None,
+        _number(item.get("page")) or None,
+        _number(item.get("document")) or 0,
+    )
+
+
 def gate(text: str) -> tuple[bool, str]:
-    data = _load(text)
+    data = load_object(text)
     answer = data.get("isMachineLearning")
     if isinstance(answer, str) and answer.strip().lower() in ("true", "false"):
         answer = answer.strip().lower() == "true"
@@ -72,7 +83,7 @@ def gate(text: str) -> tuple[bool, str]:
 
 def section(text: str, name: str) -> list[Answer]:
     """One answer for each field of the section. A missing field gets the standard null text."""
-    data = _load(text)
+    data = load_object(text)
     inner = data.get("answers")
     source = inner if isinstance(inner, dict) else data
     paths = [f"{name}/{f}" for f in SECTIONS[name]]
@@ -88,15 +99,5 @@ def section(text: str, name: str) -> list[Answer]:
         if not value or value.rstrip(".").lower() == NULL_TEXT.lower():
             answers.append(Answer(path, NULL_TEXT, None, None, 0))
             continue
-        quote = item.get("quote")
-        quote = clean(quote).strip() if isinstance(quote, str) else ""
-        answers.append(
-            Answer(
-                path,
-                value,
-                quote if quote and len(quote) <= MAX_QUOTE else None,
-                _number(item.get("page")) or None,
-                _number(item.get("document")) or 0,
-            )
-        )
+        answers.append(Answer(path, value, *location(item)))
     return answers

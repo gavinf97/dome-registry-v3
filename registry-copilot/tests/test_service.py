@@ -24,7 +24,7 @@ def test_health(service):
         "status": "ok",
         "defaultModel": "deepseek-flash",
         "defaultAvailable": True,
-        "promptVersion": "ifca-e157c7b/w1",
+        "promptVersion": "ifca-e157c7b/w2",
     }
 
 
@@ -33,6 +33,7 @@ def test_a_whole_run(service, fake):
     assert [e["stage"] for e in of(events, "stage")] == ["reading", "checking", "drafting"]
     started = of(events, "started")[0]
     assert started["pages"] == 2
+    assert of(events, "detail") == []
     assert started["model"] == "deepseek-flash"
     assert of(events, "gate")[0]["isMachineLearning"] is True
     answers = {e["path"]: e for e in of(events, "answer")}
@@ -175,6 +176,75 @@ def test_a_call_that_is_cut_off_counts_in_full(service, fake):
     assert of(events, "usage")[-1]["costUsd"] > 0.007
 
 
+def test_a_details_run(service, fake):
+    events = service.run(task="details")
+    assert [e["stage"] for e in of(events, "stage")] == ["reading", "checking", "drafting"]
+    assert of(events, "started")[0]["promptVersion"] == "ifca-e157c7b/w2"
+    assert of(events, "answer") == []
+    found = {f"{e['path']}/{e['key']}": e for e in of(events, "detail")}
+    for e in found.values():
+        assert set(e) == {
+            "type",
+            "path",
+            "key",
+            "value",
+            "quote",
+            "page",
+            "document",
+            "quoteVerified",
+        }
+    values = {k: e["value"] for k, e in found.items() if e["value"] != "not_reported"}
+    assert values == {
+        "dataset/splits/trainTestPoints": "training 3000, test 1321",
+        "dataset/splits/validationUsed": "no",
+        "dataset/availability/links": ["https://data.example.org/set-7"],
+        "optimization/parameters/count": 1250,
+        "model/availability/sourceReleased": "yes",
+        "model/availability/links": ["https://code.example.org/marbles/sorter"],
+        "model/availability/licences": ["MIT"],
+    }
+    count = found["optimization/parameters/count"]
+    assert (count["page"], count["quoteVerified"]) == (2, True)  # the model said page 1
+    missing = found["evaluation/confidence/hasIntervals"]
+    assert (missing["value"], missing["quote"], missing["page"]) == ("not_reported", None, None)
+    assert missing["quoteVerified"] is False
+    reported = 22 - 2  # every yes or no detail except the two that were answered
+    assert len(found) == reported + 7
+    assert of(events, "progress")[-1] == {"type": "progress", "done": 61, "total": 61}
+    assert events[-1] == {"type": "done", "answers": len(found)}
+    assert of(events, "usage")[-1]["costUsd"] > 0
+    assert len(fake.requests) == 5
+    systems = {r["body"]["messages"][0]["content"] for r in fake.requests}
+    assert len(systems) == 1
+    assert "@" not in fake.requests[0]["body"]["messages"][1]["content"]
+    assert empty(service.tmp)
+
+
+def test_details_from_open_full_text(service):
+    words = "\n".join(line for page in PAPER for line in page)
+    found = {e["key"]: e for e in of(service.run(text=words, task="details"), "detail")}
+    assert found["trainTestPoints"]["quoteVerified"] is True
+    assert found["trainTestPoints"]["page"] is None
+    assert found["sourceReleased"]["value"] == "yes"
+
+
+def test_details_keep_the_gate_the_cost_limit_and_the_retry(service, fake):
+    no = json.dumps({**GATE, "isMachineLearning": False})
+    fake.script = lambda *_: (200, {}, openai_reply(no))
+    assert service.run(task="details")[-1]["code"] == "not_ml"
+    fake.script = None
+    assert service.run(task="details", maxCostUsd=0.0005)[-1]["code"] == "cost_cap"
+    fake.script = lambda entry, _: (
+        (200, {}, openai_reply(" ")) if section_of(fake.task(entry)) == "model" else None
+    )
+    before = len(fake.requests)
+    events = service.run(task="details")
+    assert [e["fatal"] for e in of(events, "error")] == [False]
+    assert "Model section" in of(events, "error")[0]["message"]
+    assert len(fake.requests) - before == 6
+    assert not any(e["path"].startswith("model/") for e in of(events, "detail"))
+
+
 def test_own_key(service, fake):
     events = service.run(key=KEY, provider="anthropic", model="claude-sonnet-5-5")
     assert events[-1]["type"] == "done"
@@ -205,6 +275,9 @@ def test_a_refused_key_ends_the_run_once(service, fake):
         ({"maxCostUsd": -1}, 400),
         ({"maxCostUsd": 1000}, 400),
         ({"title": "x" * 1001}, 400),
+        ({"task": "everything"}, 400),
+        ({"task": ["details"]}, 400),
+        ({"task": None, "role": "details"}, 400),
         ({"pdfs": [b"hello"]}, 415),
         ({"pdfs": [b"x" * 5000]}, 415),
         ({"pdfs": [paper()] * 5}, 400),
@@ -353,6 +426,16 @@ def test_keys_and_paper_text_never_appear_anywhere(service, fake):
         fake.script = script
         service_out(key=KEY, provider="mistral")
     fake.script = None
+    for script in (
+        None,
+        lambda *_: (500, {}, b"CANARY-BODY"),
+        lambda *_: (200, {}, openai_reply("CANARY-BODY " + CANARY_SENTENCE)),
+        lambda *_: (200, {}, openai_reply('{"details": {"dataset/x": {"value": "CANARY-BODY"}}}')),
+    ):
+        fake.script = script
+        service_out(key=KEY, provider="mistral", task="details", title=CANARY_SENTENCE)
+    fake.script = None
+    service_out(key=KEY, provider="openai", task="details", pdfs=[CANARY_SENTENCE.encode()])
     service_out(shared=KEY)
     service_out(provider=KEY)
     service_out(pdfs=[CANARY_SENTENCE.encode()])
