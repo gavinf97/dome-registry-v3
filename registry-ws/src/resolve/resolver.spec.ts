@@ -48,7 +48,7 @@ function setUp(answers: { epmc?: Answer[]; crossref?: Answer[]; xml?: Answer[] }
     xml: [...(answers.xml ?? [])],
   };
   const spy = jest.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-    const url = new URL(input as URL);
+    const url = new URL(input instanceof Request ? input.url : input);
     calls.push(url);
     expect(init).toMatchObject({ method: 'GET', redirect: 'manual' });
     expect(JSON.stringify(init?.headers)).not.toContain('@');
@@ -193,14 +193,16 @@ describe('looking up a paper', () => {
     expect(calls).toHaveLength(2);
   });
 
-  it('asks Crossref when Europe PMC is away', async () => {
+  it('asks Crossref when Europe PMC is away, and keeps that answer for a short time', async () => {
     const { resolver } = setUp({
-      epmc: [{ fail: true }, { fail: true }],
+      epmc: [{ fail: true }, { fail: true }, ARTICLE],
       crossref: [{ body: fixture('crossref-article.json') }],
     });
-    expect(await resolver.resolve('10.1371/journal.pone.0182391')).toMatchObject({
-      journalId: '101285081',
-    });
+    const ask = () => resolver.resolve('10.1371/journal.pone.0182391');
+    expect((await ask())!.normalised).toEqual({ doi: '10.1371/journal.pone.0182391' });
+    const now = Date.now();
+    jest.spyOn(Date, 'now').mockReturnValue(now + 31_000);
+    expect((await ask())!.normalised).toMatchObject({ pmid: '28771543' });
   });
 
   it('answers 503, and does not remember it, when a source was away and none found the paper', async () => {
@@ -314,7 +316,7 @@ describe('the HTTP client', () => {
       maxBytes: 10,
       timeoutMs: 1000,
     });
-    expect(String(spy.mock.calls[0]![0])).toBe(
+    expect((spy.mock.calls[0]![0] as URL).href).toBe(
       'https://api.crossref.org/works/%40example.org%2F..%2Fx%3Fy%3D1%23z',
     );
   });

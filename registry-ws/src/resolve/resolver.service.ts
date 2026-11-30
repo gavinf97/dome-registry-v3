@@ -12,12 +12,19 @@ import type { Paper } from './paper';
 
 const FOUND_MS = 10 * 60_000;
 const NOT_FOUND_MS = 60_000;
+/** A Crossref answer while Europe PMC was away holds fewer ids, so it is kept for a short time. */
+const PARTIAL_MS = 30_000;
 const MAX_CACHED = 500;
+
+interface Found {
+  paper: Paper | null;
+  partial: boolean;
+}
 
 @Injectable()
 export class ResolverService extends IdentifierResolver {
   private readonly logger = new Logger(ResolverService.name);
-  private readonly papers = new Map<string, { until: number; paper: Promise<Paper | null> }>();
+  private readonly papers = new Map<string, { until: number; paper: Promise<Found> }>();
 
   constructor(
     private readonly europePmc: EuropePmc,
@@ -82,10 +89,10 @@ export class ResolverService extends IdentifierResolver {
     };
   }
 
-  private paper(id: Identifier): Promise<Paper | null> {
+  private async paper(id: Identifier): Promise<Paper | null> {
     const key = `${id.kind}:${id.value}`;
     const cached = this.papers.get(key);
-    if (cached && cached.until > Date.now()) return cached.paper;
+    if (cached && cached.until > Date.now()) return (await cached.paper).paper;
     this.papers.delete(key);
     while (this.papers.size >= MAX_CACHED) {
       const oldest = this.papers.keys().next().value;
@@ -97,16 +104,17 @@ export class ResolverService extends IdentifierResolver {
     this.papers.set(key, entry);
     paper.then(
       (found) => {
-        if (!found) entry.until = Date.now() + NOT_FOUND_MS;
+        if (found.partial) entry.until = Date.now() + PARTIAL_MS;
+        else if (!found.paper) entry.until = Date.now() + NOT_FOUND_MS;
       },
       () => {
         if (this.papers.get(key) === entry) this.papers.delete(key);
       },
     );
-    return paper;
+    return (await paper).paper;
   }
 
-  private async lookUp(id: Identifier): Promise<Paper | null> {
+  private async lookUp(id: Identifier): Promise<Found> {
     let unavailable = false;
     const attempt = async (source: string, find: () => Promise<Paper | null>) => {
       try {
@@ -125,6 +133,6 @@ export class ResolverService extends IdentifierResolver {
       throw new ServiceUnavailableException(
         'We could not look up this paper just now. Try again soon, or enter the details by hand.',
       );
-    return found;
+    return { paper: found, partial: unavailable };
   }
 }
