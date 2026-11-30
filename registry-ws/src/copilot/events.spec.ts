@@ -1,4 +1,3 @@
-import { DETAIL_COUNT, isDetail } from './details-schema';
 import { lines, parseEvent } from './events';
 
 const answer = {
@@ -80,36 +79,48 @@ describe('Copilot events', () => {
     expect(parseEvent(JSON.stringify({ ...detail, ...over }), 'details')).toBeNull();
   });
 
-  it('knows all details', () => expect(DETAIL_COUNT).toBe(61));
-
-  it.each<[string, unknown, boolean]>([
-    ['optimization/parameters/count', 1250, true],
-    ['optimization/parameters/count', 0, true],
-    ['optimization/parameters/count', '1250', false],
-    ['optimization/parameters/count', 1.5, false],
-    ['optimization/parameters/count', -1, false],
-    ['optimization/parameters/count', 1e16, false],
-    ['model/output/target', 'x', true],
-    ['model/output/target', ' ', false],
-    ['model/output/target', 'x'.repeat(1001), false],
-    ['model/output/target', ['x'], false],
-    ['model/output/types', ['x'], true],
-    ['model/output/types', [], false],
-    ['model/output/types', ['x', 1], false],
-    ['model/output/types', Array(31).fill('x'), false],
-    ['model/output/types', ['x'.repeat(201)], false],
-    ['model/availability/links', ['https://example.org/x', 'http://example.org'], true],
-    ['model/availability/links', ['javascript:alert(1)'], false],
-    ['model/availability/links', ['ftp://example.org'], false],
-    ['model/availability/links', ['https://u:p@example.org'], false],
-    ['model/availability/links', ['example.org'], false],
-    ['model/availability/licences', ['MIT', 'GPL-3.0-or-later'], true],
-    ['model/availability/licences', ['MIT License'], false],
-    ['model/availability/licences', 'MIT', false],
-  ])('%s %p', (name, value, good) => {
+  const parsed = (name: string, value: unknown): unknown => {
     const at = name.lastIndexOf('/');
-    expect(isDetail(name.slice(0, at), name.slice(at + 1), value)).toBe(good);
+    const over = { path: name.slice(0, at), key: name.slice(at + 1), value };
+    return parseEvent(JSON.stringify({ ...detail, ...over }), 'details')?.value ?? null;
+  };
+
+  it.each<[string, unknown]>([
+    ['optimization/parameters/count', 1250],
+    ['optimization/parameters/count', 0],
+    ['model/output/target', 'x'],
+    ['model/output/types', ['x', 'y']],
+    ['model/availability/links', ['https://example.org/x', 'http://example.org/']],
+    ['model/availability/licences', ['MIT', 'GPL-3.0-or-later']],
+    ['dataset/splits/validationUsed', 'not_applicable'],
+  ])('keeps %s %p', (name, value) => expect(parsed(name, value)).toEqual(value));
+
+  it('puts a value in the form it will be saved in', () => {
+    expect(parsed('model/availability/links', ['https://Example.org'])).toEqual([
+      'https://example.org/',
+    ]);
+    expect(parsed('model/output/types', ['  x ', 'x'])).toEqual(['x']);
   });
+
+  it.each<[string, unknown]>([
+    ['optimization/parameters/count', '1250'],
+    ['optimization/parameters/count', 1.5],
+    ['optimization/parameters/count', -1],
+    ['optimization/parameters/count', 1e16],
+    ['model/output/target', ' '],
+    ['model/output/target', 'x'.repeat(1001)],
+    ['model/output/target', ['x']],
+    ['model/output/types', []],
+    ['model/output/types', ['x', 1]],
+    ['model/output/types', Array.from({ length: 31 }, (_, i) => `x${i}`)],
+    ['model/output/types', ['x'.repeat(201)]],
+    ['model/availability/links', ['javascript:alert(1)']],
+    ['model/availability/links', ['ftp://example.org']],
+    ['model/availability/links', ['https://u:p@example.org']],
+    ['model/availability/links', ['example.org']],
+    ['model/availability/licences', ['see the website']],
+    ['model/availability/licences', 'MIT'],
+  ])('leaves out %s %p', (name, value) => expect(parsed(name, value)).toBeNull());
 
   async function read(...chunks: string[]): Promise<string[]> {
     const source = async function* (): AsyncGenerator<Uint8Array> {

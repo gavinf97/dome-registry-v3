@@ -1,5 +1,5 @@
 import { DOME_FIELD_PATHS } from '../scoring/fields';
-import { isDetail } from './details-schema';
+import { parseDetail } from '../details/values';
 
 type Check = (value: unknown) => boolean;
 const text =
@@ -31,7 +31,7 @@ const EVENTS: Record<string, Record<string, Check>> = {
     document: count,
     quoteVerified: bool,
   },
-  // The value is checked against schema/details below, together with its path and key.
+  // The value is checked against schema/details below, with its path and key.
   detail: {
     path: text(100),
     key: text(100),
@@ -82,8 +82,11 @@ export function parseEvent(line: string, task: Task): CopilotEvent | null {
   const names = Object.keys(shape);
   if (Object.keys(rest).length !== names.length) return null;
   if (!names.every((name) => Object.hasOwn(rest, name) && shape[name]!(rest[name]))) return null;
-  if (type === 'detail' && !isDetail(rest.path, rest.key, rest.value)) return null;
-  return { type, ...rest };
+  if (type !== 'detail') return { type, ...rest };
+  // In the form it will be saved in, so that the proof still fits when it comes back.
+  const parsed = parseDetail(rest.path as string, rest.key as string, rest.value);
+  if ('problem' in parsed || parsed.value === null) return null;
+  return { type, ...rest, value: parsed.value };
 }
 
 const MAX_LINE = 64 * 1024;
