@@ -1,16 +1,5 @@
 [extend]
 useDefault = true
 
-# A checksum of the journal list. It is public and is not a key.
-[[allowlists]]
-condition = "AND"
-paths = ['''^registry-ws/assets/journals/journals\.lock\.json$''']
-regexTarget = "line"
-regexes = ['''"keysSha256": "[0-9a-f]{64}"''']
-
-# The placeholder in the API help page.
-[[allowlists]]
-condition = "AND"
-paths = ['''^registry-ui/src/app/pages/help/api\.ts$''']
-regexTarget = "match"
-regexes = ['''Bearer YOUR_TOKEN''']
+# Reviewed false alarms are listed one by one in .gitleaksignore. Do not add path rules here.
+# In this version a path rule skips the whole file, which would hide a real key.

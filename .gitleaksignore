@@ -1,0 +1,5 @@
+# commit:file:rule:line. Each line was read by a person.
+# A checksum of the journal list.
+99159df0ca354e3449db2c9647275521168af4a7:registry-ws/assets/journals/journals.lock.json:generic-api-key:27
+# The placeholder YOUR_TOKEN in the API help page.
+c8d32a10e897e6d77608c6bc36aef4552e9147a0:registry-ui/src/app/pages/help/api.ts:curl-auth-header:36

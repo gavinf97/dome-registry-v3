@@ -96,3 +96,4 @@ Each of these happened in v1, v2 or the Observatory.
 | Copilot text saved over a whole section | The server accepts named fields one at a time |
 | mongorestore with a wrong namespace rule can write into the source | `tools/clone` has a read-only source type |
 | Passing tests that never ran against MongoDB 4.2 | Tests run on 4.2 |
+| A path rule in the secret scan hid a whole file, and the scan still passed | Exact fingerprints in `.gitleaksignore`. Plant a secret to prove a change to the scan |
