@@ -1,0 +1,52 @@
+{
+  "bytes": 4714488,
+  "counts": {
+    "aiPapersInMatchedNames": 327508,
+    "aiPapersWithJournalName": 328368,
+    "ambiguousKeys": 200,
+    "invalidIssnsDropped": 1,
+    "keys": 81417,
+    "namesMatched": {
+      "ambiguous": 40,
+      "europePmcId": 47,
+      "title": 11773,
+      "uniqueKey": 246,
+      "unmatched": 842
+    },
+    "namesMatchedWithAiPapers": 8042,
+    "namesThatNeededEvidenceAndWereNotAsked": 1097,
+    "observatoryNames": 12948,
+    "observatoryNamesWithAiPapers": 8294,
+    "records": 42183,
+    "recordsAddedFromEuropePmc": 4,
+    "recordsInObservatory": 11888,
+    "recordsWithSeveralNames": 168,
+    "sharedIssns": 20
+  },
+  "file": "journals.v2026-11-30.json",
+  "keysSha256": "872445224a4bbe89b4b4dc6643948a5523f488bea9dec46578f4213888624878",
+  "sha256": "f1537056cff6a9248413297518eaa03b735fa89ba6c430cbbe23170cc119a660",
+  "sources": [
+    {
+      "name": "NLM journal list",
+      "retrieved": "2026-11-30",
+      "sha256": "332317631b5ef9c9129bd9985bb8664691eb97c2ee9b146f5e44677d3396ba12",
+      "url": "https://ftp.ncbi.nlm.nih.gov/pubmed/J_Entrez.txt"
+    },
+    {
+      "name": "DOME Observatory journal table",
+      "note": "Full table from the research project. Totals equal the public API.",
+      "retrieved": "2026-11-20",
+      "sha256": "a3c91562a784bd983c6195c009568ed323dfd1664870623ff4675ba7f3fc21a8",
+      "url": "https://observatory.dome-ml.org/api/journals"
+    },
+    {
+      "name": "Europe PMC journal ids",
+      "namesAsked": 82,
+      "retrieved": "2026-11-30",
+      "sha256": "05e7686a77cf3877fd5675fd1a30728924efc316bba663f9c5b6e73f35187580",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
+    }
+  ],
+  "version": "v2026-11-30"
+}
