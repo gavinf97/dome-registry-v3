@@ -1,6 +1,6 @@
 import type { KeptRunDto, LatestRunDto } from './copilot.dto';
 import { checkAnswer, checkDetail, DraftedAnswer, DraftedDetail } from '../common/copilot-proof';
-import { Logger } from '@nestjs/common';
+import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -14,7 +14,7 @@ import supertest from 'supertest';
 import { APP_CONFIG } from '../config/configuration';
 import * as m from '../models';
 import { emptyContent } from '../scoring/fields';
-import { ActorRequest, IdentifierResolver } from '../seams';
+import { ActorRequest, IdentifierResolver, Resolved } from '../seams';
 import { Actor } from '../permissions/permissions';
 import { setupApp } from '../setup';
 import { clearTestDb, openTestDb } from '../testing/db';
@@ -62,6 +62,8 @@ describe('Copilot routes', () => {
   let closed: number;
   let health: Record<string, unknown>;
   let fullText: string | null;
+  let asked: string[];
+  let resolve: (id: string) => Promise<Partial<Resolved> | null>;
   let entries: Model<m.Entry>;
   let runs: Model<m.CopilotRun>;
   let days: Model<m.SpendDay>;
@@ -117,7 +119,16 @@ describe('Copilot routes', () => {
             { provide: APP_CONFIG, useValue: config },
             {
               provide: IdentifierResolver,
-              useValue: { fullText: () => Promise.resolve(fullText) },
+              useValue: {
+                fullText: (pmcid: string) => {
+                  asked.push(`fullText ${pmcid}`);
+                  return Promise.resolve(fullText);
+                },
+                resolve: (id: string) => {
+                  asked.push(`resolve ${id}`);
+                  return resolve(id);
+                },
+              },
             },
             ...[
               m.ENTRY_MODEL,
@@ -163,6 +174,8 @@ describe('Copilot routes', () => {
     seen = [];
     closed = 0;
     fullText = null;
+    asked = [];
+    resolve = () => Promise.resolve(null);
     actor = person();
     health = {
       status: 'ok',
@@ -191,6 +204,7 @@ describe('Copilot routes', () => {
     shortid: string,
     over: Partial<m.Entry> = {},
     state: m.RevisionState = 'draft',
+    ids: Partial<m.Publication> = { pmcid: 'PMC1' },
   ): Promise<void> {
     const now = new Date();
     const _id = new Types.ObjectId();
@@ -198,7 +212,7 @@ describe('Copilot routes', () => {
       entryId: _id,
       state,
       schemaVersion: '1.0.0',
-      publication: { title: 'Sorting invented marbles', pmcid: 'PMC1' },
+      publication: { title: 'Sorting invented marbles', ...ids },
       content: emptyContent(),
       score: {},
       createdAt: now,
@@ -424,6 +438,81 @@ describe('Copilot routes', () => {
     await post({ useOpenFullText: 'true' }, []).expect(200);
     expect(seen[0]!.body).toContain('Open words of the paper');
     expect(seen[0]!.body).not.toContain('name="pdf"');
+  });
+
+  describe('open full text with no PMCID on the entry', () => {
+    const DOI = '10.5555/marbles';
+    const run = () => post({ entryId: 'nopmc', useOpenFullText: 'true' }, []);
+    const answer = (normalised: Resolved['normalised'], open: boolean) => () =>
+      Promise.resolve({ normalised, fullText: open });
+    beforeEach(() => makeEntry('nopmc', {}, 'draft', { doi: DOI, pmid: '', pmcid: '' }));
+
+    it('looks the PMCID up once, for this run only', async () => {
+      resolve = answer({ doi: DOI, pmid: '7', pmcid: 'PMC7' }, true);
+      fullText = 'Open words of the paper';
+      await run().expect(200);
+      expect(asked).toEqual([`resolve ${DOI}`, 'fullText PMC7']);
+      expect(seen[0]!.body).toContain('Open words of the paper');
+      const entry = await entries.findOne({ shortid: 'nopmc' }).lean();
+      expect(JSON.stringify(entry)).not.toContain('PMC7');
+      const all = await db.model(m.REVISION_MODEL).find().lean();
+      expect(JSON.stringify(all)).not.toContain('PMC7');
+    });
+
+    it('asks with the PMID when there is one', async () => {
+      await makeEntry('pmid', {}, 'draft', { doi: DOI, pmid: '42', pmcid: '' });
+      resolve = answer({ pmid: '42', pmcid: 'PMC7' }, true);
+      fullText = 'words';
+      await post({ entryId: 'pmid', useOpenFullText: 'true' }, []).expect(200);
+      expect(asked).toEqual(['resolve 42', 'fullText PMC7']);
+    });
+
+    it.each<[string, () => void, number, string]>([
+      ['nothing is found', () => undefined, 422, 'No open full text was found for this paper. Add'],
+      [
+        'the paper is in PubMed and has no PMCID',
+        () => (resolve = answer({ pmid: '7' }, false)),
+        422,
+        'No open full text was found for this paper. Add',
+      ],
+      [
+        'only Crossref answered',
+        () => (resolve = answer({ doi: DOI }, false)),
+        422,
+        'Europe PMC did not answer',
+      ],
+      [
+        'the source is down',
+        () => (resolve = () => Promise.reject(new ServiceUnavailableException('other words'))),
+        503,
+        'could not be fetched just now',
+      ],
+      [
+        'the text is listed and does not come',
+        () => (resolve = answer({ pmid: '7', pmcid: 'PMC7' }, true)),
+        503,
+        'could not be fetched just now',
+      ],
+    ])('says so when %s, and starts no run', async (_name, prepare, status, words) => {
+      prepare();
+      const res = await run().expect(status);
+      expect(text(res)).toContain(words);
+      expect(asked.filter((a) => a.startsWith('resolve'))).toHaveLength(1);
+      expect(seen).toHaveLength(0);
+      expect(await runs.countDocuments()).toBe(0);
+      expect(await spent()).toBe(0);
+    });
+
+    it('does not look anything up for a PDF', async () => {
+      await post({ entryId: 'nopmc' }).expect(200);
+      expect(asked).toEqual([]);
+    });
+
+    it('does not look up an entry that has a PMCID', async () => {
+      fullText = 'words';
+      await post({ useOpenFullText: 'true' }, []).expect(200);
+      expect(asked).toEqual(['fullText PMC1']);
+    });
   });
 
   it('keeps the daily limit for each person, also when runs start together', async () => {

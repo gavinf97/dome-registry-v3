@@ -29,7 +29,7 @@ import {
   REVISION_MODEL,
 } from '../models';
 import { Actor, can } from '../permissions/permissions';
-import { IdentifierResolver } from '../seams';
+import { IdentifierResolver, Resolved } from '../seams';
 import { CopilotOptionsDto, LatestRunDto, RunCopilotDto } from './copilot.dto';
 import { CONSENT_VERSION, DEFAULT_MODEL_FACTS, DISCLOSURE } from './disclosure';
 import { CopilotEvent, lines, parseEvent, Task } from './events';
@@ -50,6 +50,8 @@ interface Target {
   entryId: Types.ObjectId;
   title?: string;
   pmcid?: string;
+  /** Used to find a PMCID when the entry has none. */
+  identifier?: string;
 }
 
 interface Outcome {
@@ -380,7 +382,7 @@ export class CopilotService {
     const revision = id
       ? await this.revisions
           .findById(id)
-          .select('state publication.title publication.pmcid')
+          .select('state publication.title publication.pmcid publication.pmid publication.doi')
           .maxTimeMS(TIME)
           .lean()
           .exec()
@@ -390,10 +392,14 @@ export class CopilotService {
         'This entry is in review. Take it back to a draft before you use Copilot.',
       );
     const title = revision?.publication?.title?.slice(0, 1000);
+    const known = (id: 'pmcid' | 'pmid' | 'doi'): string | undefined =>
+      entry.normalised?.[id] || revision?.publication?.[id] || undefined;
     return {
       entryId: entry._id,
       title: title || undefined,
-      pmcid: entry.normalised?.pmcid ?? revision?.publication?.pmcid ?? undefined,
+      pmcid: known('pmcid'),
+      // The PMID first: only Europe PMC answers for it, and only Europe PMC has PMCIDs.
+      identifier: known('pmid') ?? known('doi'),
     };
   }
 
@@ -409,14 +415,44 @@ export class CopilotService {
     }
     if (pdfs.length > 0)
       throw new BadRequestException('Use either the open full text or PDF files.');
-    const text = target.pmcid && this.resolver ? await this.resolver.fullText(target.pmcid) : null;
-    if (!text?.trim())
-      throw new UnprocessableEntityException(
-        'No open full text was found for this paper. Add the PDF.',
-      );
+    const text = await this.openText(target);
     if (Buffer.byteLength(text) > 4 * 1024 * 1024)
       throw new UnprocessableEntityException('The open full text is too long. Add the PDF.');
     return text;
+  }
+
+  /** Open full text. A PMCID that is looked up here serves this run and is not stored. */
+  private async openText(target: Target): Promise<string> {
+    const missing = new UnprocessableEntityException(
+      'No open full text was found for this paper. Add the PDF.',
+    );
+    const down = new ServiceUnavailableException(
+      'The open full text could not be fetched just now. Try again soon, or add the PDF.',
+    );
+    const resolver = this.resolver;
+    if (!resolver || !(target.pmcid ?? target.identifier)) throw missing;
+    try {
+      let pmcid = target.pmcid;
+      let found: Resolved | null = null;
+      if (!pmcid && target.identifier) {
+        found = await resolver.resolve(target.identifier);
+        pmcid = found?.normalised.pmcid;
+        // Crossref knows no PubMed ids. An answer with neither may mean Europe PMC was away.
+        if (found && !pmcid && !found.normalised.pmid)
+          throw new UnprocessableEntityException(
+            'No open full text was found for this paper, or Europe PMC did not answer. Try again soon, or add the PDF.',
+          );
+      }
+      if (!pmcid) throw missing;
+      const text = await resolver.fullText(pmcid);
+      if (text?.trim()) return text;
+      // The resolver gives null when there is none and also when it could not be fetched.
+      found ??= await resolver.resolve(pmcid);
+      throw found?.fullText ? down : missing;
+    } catch (err) {
+      if (err instanceof ServiceUnavailableException) throw down;
+      throw err;
+    }
   }
 
   private defaultRunsToday(accountId: Types.ObjectId): Promise<number> {
