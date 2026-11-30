@@ -1,6 +1,6 @@
 # 0003 Schema v1.0.0 with optional details
 
-Date: 2026-11-30. Status: proposed. Not built yet.
+Date: 2026-11-30. Status: accepted on 30 November 2026. Being built.
 
 ## Idea
 
@@ -53,7 +53,7 @@ The schema in `dome-registry-v2` sorts its content fields into 21 groups. Each g
 | `dome-schema` v2.0.0 (46 fields) | Not used as basis. It has no links, and some keys are misspelled |
 | DOME 2.0 question set, review version | Four-way answers now. The rest waits for that redesign |
 
-## Open
+## Decided
 
-- Which source is the basis
-- Whether Copilot fills the details as well. It raises the cost of each run
+- The basis is the `dome-registry-v2` schema.
+- Copilot drafts the 21 answers first. Drafting the details is a second step that a person may skip.
