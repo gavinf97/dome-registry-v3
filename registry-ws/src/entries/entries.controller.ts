@@ -1,15 +1,29 @@
 import { Controller, Get, Header, Param, ParseIntPipe, Query } from '@nestjs/common';
-import { ApiGoneResponse, ApiNotFoundResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiExtraModels,
+  ApiGoneResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { Actor } from '../permissions/permissions';
 import type { SchemaDocument } from '../schema-document/to-schema-document';
 import { CurrentActor } from '../seams';
 import { CompareQueryDto, ListEntriesDto } from './dto/inputs';
-import { CompareDto, EntryDetailDto, EntryPageDto, TrailDto } from './dto/views';
+import {
+  AnswerDto,
+  CompareDto,
+  EntryDetailDto,
+  EntryPageDto,
+  SectionScoreDto,
+  TrailDto,
+} from './dto/views';
 import { EntryReader } from './entry-reader';
 import { EntrySearch } from './entry-search';
 
 /** Public routes. A reader who signed in also learns what they may do. */
 @ApiTags('entries')
+@ApiExtraModels(AnswerDto, SectionScoreDto)
 @Controller('entries')
 export class EntriesController {
   constructor(

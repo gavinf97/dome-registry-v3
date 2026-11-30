@@ -6,6 +6,7 @@ import { DraftWriter } from './draft-writer';
 import type { EntryDetailDto, TombstoneDto, WorkingCopyDto } from './dto/views';
 import { ReviewWriter } from './review-writer';
 import { StatusWriter } from './status-writer';
+import { SubmitWriter } from './submit-writer';
 
 export interface CreateInput {
   identifier?: string;
@@ -72,6 +73,7 @@ export interface PurgeInput extends ReasonInput {
 export class EntryWriter {
   constructor(
     private readonly drafts: DraftWriter,
+    private readonly submissions: SubmitWriter,
     private readonly reviews: ReviewWriter,
     private readonly status: StatusWriter,
     private readonly admin: AdminWriter,
@@ -94,17 +96,17 @@ export class EntryWriter {
 
   /** Sends the working copy to the reviewers. */
   submit(actor: Actor, shortid: string, input: SubmitInput): Promise<WorkingCopyDto> {
-    return this.drafts.submit(actor, shortid, input);
+    return this.submissions.submit(actor, shortid, input);
   }
 
   /** Takes a submitted copy back to draft. */
   unsubmit(actor: Actor, shortid: string, input: RevInput): Promise<WorkingCopyDto> {
-    return this.drafts.unsubmit(actor, shortid, input);
+    return this.submissions.unsubmit(actor, shortid, input);
   }
 
   /** Discards the working copy. An entry that was never published leaves every list. */
   discard(actor: Actor, shortid: string, input: RevInput): Promise<void> {
-    return this.drafts.discard(actor, shortid, input);
+    return this.submissions.discard(actor, shortid, input);
   }
 
   /** Approves the submitted copy and publishes it as the next version. */

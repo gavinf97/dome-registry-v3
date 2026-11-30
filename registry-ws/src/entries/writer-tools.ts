@@ -18,6 +18,9 @@ import { EntryStore } from './entry-store';
 import { EntryViews } from './entry-views';
 import { fullContent, fullPublication } from './text';
 
+/** The states in which an owner may change or discard a working copy. */
+export const EDITABLE: Revision['state'][] = ['draft', 'changes_requested', 'rejected'];
+
 export const idOf = (actor: Actor): Types.ObjectId => new Types.ObjectId(actor.accountId);
 
 /** Facts about one revision that a copy does not inherit. */

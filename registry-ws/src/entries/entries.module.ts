@@ -10,11 +10,13 @@ import { EntryViews } from './entry-views';
 import { EntryWriter } from './entry-writer';
 import { EntriesController } from './entries.controller';
 import { JournalAssigner } from './journal-assigner';
+import { JournalSync } from './journal-sync';
 import { MyEntriesController } from './my-entries.controller';
 import { MyEntries } from './my-entries';
 import { Publisher } from './publisher';
 import { ReviewWriter } from './review-writer';
 import { StatusWriter } from './status-writer';
+import { SubmitWriter } from './submit-writer';
 import { WorkingController } from './working.controller';
 import { WriterTools } from './writer-tools';
 
@@ -32,7 +34,9 @@ import { WriterTools } from './writer-tools';
     JournalAssigner,
     Publisher,
     WriterTools,
+    JournalSync,
     DraftWriter,
+    SubmitWriter,
     ReviewWriter,
     StatusWriter,
     AdminWriter,

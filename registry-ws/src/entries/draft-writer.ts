@@ -16,14 +16,13 @@ import { changedPaths } from './compare';
 import type { AnswerInputDto } from './dto/inputs';
 import type { WorkingCopyDto } from './dto/views';
 import { notFound } from './entry-access';
-import type { CreateInput, RevInput, SaveInput, SubmitInput } from './entry-writer';
+import type { CreateInput, RevInput, SaveInput } from './entry-writer';
 import { Assignment, JournalAssigner } from './journal-assigner';
+import { JournalSync } from './journal-sync';
 import { mergePublication, mergeResolved } from './publication-input';
 import { newShortId } from './short-id';
 import { clean, fullContent, fullPublication } from './text';
-import { idOf, WriterTools } from './writer-tools';
-
-const EDITABLE: Revision['state'][] = ['draft', 'changes_requested', 'rejected'];
+import { EDITABLE, idOf, WriterTools } from './writer-tools';
 
 interface Edit {
   publication: Publication;
@@ -33,12 +32,13 @@ interface Edit {
   changed: string[];
 }
 
-/** Everything an owner does before review. */
+/** Starting and saving an entry. */
 @Injectable()
 export class DraftWriter {
   constructor(
     private readonly tools: WriterTools,
     private readonly journals: JournalAssigner,
+    private readonly sync: JournalSync,
   ) {}
 
   async create(actor: Actor, input: CreateInput): Promise<WorkingCopyDto> {
@@ -111,58 +111,6 @@ export class DraftWriter {
     if (!entry.workingRevisionId || base.state !== 'draft')
       return this.open(actor, entry, base, edit);
     return this.saveInPlace(actor, entry, base, edit);
-  }
-
-  async submit(actor: Actor, shortid: string, input: SubmitInput): Promise<WorkingCopyDto> {
-    let entry = await this.tools.access.require(actor, shortid, 'entry.submit');
-    let working = await this.tools.workingAt(entry, input.rev, EDITABLE);
-    if (working.state !== 'draft') {
-      // The reviewers' decision stays as it was. The new submission is a copy.
-      working = this.tools.copy(working, { state: 'draft', createdBy: idOf(actor) });
-    }
-    const note = input.changeNote === undefined ? working.changeNote : clean(input.changeNote);
-    const checked = await this.checkJournal(entry, { ...working, changeNote: note });
-    entry = checked.entry;
-    this.tools.requireNoProblems(
-      this.tools.views.problems(entry, checked.revision),
-      'This entry is not ready to send. Fix the points listed and try again.',
-    );
-    const submitted = await this.markSubmitted(entry, checked.revision);
-    entry = submitted.entry;
-    await this.tools.record(actor, 'entry.submit', entry, 'submitted', {
-      revisionId: submitted.revision._id,
-      scoreAfter: submitted.revision.score.total,
-    });
-    await this.tools.confirmToOwner(entry, 'submission-received', submitted.revision);
-    await this.tools.tellReviewers(entry, 'new-submission', submitted.revision);
-    return this.tools.workingView(entry, submitted.revision, actor);
-  }
-
-  async unsubmit(actor: Actor, shortid: string, input: RevInput): Promise<WorkingCopyDto> {
-    const entry = await this.tools.access.require(actor, shortid, 'entry.submit');
-    const submitted = await this.tools.workingAt(entry, input.rev, ['submitted']);
-    const draft = this.tools.copy(submitted, { state: 'draft' });
-    delete draft.submittedAt;
-    const switched = await this.tools.switchWorking(entry, draft);
-    await this.tools.store.supersede(submitted._id);
-    await this.tools.record(actor, 'entry.submit', switched, 'unsubmitted', {
-      revisionId: draft._id,
-    });
-    return this.tools.workingView(switched, draft, actor);
-  }
-
-  async discard(actor: Actor, shortid: string, input: RevInput): Promise<void> {
-    const entry = await this.tools.access.require(actor, shortid, 'entry.deleteDraft');
-    const working = await this.tools.workingAt(entry, input.rev, EDITABLE);
-    const frozen = await this.tools.store.casRevision(working, EDITABLE, {});
-    const cleared =
-      frozen &&
-      (await this.tools.store.casEntry(entry, { workingRevisionId: null }, ['assignedTo']));
-    if (!cleared) throw await this.tools.conflict(shortid);
-    await this.tools.store.supersede(working._id);
-    await this.tools.record(actor, 'entry.deleteDraft', cleared, 'discarded', {
-      revisionId: working._id,
-    });
   }
 
   private async startingPoint(
@@ -287,9 +235,9 @@ export class DraftWriter {
       rev: isFirst ? entry.publishedVersions + 1 : base.rev + 1,
     });
     delete draft.submittedAt;
-    const assigned = await this.assignJournal(entry, draft);
+    const assigned = await this.sync.assign(entry, draft);
     const switched = await this.tools.switchWorking(entry, assigned.revision);
-    const updated = await this.applyToEntry(switched, assigned);
+    const updated = await this.sync.applyToEntry(switched, assigned);
     if (!isFirst) await this.tools.store.supersede(base._id);
     await this.recordEdit(actor, updated, base, assigned.revision, {
       action: isFirst ? 'opened' : 'saved',
@@ -305,7 +253,7 @@ export class DraftWriter {
     edit: Edit,
   ): Promise<WorkingCopyDto> {
     const next = { ...base, ...this.fields(edit), updatedAt: new Date() };
-    const assigned = await this.assignJournal(entry, next);
+    const assigned = await this.sync.assign(entry, next);
     const saved = await this.tools.store.casRevision(base, ['draft'], {
       ...this.fields(edit),
       publication: assigned.revision.publication,
@@ -315,7 +263,7 @@ export class DraftWriter {
     const now = saved && (await this.tools.store.findEntry(entry.shortid));
     if (!saved || !now?.workingRevisionId?.equals(base._id))
       throw await this.tools.conflict(entry.shortid);
-    const updated = await this.applyToEntry(now, { ...assigned, revision: saved });
+    const updated = await this.sync.applyToEntry(now, { ...assigned, revision: saved });
     await this.tools.store.touch(updated, saved.updatedAt);
     await this.recordEdit(actor, updated, base, saved, { action: 'saved', changed: edit.changed });
     return this.tools.workingView(updated, saved, actor);
@@ -323,83 +271,6 @@ export class DraftWriter {
 
   private fields({ publication, content, provenance, changeNote }: Edit): Omit<Edit, 'changed'> {
     return { publication, content, provenance, changeNote };
-  }
-
-  /**
-   * Before the first publication the journal follows the identifiers. A lookup fault does not lose
-   * a save: the journal is checked again when the entry is sent.
-   */
-  private async assignJournal(
-    entry: Entry,
-    revision: Revision,
-    mustSucceed = false,
-  ): Promise<{ revision: Revision; assignment: Assignment | null }> {
-    if (entry.publishedRevisionId) return { revision, assignment: null };
-    try {
-      const known = entry.normalised ?? {};
-      const assignment = await this.journals.reassign(entry, revision.publication, known);
-      if (!assignment) return { revision, assignment };
-      const publication = { ...revision.publication, journal: assignment.journalName };
-      return { revision: { ...revision, publication }, assignment };
-    } catch (err) {
-      if (mustSucceed || !(err instanceof ServiceUnavailableException)) throw err;
-      return { revision, assignment: null };
-    }
-  }
-
-  private async applyToEntry(
-    entry: Entry,
-    { revision, assignment }: { revision: Revision; assignment: Assignment | null },
-  ): Promise<Entry> {
-    if (entry.publishedRevisionId) return entry;
-    const isAiGenerated = this.tools.aiMark(entry, revision);
-    if (!assignment && isAiGenerated === entry.isAiGenerated) return entry;
-    const journal = assignment && {
-      journalId: assignment.journalId,
-      journalSource: assignment.journalSource,
-      normalised: assignment.normalised,
-    };
-    const updated = await this.tools.store.casEntry(entry, { ...journal, isAiGenerated });
-    // The text is saved. The journal is checked again on submit, and the AI mark on publication.
-    return updated ?? entry;
-  }
-
-  /** The journal decides who reviews, so it must be known before the entry is sent. */
-  private async checkJournal(
-    entry: Entry,
-    revision: Revision,
-  ): Promise<{ entry: Entry; revision: Revision }> {
-    const assigned = await this.assignJournal(entry, revision, true);
-    if (!assigned.assignment) return { entry, revision: assigned.revision };
-    const updated = await this.applyToEntry(entry, assigned);
-    if (updated === entry) throw await this.tools.conflict(entry.shortid);
-    return { entry: updated, revision: assigned.revision };
-  }
-
-  private async markSubmitted(
-    entry: Entry,
-    revision: Revision,
-  ): Promise<{ entry: Entry; revision: Revision }> {
-    const now = new Date();
-    const submission = {
-      state: 'submitted' as const,
-      changeNote: revision.changeNote,
-      publication: revision.publication,
-      score: computeScore(revision.content),
-      submittedAt: now,
-      updatedAt: now,
-    };
-    if (!entry.workingRevisionId?.equals(revision._id)) {
-      const next = { ...revision, ...submission };
-      const previous = entry.workingRevisionId;
-      const switched = await this.tools.switchWorking(entry, next);
-      if (previous) await this.tools.store.supersede(previous);
-      return { entry: switched, revision: next };
-    }
-    const submitted = await this.tools.store.casRevision(revision, ['draft'], submission);
-    if (!submitted) throw await this.tools.conflict(entry.shortid);
-    await this.tools.store.touch(entry, now);
-    return { entry, revision: submitted };
   }
 
   private recordEdit(

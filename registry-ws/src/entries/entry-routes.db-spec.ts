@@ -1,6 +1,7 @@
 import type { Test } from 'supertest';
 import type { EntryDetailDto, EntryPageDto, MyEntryPageDto, TrailDto } from './dto/views';
 import { SchemaValidator } from '../schema-document/schema-validator';
+import { buildOpenApi } from '../setup';
 import { J1, J2 } from './testing/fakes';
 import { ActorName, Harness, OTHER_DOI } from './testing/harness';
 
@@ -136,6 +137,27 @@ describe('Entry routes', () => {
         for (const caller of [null, 'stranger', 'otherCurator'] as const)
           expect((await h.as(caller).get(`/entries/${id}${path}`)).status).toBe(404);
     });
+  });
+
+  it('describes every route with references that resolve', () => {
+    const doc = buildOpenApi(h.app);
+    const text = JSON.stringify(doc);
+    for (const [, name] of text.matchAll(/#\/components\/schemas\/(\w+)/g))
+      expect(Object.keys(doc.components?.schemas ?? {})).toContain(name);
+    expect(Object.keys(doc.paths).sort()).toEqual([
+      '/api/entries',
+      '/api/entries/{id}',
+      '/api/entries/{id}/compare',
+      '/api/entries/{id}/jsonld',
+      '/api/entries/{id}/schema.json',
+      '/api/entries/{id}/submit',
+      '/api/entries/{id}/trail',
+      '/api/entries/{id}/unsubmit',
+      '/api/entries/{id}/versions/{n}',
+      '/api/entries/{id}/withdrawal-request',
+      '/api/entries/{id}/working',
+      '/api/my/entries',
+    ]);
   });
 
   describe('request bodies', () => {
