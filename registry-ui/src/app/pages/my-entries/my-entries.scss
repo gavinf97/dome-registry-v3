@@ -28,12 +28,11 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  padding: var(--space-5) 0;
-  border-top: 1px solid var(--dome-border);
-
-  &:last-child {
-    border-bottom: 1px solid var(--dome-border);
-  }
+  margin-bottom: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--dome-border);
+  border-radius: var(--radius-card);
+  background: var(--dome-surface);
 
   @media (min-width: 768px) {
     grid-template-columns: minmax(0, 1fr) 12rem;

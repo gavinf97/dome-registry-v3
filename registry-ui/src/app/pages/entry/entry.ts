@@ -1,13 +1,14 @@
 import { DatePipe, DOCUMENT } from '@angular/common';
-import { Component, computed, effect, inject, input } from '@angular/core';
+import { Component, afterRenderEffect, computed, effect, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { errorBody, errorMessage, errorStatus } from '../../core/api/api-error';
 import { EntriesApi } from '../../core/api/entries.api';
 import { Answer } from '../../core/api/types';
 import { citation } from '../../core/dome/cite';
 import { DOME_FIELDS, DOME_SECTIONS, contentValue } from '../../core/dome/fields';
 import { isDrafted } from '../../core/dome/labels';
+import { plainDoi, plainLine } from '../../core/dome/markdown';
 import { DetailsLoader } from '../../core/dome/details';
 import { RegistryTitle } from '../../core/title.strategy';
 import { AnswerText } from '../../shared/answer-text';
@@ -17,7 +18,9 @@ import { SourceLine } from '../../shared/source-line';
 import { DetailList } from '../../shared/detail-list';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
-import { ScoreBar } from '../../shared/score-bar';
+import { EntryNav, EntryNavExtra, anchorOf } from '../../shared/entry-nav';
+import { CopilotMark } from '../../shared/copilot-mark';
+import { InfoTip } from '../../shared/info-tip';
 import { StateTag } from '../../shared/state-tag';
 import { TrailList } from '../../shared/trail-list';
 
@@ -32,14 +35,16 @@ interface GoneBody {
   selector: 'app-entry',
   imports: [
     AnswerText,
+    CopilotMark,
     CopyButton,
     DatePipe,
     DetailList,
+    EntryNav,
     Evidence,
+    InfoTip,
     LoadError,
     Loading,
     RouterLink,
-    ScoreBar,
     SourceLine,
     StateTag,
     TrailList,
@@ -58,6 +63,10 @@ export class Entry {
   readonly n = input<string>();
 
   protected readonly sections = DOME_SECTIONS;
+  protected readonly anchor = anchorOf;
+  protected readonly plain = plainLine;
+  protected readonly doi = plainDoi;
+  protected readonly allAuthors = signal(false);
 
   protected readonly entry = rxResource({
     params: () => ({ id: this.id(), n: this.n() }),
@@ -107,7 +116,41 @@ export class Entry {
       : 0,
   );
 
+  protected readonly authors = computed(() =>
+    this.entry.hasValue() ? plainLine(this.entry.value().publication.authors ?? '') : '',
+  );
+  /** Enough names to recognise the paper by. Some records list every address too. */
+  protected readonly shortAuthors = computed(() => shorten(this.authors(), 260));
+  /** Fields whose answer says that the paper gives nothing. */
+  protected readonly emptyFields = computed(
+    () => new Set(DOME_FIELDS.filter((f) => isNothing(this.value(f.path))).map((f) => f.path)),
+  );
+  protected readonly doneBySection = computed(() =>
+    this.entry.hasValue()
+      ? Object.fromEntries(Object.entries(this.entry.value().score.sections).map(([key, s]) => [key, s.done]))
+      : null,
+  );
+  protected readonly extras = computed<EntryNavExtra[]>(() =>
+    this.isPublic()
+      ? [
+          { id: 'history', label: 'History' },
+          { id: 'about-entry', label: 'Versions, citation and data' },
+        ]
+      : [{ id: 'about-entry', label: 'Data' }],
+  );
+
   constructor() {
+    // The router looks for a field before the entry has arrived, so a link to one is followed here.
+    const fragment = inject(ActivatedRoute).snapshot.fragment;
+    let followed = false;
+    afterRenderEffect(() => {
+      if (followed || !fragment || !this.entry.hasValue()) return;
+      const target = this.document.getElementById(fragment);
+      if (!target) return;
+      followed = true;
+      // Long answers are cut just after they are drawn, which moves what is below them.
+      setTimeout(() => target.scrollIntoView(), 150);
+    });
     effect(() => {
       if (this.entry.hasValue()) {
         const entry = this.entry.value();
@@ -130,3 +173,14 @@ export class Entry {
     return this.entry.hasValue() ? (this.entry.value().score.sections[key]?.done ?? null) : null;
   }
 }
+
+/** Cut at a comma where there is one near the end. */
+function shorten(text: string, most: number): string {
+  if (text.length <= most) return text;
+  const cut = text.slice(0, most);
+  const comma = cut.lastIndexOf(',');
+  return `${cut.slice(0, comma > most / 2 ? comma : most)} and others`;
+}
+
+const isNothing = (text: string): boolean =>
+  !text.trim() || /^(?:not enough information is available|not (?:reported|available|given|provided|stated|applicable))[.!]?$/i.test(text.trim());

@@ -8,28 +8,42 @@
         <p>We could not check whether you are signed in. <button type="button" class="link-button" (click)="auth.refresh()">Try again</button></p>
       </div>
     }
-    <div class="start">
+    <div class="card start-card">
       <a class="button button-primary" routerLink="/sign-in" [queryParams]="{ returnTo: '/submit' }">
         <app-copilot-mark /> Sign in to draft with DOME Copilot
       </a>
-      <p>An account keeps your draft. You sign in with a service you already use, such as ORCID.</p>
+      <p>
+        An account keeps your draft
+        <app-info-tip about="signing in">You sign in with a service you already use, such as ORCID.</app-info-tip>
+      </p>
     </div>
-    <section aria-labelledby="happens">
+    <section class="card" aria-labelledby="happens">
       <h2 id="happens">What happens</h2>
-      <app-steps current="none" />
       <ol class="how">
-        <li>You give the DOI of the paper, or its PDF.</li>
-        <li>DOME Copilot shows which model it uses and where the text goes. Nothing is sent before you agree.</li>
-        <li>DOME Copilot drafts the 21 answers.</li>
-        <li>You check each answer against the paper, and accept, edit or clear it.</li>
-        <li>You send the entry. A curator for the journal, or a DOME admin, reviews it.</li>
+        <li>
+          <strong>Paper</strong>
+          <span>You give its DOI or PDF.</span>
+        </li>
+        <li>
+          <strong>Model</strong>
+          <span>You see which model is used and agree.</span>
+        </li>
+        <li>
+          <strong>Draft</strong>
+          <span>DOME Copilot drafts the 21 answers.</span>
+        </li>
+        <li>
+          <strong>Check</strong>
+          <span>You accept, edit or clear each one.</span>
+        </li>
+        <li>
+          <strong>Review</strong>
+          <span>A curator or DOME admin reviews it.</span>
+        </li>
       </ol>
-    </section>
-    <section aria-labelledby="other">
-      <h2 id="other">Other ways to write an entry</h2>
-      <p class="measure">
-        After you sign in you can also answer the questions by hand, in the same form. With your own coding
-        agent you can use the <a routerLink="/agent-skill">DOME agent skill</a>, which is a prototype.
+      <p class="muted small">
+        You can also answer by hand after you sign in, or use the
+        <a routerLink="/agent-skill">DOME agent skill</a>, which is a prototype.
       </p>
     </section>
     <app-about-copilot />

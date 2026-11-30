@@ -25,9 +25,10 @@
   </div>
 </section>
 
-<section class="band" aria-labelledby="software">
-  <div>
-    <h2 id="software">Software</h2>
+<section class="band is-fold" aria-labelledby="software">
+  <details>
+    <summary><h2 id="software">Software</h2></summary>
+    <div>
     <p>
       The software of this version of the Registry is available under the
       <a href="https://opensource.org/license/mit">MIT licence</a>.
@@ -38,12 +39,14 @@
       Apache 2.0 licence. The Lato font and the EMBL-EBI icon font are under the SIL Open Font Licence,
       and the icons are under CC BY 4.0.
     </p>
-  </div>
+    </div>
+  </details>
 </section>
 
-<section class="band" aria-labelledby="papers">
-  <div>
-    <h2 id="papers">The papers themselves</h2>
+<section class="band is-fold" aria-labelledby="papers">
+  <details>
+    <summary><h2 id="papers">The papers themselves</h2></summary>
+    <div>
     <p>
       An entry describes a paper. The title, authors, journal and identifiers of the paper come from
       <a href="https://europepmc.org/">Europe PMC</a> and <a href="https://www.crossref.org/">Crossref</a>,
@@ -56,12 +59,14 @@
     <p>
       A sentence quoted from a paper as support for an answer stays under the terms of that paper.
     </p>
-  </div>
+    </div>
+  </details>
 </section>
 
-<section class="band" aria-labelledby="cite">
-  <div>
-    <h2 id="cite">How to cite</h2>
+<section class="band is-fold" aria-labelledby="cite">
+  <details>
+    <summary><h2 id="cite">How to cite</h2></summary>
+    <div>
     @for (c of citations; track c.id) {
       <h3>{{ c.title }}</h3>
       <div class="citation">
@@ -74,26 +79,31 @@
       Use the citation on the entry's page. It names the version you read, and that version will not
       change. Cite the paper as well.
     </p>
-  </div>
+    </div>
+  </details>
 </section>
 
-<section class="band" aria-labelledby="corrections">
-  <div>
-    <h2 id="corrections">Corrections</h2>
+<section class="band is-fold" aria-labelledby="corrections">
+  <details>
+    <summary><h2 id="corrections">Corrections</h2></summary>
+    <div>
     <p>
       If an entry describes your work wrongly, or something here is shown in a way its licence does not
       allow, tell us at <a href="mailto:contact&#64;dome-ml.org">contact&#64;dome-ml.org</a>. Give the
       address of the entry, and we will correct or remove it.
     </p>
-  </div>
+    </div>
+  </details>
 </section>
 
-<section class="band" aria-labelledby="data">
-  <div>
-    <h2 id="data">Personal data</h2>
+<section class="band is-fold" aria-labelledby="data">
+  <details>
+    <summary><h2 id="data">Personal data</h2></summary>
+    <div>
     <p>
       The <a routerLink="/about/privacy">privacy notice</a> says what the Registry keeps about you and what
       happens to a paper you give to Copilot.
     </p>
-  </div>
+    </div>
+  </details>
 </section>

@@ -1,0 +1,161 @@
+nav {
+  border: 1px solid var(--dome-border);
+  border-radius: var(--radius-card);
+  background: var(--dome-surface);
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: var(--dome-navy);
+  text-decoration: none;
+
+  &:hover {
+    background: var(--dome-navy-tint);
+    color: var(--dome-navy-deep);
+  }
+
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+.sections {
+  padding: var(--space-2);
+}
+
+.section {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  font-weight: 700;
+
+  &.is-active {
+    background: var(--dome-navy);
+    color: var(--dome-surface);
+
+    .count {
+      color: var(--dome-pale);
+    }
+
+    &:focus-visible {
+      outline-color: var(--dome-orange);
+    }
+  }
+}
+
+.letter {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  background: var(--dome-orange);
+  color: var(--dome-navy-deep);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.count {
+  color: var(--dome-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.fields {
+  margin: var(--space-1) 0 var(--space-2) 20px;
+  border-left: 2px solid var(--dome-border);
+
+  a {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin-left: -2px;
+    padding: 3px var(--space-2) 3px var(--space-3);
+    border-left: 2px solid transparent;
+    font-size: var(--text-sm);
+
+    &.is-active {
+      border-left-color: var(--dome-orange);
+      background: var(--dome-pale-tint);
+      font-weight: 700;
+    }
+  }
+}
+
+.dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--dome-navy);
+  border-radius: 50%;
+  background: var(--dome-navy);
+
+  &.is-empty {
+    background: transparent;
+  }
+}
+
+.extras {
+  padding: var(--space-2);
+  border-top: 1px solid var(--dome-border);
+
+  a {
+    display: block;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-control);
+    font-size: var(--text-sm);
+
+    &.is-active {
+      background: var(--dome-pale-tint);
+      font-weight: 700;
+    }
+  }
+}
+
+// A strip above the entry on small screens, with the four sections only.
+@media (max-width: 991px) {
+  nav {
+    display: flex;
+    overflow-x: auto;
+    border-radius: 0;
+    border-width: 0 0 1px;
+  }
+
+  .sections {
+    display: flex;
+    flex: none;
+    gap: var(--space-1);
+  }
+
+  .extras {
+    display: flex;
+    flex: none;
+    align-items: center;
+    border-top: 0;
+    border-left: 1px solid var(--dome-border);
+
+    a {
+      white-space: nowrap;
+      padding-block: var(--space-2);
+    }
+  }
+
+  .fields,
+  .count {
+    display: none;
+  }
+
+  .section {
+    gap: var(--space-2);
+    white-space: nowrap;
+  }
+}

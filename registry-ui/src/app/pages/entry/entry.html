@@ -1,11 +1,30 @@
 @if (entry.hasValue()) {
   @let e = entry.value();
   <article>
-    <header class="band">
-      <div class="band-inner">
-        <p class="kind">DOME Registry entry {{ e.id }}</p>
-        <h1>{{ e.publication.title || e.title }}</h1>
-        <p class="authors">{{ e.publication.authors }}</p>
+    <header class="entry-band">
+      <div class="entry-band-inner">
+        <div class="head">
+          <div>
+            <p class="kind">DOME Registry entry {{ e.id }}</p>
+            <h1>{{ plain(e.publication.title || e.title) }}</h1>
+            <p class="authors">
+              {{ allAuthors() ? authors() : shortAuthors() }}
+              @if (authors() !== shortAuthors()) {
+                <button type="button" class="link-button small" [attr.aria-expanded]="allAuthors()" (click)="allAuthors.set(!allAuthors())">
+                  {{ allAuthors() ? 'Show fewer' : 'Show all authors' }}
+                </button>
+              }
+            </p>
+          </div>
+          <div class="score-box">
+            <p class="number"><strong>{{ e.score.total }}</strong> of {{ e.score.max }}</p>
+            <p>
+              fields reported
+              <app-info-tip about="the score">The score counts what the paper reports. It does not judge the method.</app-info-tip>
+            </p>
+            <div class="track" aria-hidden="true"><div [style.width.%]="(100 * e.score.total) / e.score.max"></div></div>
+          </div>
+        </div>
         <dl class="record">
           <div>
             <dt>Journal</dt>
@@ -24,7 +43,7 @@
           @if (e.publication.doi) {
             <div>
               <dt>DOI</dt>
-              <dd><a [href]="'https://doi.org/' + e.publication.doi">{{ e.publication.doi }}</a></dd>
+              <dd><a [href]="'https://doi.org/' + doi(e.publication.doi)">{{ doi(e.publication.doi) }}</a></dd>
             </div>
           }
           @if (e.publication.pmid) {
@@ -40,6 +59,31 @@
             </div>
           }
         </dl>
+        <ul class="facts-row">
+          @if (e.isAiGenerated && isPublic()) {
+            <li>
+              <app-copilot-mark [size]="22" /> Drafted by software, checked by a person
+              <app-info-tip about="drafted answers">
+                {{ draftedCount() || 'Some' }} of the 21 answers were first drafted by DOME Copilot or an agent. A person checked each one before it was published.
+              </app-info-tip>
+            </li>
+          }
+          @if (e.importedFromV1) {
+            <li>
+              Imported from Registry v1
+              <app-info-tip about="the import">Earlier edits were not recorded, so the history starts with the import.</app-info-tip>
+            </li>
+          }
+          @if (cite(); as c) {
+            <li><app-copy-button [text]="c.text" label="Copy citation" /></li>
+          }
+          @if (e.can['entry.edit']) {
+            <li><a class="button button-small on-navy" [routerLink]="['/submit', e.id]">Edit</a></li>
+          }
+          @if (e.can['entry.approve'] || e.can['entry.correct']) {
+            <li><a class="button button-small on-navy" [routerLink]="['/reviewing', e.id]">Review</a></li>
+          }
+        </ul>
       </div>
     </header>
 
@@ -73,50 +117,60 @@
           </p>
         </div>
       }
-      @if (e.isAiGenerated && isPublic()) {
-        <div class="notice">
-          <h2>Answers drafted by software</h2>
-          <p>
-            {{ draftedCount() || 'Some' }} of the 21 answers were first drafted by DOME Copilot or an agent. A person checked
-            each one before it was published. The note under each answer says which.
-          </p>
-        </div>
-      }
-      @if (e.importedFromV1) {
-        <p class="muted small">Imported from Registry v1. Earlier edits were not recorded.</p>
-      }
+      <div class="entry-layout">
+        <app-entry-nav class="rail" [done]="doneBySection()" [empty]="emptyFields()" [extras]="extras()" />
 
-      <div class="with-aside">
-        <div>
+        <div class="content">
           @for (section of sections; track section.key) {
             <section class="dome-section" [id]="section.key" [attr.aria-labelledby]="'h-' + section.key">
-              <h2 class="section-heading" [id]="'h-' + section.key">{{ section.label }}</h2>
-              @for (field of section.fields; track field.path) {
-                <div class="answer">
-                  <h3><span class="code">{{ field.code }}</span> {{ field.question }}</h3>
-                  <app-answer-text [text]="value(field.path)" />
-                  @if (value(field.path).trim() && answer(field.path); as a) {
-                    @if (a.quote) {
-                      <details>
-                        <summary>
-                          <app-source-line [answer]="a" />&ngsp;
-                          <span class="show">See the sentence{{ a.page ? ' on page ' + a.page : ' in the paper' }}</span>
-                        </summary>
-                        <app-evidence [answer]="a" />
-                      </details>
-                    } @else {
-                      <p class="source"><app-source-line [answer]="a" /></p>
-                    }
-                  }
-                  <app-detail-list [path]="field.path" [details]="e.details" [provenance]="e.provenance" />
+              <div class="section-head">
+                <span class="letter" aria-hidden="true">{{ section.letter }}</span>
+                <div>
+                  <h2 [id]="'h-' + section.key">{{ section.label }}</h2>
+                  <p>{{ section.intro }}</p>
                 </div>
+                @if (sectionDone(section.key) !== null) {
+                  <p class="tally"><strong>{{ sectionDone(section.key) }}</strong> of {{ section.fields.length }} reported</p>
+                }
+              </div>
+              @for (field of section.fields; track field.path) {
+                @let a = answer(field.path);
+                <article class="field-card" [id]="anchor(field.path)" [class.is-empty]="emptyFields().has(field.path)" [attr.aria-labelledby]="'t-' + anchor(field.path)">
+                  <header>
+                    <span class="code">{{ field.code }}</span>
+                    <h3 [id]="'t-' + anchor(field.path)">{{ field.label }}</h3>
+                    <app-info-tip [about]="field.label">{{ field.question }} {{ field.help }}</app-info-tip>
+                    @if (emptyFields().has(field.path)) {
+                      <span class="none">No information</span>
+                    }
+                  </header>
+                  <div class="body">
+                    <app-answer-text [text]="value(field.path)" foldable />
+                    <app-detail-list [path]="field.path" [details]="e.details" [provenance]="e.provenance" />
+                  </div>
+                  @if (value(field.path).trim() && a && a.source !== 'v1_import') {
+                    <footer>
+                      @if (a.quote) {
+                        <details>
+                          <summary>
+                            <app-source-line [answer]="a" />&ngsp;
+                            <span class="show">See the sentence{{ a.page ? ' on page ' + a.page : ' in the paper' }}</span>
+                          </summary>
+                          <app-evidence [answer]="a" />
+                        </details>
+                      } @else {
+                        <p class="source"><app-source-line [answer]="a" /></p>
+                      }
+                    </footer>
+                  }
+                </article>
               }
             </section>
           }
 
           @if (isPublic()) {
-          <section class="dome-section" aria-labelledby="h-trail">
-            <h2 class="section-heading" id="h-trail">History of this entry</h2>
+          <section class="panel" id="history" aria-labelledby="h-trail">
+            <h2 id="h-trail">History</h2>
             @if (trail.hasValue()) {
               @if (!trail.value().intact) {
                 <div class="notice is-caution">
@@ -131,42 +185,10 @@
             }
           </section>
           }
-        </div>
 
-        <aside aria-label="About this entry">
-          <div class="aside-block">
-            <app-score-bar [score]="e.score" [large]="true" />
-            <p class="muted small">The score counts what the paper reports. It does not judge the method.</p>
-          </div>
-
-          <nav class="aside-block" aria-label="Sections">
-            <h2>Sections</h2>
-            <ul class="plain-list section-links">
-              @for (section of sections; track section.key) {
-                <li>
-                  <a [routerLink]="[]" [fragment]="section.key">{{ section.label }}</a>
-                  <span class="muted">{{ sectionDone(section.key) ?? '' }} of {{ section.fields.length }}</span>
-                </li>
-              }
-            </ul>
-          </nav>
-
-          @if (e.can['entry.edit'] || e.can['entry.approve'] || e.can['entry.correct']) {
-            <div class="aside-block">
-              <h2>Work on this entry</h2>
-              <p class="button-row">
-                @if (e.can['entry.edit']) {
-                  <a class="button button-small" [routerLink]="['/submit', e.id]">Edit</a>
-                }
-                @if (e.can['entry.approve'] || e.can['entry.correct']) {
-                  <a class="button button-small" [routerLink]="['/reviewing', e.id]">Review</a>
-                }
-              </p>
-            </div>
-          }
-
+          <div class="panels" id="about-entry">
           @if (isPublic()) {
-          <div class="aside-block">
+          <section class="panel">
             <h2>Versions</h2>
             <ol class="plain-list versions" reversed>
               @for (v of versions(); track v.version) {
@@ -191,21 +213,21 @@
             @if (versions().length > 1) {
               <p><a [routerLink]="['/review', e.id, 'compare']">Compare versions</a></p>
             }
-          </div>
+          </section>
           }
 
           @if (cite(); as c) {
-            <div class="aside-block">
+            <section class="panel">
               <h2>Cite this version</h2>
               <p class="small cite-text">{{ c.text }}</p>
               <p class="button-row">
                 <app-copy-button [text]="c.text" label="Copy text" what="of the citation" />
                 <app-copy-button [text]="c.bibtex" label="Copy BibTeX" />
               </p>
-            </div>
+            </section>
           }
 
-          <div class="aside-block">
+          <section class="panel">
             <h2>Data</h2>
             <ul class="plain-list">
               <li><a [href]="'/api/entries/' + e.id + '/schema.json'">DOME schema JSON</a></li>
@@ -221,8 +243,9 @@
                 }
               }
             </p>
+          </section>
           </div>
-        </aside>
+        </div>
       </div>
     </div>
   </article>

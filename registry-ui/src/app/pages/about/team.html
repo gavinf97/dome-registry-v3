@@ -24,9 +24,10 @@
   </div>
 </section>
 
-<section class="band" aria-labelledby="past">
-  <div>
-    <h2 id="past">Past members and contributors</h2>
+<section class="band is-fold" aria-labelledby="past">
+  <details>
+    <summary><h2 id="past">Past members and contributors</h2></summary>
+    <div>
     <p>Our thanks to the people who helped to build DOME in its earlier phases.</p>
     <ul class="past">
       @for (p of past; track p.name) {
@@ -39,15 +40,18 @@
         </li>
       }
     </ul>
-  </div>
+    </div>
+  </details>
 </section>
 
-<section class="band" aria-labelledby="run">
-  <div>
-    <h2 id="run">How the project is run</h2>
+<section class="band is-fold" aria-labelledby="run">
+  <details>
+    <summary><h2 id="run">How the project is run</h2></summary>
+    <div>
     <p>
       The <a routerLink="/about/governance">Governance</a> page names the Scientific Advisory Board and
       the ELIXIR groups that advise the project.
     </p>
-  </div>
+    </div>
+  </details>
 </section>

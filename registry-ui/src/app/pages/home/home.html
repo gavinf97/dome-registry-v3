@@ -84,27 +84,27 @@
 
   <hr class="section-divider" />
 
-  <section class="about" aria-labelledby="about-heading">
+  <section aria-labelledby="about-heading">
     <h2 id="about-heading" class="section-heading centred">What an entry tells you</h2>
-    <div class="about-grid">
-      <div class="measure">
-        <p>
-          Each entry describes one machine learning method from one paper. It answers the 21
-          questions of the DOME Recommendations, which cover data, optimisation, model and
-          evaluation.
-        </p>
-        <p>
-          The score counts how many of the questions the paper answers. It measures reporting. A
-          low score does not mean that the method is poor.
-        </p>
-      </div>
-      <div class="measure">
-        <p>
-          Every answer shows where it came from: a person, DOME Copilot or an earlier version of
-          the Registry. Drafted answers are published only after a person has accepted them.
-        </p>
-        <p><a routerLink="/about">Read about the Registry</a></p>
-      </div>
-    </div>
+    <ul class="tiles">
+      @for (part of parts; track part.key) {
+        <li>
+          <span class="letter" aria-hidden="true">{{ part.letter }}</span>
+          <div>
+            <h3>{{ part.label }}</h3>
+            <p>{{ part.intro }}</p>
+          </div>
+        </li>
+      }
+    </ul>
+    <p class="more">
+      Each entry answers 21 questions about one method from one paper.
+      <app-info-tip about="entries"
+        >The score counts how many of the questions the paper answers. It measures reporting, so a low score does not
+        mean that the method is poor. Every answer shows where it came from, and drafted answers are published only
+        after a person has accepted them.</app-info-tip
+      >
+      <a routerLink="/about">Read about the Registry</a>
+    </p>
   </section>
 </div>

@@ -12,9 +12,9 @@
           {{ w.publishedVersion ? 'Version ' + w.publishedVersion + ' is published' : 'Not published yet' }}
         </span>
       </p>
-      <h1>{{ w.publication.title }}</h1>
+      <h1>{{ plain(w.publication.title) }}</h1>
       <p>
-        {{ w.publication.authors }}<br />
+        {{ plain(w.publication.authors) }}<br />
         {{ w.journalRef?.name ?? w.publication.journal }}, {{ w.publication.year }}.
         @if (w.publication.doi) {
           <a [href]="'https://doi.org/' + w.publication.doi">{{ w.publication.doi }}</a>
@@ -57,7 +57,7 @@
             }
             @for (d of changes(); track d.path) {
               <section class="change" [attr.aria-label]="label(d.path)">
-                <h2><span class="muted">{{ code(d.path) }}</span> {{ label(d.path) }}</h2>
+                <h2><span class="code-tile">{{ code(d.path) }}</span> {{ label(d.path) }}</h2>
                 <app-diff-text [before]="d.before" [after]="d.after" beforeLabel="Published" afterLabel="Sent for review" />
                 @if (answer(d.path); as a) {
                   <p class="muted small source"><app-source-line [answer]="a" /></p>
@@ -288,12 +288,15 @@
     <ng-template #answers>
       @for (section of sections; track section.key) {
         <section class="answers" [attr.aria-label]="section.label">
-          <h2 class="section-heading">{{ section.label }}</h2>
+          <div class="dome-head">
+            <span class="letter" aria-hidden="true">{{ section.letter }}</span>
+            <h2>{{ section.label }}</h2>
+          </div>
           @for (field of section.fields; track field.path) {
             @let a = answer(field.path);
             <div class="row">
               <div>
-                <h3><span class="muted">{{ field.code }}</span> {{ field.question }}</h3>
+                <h3><span class="code-tile">{{ field.code }}</span> {{ field.question }}</h3>
                 @if (corrections().has(field.path)) {
                   <label class="visually-hidden" [for]="'correct-' + field.path">Corrected answer for {{ field.label }}</label>
                   <textarea

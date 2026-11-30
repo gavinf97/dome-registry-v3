@@ -15,13 +15,14 @@ Defined once in `registry-ui/src/styles/_tokens.scss`. Components use the token 
 | `--dome-pale` | `#cfe3ec` | Logo lines, text on navy |
 | `--dome-ink` | `#1f2933` | Body text |
 | `--dome-muted` | `#52606d` | Secondary text |
-| `--dome-surface-alt` | `#f5f7f9` | Page background bands |
+| `--dome-page` | `#e9f0f4` | The page itself, behind white cards |
+| `--dome-surface-alt` | `#f5f7f9` | Table heads and quiet boxes |
 | `--dome-border` | `#dde3e8` | Card and table borders |
 | `--dome-positive` | `#1b7a4d` | Confirmed state, always with a word |
 | `--dome-caution` | `#8a5508` | Needs attention, always with a word |
 | `--dome-danger` | `#b3261e` | Errors and destructive actions |
 
-`#f66729` on white has a contrast of about 3 to 1. Use it for text only at 24px, or 19px bold, and larger. Use `--dome-orange-dark` below that.
+`#f66729` on white has a contrast of about 3 to 1, and less on the tinted page. Use it for bars and for text on navy. On white use it for text only at 24px, or 19px bold, and larger. Use `--dome-orange-dark` below that.
 
 - Font: Lato 400 and 700, hosted with the site. Base size 17px, line height 1.6, measure up to 70 characters.
 - Spacing: steps of 4px. Radius: 8px for cards, 4px for buttons and fields.
@@ -31,7 +32,11 @@ Defined once in `registry-ui/src/styles/_tokens.scss`. Components use the token 
 ## Layout
 
 - Header: 90px, navy, 3px orange rule below. Logo left, links centre, account right.
-- Page head: navy title, one sentence under it. Section headings in orange.
+- The page is tinted and what belongs together stands in a white card. Never text straight on a white page.
+- Page head: a navy band with the title and one sentence. A section heading has an orange bar.
+- Entries: a navy head for each of D, O, M and E, one card for each field with its code, and a navigation beside them that follows the reader.
+- Say less. What only some people need goes behind an info mark (`app-info-tip`) or a part that opens (`is-fold`, `app-fold`). Nothing that a person needs to decide is hidden.
+- Answers are Markdown. `app-answer-text` shows them and never as HTML.
 - Cards: white, 1px border, no shadow at rest. A card that is a link shows an underline on its title and a border change on hover.
 - Footer: navy, four columns, DOME family links, CC BY line.
 - Forms: one column, label above, help text under the label, error under the field.

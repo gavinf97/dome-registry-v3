@@ -149,15 +149,20 @@
 
         @for (section of sections; track section.key) {
           <section class="block" [id]="section.key" [attr.aria-labelledby]="'h-' + section.key">
-            <h2 class="section-heading" [id]="'h-' + section.key">{{ section.label }}</h2>
-            <p class="muted">{{ section.intro }}</p>
+            <div class="dome-head">
+              <span class="letter" aria-hidden="true">{{ section.letter }}</span>
+              <div>
+                <h2 [id]="'h-' + section.key">{{ section.label }}</h2>
+                <p>{{ section.intro }}</p>
+              </div>
+            </div>
             @for (field of section.fields; track field.path) {
               @let s = status(field.path);
               @let a = answer(field.path);
               <div class="question" [class.has-evidence]="s.drafted">
                 <div class="answer">
                   <label [for]="'field-' + field.path">
-                    <span class="code">{{ field.code }}</span> {{ field.question }}
+                    <span class="code-tile">{{ field.code }}</span> {{ field.question }}
                   </label>
                   <p class="field-help" [id]="'help-' + field.path">{{ field.help }}</p>
                   <textarea

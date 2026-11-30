@@ -1,19 +1,18 @@
 .blocks {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-7);
+  gap: var(--space-4);
 
   @media (min-width: 992px) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-7) var(--space-8);
   }
-}
 
-.section-heading {
-  padding-bottom: var(--space-2);
-  border-bottom: 3px solid var(--dome-navy);
-  margin-bottom: var(--space-4);
-  font-size: var(--text-xl);
+  > section {
+    padding: var(--space-5);
+    border: 1px solid var(--dome-border);
+    border-radius: var(--radius-card);
+    background: var(--dome-surface);
+  }
 }
 
 .rows {

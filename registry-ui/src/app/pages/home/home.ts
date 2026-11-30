@@ -7,12 +7,14 @@ import { HeroArt } from './hero-art';
 import { CopilotMark } from '../../shared/copilot-mark';
 import { EntryList } from '../../shared/entry-list';
 import { FlowStep, FlowStrip } from '../../shared/flow-strip';
+import { InfoTip } from '../../shared/info-tip';
+import { DOME_SECTIONS } from '../../core/dome/fields';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 
 @Component({
   selector: 'app-home',
-  imports: [CopilotMark, DatePipe, DecimalPipe, EntryList, FlowStrip, HeroArt, LoadError, Loading, RouterLink],
+  imports: [CopilotMark, DatePipe, DecimalPipe, EntryList, FlowStrip, HeroArt, InfoTip, LoadError, Loading, RouterLink],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
@@ -20,6 +22,7 @@ export class Home {
   private readonly api = inject(EntriesApi);
   private readonly router = inject(Router);
 
+  protected readonly parts = DOME_SECTIONS;
   protected readonly latest = rxResource({
     stream: () => this.api.list({ sort: 'newest', limit: 5 }),
   });

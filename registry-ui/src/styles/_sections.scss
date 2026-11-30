@@ -11,6 +11,7 @@
   padding-left: var(--rail-inset);
 
   > app-side-nav {
+    z-index: 2;
     padding-top: var(--space-5);
   }
 
@@ -37,27 +38,62 @@
   min-width: 0;
 }
 
+// Each part of a page is a white card on the tinted page. The first is the navy head of the page,
+// which reaches both edges.
 .band {
-  margin-left: calc(-1 * var(--rail));
-  padding: var(--space-6) var(--space-4) var(--space-6) calc(var(--rail) + var(--space-4));
+  max-width: 1080px;
+  margin: 0 var(--space-4) var(--space-4) 0;
+  padding: var(--space-5);
+  border: 1px solid var(--dome-border);
+  border-radius: var(--radius-card);
+  background: var(--dome-surface);
 
-  @media (min-width: 768px) {
-    padding-right: var(--space-5);
-    padding-left: calc(var(--rail) + var(--space-5));
+  @media (max-width: 991px) {
+    margin-left: var(--space-4);
   }
 
-  // Colours alternate, starting with white under the header.
-  &:nth-of-type(even) {
-    background: var(--dome-surface-alt);
+  &:first-child,
+  &:first-of-type {
+    --dome-focus: var(--dome-orange);
+
+    max-width: none;
+    margin: 0 0 var(--space-5) calc(-1 * var(--rail));
+    padding: var(--space-5) var(--space-4) var(--space-5) var(--rail);
+    border: 0;
+    border-radius: 0;
+    background: var(--dome-navy);
+    color: var(--dome-surface);
+
+    a {
+      color: var(--dome-surface);
+    }
+
+    .muted {
+      color: var(--dome-pale);
+    }
+
+    // A notice keeps its own light ground and dark words.
+    .notice {
+      --dome-focus: var(--dome-orange-dark);
+
+      color: var(--dome-ink);
+
+      a {
+        color: var(--dome-navy);
+      }
+    }
+
+    > * {
+      max-width: 1080px;
+    }
+
+    @media (max-width: 991px) {
+      padding-inline: var(--space-4);
+    }
   }
 
   &:last-child {
-    padding-bottom: var(--space-8);
-  }
-
-  > * {
-    max-width: 1080px;
-    margin-inline: auto;
+    margin-bottom: var(--space-8);
   }
 
   > * > :last-child {
@@ -65,11 +101,14 @@
   }
 
   h1 {
-    font-size: clamp(2rem, 5vw, 2.7rem);
+    margin-bottom: var(--space-2);
+    color: var(--dome-surface);
+    font-size: clamp(1.75rem, 4vw, 2.2rem);
   }
 
   h2 {
-    margin-bottom: var(--space-4);
+    margin-bottom: var(--space-3);
+    font-size: var(--text-xl);
   }
 
   h3 {
@@ -89,6 +128,134 @@
   .lead {
     max-width: 46rem;
     font-size: var(--text-lg);
+  }
+}
+
+// A part that opens on request. Links to it open it too.
+.band.is-fold {
+  padding: 0;
+
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-5);
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      flex: none;
+      width: 10px;
+      height: 10px;
+      margin-right: 4px;
+      border: solid var(--dome-navy);
+      border-width: 0 2.5px 2.5px 0;
+      rotate: 45deg;
+      translate: 0 -3px;
+      content: '';
+    }
+
+    &:hover h2 {
+      text-decoration: underline;
+      text-decoration-color: var(--dome-orange);
+      text-underline-offset: 4px;
+    }
+  }
+
+  h2 {
+    margin: 0;
+    font-size: var(--text-lg);
+  }
+
+  details[open] {
+    border-left: 4px solid var(--dome-orange);
+    border-radius: var(--radius-card);
+
+    summary::after {
+      rotate: 225deg;
+      translate: 0 3px;
+    }
+  }
+
+  details > div {
+    padding: 0 var(--space-5) var(--space-5);
+  }
+
+  details > div > h3:first-child {
+    margin-top: 0;
+  }
+
+  details > div > :last-child {
+    margin-bottom: 0;
+  }
+
+  // Close parts stand close together.
+  + .is-fold {
+    margin-top: calc(-1 * var(--space-2));
+  }
+}
+
+// The letter of a DOME section.
+.letter {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-card);
+  background: var(--dome-orange);
+  color: var(--dome-navy-deep);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.band .dome-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-4);
+  max-width: none;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    margin: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--dome-border);
+    border-radius: var(--radius-card);
+    background: var(--dome-pale-tint);
+  }
+
+  h3 {
+    margin: var(--space-3) 0 var(--space-1);
+  }
+
+  p {
+    margin: 0 0 var(--space-1);
+  }
+}
+
+.dome-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-5)) var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 3px solid var(--dome-orange);
+  border-radius: 7px 7px 0 0;
+  background: var(--dome-navy);
+  color: var(--dome-pale);
+
+  h2 {
+    margin: 0;
+    color: var(--dome-surface);
+  }
+
+  p {
+    margin: 0;
   }
 }
 
@@ -148,4 +315,18 @@
   details > :last-child {
     margin-bottom: var(--space-4);
   }
+}
+
+// The code of a field, such as D1.
+.code-tile {
+  display: inline-block;
+  min-width: 2.4em;
+  margin-right: var(--space-1);
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--dome-navy);
+  color: var(--dome-surface);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
 }

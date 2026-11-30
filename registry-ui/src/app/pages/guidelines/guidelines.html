@@ -8,9 +8,10 @@
   </div>
 </section>
 
-<section class="band" aria-labelledby="levels">
-  <div>
-    <h2 id="levels">Two levels</h2>
+<section class="band is-fold" aria-labelledby="levels">
+  <details>
+    <summary><h2 id="levels">Two levels</h2></summary>
+    <div>
     <p>
       A <strong>requirement</strong> is essential for a transparent and reproducible method. A
       <strong>recommendation</strong> adds to the quality of the report. The Registry's score counts both
@@ -21,20 +22,28 @@
       discuss the Recommendations. They were published in
       <a href="https://doi.org/10.1038/s41592-021-01205-4">Nature Methods in 2021</a>.
     </p>
-  </div>
+    </div>
+  </details>
 </section>
 
 @for (section of sections; track section.key) {
   <section class="band" [attr.aria-labelledby]="section.key">
     <div>
-      <h2 [id]="section.key">{{ section.label }}</h2>
-      <p>{{ section.intro }}</p>
+      <div class="dome-head">
+        <span class="letter" aria-hidden="true">{{ section.letter }}</span>
+        <div>
+          <h2 [id]="section.key">{{ section.label }}</h2>
+          <p>{{ section.intro }}</p>
+        </div>
+      </div>
       <dl class="questions">
         @for (field of section.fields; track field.path) {
           <div>
-            <dt>{{ field.question }}</dt>
+            <dt>
+              {{ field.question }}
+              <app-info-tip [about]="field.label">{{ field.help }}</app-info-tip>
+            </dt>
             <dd>
-              <p>{{ field.help }}</p>
               <p class="level" [class.is-required]="field.level === 'Requirement'">{{ field.level }}</p>
             </dd>
           </div>

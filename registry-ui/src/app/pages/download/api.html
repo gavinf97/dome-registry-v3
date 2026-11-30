@@ -23,9 +23,10 @@
   </div>
 </section>
 
-<section class="band" aria-labelledby="reading">
-  <div>
-    <h2 id="reading">Read entries</h2>
+<section class="band is-fold" aria-labelledby="reading">
+  <details>
+    <summary><h2 id="reading">Read entries</h2></summary>
+    <div>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Table of requests">
       <table class="table">
         <thead><tr><th scope="col">Request</th><th scope="col">Returns</th></tr></thead>
@@ -43,12 +44,14 @@
       Errors come as JSON with a <code>message</code> written as a sentence. A page of results carries
       <code>total</code>, <code>skip</code> and <code>limit</code>.
     </p>
-  </div>
+    </div>
+  </details>
 </section>
 
-<section class="band" aria-labelledby="drafts">
-  <div>
-    <h2 id="drafts">Save a draft with a token</h2>
+<section class="band is-fold" aria-labelledby="drafts">
+  <details>
+    <summary><h2 id="drafts">Save a draft with a token</h2></summary>
+    <div>
     <p>
       A personal token can read and edit your own drafts. It cannot send an entry for review or act
       as a curator. Make one on your account page. It is shown once, and it ends on the date you
@@ -58,12 +61,14 @@
       <pre tabindex="0" aria-label="Command that uses a token"><code>{{ token }}</code></pre>
       <app-copy-button [text]="token" what="the command that uses a token" />
     </div>
-  </div>
+    </div>
+  </details>
 </section>
 
-<section class="band" aria-labelledby="old">
-  <div>
-    <h2 id="old">Addresses from Registry v1</h2>
+<section class="band is-fold" aria-labelledby="old">
+  <details>
+    <summary><h2 id="old">Addresses from Registry v1</h2></summary>
+    <div>
     <p>These still answer, for reading only, so that existing clients keep working.</p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Table of older requests">
       <table class="table">
@@ -75,5 +80,6 @@
         </tbody>
       </table>
     </div>
-  </div>
+    </div>
+  </details>
 </section>

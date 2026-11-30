@@ -9,7 +9,7 @@
     border-top: 1px solid var(--dome-border);
 
     @media (min-width: 768px) {
-      grid-template-columns: 20rem minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) 10rem;
     }
   }
 
@@ -29,6 +29,7 @@
 .level {
   color: var(--dome-muted);
   font-size: var(--text-sm);
+  text-align: left;
 
   &.is-required {
     color: var(--dome-navy);

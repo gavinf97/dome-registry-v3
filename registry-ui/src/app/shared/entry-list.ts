@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { EntrySummary } from '../core/api/types';
+import { plainLine } from '../core/dome/markdown';
 import { ScoreBar } from './score-bar';
 
 /** Published entries as a list of cards. The whole card is one link. */
@@ -13,13 +14,13 @@ import { ScoreBar } from './score-bar';
       @for (entry of entries(); track entry.id) {
         <li class="entry">
           <div class="main">
-            <h3><a [routerLink]="['/review', entry.id]">{{ entry.title }}</a></h3>
-            <p class="authors">{{ entry.authors }}</p>
+            <h3><a [routerLink]="['/review', entry.id]">{{ plain(entry.title) }}</a></h3>
+            <p class="authors">{{ plain(entry.authors) }}</p>
             <p class="meta">
               <span>{{ entry.journalRef?.name ?? entry.journal }}</span>
               <span>{{ entry.year }}</span>
               @if (entry.isAiGenerated) {
-                <span>Drafted with DOME Copilot, checked by a person</span>
+                <span>Drafted with DOME Copilot</span>
               }
               @if (showDate() && entry.publishedAt) {
                 <span>Added <time [attr.datetime]="entry.publishedAt">{{ entry.publishedAt | date: 'd MMM y' }}</time></span>
@@ -43,6 +44,7 @@ import { ScoreBar } from './score-bar';
       gap: var(--space-3);
       padding: var(--space-4) var(--space-5);
       border: 1px solid var(--dome-border);
+      border-left: 4px solid var(--dome-orange);
       border-radius: var(--radius-card);
       background: var(--dome-surface);
     }
@@ -55,6 +57,7 @@ import { ScoreBar } from './score-bar';
     }
     .entry:hover {
       border-color: var(--dome-navy);
+      border-left-color: var(--dome-orange);
     }
     h3 {
       margin-bottom: var(--space-1);
@@ -77,7 +80,10 @@ import { ScoreBar } from './score-bar';
     }
     .authors {
       overflow: hidden;
+      color: var(--dome-ink);
+      font-size: var(--text-sm);
       text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .meta {
       display: flex;
@@ -91,4 +97,5 @@ import { ScoreBar } from './score-bar';
 export class EntryList {
   readonly entries = input.required<readonly EntrySummary[]>();
   readonly showDate = input(false);
+  protected readonly plain = plainLine;
 }

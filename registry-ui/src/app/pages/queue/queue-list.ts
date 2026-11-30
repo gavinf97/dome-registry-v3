@@ -58,11 +58,12 @@ import { StateTag } from '../../shared/state-tag';
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-3) var(--space-5);
-      padding: var(--space-4) 0;
-      border-top: 1px solid var(--dome-border);
-    }
-    .row:last-child {
-      border-bottom: 1px solid var(--dome-border);
+      margin-bottom: var(--space-3);
+      padding: var(--space-4) var(--space-5);
+      border: 1px solid var(--dome-border);
+      border-left: 4px solid var(--dome-orange);
+      border-radius: var(--radius-card);
+      background: var(--dome-surface);
     }
     .row.can-pick {
       grid-template-columns: 24px minmax(0, 1fr);

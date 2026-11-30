@@ -11,6 +11,7 @@ import { Announcer } from '../../core/announcer';
 import { DetailsLoader, LineProblem, isDetail, slotsOf, splitId, withDetailsInPlace } from '../../core/dome/details';
 import { DOME_SECTIONS, pathCode, pathLabel } from '../../core/dome/fields';
 import { plural } from '../../core/dome/labels';
+import { plainLine } from '../../core/dome/markdown';
 import { checked, val } from '../../core/dom';
 import { readDetail, savedValue } from '../../core/editor/editor-state';
 import { RegistryTitle } from '../../core/title.strategy';
@@ -74,6 +75,7 @@ export class ReviewingPage {
 
   readonly id = input.required<string>();
   protected readonly sections = DOME_SECTIONS;
+  protected readonly plain = plainLine;
   protected readonly val = val;
   protected readonly checked = checked;
   protected readonly label = pathLabel;

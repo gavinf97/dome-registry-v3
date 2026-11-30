@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { InfoTip } from '../../shared/info-tip';
 import { DOME_SECTIONS } from '../../core/dome/fields';
 
 /** The fields that dome-ml.org/guidelines labels as a requirement. The others are recommendations. */
@@ -20,7 +21,7 @@ const REQUIRED = new Set([
 
 @Component({
   selector: 'app-guidelines',
-  imports: [RouterLink],
+  imports: [InfoTip, RouterLink],
   templateUrl: './guidelines.html',
   styleUrl: './guidelines.scss',
 })

@@ -6,17 +6,16 @@
   margin-bottom: var(--space-2);
 }
 
-.work-head h1 {
-  font-size: clamp(1.5rem, 3.4vw, 2rem);
-}
-
 [role='tabpanel'][hidden] {
   display: none;
 }
 
 .change {
-  padding: var(--space-4) 0 var(--space-5);
-  border-bottom: 1px solid var(--dome-border);
+  margin-bottom: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--dome-border);
+  border-radius: var(--radius-card);
+  background: var(--dome-surface);
 
   h2 {
     margin-bottom: var(--space-3);
@@ -31,11 +30,8 @@
 .answers {
   margin-bottom: var(--space-6);
 
-  .section-heading {
-    margin-bottom: 0;
-    padding-bottom: var(--space-2);
-    border-bottom: 3px solid var(--dome-navy);
-    font-size: var(--text-xl);
+  .dome-head {
+    margin: 0 0 var(--space-4);
   }
 }
 
@@ -43,8 +39,11 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3) var(--space-5);
-  padding: var(--space-4) 0;
-  border-bottom: 1px solid var(--dome-border);
+  margin-bottom: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--dome-border);
+  border-radius: var(--radius-card);
+  background: var(--dome-surface);
 
   h3 {
     margin-bottom: var(--space-1);
@@ -58,6 +57,7 @@
 
 // Private notes and messages to the author look different, so one is not sent as the other.
 .conversation {
+  background: var(--dome-surface);
   margin-bottom: var(--space-5);
   padding: var(--space-5);
   border: 2px solid var(--dome-navy);

@@ -14,6 +14,7 @@ import { AboutCopilot } from '../../shared/about-copilot';
 import { CopilotBanner } from '../../shared/copilot-banner';
 import { CopilotMark } from '../../shared/copilot-mark';
 import { JournalRequestForm } from './journal-request';
+import { InfoTip } from '../../shared/info-tip';
 import { PdfPicker } from './pdf-picker';
 import { Steps } from './steps';
 import { SubmitSession } from './submit-session';
@@ -21,7 +22,7 @@ import { SubmitSession } from './submit-session';
 /** Step 1. Finds the paper, shows what will be filled in, and starts a draft. */
 @Component({
   selector: 'app-submit',
-  imports: [AboutCopilot, CopilotBanner, CopilotMark, DatePipe, JournalRequestForm, PdfPicker, RouterLink, Steps],
+  imports: [AboutCopilot, CopilotBanner, CopilotMark, DatePipe, InfoTip, JournalRequestForm, PdfPicker, RouterLink, Steps],
   templateUrl: './submit.html',
   styleUrl: './submit.scss',
 })

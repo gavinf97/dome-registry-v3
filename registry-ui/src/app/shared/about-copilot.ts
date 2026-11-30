@@ -1,11 +1,12 @@
 import { Component, input } from '@angular/core';
 import { CopilotOptions } from '../core/api/types';
+import { Fold } from './fold';
 
 @Component({
   selector: 'app-about-copilot',
+  imports: [Fold],
   template: `
-    <section class="about" aria-labelledby="about-copilot">
-      <h2 id="about-copilot">About DOME Copilot</h2>
+    <app-fold title="About DOME Copilot" hint="Where it comes from and which model it uses">
       <p>
         This is the DOME Copilot of the DOME family. It is built on the prompts and questionnaire of the open
         dome-copilot project by IFCA, under the Apache 2.0 licence.
@@ -28,17 +29,12 @@ import { CopilotOptions } from '../core/api/types';
         <li><a href="https://dome-copilot.ifca.es/">Standalone DOME Copilot</a></li>
         <li><a href="https://doi.org/10.64898/2026.04.16.718888">Preprint on bioRxiv, 2026</a></li>
       </ul>
-    </section>
+    </app-fold>
   `,
   styles: `
-    .about {
-      margin-top: var(--space-7);
-      padding-top: var(--space-5);
-      border-top: 3px solid var(--dome-navy);
-    }
-
-    h2 {
-      font-size: var(--text-xl);
+    :host {
+      display: block;
+      margin-top: var(--space-4);
     }
 
     p {
