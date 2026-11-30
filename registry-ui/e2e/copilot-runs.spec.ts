@@ -154,3 +154,29 @@ test.describe('a Copilot run outlives the page', () => {
     await expect(page.getByText('The answers so far are saved in your entry.')).toBeVisible();
   });
 });
+
+test.describe('notes of a run', () => {
+  test('show what was odd in the paper and what the final check found', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto('/submit/q5empty0dd/copilot?as=author&fast');
+    await page.getByLabel(/I am allowed to share this paper/).check();
+    await page.getByRole('button', { name: 'Draft with DOME Copilot' }).click();
+    await expect(page.getByText('The paper has text that speaks to AI tools.')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('See page 4.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Draft ready' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'Please look at these answers' })).toBeVisible();
+    await expect(page.getByText('May disagree with each other.')).toBeVisible();
+    await page.getByText('1 answer was improved in the final check').click();
+    await expect(page.getByText('The methods name a weight penalty.')).toBeVisible();
+    const { violations } = await new AxeBuilder({ page }).exclude('.wordmark').analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test('reach the curator', async ({ page }) => {
+    await page.goto('/queue?as=curator&fast');
+    await page.locator('a[href*="/reviewing/"]').first().click();
+    await expect(page.getByRole('heading', { name: 'DOME Copilot found something odd in the paper' })).toBeVisible();
+    await expect(page.getByText('See page 2.')).toBeVisible();
+  });
+});

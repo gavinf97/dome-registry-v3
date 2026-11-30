@@ -17,7 +17,7 @@ const KINDS: Record<CopilotReview['kind'], string> = {
   template: `
     @if (warnings().length) {
       <div class="notice is-caution">
-        <h3>{{ heading() }}</h3>
+        <p class="title" role="heading" [attr.aria-level]="level()">{{ heading() }}</p>
         <ul>
           @for (w of warnings(); track w.text) {
             <li>{{ w.text }}{{ pages(w) }}</li>
@@ -27,7 +27,7 @@ const KINDS: Record<CopilotReview['kind'], string> = {
     }
     @if (toCheck().length) {
       <div class="notice is-caution">
-        <h3>Please look at these answers</h3>
+        <p class="title" role="heading" [attr.aria-level]="level()">Please look at these answers</p>
         <p>DOME Copilot compared all its answers with the paper and could not settle these. The answers are unchanged.</p>
         <ul>
           @for (r of toCheck(); track $index) {
@@ -53,9 +53,13 @@ const KINDS: Record<CopilotReview['kind'], string> = {
       padding-left: 1.2em;
     }
 
+    .title,
+    summary {
+      font-weight: 700;
+    }
+
     summary {
       cursor: pointer;
-      font-weight: 700;
     }
   `,
 })
@@ -63,6 +67,8 @@ export class RunNotes {
   readonly warnings = input<readonly CopilotWarning[]>([]);
   readonly reviews = input<readonly CopilotReview[]>([]);
   readonly heading = input('Check this paper');
+  /** The level of the titles, which depends on the page. */
+  readonly level = input(2);
   protected readonly toCheck = computed(() => this.reviews().filter((r) => !r.changed));
   protected readonly changed = computed(() => this.reviews().filter((r) => r.changed));
 
