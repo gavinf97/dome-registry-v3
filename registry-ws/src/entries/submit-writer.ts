@@ -30,8 +30,10 @@ export class SubmitWriter {
       this.tools.views.problems(entry, checked.revision),
       'This entry is not ready to send. Fix the points listed and try again.',
     );
+    // First, so that a crash cannot leave a submitted entry that its curators cannot see.
+    const sentAt = await this.tools.store.markSent(entry._id);
     const submitted = await this.markSubmitted(entry, checked.revision);
-    entry = submitted.entry;
+    entry = { ...submitted.entry, sentAt };
     await this.tools.record(actor, 'entry.submit', entry, 'submitted', {
       revisionId: submitted.revision._id,
       scoreAfter: submitted.revision.score.total,
@@ -63,6 +65,7 @@ export class SubmitWriter {
       (await this.tools.store.casEntry(entry, { workingRevisionId: null }, ['assignedTo']));
     if (!cleared) throw await this.tools.conflict(shortid);
     await this.tools.store.supersede(working._id);
+    await this.tools.store.forgetDrafts(entry._id);
     await this.tools.record(actor, 'entry.deleteDraft', cleared, 'discarded', {
       revisionId: working._id,
     });

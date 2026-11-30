@@ -118,6 +118,8 @@ function curatorEdit(
   previous: AnswerProvenance | undefined,
   context: AnswerContext,
 ): Outcome {
+  if (value !== before && answer.source === 'copilot' && answer.runId)
+    return newDraft(answer, value, previous, context);
   if (value !== before) return { value, provenance: { source: 'curator', ...accepted(context) } };
   if (answer.accepted && previous && needsAcceptance(previous))
     return { value, provenance: { ...previous, ...accepted(context) } };

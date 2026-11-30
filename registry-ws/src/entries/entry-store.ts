@@ -3,10 +3,16 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types, UpdateQuery } from 'mongoose';
 import { APP_CONFIG } from '../config/configuration';
 import type { AppConfig } from '../config/configuration';
-import { COPILOT_RUN_MODEL, ENTRY_MODEL, NOTE_MODEL, REVISION_MODEL } from '../models';
+import {
+  COPILOT_ANSWERS_MODEL,
+  COPILOT_RUN_MODEL,
+  ENTRY_MODEL,
+  NOTE_MODEL,
+  REVISION_MODEL,
+} from '../models';
 import { computeScore } from '../scoring/score';
 import type { ScoreDto } from './dto/views';
-import type { CopilotRun, Entry, Note, Revision, RevisionState } from '../models';
+import type { CopilotAnswers, CopilotRun, Entry, Note, Revision, RevisionState } from '../models';
 
 const DUPLICATE_KEY = 11000;
 const isDuplicate = (err: unknown): boolean => (err as { code?: unknown }).code === DUPLICATE_KEY;
@@ -23,6 +29,7 @@ export class EntryStore {
     @InjectModel(REVISION_MODEL) private readonly revisions: Model<Revision>,
     @InjectModel(NOTE_MODEL) private readonly notes: Model<Note>,
     @InjectModel(COPILOT_RUN_MODEL) private readonly runs: Model<CopilotRun>,
+    @InjectModel(COPILOT_ANSWERS_MODEL) private readonly kept: Model<CopilotAnswers>,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -37,6 +44,25 @@ export class EntryStore {
   findRevision(id: Types.ObjectId | null): Promise<Revision | null> {
     if (!id) return Promise.resolve(null);
     return this.revisions.findOne({ _id: id }).maxTimeMS(this.ms).lean<Revision>();
+  }
+
+  /** Drafted answers that wait for an entry that no longer needs them. */
+  async forgetDrafts(entryId: Types.ObjectId): Promise<void> {
+    await this.kept.deleteMany({ entryId }).maxTimeMS(this.ms);
+  }
+
+  /** Records the first submission. Later ones keep the first date. */
+  async markSent(id: Types.ObjectId): Promise<Date> {
+    const now = new Date();
+    await this.entries
+      .updateOne({ _id: id, sentAt: { $exists: false } }, { $set: { sentAt: now } })
+      .maxTimeMS(this.ms);
+    const row = await this.entries
+      .findById(id)
+      .select('sentAt')
+      .maxTimeMS(this.ms)
+      .lean<Pick<Entry, 'sentAt'>>();
+    return row?.sentAt ?? now;
   }
 
   /** One public version. Numbers above the pointer belong to an unfinished publication. */

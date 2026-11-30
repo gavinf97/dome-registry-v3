@@ -88,6 +88,16 @@ export interface CopilotRun {
   finishedAt?: Date;
 }
 
+/** Answers a run sent, kept until they expire so that a closed page loses nothing. */
+export interface CopilotAnswers {
+  /** The id of the run. */
+  _id: Types.ObjectId;
+  accountId: Types.ObjectId;
+  entryId: Types.ObjectId;
+  answers: Record<string, unknown>[];
+  expiresAt: Date;
+}
+
 /** One document per day. `reservedUsd` is raised before a call and corrected after it. */
 export interface SpendDay {
   _id: string;
@@ -100,6 +110,7 @@ export const AUDIT_MODEL = 'AuditEvent';
 export const NOTE_MODEL = 'Note';
 export const MAIL_MODEL = 'MailJob';
 export const COPILOT_RUN_MODEL = 'CopilotRun';
+export const COPILOT_ANSWERS_MODEL = 'CopilotAnswers';
 export const SPEND_DAY_MODEL = 'SpendDay';
 
 const id = Schema.Types.ObjectId;
@@ -208,6 +219,19 @@ export const copilotRunSchema = new Schema<CopilotRun>(
   opts('copilot_runs'),
 );
 copilotRunSchema.index({ accountId: 1, startedAt: -1 });
+
+export const copilotAnswersSchema = new Schema<CopilotAnswers>(
+  {
+    _id: id,
+    accountId: { type: id, required: true },
+    entryId: { type: id, required: true },
+    answers: { type: [Schema.Types.Mixed], default: [] },
+    expiresAt: { type: Date, required: true },
+  } as never,
+  opts('copilot_answers'),
+);
+copilotAnswersSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+copilotAnswersSchema.index({ accountId: 1, entryId: 1 });
 
 export const spendDaySchema = new Schema<SpendDay>(
   { _id: String, reservedUsd: { type: Number, default: 0 } },

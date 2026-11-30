@@ -46,7 +46,7 @@ export class DraftWriter {
   ) {}
 
   async create(actor: Actor, input: CreateInput): Promise<WorkingCopyDto> {
-    const own = { ownerId: actor.accountId, journalId: null, locked: false };
+    const own = { ownerId: actor.accountId, journalId: null, locked: false, sent: false };
     if (!can(actor, 'entry.edit', own))
       throw new ForbiddenException('This account cannot create entries.');
     const { publication, assignment } = await this.startingPoint(input);

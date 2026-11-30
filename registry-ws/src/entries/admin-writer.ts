@@ -119,6 +119,7 @@ export class AdminWriter {
       if (!purged) throw await this.tools.conflict(shortid);
     }
     await this.tools.store.deleteContent(entry._id);
+    await this.tools.store.forgetDrafts(entry._id);
     await this.tools.record(actor, 'entry.purge', entry, 'purged', {
       reason: clean(input.reason),
       isPublic: true,

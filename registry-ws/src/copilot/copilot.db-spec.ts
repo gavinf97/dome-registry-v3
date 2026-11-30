@@ -1,3 +1,4 @@
+import type { KeptRunDto, LatestRunDto } from './copilot.dto';
 import { checkAnswer, DraftedAnswer } from '../common/copilot-proof';
 import { Logger } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
@@ -118,16 +119,24 @@ describe('Copilot routes', () => {
               provide: IdentifierResolver,
               useValue: { fullText: () => Promise.resolve(fullText) },
             },
-            ...[m.ENTRY_MODEL, m.REVISION_MODEL, m.COPILOT_RUN_MODEL, m.SPEND_DAY_MODEL].map(
-              (name) => ({ provide: getModelToken(name), useValue: db.model(name) }),
-            ),
+            ...[
+              m.ENTRY_MODEL,
+              m.REVISION_MODEL,
+              m.COPILOT_RUN_MODEL,
+              m.COPILOT_ANSWERS_MODEL,
+              m.SPEND_DAY_MODEL,
+            ].map((name) => ({ provide: getModelToken(name), useValue: db.model(name) })),
           ],
           exports: [
             APP_CONFIG,
             IdentifierResolver,
-            ...[m.ENTRY_MODEL, m.REVISION_MODEL, m.COPILOT_RUN_MODEL, m.SPEND_DAY_MODEL].map(
-              (name) => getModelToken(name),
-            ),
+            ...[
+              m.ENTRY_MODEL,
+              m.REVISION_MODEL,
+              m.COPILOT_RUN_MODEL,
+              m.COPILOT_ANSWERS_MODEL,
+              m.SPEND_DAY_MODEL,
+            ].map((name) => getModelToken(name)),
           ],
         },
         CopilotModule,
@@ -357,10 +366,12 @@ describe('Copilot routes', () => {
       if (status !== 200) await until(() => leftovers().length === 0);
     });
 
-    it('a curator of the journal may read and not edit', async () => {
-      await makeEntry('journal', { journalId: 'J1' });
+    it('a curator of the journal may read a sent entry and not edit it', async () => {
+      await makeEntry('journal', { journalId: 'J1', sentAt: new Date() });
+      await makeEntry('unsent', { journalId: 'J1' });
       actor = person({ accountId: new Types.ObjectId().toHexString(), curatorOf: ['J1'] });
       await post({ entryId: 'journal' }).expect(403);
+      await post({ entryId: 'unsent' }).expect(404);
     });
 
     it('a locked entry, an entry in review and a missing entry are refused', async () => {
@@ -501,18 +512,15 @@ describe('Copilot routes', () => {
     expect((await runs.findOne().lean())!.state).toBe('failed');
   });
 
-  it('stops the run when the reader goes away', async () => {
-    respond = (res) => {
-      res.writeHead(200);
-      res.write(`${JSON.stringify(started)}\n`);
-    };
+  /** Starts a run over a real connection and gives back the request once events arrive. */
+  async function startAndLeave(leave: boolean): Promise<ReturnType<typeof request>> {
     const { port } = app.getHttpServer().address() as AddressInfo;
     const fields = { entryId: 'mine', choice: 'default', consentVersion: CONSENT_VERSION };
     const form = Object.entries(fields)
       .map(([k, v]) => `--b\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`)
       .join('');
     const file = `--b\r\nContent-Disposition: form-data; name="pdf"; filename="a"\r\n\r\n${PDF.toString('latin1')}\r\n--b--\r\n`;
-    await new Promise<void>((done, fail) => {
+    return new Promise((done, fail) => {
       const req = request(
         {
           port,
@@ -521,19 +529,77 @@ describe('Copilot routes', () => {
           path: '/api/copilot/runs',
           headers: { 'content-type': 'multipart/form-data; boundary=b' },
         },
-        (res) =>
+        (res) => {
+          res.on('error', () => undefined);
           res.once('data', () => {
-            req.destroy();
-            done();
-          }),
+            if (leave) req.destroy();
+            done(req);
+          });
+        },
       );
-      req.on('error', fail);
+      req.on('error', (err) => (leave ? undefined : fail(err)));
       req.end(Buffer.from(form + file, 'latin1'));
     });
+  }
+  const line = (event: object): string => `${JSON.stringify(event)}\n`;
+  async function latest(): Promise<KeptRunDto | null> {
+    const res = await supertest(app.getHttpServer())
+      .get('/api/copilot/runs/latest?entryId=mine')
+      .expect(200);
+    return (res.body as LatestRunDto).run;
+  }
+
+  it('finishes the run and keeps the answers when the reader closes the page', async () => {
+    let finish: () => void = () => undefined;
+    respond = (res) => {
+      res.writeHead(200);
+      res.write(line(started));
+      finish = () => res.end(GOOD.slice(1).map(line).join(''));
+    };
+    await startAndLeave(true);
+    expect(await latest()).toMatchObject({ state: 'running', answers: [] });
+    await new Promise((r) => setTimeout(r, 100));
+    finish();
+    await until(async () => (await runs.findOne().lean())?.state === 'done');
+    const run = (await latest())!;
+    const { type, ...sent } = GOOD.find((e) => e.type === 'answer') as Record<string, unknown>;
+    expect(type).toBe('answer');
+    expect(run.answers).toHaveLength(1);
+    expect(run.answers[0]).toMatchObject(sent);
+    const answer = { ...run.answers[0], runId: run.runId } as unknown as DraftedAnswer;
+    const proof = run.answers[0]!.proof as string;
+    expect(checkAnswer(config.signingKey, answer, proof)).not.toBeNull();
+    expect(new Date(run.expiresAt!).getTime()).toBeGreaterThan(Date.now());
+    expect(await spent()).toBeCloseTo(0.01, 6);
+    await until(() => leftovers().length === 0);
+  });
+
+  it('stops when the person cancels, and keeps the answers that arrived', async () => {
+    const answer = GOOD.find((e) => e.type === 'answer')!;
+    respond = (res) => {
+      res.writeHead(200);
+      res.write(line(started) + line(answer));
+    };
+    const req = await startAndLeave(false);
+    await until(async () => (await latest())?.answers.length === 1);
+    await supertest(app.getHttpServer()).post('/api/copilot/runs/cancel').expect(204);
     await until(() => closed === 1);
     await until(async () => (await runs.findOne().lean())?.state === 'cancelled');
+    expect((await latest())!.answers).toHaveLength(1);
     expect(await spent()).toBeCloseTo(MAX_RUN_USD, 6);
     await until(() => leftovers().length === 0);
+    req.destroy();
+  });
+
+  it('shows kept answers only to the person who ran Copilot on an entry they may edit', async () => {
+    await post().expect(200);
+    expect((await latest())!.answers).toHaveLength(1);
+    await runs.updateMany({}, { $set: { accountId: new Types.ObjectId() } });
+    expect(await latest()).toBeNull();
+    for (const id of ['nothing', '%7B%24ne%3A1%7D'])
+      expect(
+        (await supertest(app.getHttpServer()).get(`/api/copilot/runs/latest?entryId=${id}`)).status,
+      ).toBeGreaterThanOrEqual(400);
   });
 
   it('removes the folder when an upload is broken off', async () => {

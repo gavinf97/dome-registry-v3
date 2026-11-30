@@ -224,7 +224,8 @@ async function survey(db: MigrationDb, options: MigrateOptions, report: Document
     missingIndexes: work.missingIndexes,
   });
   work.lookup = Object.fromEntries(
-    usable.map((m) => [
+    // Private entries stay out, so that their identifiers are not sent to any other service.
+    usable.filter((m) => m.isPublic).map((m) => [
       m.shortid,
       { ...m.entry.normalised, journalText: m.revision.publication.journal, public: m.isPublic },
     ]),

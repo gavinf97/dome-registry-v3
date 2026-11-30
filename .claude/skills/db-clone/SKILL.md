@@ -89,7 +89,7 @@ Remove on:            by:
 Removed on:           checked by:
 ```
 
-The removal date is at most three months after the copy unless the maintainer sets another one. On that date the maintainer removes the database by hand and fills in the last line.
+The maintainer set the removal date on 30 November 2026: at most six months after the copy. On that date the maintainer removes the database by hand and fills in the last line.
 
 ## 7. Finish
 

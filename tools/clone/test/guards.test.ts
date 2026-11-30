@@ -51,6 +51,13 @@ describe('addresses', () => {
   for (const uri of ['mongodb://127.0.0.1:27155', 'mongodb://localhost', 'mongodb://[::1]:27155/'])
     it(`accepts ${uri} as this machine`, () => assert.equal(parseServerUri(uri).loopback, true));
 
+  it('asks for approval before the live database under any address', () => {
+    const here = { uri: 'mongodb://127.0.0.1:1', loopback: true };
+    assert.doesNotThrow(() => assertApproved([here], false));
+    assert.throws(() => assertApproved([here], false, true), /live database/);
+    assert.doesNotThrow(() => assertApproved([here], true, true));
+  });
+
   it('sees another machine', () => {
     const remote = parseServerUri('mongodb://db.example.org:27017/?tls=true');
     assert.equal(remote.loopback, false);

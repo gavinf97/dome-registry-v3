@@ -60,3 +60,29 @@ export class CopilotOptionsDto {
   @ApiProperty({ type: [OwnKeyDto] }) ownKey!: readonly OwnKeyDto[];
   @ApiProperty() maxPdfMb!: number;
 }
+
+export class LatestRunQueryDto {
+  @ApiProperty({ description: 'The public id of the entry.' })
+  @Matches(/^[A-Za-z0-9_-]{1,64}$/)
+  entryId!: string;
+}
+
+export class KeptRunDto {
+  @ApiProperty() runId!: string;
+  @ApiProperty({ enum: ['running', 'done', 'failed', 'cancelled'] })
+  state!: 'running' | 'done' | 'failed' | 'cancelled';
+  @ApiProperty() model!: string;
+  @ApiProperty() startedAt!: Date;
+  @ApiPropertyOptional() finishedAt?: Date;
+  @ApiPropertyOptional({ description: 'When the kept answers are deleted.' }) expiresAt?: Date;
+  @ApiProperty({
+    type: 'array',
+    items: { type: 'object', additionalProperties: true },
+    description: 'Each one has path, value, quote, page, document, quoteVerified and proof.',
+  })
+  answers!: Record<string, unknown>[];
+}
+
+export class LatestRunDto {
+  @ApiProperty({ type: KeptRunDto, nullable: true }) run!: KeptRunDto | null;
+}

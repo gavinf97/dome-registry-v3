@@ -5,43 +5,19 @@
     "title": [
       "Population-based prevalence, incidence, and disease burden of autoimmune hepatitis in South Korea"
     ],
-    "container-title": [
-      "PLOS ONE"
-    ],
-    "short-container-title": [
-      "PLoS ONE"
-    ],
-    "ISSN": [
-      "1932-6203"
-    ],
+    "container-title": ["PLOS ONE"],
+    "short-container-title": ["PLoS ONE"],
+    "ISSN": ["1932-6203"],
     "issued": {
-      "date-parts": [
-        [
-          2017,
-          8,
-          3
-        ]
-      ]
+      "date-parts": [[2017, 8, 3]]
     },
     "published": {
-      "date-parts": [
-        [
-          2017,
-          8,
-          3
-        ]
-      ]
+      "date-parts": [[2017, 8, 3]]
     },
     "license": [
       {
         "start": {
-          "date-parts": [
-            [
-              2017,
-              8,
-              3
-            ]
-          ],
+          "date-parts": [[2017, 8, 3]],
           "date-time": "2017-08-03T00:00:00Z",
           "timestamp": 1501718400000
         },

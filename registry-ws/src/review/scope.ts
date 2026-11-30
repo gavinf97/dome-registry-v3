@@ -15,6 +15,7 @@ export type EntryHead = Pick<
   | 'locked'
   | 'purgedAt'
   | 'publishedRevisionId'
+  | 'sentAt'
   | 'workingRevisionId'
   | 'assignedTo'
   | 'withdrawn'
@@ -28,6 +29,7 @@ export const HEAD_FIELDS = {
   locked: 1,
   purgedAt: 1,
   publishedRevisionId: 1,
+  sentAt: 1,
   workingRevisionId: 1,
   assignedTo: 1,
   withdrawn: 1,
@@ -41,9 +43,10 @@ export const factsOf = (entry: EntryHead): EntryFacts => ({
   journalId: entry.journalId,
   locked: entry.locked,
   purged: Boolean(entry.purgedAt),
+  sent: Boolean(entry.sentAt ?? entry.publishedRevisionId),
 });
 
-const NO_JOURNAL: EntryFacts = { ownerId: null, journalId: null, locked: false };
+const NO_JOURNAL: EntryFacts = { ownerId: null, journalId: null, locked: false, sent: true };
 
 /** Entries this person reviews. Null means every entry. An empty list means none. */
 export function reviewedJournals(actor: Actor): string[] | null {
@@ -56,7 +59,11 @@ export function reviewedJournals(actor: Actor): string[] | null {
 /** Joined to every review query with $and, so a filter can only narrow it. */
 export function scopeFilter(actor: Actor): FilterQuery<Entry> {
   const journals = reviewedJournals(actor);
-  return journals === null ? {} : { journalId: { $in: journals } };
+  if (journals === null) return {};
+  return {
+    journalId: { $in: journals },
+    $or: [{ sentAt: { $exists: true } }, { publishedRevisionId: { $ne: null } }],
+  };
 }
 
 const REFUSED: Partial<Record<Action, string>> = {

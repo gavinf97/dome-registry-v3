@@ -53,10 +53,17 @@ export function readPrivateFile(path: string | undefined, label: string): string
 export const readUriFile = (path: string | undefined, label: string): ServerAddress =>
   parseServerUri(readPrivateFile(path, `${label} address`));
 
-/** Anything that is not this machine needs a flag that is only given after a spoken approval. */
-export function assertApproved(addresses: ServerAddress[], remoteApproved: boolean): void {
-  if (!remoteApproved && addresses.some((a) => !a.loopback))
+/**
+ * Anything that is not this machine needs a flag that is only given after a spoken approval. So
+ * does the live database under any address, because an SSH tunnel looks like this machine.
+ */
+export function assertApproved(
+  addresses: ServerAddress[],
+  remoteApproved: boolean,
+  liveSource = false,
+): void {
+  if (!remoteApproved && (liveSource || addresses.some((a) => !a.loopback)))
     throw new SafeError(
-      'This address is on another machine. Add --remote-approved only after the maintainer has opened the VPN and said yes in the current conversation.',
+      'This is the live database or an address on another machine. Add --remote-approved only after the maintainer has opened the VPN and said yes in the current conversation.',
     );
 }

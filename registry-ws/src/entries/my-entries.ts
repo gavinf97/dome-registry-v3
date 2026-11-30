@@ -42,7 +42,7 @@ export class MyEntries {
   ) {}
 
   async list(actor: Actor, query: MyEntriesDto): Promise<MyEntryPageDto> {
-    const own = { ownerId: actor.accountId, journalId: null, locked: false };
+    const own = { ownerId: actor.accountId, journalId: null, locked: false, sent: false };
     if (!can(actor, 'entry.readUnpublished', own))
       throw new ForbiddenException('This account cannot use this list.');
     const [result] = await this.entries

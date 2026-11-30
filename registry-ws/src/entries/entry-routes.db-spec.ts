@@ -42,7 +42,7 @@ describe('Entry routes', () => {
         'GET a draft',
         draft,
         (as, t) => as.get(`/entries/${t.id}`),
-        [200, 200, 404, 200, 404, 200, 404, 404],
+        [200, 404, 404, 200, 404, 200, 404, 404],
       ],
       [
         'GET a published entry',
@@ -54,7 +54,7 @@ describe('Entry routes', () => {
         'GET working',
         draft,
         (as, t) => as.get(`/entries/${t.id}/working`),
-        [200, 200, 404, 200, 404, 200, 404, 401],
+        [200, 404, 404, 200, 404, 200, 404, 401],
       ],
       [
         'GET working of a published entry',
@@ -66,7 +66,7 @@ describe('Entry routes', () => {
         'PATCH working',
         draft,
         (as, t) => as.patch(`/entries/${t.id}/working`, { rev: t.rev, changeNote: 'x' }),
-        [200, 403, 404, 200, 404, 200, 404, 401],
+        [200, 404, 404, 200, 404, 200, 404, 401],
       ],
       [
         'PATCH working of a published entry',
@@ -78,7 +78,7 @@ describe('Entry routes', () => {
         'POST submit',
         draft,
         (as, t) => as.post(`/entries/${t.id}/submit`, { rev: t.rev }),
-        [200, 403, 404, 200, 404, 403, 404, 401],
+        [200, 404, 404, 200, 404, 403, 404, 401],
       ],
       [
         'POST unsubmit',
@@ -90,7 +90,7 @@ describe('Entry routes', () => {
         'DELETE working',
         draft,
         (as, t) => as.delete(`/entries/${t.id}/working`, { rev: t.rev }),
-        [204, 403, 404, 204, 404, 403, 404, 401],
+        [204, 404, 404, 204, 404, 403, 404, 401],
       ],
       [
         'POST withdrawal-request',

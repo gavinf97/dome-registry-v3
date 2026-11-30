@@ -77,6 +77,8 @@ export interface Entry {
   publishedRevisionId: Types.ObjectId | null;
   workingRevisionId: Types.ObjectId | null;
   publishedVersions: number;
+  /** First time it was sent for review. Curators see it from then on. */
+  sentAt?: Date;
   withdrawn?: { by: Types.ObjectId; at: Date; reason: string };
   purgedAt?: Date;
   locked: boolean;
@@ -128,6 +130,7 @@ export const entrySchema = new Schema<Entry>(
     publishedRevisionId: { type: Schema.Types.ObjectId, default: null },
     workingRevisionId: { type: Schema.Types.ObjectId, default: null },
     publishedVersions: { type: Number, default: 0 },
+    sentAt: Date,
     withdrawn: actorReason,
     withdrawalRequested: actorReason,
     purgedAt: Date,

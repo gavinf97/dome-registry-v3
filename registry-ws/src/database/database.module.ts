@@ -19,6 +19,7 @@ export const MODELS: { name: string; schema: Schema<any> }[] = [
   { name: m.NOTE_MODEL, schema: m.noteSchema },
   { name: m.MAIL_MODEL, schema: m.mailSchema },
   { name: m.COPILOT_RUN_MODEL, schema: m.copilotRunSchema },
+  { name: m.COPILOT_ANSWERS_MODEL, schema: m.copilotAnswersSchema },
   { name: m.SPEND_DAY_MODEL, schema: m.spendDaySchema },
 ];
 

@@ -42,6 +42,8 @@ export interface EntryFacts {
   journalId: string | null;
   locked: boolean;
   purged?: boolean;
+  /** True once the author has sent it for review, or it has been published. */
+  sent: boolean;
 }
 
 const ADMIN_ONLY: ReadonlySet<Action> = new Set([
@@ -101,6 +103,9 @@ export function can(actor: Actor | null, action: Action, entry?: EntryFacts): bo
   if (actor.isAdmin) return OWNER.has(action) || CURATOR.has(action);
   if (owns && OWNER.has(action)) return true;
   return (
-    entry.journalId !== null && actor.curatorOf.includes(entry.journalId) && CURATOR.has(action)
+    entry.sent &&
+    entry.journalId !== null &&
+    actor.curatorOf.includes(entry.journalId) &&
+    CURATOR.has(action)
   );
 }

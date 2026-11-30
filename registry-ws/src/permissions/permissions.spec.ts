@@ -1,6 +1,6 @@
 import { Action, Actor, can, EntryFacts } from './permissions';
 
-const entry: EntryFacts = { ownerId: 'owner', journalId: 'J1', locked: false };
+const entry: EntryFacts = { ownerId: 'owner', journalId: 'J1', locked: false, sent: true };
 const person = (over: Partial<Actor> = {}): Actor => ({
   accountId: 'someone',
   isAdmin: false,
@@ -59,6 +59,16 @@ describe('permission table', () => {
       expect(can(person({ accountId: 'owner', isAdmin: true }), action, entry)).toBe(true);
     },
   );
+
+  it('hides an entry from curators until it is first sent, and from nobody else', () => {
+    const unsent = { ...entry, sent: false };
+    for (const [action, byOwner, , , byAdmin] of TABLE) {
+      if (action === 'queue.read') continue;
+      expect(can(curator, action, unsent)).toBe(false);
+      expect(can(owner, action, unsent)).toBe(byOwner);
+      expect(can(admin, action, unsent)).toBe(byAdmin);
+    }
+  });
 
   it('gives no curator a right over an entry with no journal', () => {
     expect(can(curator, 'entry.approve', { ...entry, journalId: null })).toBe(false);

@@ -5,8 +5,10 @@ import {
   ExecutionContext,
   ForbiddenException,
   Get,
+  HttpCode,
   Injectable,
   Post,
+  Query,
   Req,
   Res,
   UnauthorizedException,
@@ -25,7 +27,7 @@ import {
 import type { Response } from 'express';
 import type { Actor } from '../permissions/permissions';
 import { RequiredActor } from '../seams';
-import { CopilotOptionsDto, RunCopilotDto } from './copilot.dto';
+import { CopilotOptionsDto, LatestRunDto, LatestRunQueryDto, RunCopilotDto } from './copilot.dto';
 import { CopilotService } from './copilot.service';
 import { PdfUploadInterceptor, takeModelKey } from './upload';
 import type { StoredPdf, UploadRequest } from './upload';
@@ -55,6 +57,19 @@ export class CopilotController {
   @ApiOkResponse({ type: CopilotOptionsDto })
   options(@RequiredActor() actor: Actor): Promise<CopilotOptionsDto> {
     return this.copilot.options(actor);
+  }
+
+  /** The newest run on an entry, so that answers survive a closed page. */
+  @Get('runs/latest')
+  @ApiOkResponse({ type: LatestRunDto })
+  latest(@RequiredActor() actor: Actor, @Query() query: LatestRunQueryDto): Promise<LatestRunDto> {
+    return this.copilot.latest(actor, query.entryId);
+  }
+
+  @Post('runs/cancel')
+  @HttpCode(204)
+  cancel(@RequiredActor() actor: Actor): Promise<void> {
+    return this.copilot.cancel(actor);
   }
 
   @Post('runs')

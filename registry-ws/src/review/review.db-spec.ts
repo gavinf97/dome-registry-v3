@@ -81,6 +81,7 @@ class Seams {}
 class Models {}
 
 interface Seed {
+  unsent?: boolean;
   journalId?: string | null;
   state?: Revision['state'];
   ownerId?: Types.ObjectId;
@@ -135,6 +136,7 @@ describe('review', () => {
       journalId: s.journalId === undefined ? 'j1' : s.journalId,
       workingRevisionId: working,
       publishedRevisionId: published,
+      ...(s.unsent ? {} : { sentAt: at }),
       createdAt: at,
       updatedAt: at,
       ...s.over,
@@ -210,6 +212,18 @@ describe('review', () => {
 
     it('does not let an API token use review rights', async () => {
       await as(CURATOR, 'get', '/queue').set('x-test-token', '1').expect(403);
+    });
+
+    it('hides an entry that was never sent from its curators, in the queue and by address', async () => {
+      const draft = await seed({ state: 'draft', unsent: true });
+      const back = await seed({ state: 'draft' });
+      const queue = await as(CURATOR, 'get', '/queue?state=all').expect(200);
+      expect(ids(queue.body)).toEqual([back]);
+      await as(CURATOR, 'get', `/reviewing/${draft}`).expect(404);
+      await as(CURATOR, 'post', `/reviewing/${draft}/notes`)
+        .send({ audience: 'reviewers', text: 'x' })
+        .expect(404);
+      expect(ids((await as(ADMIN, 'get', '/queue?state=all').expect(200)).body)).toContain(draft);
     });
 
     it('shows an admin everything and a curator only their journals', async () => {

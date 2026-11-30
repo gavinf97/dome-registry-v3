@@ -64,7 +64,11 @@ interface CloneReport {
 
 export async function runClone(options: CloneOptions): Promise<number> {
   const sourceDatabase = assertSourceDatabase(options.sourceDatabase);
-  assertApproved([options.source, options.target], options.remoteApproved);
+  assertApproved(
+    [options.source, options.target],
+    options.remoteApproved,
+    sourceDatabase === 'dome',
+  );
   const report: CloneReport = {
     runId: randomUUID(),
     mode: options.confirm ? 'copy' : 'dry run',

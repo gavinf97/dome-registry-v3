@@ -30,6 +30,7 @@ export const factsOf = (entry: Entry): EntryFacts => ({
   journalId: entry.journalId,
   locked: entry.locked,
   purged: Boolean(entry.purgedAt),
+  sent: Boolean(entry.sentAt ?? entry.publishedRevisionId),
 });
 
 export function permissionsOn(actor: Actor | null, entry: Entry): Record<string, boolean> {

@@ -368,7 +368,7 @@ describe('EntryWriter', () => {
 
     it('says which state stops an action', async () => {
       const draft = await h.draft();
-      const early = await refused(h.writer.publish(h.actors.curator, draft.id, draft), 409);
+      const early = await refused(h.writer.publish(h.actors.admin, draft.id, draft), 409);
       expect(early.message).toContain('is a draft');
       const sent = await h.submitted();
       const late = await refused(h.writer.discard(h.actors.owner, sent.id, sent), 409);

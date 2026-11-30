@@ -22,7 +22,7 @@ The services share no code package. A type needed on both sides is written on bo
 These have no exceptions without a written instruction from the maintainer for that one action.
 
 1. **v1 is look only.** Never push, branch, open an issue or pull request, or make any write call on `BioComputingUP/dome-registry`.
-2. **Two databases only.** Code may open `dome_registry_v3_dev` and `dome_registry_v3_test`. The list lives in `registry-ws/src/database/database-name.ts` and in `tools/`. Never add `dome` or `dome_observatory`.
+2. **Two databases only.** Code may open `dome_registry_v3_dev` and `dome_registry_v3_test`. The list lives in `registry-ws/src/database/database-name.ts` and in `tools/`. Never add `dome` or `dome_observatory`. One exception, approved on 30 November 2026: `tools/clone` may read `dome` through its read-only source, and may never write to it.
 3. **No connection to the lab database host** until the maintainer has opened the VPN and approved that step in the current conversation.
 4. **No secrets in git or in output.** Do not print `.env` files or anything in `secrets/`. Do not run `docker compose config` or `docker inspect` on running services, because both print secrets.
 5. **No personal data in git.** Tests use invented people and `example.org` addresses. Database reports go in `reports/`, which is ignored.
@@ -35,7 +35,7 @@ These have no exceptions without a written instruction from the maintainer for t
 The lab database has no login and shares its host with other services. Anyone on the network could edit a row, so the API never trusts a row for authority.
 
 - Admins are listed in server config by issuer and subject. The database cannot create one.
-- Journal grants, sessions and API tokens carry an HMAC made with a server key. A row with a bad HMAC is ignored and logged.
+- Journal grants, linked logins, sessions and API tokens carry an HMAC made with a server key. A row with a bad HMAC is ignored and logged.
 - Audit events are hash chained for each entry.
 - The Copilot container sits on an internal network. Its only way out is the egress proxy, which allows named providers on port 443.
 - Accounts are matched by issuer and subject. Never by email.

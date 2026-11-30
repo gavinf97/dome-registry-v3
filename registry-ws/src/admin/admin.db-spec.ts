@@ -86,6 +86,7 @@ describe('admin', () => {
       ownerId: OWNER,
       journalId,
       workingRevisionId: new Types.ObjectId(),
+      sentAt: now,
       createdAt: now,
       updatedAt: now,
       ...over,

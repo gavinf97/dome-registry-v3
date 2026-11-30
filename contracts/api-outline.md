@@ -109,6 +109,9 @@ interface Page<T> { items: T[]; total: number; skip: number; limit: number }
 | `GET /copilot/options` | `{ default: { provider, model, company, country, disclosure: string[], consentVersion, runsLeftToday, available, reason? }, ownKey: { id, label, models: string[], keyUrl }[], maxPdfMb }` |
 | `POST /copilot/runs` | multipart: `entryId`, `choice` = `default|<ownKey id>`, `model?`, `consentVersion`, `pdf` (one or more), `useOpenFullText?`. Header `X-Model-Key` for an own key. Responds `application/x-ndjson`. See `copilot-events.md` |
 
+| `GET /copilot/runs/latest?entryId` | `{ run: null }` or `{ run: { runId, state, model, startedAt, finishedAt?, expiresAt?, answers: [{ path, value, quote, page, document, quoteVerified, proof }] } }`. Own runs only |
+| `POST /copilot/runs/cancel` | 204. Stops the person's run. Closing the page does not stop it |
+
 ## Old routes kept
 
 `GET /review?...`, `/review/:shortid`, `/review/total`, `/review/totalpub`, `/review/latest`, `/review/pmid/:pmid`, `/markup/:shortid`. Read only, published entries only, old shapes. Reviewer routes live under `/reviewing` so they never meet these.

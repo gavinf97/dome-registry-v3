@@ -48,7 +48,8 @@ describe('review scope', () => {
 
   it('gives admins everything, curators their journals and everyone else nothing', () => {
     expect(reviewedJournals(admin)).toBeNull();
-    expect(scopeFilter(curator)).toEqual({ journalId: { $in: ['j1', 'j2'] } });
+    const sent = { $or: [{ sentAt: { $exists: true } }, { publishedRevisionId: { $ne: null } }] };
+    expect(scopeFilter(curator)).toEqual({ journalId: { $in: ['j1', 'j2'] }, ...sent });
     for (const actor of [
       { ...curator, curatorOf: [] },
       { ...curator, suspended: true },
@@ -56,11 +57,16 @@ describe('review scope', () => {
       { ...admin, viaToken: true },
       { ...curator, viaToken: true },
     ])
-      expect(scopeFilter(actor)).toEqual({ journalId: { $in: [] } });
+      expect(scopeFilter(actor)).toEqual({ journalId: { $in: [] }, ...sent });
   });
 
   it('says why a reviewer was refused', () => {
-    const entry = { ownerId: 'c', journalId: 'j1', locked: false } as unknown as EntryHead;
+    const entry = {
+      ownerId: 'c',
+      journalId: 'j1',
+      locked: false,
+      sentAt: new Date(),
+    } as unknown as EntryHead;
     expect(factsOf(entry).ownerId).toBe('c');
     expect(refusal(curator, 'entry.approve', entry)).toContain('You wrote it');
     expect(refusal(curator, 'entry.approve', { ...entry, ownerId: null, locked: true })).toContain(

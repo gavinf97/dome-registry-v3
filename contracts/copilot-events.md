@@ -12,7 +12,7 @@
 
 `GET /health` returns `{ status, defaultModel, defaultAvailable, promptVersion }`.
 
-The service keeps nothing after the response ends. If the caller goes away, the run stops.
+The service keeps nothing after the response ends. If `registry-ws` goes away, the run stops. `registry-ws` itself keeps reading when the browser leaves, and keeps the answers for 30 days.
 
 ## Events
 

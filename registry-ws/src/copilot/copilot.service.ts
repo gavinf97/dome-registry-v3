@@ -19,7 +19,9 @@ import { DraftedAnswer, proveAnswer } from '../common/copilot-proof';
 import { APP_CONFIG } from '../config/configuration';
 import type { AppConfig } from '../config/configuration';
 import {
+  COPILOT_ANSWERS_MODEL,
   COPILOT_RUN_MODEL,
+  CopilotAnswers,
   CopilotRun,
   Entry,
   ENTRY_MODEL,
@@ -28,7 +30,7 @@ import {
 } from '../models';
 import { Actor, can } from '../permissions/permissions';
 import { IdentifierResolver } from '../seams';
-import { CopilotOptionsDto, RunCopilotDto } from './copilot.dto';
+import { CopilotOptionsDto, LatestRunDto, RunCopilotDto } from './copilot.dto';
 import { CONSENT_VERSION, DEFAULT_MODEL_FACTS, DISCLOSURE } from './disclosure';
 import { CopilotEvent, lines, parseEvent } from './events';
 import { OWN_KEY_PRESETS } from './presets';
@@ -39,6 +41,7 @@ import { CopilotClient, CopilotHealth, ExtractInput, NotStarted } from './upstre
 /** The most one run on our own model may cost. It is reserved before the run starts. */
 export const MAX_RUN_USD = 0.2;
 const RUN_MS = 25 * 60_000;
+const KEEP_ANSWERS_MS = 30 * 24 * 60 * 60_000;
 const TIME = 5000;
 const EDITABLE_STATES = new Set(['draft', 'changes_requested', 'rejected', 'published']);
 const KEY = /^[\x21-\x7e]{8,512}$/;
@@ -62,6 +65,8 @@ interface Outcome {
 @Injectable()
 export class CopilotService {
   private readonly logger = new Logger(CopilotService.name);
+  /** Runs in this process, so that their owner can cancel them. */
+  private readonly active = new Map<string, AbortController>();
 
   constructor(
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -70,6 +75,7 @@ export class CopilotService {
     @InjectModel(ENTRY_MODEL) private readonly entries: Model<Entry>,
     @InjectModel(REVISION_MODEL) private readonly revisions: Model<Revision>,
     @InjectModel(COPILOT_RUN_MODEL) private readonly runs: Model<CopilotRun>,
+    @InjectModel(COPILOT_ANSWERS_MODEL) private readonly kept: Model<CopilotAnswers>,
     @Optional() private readonly resolver?: IdentifierResolver,
   ) {}
 
@@ -137,8 +143,8 @@ export class CopilotService {
     const day = dayOf(run.startedAt);
     let reserved = 0;
     const abort = new AbortController();
-    const gone = (): void => abort.abort();
-    res.once('close', gone);
+    const runId = run._id.toHexString();
+    this.active.set(runId, abort);
     try {
       if (!own) {
         if (!(await this.spend.reserve(day, MAX_RUN_USD, this.config.copilot.dailySpendCapUsd)))
@@ -149,7 +155,7 @@ export class CopilotService {
         reserved = MAX_RUN_USD;
       }
     } catch (err) {
-      res.off('close', gone);
+      this.active.delete(runId);
       await this.runs.deleteOne({ _id: run._id }).maxTimeMS(TIME);
       throw err;
     }
@@ -158,7 +164,7 @@ export class CopilotService {
     try {
       const input: ExtractInput = {
         request: {
-          runId: run._id.toHexString(),
+          runId,
           provider: own ? own.id : 'default',
           ...(own ? { model: run.model } : {}),
           ...(target.title ? { title: target.title } : {}),
@@ -180,13 +186,16 @@ export class CopilotService {
       if (!res.headersSent)
         throw new ServiceUnavailableException('Copilot is not available. Try again later.');
     } finally {
-      res.off('close', gone);
+      this.active.delete(runId);
       await this.finish(run, day, reserved, outcome);
       if (res.headersSent && !res.writableEnded) res.end();
     }
   }
 
-  /** Sends events on until the stream ends or the reader goes away. */
+  /**
+   * Keeps every answer and sends events on. A closed page does not stop the run, because the model
+   * has been paid for. Only the person who started it can cancel it.
+   */
   private async relay(
     run: CopilotRun,
     input: ExtractInput,
@@ -216,6 +225,7 @@ export class CopilotService {
           const { path, value, quote, page } = event as unknown as DraftedAnswer;
           const answer = { runId: input.request.runId, path, value, quote, page };
           event.proof = proveAnswer(this.config.signingKey, answer, event.quoteVerified === true);
+          await this.keep(run, event);
         }
         if (event.type === 'usage') {
           outcome.inputTokens = event.inputTokens as number;
@@ -237,7 +247,7 @@ export class CopilotService {
         {
           type: 'error',
           code: 'internal',
-          message: 'The run stopped early. Answers that arrived are still on your page.',
+          message: 'The run stopped early. The answers that arrived are saved.',
           fatal: true,
         },
         signal,
@@ -250,15 +260,86 @@ export class CopilotService {
   }
 
   private async send(res: Response, event: CopilotEvent, signal: AbortSignal): Promise<void> {
-    if (!res.write(`${JSON.stringify(event)}\n`)) await once(res, 'drain', { signal });
+    if (res.destroyed || res.writableEnded) return;
+    if (res.write(`${JSON.stringify(event)}\n`)) return;
+    // Whichever comes first: room to write, or a reader who left.
+    const stop = new AbortController();
+    const either = AbortSignal.any([signal, stop.signal]);
+    await Promise.race([
+      once(res, 'drain', { signal: either }),
+      once(res, 'close', { signal: either }),
+    ]).finally(() => stop.abort());
   }
 
-  /** The entry, if this person may edit it now. */
-  private async target(actor: Actor, shortid: string): Promise<Target> {
+  private async keep(run: CopilotRun, event: CopilotEvent): Promise<void> {
+    const answer: Record<string, unknown> = { ...event };
+    delete answer.type;
+    await this.kept
+      .updateOne(
+        { _id: run._id },
+        {
+          $push: { answers: answer },
+          $setOnInsert: {
+            accountId: run.accountId,
+            entryId: run.entryId,
+            expiresAt: new Date(Date.now() + KEEP_ANSWERS_MS),
+          },
+        },
+        { upsert: true },
+      )
+      .maxTimeMS(TIME)
+      .catch(() => this.logger.error(`Run ${run._id.toHexString()} could not keep an answer`));
+  }
+
+  /** The newest run of this person on this entry, with the answers it sent. */
+  async latest(actor: Actor, shortid: string): Promise<LatestRunDto> {
+    const { entryId } = await this.editable(actor, shortid);
+    const accountId = new Types.ObjectId(actor.accountId);
+    const run = await this.runs
+      .findOne({ accountId, entryId })
+      .sort({ startedAt: -1 })
+      .maxTimeMS(TIME)
+      .lean<CopilotRun>();
+    if (!run) return { run: null };
+    const kept = await this.kept
+      .findOne({ _id: run._id, accountId })
+      .maxTimeMS(TIME)
+      .lean<CopilotAnswers>();
+    // A run that a restart ended can no longer be running.
+    const lost = run.state === 'running' && Date.now() - run.startedAt.getTime() > RUN_MS;
+    return {
+      run: {
+        runId: run._id.toHexString(),
+        state: lost ? 'failed' : run.state,
+        model: run.model,
+        startedAt: run.startedAt,
+        ...(run.finishedAt ? { finishedAt: run.finishedAt } : {}),
+        ...(kept ? { expiresAt: kept.expiresAt } : {}),
+        answers: kept?.answers ?? [],
+      },
+    };
+  }
+
+  /** Stops this person's run. Answers that arrived stay. */
+  async cancel(actor: Actor): Promise<void> {
+    const rows = await this.runs
+      .find({ accountId: new Types.ObjectId(actor.accountId), state: 'running' })
+      .select('_id')
+      .limit(20)
+      .maxTimeMS(TIME)
+      .lean<Pick<CopilotRun, '_id'>[]>();
+    for (const row of rows) this.active.get(row._id.toHexString())?.abort();
+  }
+
+  /** The entry, if this person may edit it. */
+  private async editable(
+    actor: Actor,
+    shortid: string,
+  ): Promise<{ entryId: Types.ObjectId; entry: Entry }> {
     const entry = await this.entries
       .findOne({ shortid })
       .select(
-        'ownerId journalId locked purgedAt workingRevisionId publishedRevisionId withdrawn normalised',
+        'ownerId journalId locked purgedAt workingRevisionId publishedRevisionId withdrawn normalised sentAt',
       )
       .maxTimeMS(TIME)
       .lean()
@@ -270,6 +351,7 @@ export class CopilotService {
       journalId: entry.journalId,
       locked: entry.locked,
       purged: Boolean(entry.purgedAt),
+      sent: Boolean(entry.sentAt ?? entry.publishedRevisionId),
     };
     if (!can(actor, 'entry.edit', facts)) {
       const isPublic = entry.publishedRevisionId && !entry.withdrawn && !facts.purged;
@@ -277,6 +359,12 @@ export class CopilotService {
         throw new ForbiddenException('You cannot edit this entry.');
       throw missing;
     }
+    return { entryId: entry._id, entry: entry as unknown as Entry };
+  }
+
+  /** The entry, if this person may edit it now. */
+  private async target(actor: Actor, shortid: string): Promise<Target> {
+    const { entry } = await this.editable(actor, shortid);
     const id = entry.workingRevisionId ?? entry.publishedRevisionId;
     const revision = id
       ? await this.revisions
