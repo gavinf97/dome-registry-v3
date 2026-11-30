@@ -157,6 +157,24 @@ def test_a_run_stops_at_its_cost_limit(service, fake):
     assert of(events, "usage")[-1]["costUsd"] <= 0.02
 
 
+def test_a_call_that_is_cut_off_counts_in_full(service, fake):
+    """One section fails for good while another is under way. The other may still be billed."""
+
+    def script(entry, _):
+        section = section_of(fake.task(entry))
+        if section == "dataset":
+            return 402, {}, b""
+        if section == "optimization":
+            time.sleep(2)
+        return None
+
+    fake.script = script
+    events = service.run()
+    assert events[-1]["code"] == "quota"
+    # The gate cost well under a cent. The held cost of the other call is on top.
+    assert of(events, "usage")[-1]["costUsd"] > 0.007
+
+
 def test_own_key(service, fake):
     events = service.run(key=KEY, provider="anthropic", model="claude-sonnet-5-5")
     assert events[-1]["type"] == "done"

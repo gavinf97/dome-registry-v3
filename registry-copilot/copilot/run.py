@@ -57,13 +57,16 @@ class Run:
             async with asyncio.timeout(RUN_SECONDS):
                 await self._steps()
         except RunError as error:
+            await self._last_usage()
             await self._error(error, fatal=True)
         except TimeoutError:
+            await self._last_usage()
             await self._error(
                 RunError("provider_down", "The run took too long and was stopped."), fatal=True
             )
         except Exception as error:
             log.error("run failed with %s", type(error).__name__)
+            await self._last_usage()
             await self._error(
                 RunError("internal", "Something went wrong. Nothing was saved. Try again."),
                 fatal=True,
@@ -270,6 +273,12 @@ class Run:
                 "costUsd": ledger.cost_usd,
             }
         )
+
+    async def _last_usage(self) -> None:
+        # A call that was cancelled counts in full, and no event has said so yet.
+        ledger = self._job.ledger
+        if ledger.input_tokens or ledger.spent:
+            await self._usage()
 
     async def _error(self, error: RunError, *, fatal: bool) -> None:
         await self._emit(

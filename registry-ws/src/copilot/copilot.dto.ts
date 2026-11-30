@@ -1,0 +1,62 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsOptional, Matches, MaxLength } from 'class-validator';
+import { MODEL_ID, OWN_KEY_PRESETS } from './presets';
+
+export const CHOICES = ['default', ...OWN_KEY_PRESETS.map((p) => p.id)];
+
+/** The text fields of the form. The files are checked by the upload interceptor. */
+export class RunCopilotDto {
+  @ApiProperty({ description: 'The public id of the entry' })
+  @Matches(/^[A-Za-z0-9_-]{1,64}$/, { message: 'entryId is not a valid id' })
+  entryId!: string;
+
+  @ApiProperty({ enum: CHOICES })
+  @IsIn(CHOICES)
+  choice!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @MaxLength(100)
+  @Matches(MODEL_ID, { message: 'model is not a valid model id' })
+  model?: string;
+
+  @ApiProperty({ description: 'The version of the notice the person agreed to' })
+  @MaxLength(50)
+  @Matches(/^[A-Za-z0-9.-]+$/)
+  consentVersion!: string;
+
+  @ApiPropertyOptional({ enum: ['true', 'false'] })
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  useOpenFullText?: string;
+
+  @ApiPropertyOptional({ type: 'array', items: { type: 'string', format: 'binary' } })
+  @IsOptional()
+  @IsIn([]) // Files only. A text field with this name is refused.
+  pdf?: unknown;
+}
+
+class DefaultModelDto {
+  @ApiProperty() provider!: string;
+  @ApiProperty() model!: string;
+  @ApiProperty() company!: string;
+  @ApiProperty() country!: string;
+  @ApiProperty({ type: [String] }) disclosure!: readonly string[];
+  @ApiProperty() consentVersion!: string;
+  @ApiProperty() runsLeftToday!: number;
+  @ApiProperty() available!: boolean;
+  @ApiPropertyOptional() reason?: string;
+}
+
+class OwnKeyDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() label!: string;
+  @ApiProperty({ type: [String] }) models!: readonly string[];
+  @ApiProperty() keyUrl!: string;
+}
+
+export class CopilotOptionsDto {
+  @ApiProperty({ type: DefaultModelDto }) default!: DefaultModelDto;
+  @ApiProperty({ type: [OwnKeyDto] }) ownKey!: readonly OwnKeyDto[];
+  @ApiProperty() maxPdfMb!: number;
+}

@@ -1,0 +1,94 @@
+import { DOME_FIELD_PATHS } from '../scoring/fields';
+
+type Check = (value: unknown) => boolean;
+const text =
+  (max: number): Check =>
+  (v) =>
+    typeof v === 'string' && v.length <= max;
+const orNull =
+  (check: Check): Check =>
+  (v) =>
+    v === null || check(v);
+const count: Check = (v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 1e9;
+const bool: Check = (v) => typeof v === 'boolean';
+const money: Check = (v) => typeof v === 'number' && v >= 0 && v < 1e6;
+const oneOf =
+  (...values: string[]): Check =>
+  (v) =>
+    typeof v === 'string' && values.includes(v);
+
+/** The events in contracts/copilot-events.md. A line that does not fit is not passed on. */
+const EVENTS: Record<string, Record<string, Check>> = {
+  started: { model: text(100), promptVersion: text(100), pages: count, characters: count },
+  stage: { stage: oneOf('reading', 'checking', 'drafting'), message: text(500) },
+  gate: { isMachineLearning: bool, reason: text(500) },
+  answer: {
+    path: (v) => typeof v === 'string' && DOME_FIELD_PATHS.includes(v),
+    value: text(5000),
+    quote: orNull(text(1000)),
+    page: orNull(count),
+    document: count,
+    quoteVerified: bool,
+  },
+  progress: { done: count, total: count },
+  usage: { inputTokens: count, outputTokens: count, costUsd: orNull(money) },
+  error: {
+    code: oneOf(
+      'bad_pdf',
+      'no_text',
+      'not_ml',
+      'key_refused',
+      'quota',
+      'provider_down',
+      'too_long',
+      'cost_cap',
+      'internal',
+    ),
+    message: text(500),
+    fatal: bool,
+  },
+  done: { answers: count },
+};
+
+export type CopilotEvent = { type: string } & Record<string, unknown>;
+
+/** Reads one line. Null when it is not an event we know, or has a field we do not know. */
+export function parseEvent(line: string): CopilotEvent | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(line);
+  } catch {
+    return null;
+  }
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) return null;
+  const { type, ...rest } = data as Record<string, unknown>;
+  if (typeof type !== 'string' || !Object.hasOwn(EVENTS, type)) return null;
+  const shape = EVENTS[type]!;
+  const names = Object.keys(shape);
+  if (Object.keys(rest).length !== names.length) return null;
+  if (!names.every((name) => Object.hasOwn(rest, name) && shape[name]!(rest[name]))) return null;
+  return { type, ...rest };
+}
+
+const MAX_LINE = 64 * 1024;
+const MAX_TOTAL = 4 * 1024 * 1024;
+
+/** Splits a byte stream into lines, with a limit on each line and on the whole stream. */
+export async function* lines(body: AsyncIterable<Uint8Array>): AsyncGenerator<string> {
+  const decoder = new TextDecoder();
+  let rest = '';
+  let total = 0;
+  for await (const chunk of body) {
+    total += chunk.byteLength;
+    rest += decoder.decode(chunk, { stream: true });
+    if (total > MAX_TOTAL) throw new Error('The stream is too long');
+    let end: number;
+    while ((end = rest.indexOf('\n')) >= 0) {
+      const line = rest.slice(0, end).trim();
+      rest = rest.slice(end + 1);
+      if (line) yield line;
+    }
+    if (rest.length > MAX_LINE) throw new Error('A line is too long');
+  }
+  if (rest.trim()) yield rest.trim();
+}
