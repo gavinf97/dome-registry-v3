@@ -8,7 +8,7 @@
 
   @if (added()) {
     <div class="notice is-positive" role="status">
-      <p>{{ added() }} {{ noun() }}{{ added() === 1 ? ' was' : 's were' }} added to the entry. <a [routerLink]="['/submit', id()]">Check {{ added() === 1 ? 'it' : 'them' }}</a></p>
+      <p>{{ added() }} {{ noun() }}{{ added() === 1 ? ' was' : 's were' }} added to the entry. <a [routerLink]="['/submit', id()]">Check the {{ noun() }}s</a></p>
     </div>
   }
   @if (phase() === 'choose') {
