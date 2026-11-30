@@ -1,0 +1,156 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, TransformFnParams } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsEmail,
+  IsIn,
+  IsInt,
+  IsMongoId,
+  IsString,
+  Length,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateIf,
+} from 'class-validator';
+import { cleanName } from './text';
+
+const clean = ({ value }: TransformFnParams): unknown =>
+  typeof value === 'string' && value.length <= 1000 ? cleanName(value) : value;
+const trim = ({ value }: TransformFnParams): unknown =>
+  typeof value === 'string' ? value.trim() : value;
+
+/** Present but null is refused, so a null never reaches the database. */
+const IfSent = () => ValidateIf((_, value) => value !== undefined);
+
+export class UpdateAccountDto {
+  @ApiPropertyOptional({ maxLength: 120 })
+  @IfSent()
+  @Transform(clean)
+  @IsString()
+  @Length(1, 120)
+  name?: string;
+
+  @ApiPropertyOptional()
+  @IfSent()
+  @IsBoolean()
+  showName?: boolean;
+
+  @ApiPropertyOptional({ enum: ['immediate', 'daily', 'off'] })
+  @IfSent()
+  @IsIn(['immediate', 'daily', 'off'])
+  alerts?: 'immediate' | 'daily' | 'off';
+
+  @ApiPropertyOptional({ maxLength: 254, description: 'An empty string removes the address.' })
+  @ValidateIf((_, value) => value !== undefined && value !== '')
+  @Transform(trim)
+  @IsString()
+  @MaxLength(254)
+  @IsEmail()
+  email?: string;
+}
+
+export class ConfirmEmailDto {
+  @ApiProperty({ maxLength: 43 })
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{43}$/, { message: 'This link is not complete.' })
+  token!: string;
+}
+
+export class ClaimDto {
+  @ApiProperty({ type: [String], maxItems: 100 })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @Matches(/^[A-Za-z0-9_-]{1,64}$/, { each: true })
+  ids!: string[];
+}
+
+export class CreateTokenDto {
+  @ApiProperty({ maxLength: 60 })
+  @Transform(clean)
+  @IsString()
+  @Length(1, 60)
+  name!: string;
+
+  @ApiProperty({ minimum: 1, maximum: 90 })
+  @IsInt()
+  @Min(1)
+  @Max(90)
+  days!: number;
+}
+
+export class IdParamDto {
+  @ApiProperty()
+  @IsMongoId()
+  id!: string;
+}
+
+export class TokenDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() expiresAt!: string;
+  @ApiProperty({ type: String, nullable: true }) lastUsedAt!: string | null;
+}
+export class NewTokenDto extends TokenDto {
+  @ApiProperty({ description: 'Shown once.' }) token!: string;
+}
+
+export class JournalRefDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+}
+export class LinkedLoginDto {
+  @ApiProperty() provider!: string;
+  @ApiProperty() linkedAt!: string;
+}
+export class AccountDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() showName!: boolean;
+  @ApiPropertyOptional() orcid?: string;
+  @ApiPropertyOptional() email?: string;
+  @ApiProperty() emailConfirmed!: boolean;
+  @ApiProperty({ enum: ['immediate', 'daily', 'off'] }) alerts!: 'immediate' | 'daily' | 'off';
+  @ApiProperty({ type: [LinkedLoginDto] }) identities!: LinkedLoginDto[];
+  @ApiProperty() isAdmin!: boolean;
+  @ApiProperty({ type: [JournalRefDto] }) curatorOf!: JournalRefDto[];
+}
+export class MeDto {
+  @ApiProperty({ type: AccountDto, nullable: true }) account!: AccountDto | null;
+  @ApiPropertyOptional() csrfToken?: string;
+}
+
+export class ClaimableDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() authors!: string;
+  @ApiProperty() journal!: string;
+  @ApiProperty() year!: string;
+  @ApiProperty() doi!: string;
+  @ApiProperty() published!: boolean;
+}
+export class ClaimResultDto {
+  @ApiProperty({ type: [String] }) claimed!: string[];
+  @ApiProperty({ type: [String] }) refused!: string[];
+}
+
+/** For administrators only. The one place another person's address is shown. */
+export class AdminAccountDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiPropertyOptional() orcid?: string;
+  @ApiPropertyOptional() email?: string;
+  @ApiProperty() emailConfirmed!: boolean;
+  @ApiProperty() suspended!: boolean;
+  @ApiProperty({ type: [String] }) providers!: string[];
+  @ApiProperty() createdAt!: string;
+  @ApiProperty({ type: String, nullable: true }) lastLoginAt!: string | null;
+}
