@@ -1,0 +1,50 @@
+{
+  "status": "ok",
+  "message": {
+    "type": "posted-content",
+    "subtype": "preprint",
+    "title": [
+      "The genetic architecture underlying ecological adaptation in Atlantic herring is not consistent with the infinitesimal model"
+    ],
+    "container-title": [],
+    "short-container-title": [],
+    "institution": [
+      {
+        "name": "bioRxiv"
+      }
+    ],
+    "group-title": "Evolutionary Biology",
+    "issued": {
+      "date-parts": [
+        [
+          2020,
+          7,
+          15
+        ]
+      ]
+    },
+    "published": {
+      "date-parts": [
+        [
+          2020,
+          7,
+          15
+        ]
+      ]
+    },
+    "DOI": "10.1101/2020.07.15.204214",
+    "author": [
+      {
+        "given": "Ada",
+        "family": "Example"
+      },
+      {
+        "given": "Ben C.",
+        "family": "Sample"
+      },
+      {
+        "name": "The Test Group"
+      }
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "version": "6.9",
+  "hitCount": 1,
+  "resultList": {
+    "result": [
+      {
+        "id": "28771543",
+        "source": "MED",
+        "pmid": "28771543",
+        "pmcid": "PMC5542613",
+        "doi": "10.1371/journal.pone.0182391",
+        "title": "Population-based prevalence, incidence, and disease burden of autoimmune hepatitis in South Korea.",
+        "authorString": "Example A, Sample BC.",
+        "pubYear": "2017",
+        "isOpenAccess": "Y",
+        "inEPMC": "Y",
+        "license": "cc by",
+        "journalInfo": {
+          "yearOfPublication": 2017,
+          "journal": {
+            "medlineAbbreviation": "PLoS One",
+            "title": "PloS one",
+            "essn": "1932-6203",
+            "issn": "1932-6203",
+            "nlmid": "101285081",
+            "isoabbreviation": "PLoS One"
+          }
+        }
+      }
+    ]
+  }
+}

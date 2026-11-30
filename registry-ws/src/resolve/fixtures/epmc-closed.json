@@ -1,0 +1,30 @@
+{
+  "version": "6.9",
+  "hitCount": 1,
+  "resultList": {
+    "result": [
+      {
+        "id": "34316068",
+        "source": "MED",
+        "pmid": "34316068",
+        "doi": "10.1038/s41592-021-01205-4",
+        "title": "DOME: recommendations for supervised machine learning validation in biology.",
+        "authorString": "Example A, Sample BC.",
+        "pubYear": "2021",
+        "isOpenAccess": "N",
+        "inEPMC": "N",
+        "journalInfo": {
+          "yearOfPublication": 2021,
+          "journal": {
+            "medlineAbbreviation": "Nat Methods",
+            "title": "Nature methods",
+            "essn": "1548-7105",
+            "issn": "1548-7091",
+            "isoabbreviation": "Nat Methods",
+            "nlmid": "101215604"
+          }
+        }
+      }
+    ]
+  }
+}
