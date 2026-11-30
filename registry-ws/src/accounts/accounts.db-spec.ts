@@ -90,9 +90,9 @@ describe('accounts', () => {
     it('changes named fields and records which ones', async () => {
       const browser = await signedIn();
       const res = await browser
-        .write('patch', '/api/account', { name: ' Ada‮ Example ', showName: false, alerts: 'off' })
+        .write('patch', '/api/account', { name: ' Ada‮ Example ', showName: true, alerts: 'off' })
         .expect(200);
-      expect(res.body).toMatchObject({ name: 'Ada Example', showName: false, alerts: 'off' });
+      expect(res.body).toMatchObject({ name: 'Ada Example', showName: true, alerts: 'off' });
       const event = seams.audit.find((e) => e.action === 'account.changed')!;
       expect(event.changedFields!.sort()).toEqual(['alerts', 'name', 'showName']);
       expect(JSON.stringify(event)).not.toContain('Ada');
@@ -364,11 +364,23 @@ describe('accounts', () => {
       const { id } = await browser.account();
       const ids = [new Types.ObjectId(id), null, undefined, new Types.ObjectId()];
       const people = app.get(People);
-      const shown = await people.publicNames(ids);
-      expect(shown.get(id)).toEqual({ id, name: 'Ada Example', orcid: ORCID });
-      expect(shown.size).toBe(2);
-      await browser.write('patch', '/api/account', { showName: false }).expect(200);
-      expect((await people.publicNames(ids)).get(id)).toEqual({ id, name: 'A registered user' });
+      const before = await people.publicNames(ids);
+      expect(before.get(id)).toEqual({ id, name: 'A registered user' });
+      expect(before.size).toBe(2);
+      await browser.write('patch', '/api/account', { showName: true }).expect(200);
+      const after = await people.publicNames(ids);
+      expect(after.get(id)).toEqual({ id, name: 'Ada Example', orcid: ORCID });
+    });
+
+    it('does not treat an account as an admin because of an edited login', async () => {
+      const browser = await signedIn('p2');
+      await db
+        .model(m.ACCOUNT_MODEL)
+        .updateOne(
+          { _id: (await browser.account()).id },
+          { $set: { 'identities.0.subject': 'the-admin' } },
+        );
+      expect(await app.get(People).adminIds()).toEqual([]);
     });
 
     it('finds admins from config', async () => {

@@ -6,6 +6,7 @@ import type { AppConfig } from '../config/configuration';
 import { Account, ACCOUNT_MODEL } from '../models';
 import { People } from '../seams';
 import { FORMER, UNNAMED } from './text';
+import { isOwnIdentity } from './identity-signature';
 
 /** Depends on the account collection only, so other features can inject it without a cycle. */
 @Injectable()
@@ -52,11 +53,19 @@ export class PeopleService extends People {
         suspended: false,
         deletedAt: { $exists: false },
       })
-      .select({ _id: 1 })
+      .select({ identities: 1 })
       .limit(100)
-      .lean<{ _id: Types.ObjectId }[]>()
+      .lean<Pick<Account, '_id' | 'identities'>[]>()
       .maxTimeMS(this.config.mongo.maxTimeMs);
-    return rows.map((r) => r._id);
+    return rows
+      .filter((r) =>
+        r.identities.some(
+          (i) =>
+            this.config.admins.includes(`${i.issuer}|${i.subject}`) &&
+            isOwnIdentity(this.config.signingKey, r._id, i),
+        ),
+      )
+      .map((r) => r._id);
   }
 
   /** For sending alerts only. Null until the person confirmed the address here. */

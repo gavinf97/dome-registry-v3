@@ -9,6 +9,7 @@ import type { Actor } from '../permissions/permissions';
 import { AuditLog } from '../seams';
 import type { ClaimableDto, ClaimResultDto } from './dto';
 import { isOrcid } from './orcid';
+import { isOwnIdentity } from './identity-signature';
 
 type EntryRow = Pick<
   Entry,
@@ -104,10 +105,15 @@ export class ClaimsService {
     const row = await this.accounts
       .findById(actor.accountId)
       .select({ orcid: 1, identities: 1 })
-      .lean<Pick<Account, 'orcid' | 'identities'>>()
+      .lean<Pick<Account, '_id' | 'orcid' | 'identities'>>()
       .maxTimeMS(this.config.mongo.maxTimeMs);
     const orcid = row?.orcid;
-    const proved = row?.identities.some((i) => i.provider === 'orcid' && i.subject === orcid);
+    const proved = row?.identities.some(
+      (i) =>
+        i.provider === 'orcid' &&
+        i.subject === orcid &&
+        isOwnIdentity(this.config.signingKey, row._id, i),
+    );
     return isOrcid(orcid) && proved ? orcid : null;
   }
 }

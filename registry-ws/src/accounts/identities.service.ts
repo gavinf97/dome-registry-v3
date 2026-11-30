@@ -6,8 +6,9 @@ import { isEmail } from 'class-validator';
 import { IdentityProfile, LoginRefused, VerifiedIdentity } from '../auth/auth.types';
 import { APP_CONFIG } from '../config/configuration';
 import type { AppConfig } from '../config/configuration';
-import { Account, ACCOUNT_MODEL } from '../models';
+import { Account, ACCOUNT_MODEL, Identity } from '../models';
 import { AuditLog } from '../seams';
+import { isOwnIdentity, signIdentity } from './identity-signature';
 import { cleanName, UNNAMED } from './text';
 
 const MAX_IDENTITIES = 10;
@@ -71,12 +72,7 @@ export class IdentitiesService {
           },
           {
             $push: {
-              identities: {
-                issuer: identity.issuer,
-                subject: identity.subject,
-                provider: identity.provider,
-                linkedAt: new Date(),
-              },
+              identities: this.signed(accountId, identity, new Date()),
             },
             ...(identity.orcid ? { $set: { orcid: identity.orcid } } : {}),
           },
@@ -93,6 +89,16 @@ export class IdentitiesService {
   private async recordLogin(identity: VerifiedIdentity): Promise<Types.ObjectId | null> {
     const account = await this.find(withIdentity(identity));
     if (!account) return null;
+    const own = account.identities.some(
+      (i) =>
+        i.issuer === identity.issuer &&
+        i.subject === identity.subject &&
+        isOwnIdentity(this.config.signingKey, account._id, i),
+    );
+    if (!own) {
+      this.logger.warn('A login with a bad signature was refused');
+      throw new LoginRefused('login_failed');
+    }
     if (account.suspended) throw new LoginRefused('suspended');
     await this.accounts
       .updateOne({ _id: account._id }, { $set: { lastLoginAt: new Date() } })
@@ -109,14 +115,7 @@ export class IdentitiesService {
     const _id = new Types.ObjectId();
     await this.accounts.create({
       _id,
-      identities: [
-        {
-          issuer: identity.issuer,
-          subject: identity.subject,
-          provider: identity.provider,
-          linkedAt: now,
-        },
-      ],
+      identities: [this.signed(_id, identity, now)],
       orcid: identity.orcid,
       displayName: cleanName(name ?? '') || UNNAMED,
       // Kept as a suggestion. Nothing is sent to it until the person confirms it here.
@@ -128,11 +127,18 @@ export class IdentitiesService {
     return _id;
   }
 
-  private find(filter: FilterQuery<Account>): Promise<Pick<Account, '_id' | 'suspended'> | null> {
+  private signed(accountId: Types.ObjectId, i: VerifiedIdentity, linkedAt: Date): Identity {
+    const { issuer, subject, provider } = i;
+    return signIdentity(this.config.signingKey, accountId, { issuer, subject, provider, linkedAt });
+  }
+
+  private find(
+    filter: FilterQuery<Account>,
+  ): Promise<Pick<Account, '_id' | 'suspended' | 'identities'> | null> {
     return this.accounts
       .findOne({ ...filter, deletedAt: { $exists: false } })
-      .select({ suspended: 1 })
-      .lean<Pick<Account, '_id' | 'suspended'>>()
+      .select({ suspended: 1, identities: 1 })
+      .lean<Pick<Account, '_id' | 'suspended' | 'identities'>>()
       .maxTimeMS(this.config.mongo.maxTimeMs)
       .exec();
   }

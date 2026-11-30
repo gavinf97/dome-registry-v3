@@ -328,6 +328,36 @@ describe('sign in and sessions', () => {
       },
     );
 
+    it('refuses a login that was added to an account by editing the database', async () => {
+      const victim = await signedIn('victim');
+      const own = (await accounts()
+        .findById(await idOf(victim))
+        .lean())!.identities[0]!;
+      for (const signature of ['0'.repeat(64), own.signature]) {
+        await accounts().updateOne(
+          { _id: await idOf(victim) },
+          { $set: { identities: [own, { ...own, subject: 'attacker', signature }] } },
+        );
+        const attacker = new Browser(app);
+        await attacker.signIn(issuer, { sub: 'attacker', name: 'Someone' }).catch(() => undefined);
+        expect(await actorOf(attacker)).toBeNull();
+      }
+      expect(await actorOf(victim)).not.toBeNull();
+    });
+
+    it('refuses a signed login copied from another account', async () => {
+      const attacker = await signedIn('copier');
+      const victim = await signedIn('target');
+      const copied = (await accounts()
+        .findById(await idOf(attacker))
+        .lean())!.identities[0]!;
+      await accounts().updateOne({ _id: await idOf(attacker) }, { $set: { identities: [] } });
+      await accounts().updateOne({ _id: await idOf(victim) }, { $push: { identities: copied } });
+      const again = new Browser(app);
+      await again.signIn(issuer, { sub: 'copier', name: 'Someone' }).catch(() => undefined);
+      expect(await actorOf(again)).toBeNull();
+    });
+
     it('ends at once for a suspended, deleted or unlinked account', async () => {
       for (const change of [
         { $set: { suspended: true } },

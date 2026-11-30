@@ -5,6 +5,8 @@ export interface Identity {
   subject: string;
   provider: string;
   linkedAt: Date;
+  /** Ties the login to this account. A login without a valid one is ignored. */
+  signature: string;
 }
 
 /** A person. Holds no role: admins come from config and curators from signed grants. */
@@ -36,13 +38,14 @@ export const accountSchema = new Schema<Account>(
           subject: { type: String, required: true },
           provider: { type: String, required: true },
           linkedAt: { type: Date, required: true },
+          signature: { type: String, required: true },
         },
         { _id: false },
       ),
     ],
     orcid: String,
     displayName: { type: String, required: true },
-    showName: { type: Boolean, default: true },
+    showName: { type: Boolean, default: false },
     email: String,
     emailConfirmedAt: Date,
     emailTokenHash: String,

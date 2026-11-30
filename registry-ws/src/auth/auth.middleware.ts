@@ -10,6 +10,7 @@ import {
 import { NextFunction, Response } from 'express';
 import type { Types } from 'mongoose';
 import { AccountStore } from '../accounts/account.store';
+import { isOwnIdentity } from '../accounts/identity-signature';
 import { TokensService } from '../accounts/tokens.service';
 import { APP_CONFIG } from '../config/configuration';
 import type { AppConfig } from '../config/configuration';
@@ -79,7 +80,12 @@ export class AuthMiddleware implements NestMiddleware<AuthRequest, Response> {
     if (!session) return;
     const account = await this.accounts.live(session.accountId);
     const { issuer, subject } = session.identity;
-    const known = account?.identities.some((i) => i.issuer === issuer && i.subject === subject);
+    const known = account?.identities.some(
+      (i) =>
+        i.issuer === issuer &&
+        i.subject === subject &&
+        isOwnIdentity(this.config.signingKey, account._id, i),
+    );
     // A suspended or deleted account is treated as signed out from this request on.
     if (!account || account.suspended || !known) return;
     if (!isSafeMethod(req.method)) assertCsrf(req, this.config.publicOrigin, session.csrfHash);
