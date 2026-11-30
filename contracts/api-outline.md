@@ -32,6 +32,23 @@ interface TrailEvent { seq; at; actor: Person|null; role; action; version?; chan
 interface Page<T> { items: T[]; total: number; skip: number; limit: number }
 ```
 
+## Optional details
+
+Defined in `schema/details`. A detail is named `<path>#<key>`, such as `dataset/availability#links`.
+
+```ts
+type DetailValue = 'yes'|'no'|'not_reported'|'not_applicable' | number | string | string[];
+type Details = Record<string /* path */, Record<string /* key */, DetailValue>>;   // only what is filled
+```
+
+- `EntryDetail` and `WorkingCopy` gain `details: Details` and `detailsVersion: string`. `provenance` also holds keys of the form `path#key`.
+- `PATCH /entries/:id/working` and `PATCH /reviewing/:id/correct` gain `details?: { path, key, value: DetailValue | null, source?, accepted?, runId?, quote?, page?, proof? }[]`. `null` clears.
+- A wrong type, an unknown path or key, a bad link or licence gives 400 with `problems`.
+- Drafted details must be accepted or cleared before submission, like answers.
+- `compare` and the review `diff` list details too, with the value as text. `changedFields` uses `path#key`.
+- Score, legacy routes and `schema.json` never change because of details.
+- `GET /details/schema` returns the current definition. `GET /entries/:id/details.json` returns `{ entry, version, detailsVersion, details }`.
+
 ## Public
 
 | Route | Returns |

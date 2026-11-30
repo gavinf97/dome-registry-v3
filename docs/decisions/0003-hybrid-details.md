@@ -49,7 +49,7 @@ The schema in `dome-registry-v2` sorts its content fields into 21 groups. Each g
 
 | Source | Use here |
 |---|---|
-| `dome-registry-v2/schema` (57 content fields) | Proposed basis. Adds links, licences, hardware and energy |
+| `dome-registry-v2/schema` (57 content fields, all 21 groups) | Proposed basis. Adds links, licences, hardware and energy |
 | `dome-schema` v2.0.0 (46 fields) | Not used as basis. It has no links, and some keys are misspelled |
 | DOME 2.0 question set, review version | Four-way answers now. The rest waits for that redesign |
 

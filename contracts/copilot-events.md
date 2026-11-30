@@ -34,3 +34,13 @@ Rules
 - `value` is plain text for one schema field. When the paper says nothing, `value` is `Not enough information is available`, `quote` is null and `quoteVerified` is false.
 - `quoteVerified` is true only when the quote is found in the extracted text after white space, hyphen and ligature folding.
 - Messages are plain sentences. They never include provider response bodies, keys or paper text.
+
+## Second step: details
+
+`request` gains `task`: `answers` (default) or `details`. A `details` run skips nothing else: same limits, gate, quote check and cost cap. It sends `detail` events in place of `answer` events:
+
+| `type` | Fields |
+|---|---|
+| `detail` | `path`, `key`, `value` (typed as in `schema/details`), `quote` or null, `page` or null, `document`, `quoteVerified` |
+
+A detail that the paper does not report is left out, except `yes_no`, which sends `not_reported`. `registry-ws` adds `proof`. `POST /copilot/runs` gains the form field `task`. `runs/latest` returns the newest run of any task, with `task` and, for a details run, `details` in place of `answers`.
