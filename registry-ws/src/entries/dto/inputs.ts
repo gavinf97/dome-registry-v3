@@ -1,0 +1,263 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsMongoId,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { DOME_FIELD_PATHS } from '../../scoring/fields';
+import { LIMITS } from '../../schema-document/limits';
+import { PUBLIC_STATUSES } from './views';
+import type { PublicStatus } from './views';
+
+const REV = { description: 'The rev of the copy this change was made from.' };
+
+export class PublicationInputDto {
+  @ApiPropertyOptional({ maxLength: LIMITS.title })
+  @IsOptional()
+  @IsString()
+  @MaxLength(LIMITS.title)
+  title?: string;
+
+  @ApiPropertyOptional({ maxLength: LIMITS.authors })
+  @IsOptional()
+  @IsString()
+  @MaxLength(LIMITS.authors)
+  authors?: string;
+
+  @ApiPropertyOptional({
+    description: 'Accepted and ignored. The server sets the journal from the identifier.',
+    maxLength: LIMITS.journal,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(LIMITS.journal)
+  journal?: string;
+
+  @ApiPropertyOptional({ example: '2024' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^(\d{4})?$/, { message: 'The year must have four digits.' })
+  year?: string;
+
+  @ApiPropertyOptional({ maxLength: LIMITS.doi })
+  @IsOptional()
+  @IsString()
+  @MaxLength(LIMITS.doi)
+  doi?: string;
+
+  @ApiPropertyOptional({ maxLength: LIMITS.pmid })
+  @IsOptional()
+  @IsString()
+  @MaxLength(LIMITS.pmid)
+  pmid?: string;
+
+  @ApiPropertyOptional({ maxLength: LIMITS.pmid })
+  @IsOptional()
+  @IsString()
+  @MaxLength(LIMITS.pmid)
+  pmcid?: string;
+
+  @ApiPropertyOptional({ type: [String], maxItems: LIMITS.tags })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(LIMITS.tags)
+  @IsString({ each: true })
+  @MaxLength(LIMITS.tag, { each: true })
+  tags?: string[];
+}
+
+export class AnswerInputDto {
+  @ApiProperty({ enum: DOME_FIELD_PATHS })
+  @IsIn(DOME_FIELD_PATHS)
+  path!: string;
+
+  @ApiProperty({ maxLength: LIMITS.answer })
+  @IsString()
+  @MaxLength(LIMITS.answer)
+  value!: string;
+
+  @ApiPropertyOptional({ enum: ['manual', 'copilot', 'agent_skill'] })
+  @IsOptional()
+  @IsIn(['manual', 'copilot', 'agent_skill'])
+  source?: 'manual' | 'copilot' | 'agent_skill';
+
+  @ApiPropertyOptional({ description: 'True when a person has checked a drafted answer.' })
+  @IsOptional()
+  @IsBoolean()
+  accepted?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsMongoId()
+  runId?: string;
+
+  @ApiPropertyOptional({ maxLength: LIMITS.quote })
+  @IsOptional()
+  @IsString()
+  @MaxLength(LIMITS.quote)
+  quote?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100_000)
+  page?: number;
+}
+
+export class CreateEntryDto {
+  @ApiPropertyOptional({ maxLength: LIMITS.identifier, example: '10.1000/example' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(LIMITS.identifier)
+  identifier?: string;
+
+  @ApiPropertyOptional({ type: PublicationInputDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PublicationInputDto)
+  publication?: PublicationInputDto;
+}
+
+export class RevDto {
+  @ApiProperty(REV)
+  @IsInt()
+  @Min(0)
+  rev!: number;
+}
+
+export class SaveWorkingDto extends RevDto {
+  @ApiPropertyOptional({ type: PublicationInputDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PublicationInputDto)
+  publication?: PublicationInputDto;
+
+  @ApiPropertyOptional({ type: [AnswerInputDto], maxItems: 21 })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(DOME_FIELD_PATHS.length)
+  @ArrayUnique((a: AnswerInputDto) => a?.path, { message: 'Each answer may appear once.' })
+  @ValidateNested({ each: true })
+  @Type(() => AnswerInputDto)
+  answers?: AnswerInputDto[];
+
+  @ApiPropertyOptional({ maxLength: LIMITS.changeNote })
+  @IsOptional()
+  @IsString()
+  @MaxLength(LIMITS.changeNote)
+  changeNote?: string;
+}
+
+export class SubmitDto extends RevDto {
+  @ApiPropertyOptional({ maxLength: LIMITS.changeNote })
+  @IsOptional()
+  @IsString()
+  @MaxLength(LIMITS.changeNote)
+  changeNote?: string;
+}
+
+export class ReasonDto {
+  @ApiProperty({ maxLength: LIMITS.reason })
+  @IsString()
+  @Matches(/\S/, { message: 'Please give a reason.' })
+  @MaxLength(LIMITS.reason)
+  reason!: string;
+}
+
+const toBoolean = ({ value }: { value: unknown }): unknown =>
+  value === 'true' ? true : value === 'false' ? false : value;
+
+export class PageQueryDto {
+  @ApiPropertyOptional({ default: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100_000)
+  skip: number = 0;
+
+  @ApiPropertyOptional({ default: 20, maximum: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit: number = 20;
+}
+
+export const ENTRY_SORTS = ['newest', 'score', 'title'] as const;
+
+export class ListEntriesDto extends PageQueryDto {
+  @ApiPropertyOptional({ maxLength: 200 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  q?: string;
+
+  @ApiPropertyOptional({ description: 'A journal id.', maxLength: 100 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  journal?: string;
+
+  @ApiPropertyOptional({ example: '2024' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}$/, { message: 'The year must have four digits.' })
+  year?: string;
+
+  @ApiPropertyOptional({ description: 'True for entries drafted with AI tools.' })
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  ai?: boolean;
+
+  @ApiPropertyOptional({ minimum: 0, maximum: 21 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(21)
+  minScore?: number;
+
+  @ApiPropertyOptional({ enum: ENTRY_SORTS, default: 'newest' })
+  @IsOptional()
+  @IsIn(ENTRY_SORTS)
+  sort: (typeof ENTRY_SORTS)[number] = 'newest';
+}
+
+export class MyEntriesDto extends PageQueryDto {
+  @ApiPropertyOptional({ enum: PUBLIC_STATUSES })
+  @IsOptional()
+  @IsIn(PUBLIC_STATUSES)
+  state?: PublicStatus;
+}
+
+export class CompareQueryDto {
+  @ApiProperty({ minimum: 1 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100_000)
+  from!: number;
+
+  @ApiProperty({ minimum: 1 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100_000)
+  to!: number;
+}
