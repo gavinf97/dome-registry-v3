@@ -4,6 +4,7 @@ import { DocumentBuilder, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { MongoUnavailableFilter } from './common/mongo-unavailable.filter';
+import { refuseOddShapes } from './common/request-shape';
 
 /** Shared by main.ts and the tests, so tests run with the real pipes and filters. */
 export function setupApp(app: NestExpressApplication): void {
@@ -13,6 +14,7 @@ export function setupApp(app: NestExpressApplication): void {
   app.use(helmet({ contentSecurityPolicy: false }));
   app.use(cookieParser());
   app.useBodyParser('json', { limit: '1mb' });
+  app.use(refuseOddShapes);
   app.useGlobalPipes(
     new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }),
   );
