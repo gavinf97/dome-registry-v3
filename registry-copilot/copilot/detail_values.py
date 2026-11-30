@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 from . import licences
 from .details import Detail, Schema
-from .parse import BadOutput, load_object, location
+from .parse import BadOutput, load_object, location, says_nothing
 from .textutil import clean
 
 Value = str | int | list[str]
@@ -195,6 +195,10 @@ class Evidence:
         return number in numbers_in(quote) and any(number in numbers_in(p) for p in pages)
 
 
+def _is_empty(text: str) -> bool:
+    return text.rstrip(".").lower() in _SAYS_NOTHING or says_nothing(text)
+
+
 def _items(raw: Any) -> list[str]:
     if isinstance(raw, str):
         raw = raw.split("\n")
@@ -205,7 +209,7 @@ def _items(raw: Any) -> list[str]:
         if not isinstance(item, str):
             continue
         item = " ".join(clean(item).removeprefix("- ").split())
-        if item.rstrip(".").lower() not in _SAYS_NOTHING and item not in out:
+        if not _is_empty(item) and item not in out:
             out.append(item)
     return out
 
@@ -240,7 +244,7 @@ def typed(
         return number if evidence.states_number(number, draft.quote, *place) else None
     if kind == "text":
         text = clean(raw).strip() if isinstance(raw, str) else ""
-        if text.rstrip(".").lower() in _SAYS_NOTHING or len(text) > limit["maxLength"]:
+        if _is_empty(text) or len(text) > limit["maxLength"]:
             return None
         return text
     items = _items(raw)

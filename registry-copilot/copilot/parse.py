@@ -14,6 +14,26 @@ MAX_REASON = 300
 _FENCE = re.compile(r"^\s*```[a-z]*\s*|\s*```\s*$", re.IGNORECASE)
 
 
+_NULL = re.escape(NULL_TEXT)
+# The null text alone, or after a label or two. A label holds no address, and a note in brackets
+# after it holds no figure, because either would be something the paper reports.
+_NULL_PART = re.compile(
+    rf"(?:[-*\u2022]\s*|\d{{1,2}}[.)]\s+)?(?:(?!\S*//)[^:\n]{{1,80}}:\s*){{0,2}}[\"']?{_NULL}[\"']?"
+    r"\.?\s*(?:\((?:[^()\d/]{0,200})\)|\[(?:[^\[\]\d/]{0,200})\])?\.?",
+    re.IGNORECASE,
+)
+_HEADING = re.compile(r"(?:[-*\u2022]\s*)?[^:\n]{1,80}:")
+_PARTS = re.compile(r"[\n|;]")
+
+
+def says_nothing(value: str) -> bool:
+    """True when every labelled part of a value is the null text."""
+    parts = [p.strip() for p in _PARTS.split(re.sub(r"[*_`]", "", value))]
+    # Markdown marks are gone, and headings such as "Model A:" say nothing themselves.
+    parts = [p for p in parts if p and not _HEADING.fullmatch(p)]
+    return bool(parts) and all(_NULL_PART.fullmatch(p) for p in parts)
+
+
 class BadOutput(Exception):
     """Blank or not the JSON that was asked for."""
 
@@ -96,7 +116,7 @@ def section(text: str, name: str) -> list[Answer]:
             item = {"value": item}
         item = item if isinstance(item, dict) else {}
         value = _plain(item.get("value"))
-        if not value or value.rstrip(".").lower() == NULL_TEXT.lower():
+        if not value or says_nothing(value):
             answers.append(Answer(path, NULL_TEXT, None, None, 0))
             continue
         answers.append(Answer(path, value, *location(item)))

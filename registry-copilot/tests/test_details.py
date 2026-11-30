@@ -298,3 +298,25 @@ def test_every_licence_id_finds_itself():
     for spdx in licences._patterns():
         text = f"under the {spdx} license"
         assert spdx in licences.stated_in(text) or spdx == "Unlicense"
+
+
+NOTHING = "Not enough information is available"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        f"Method: {NOTHING}",
+        f"- A: {NOTHING}.\n- B: {NOTHING} (no text)",
+        f"A: {NOTHING} | B: {NOTHING}",
+    ],
+)
+def test_a_detail_whose_parts_all_say_nothing_is_left_out(raw):
+    assert value("model/output/target", raw) is None
+    assert value("model/output/types", [raw]) is None
+    assert value("model/output/types", raw.split("\n")) is None
+
+
+@pytest.mark.parametrize("raw", [f"Training: 2 h\nEnergy: {NOTHING}", f"{NOTHING}, but a marble"])
+def test_a_partly_filled_detail_stays(raw):
+    assert value("model/output/target", raw) == raw
