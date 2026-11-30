@@ -15,6 +15,7 @@ class Settings:
     default_model: str
     default_thinking: bool = False
     max_runs: int = 2
+    pipeline: str = "1"
 
 
 def _secret(folder: Path, name: str) -> str | None:
@@ -40,10 +41,14 @@ def load() -> Settings:
     thinking = os.environ.get("COPILOT_DEFAULT_THINKING", "disabled")
     if thinking not in ("enabled", "disabled"):
         raise SystemExit("COPILOT_DEFAULT_THINKING must be enabled or disabled")
+    pipeline = os.environ.get("COPILOT_PIPELINE", "1")
+    if pipeline not in ("1", "2"):
+        raise SystemExit("COPILOT_PIPELINE must be 1 or 2")
     return Settings(
         shared_key=shared,
         default_key=_secret(folder, "deepseek_api_key"),
         default_provider=provider,
         default_model=model,
         default_thinking=thinking == "enabled",
+        pipeline=pipeline,
     )

@@ -61,7 +61,7 @@ def load_object(text: str) -> dict[str, Any]:
     return data
 
 
-def _plain(value: Any) -> str:
+def plain(value: Any) -> str:
     if isinstance(value, list) and all(isinstance(v, str) for v in value):
         value = "\n".join(value)
     if isinstance(value, bool):
@@ -97,8 +97,19 @@ def gate(text: str) -> tuple[bool, str]:
         answer = answer.strip().lower() == "true"
     if not isinstance(answer, bool):
         raise BadOutput
-    reason = " ".join(_plain(data.get("reason")).split())[:MAX_REASON]
+    reason = " ".join(plain(data.get("reason")).split())[:MAX_REASON]
     return answer, reason
+
+
+def answer(path: str, item: dict[str, Any]) -> Answer:
+    value = plain(item.get("value"))
+    if not value or says_nothing(value):
+        return Answer(path, NULL_TEXT, None, None, 0)
+    return Answer(path, value, *location(item))
+
+
+def with_value(old: Answer, value: str) -> Answer:
+    return Answer(old.path, value, old.quote, old.page, old.document)
 
 
 def section(text: str, name: str) -> list[Answer]:
@@ -114,10 +125,5 @@ def section(text: str, name: str) -> list[Answer]:
         item = source.get(path)
         if isinstance(item, str):
             item = {"value": item}
-        item = item if isinstance(item, dict) else {}
-        value = _plain(item.get("value"))
-        if not value or says_nothing(value):
-            answers.append(Answer(path, NULL_TEXT, None, None, 0))
-            continue
-        answers.append(Answer(path, value, *location(item)))
+        answers.append(answer(path, item if isinstance(item, dict) else {}))
     return answers

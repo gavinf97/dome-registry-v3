@@ -20,7 +20,8 @@ MAX_HEADERS = 4 * 1024
 MAX_BODY = MAX_FILES * MAX_FILE + MAX_TEXT + 64 * 1024
 UPLOAD_SECONDS = 120
 TASKS = ("answers", "details")
-_FIELDS = {"runId", "task", "provider", "model", "title", "maxCostUsd"}
+PIPELINES = ("1", "2", "2a", "2b")
+_FIELDS = {"runId", "task", "provider", "model", "title", "maxCostUsd", "pipeline"}
 
 
 class BadUpload(Exception):
@@ -148,6 +149,7 @@ def _check_request(raw: bytes | None) -> dict[str, Any]:
         not isinstance(data.get("runId"), str)
         or not 1 <= len(data["runId"]) <= 64
         or data.get("task", "answers") not in TASKS
+        or data.get("pipeline") not in (None, *PIPELINES)
         or data.get("provider") not in ("default", *OWN_KEY_PROVIDERS)
         or isinstance(cost, bool)
         or not isinstance(cost, int | float)

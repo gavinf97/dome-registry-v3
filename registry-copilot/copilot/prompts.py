@@ -138,9 +138,9 @@ def _defaults(item: dict[str, Any], keys: tuple[str, ...]) -> dict[str, Any]:
     return {**dict.fromkeys(keys, ""), **item}
 
 
-def _questions(section: str, name: str) -> str:
+def questions(section: str, name: str) -> str:
     entry = questionnaire()[section][name]
-    questions = [
+    items = [
         _defaults(q, ("question", "guidance", "format", "if_multiples", "if_missing"))
         for q in entry["questions"]
     ]
@@ -148,7 +148,7 @@ def _questions(section: str, name: str) -> str:
         "name": entry["name"],
         "group": section,
         "description": entry.get("description", ""),
-        "questions": questions,
+        "questions": items,
     }
     return _environment().from_string(_read("prompt-query.jinja")).render(section=values).strip()
 
@@ -162,7 +162,7 @@ def _example(section: str) -> str:
 
 @lru_cache(maxsize=8)
 def section_task(section: str) -> str:
-    blocks = [f'### Field "{section}/{n}"\n\n{_questions(section, n)}' for n in SECTIONS[section]]
+    blocks = [f'### Field "{section}/{n}"\n\n{questions(section, n)}' for n in SECTIONS[section]]
     return _SECTION.format(
         label=SECTION_LABELS[section], questions="\n\n".join(blocks), example=_example(section)
     )
@@ -206,8 +206,8 @@ def details_schema(section: str) -> dict[str, Any]:
             return {"type": "string", "enum": list(schema().limits["yes_no"]["values"])}
         return {"type": "string"}
 
-    names = {d.name: _object({"value": value(d), **_PLACE}) for d in schema().section(section)}
-    return _object({"details": _object(names)})
+    names = {d.name: object_schema({"value": value(d), **PLACE}) for d in schema().section(section)}
+    return object_schema({"details": object_schema(names)})
 
 
 @lru_cache(maxsize=1)
@@ -216,7 +216,7 @@ def gate_task() -> str:
     return f"{_read('prompt-preprocessing.jinja').strip()}\n\n{_GATE}"
 
 
-def _object(properties: dict[str, Any]) -> dict[str, Any]:
+def object_schema(properties: dict[str, Any]) -> dict[str, Any]:
     return {
         "type": "object",
         "properties": properties,
@@ -225,7 +225,7 @@ def _object(properties: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-_PLACE = {
+PLACE = {
     "quote": {"type": "string"},
     "page": {"type": "integer"},
     "document": {"type": "integer"},
@@ -233,13 +233,15 @@ _PLACE = {
 
 
 def gate_schema() -> dict[str, Any]:
-    return _object({"isMachineLearning": {"type": "boolean"}, "reason": {"type": "string"}})
+    return object_schema({"isMachineLearning": {"type": "boolean"}, "reason": {"type": "string"}})
 
 
 def section_schema(section: str) -> dict[str, Any]:
     # No nullable types: some providers limit how many a schema may hold.
-    answer = _object({"value": {"type": "string"}, **_PLACE})
-    return _object({"answers": _object({f"{section}/{n}": answer for n in SECTIONS[section]})})
+    answer = object_schema({"value": {"type": "string"}, **PLACE})
+    return object_schema(
+        {"answers": object_schema({f"{section}/{n}": answer for n in SECTIONS[section]})}
+    )
 
 
 def paper_block(documents: list[list[str]], title: str | None, *, pages: bool) -> str:
@@ -261,6 +263,7 @@ def paper_block(documents: list[list[str]], title: str | None, *, pages: bool) -
 
 __all__ = [
     "NULL_TEXT",
+    "PLACE",
     "PROMPT_VERSION",
     "RETRY_LINE",
     "details_schema",
@@ -268,7 +271,9 @@ __all__ = [
     "details_task",
     "gate_schema",
     "gate_task",
+    "object_schema",
     "paper_block",
+    "questions",
     "section_schema",
     "section_task",
     "system_prompt",

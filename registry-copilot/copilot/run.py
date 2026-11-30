@@ -8,12 +8,12 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from . import detail_values, parse, prompts
+from . import detail_values, hostile, parse, prompts
 from .cost import Ledger, estimate_tokens
 from .details import schema as details_schema
 from .errors import RunError
-from .fields import PATHS, SECTION_LABELS, SECTIONS
-from .pdf import MAX_CHARACTERS, fault, read_pages
+from .fields import NULL_TEXT, PATHS, SECTION_LABELS, SECTIONS
+from .pdf import MAX_CHARACTERS, fault, read_paper
 from .providers import Call, Caller, Completion, LostCall
 from .textutil import QuoteFinder, clean, strip_emails
 
@@ -25,9 +25,16 @@ HEARTBEAT_SECONDS = 15
 RUN_SECONDS = 1200
 GATE_TOKENS = 4_000
 SECTION_TOKENS = 12_000
+# Our own model. The longest of 30 real section replies took 872, and a hostile paper asks for more.
+SHORT_SECTION = 4_000
 THINKING_EXTRA = 12_000
 LEAST_GATE = 500
 LEAST_SECTION = 4_000
+LEAST_SHORT = 2_000
+# A long paper is checked for machine learning by its start. The later calls hold the same start,
+# so a provider cache serves it.
+LONG_PAPER = 60_000
+PAPER_START = 30_000
 
 
 @dataclass
@@ -43,6 +50,10 @@ class Job:
 
 
 class Run:
+    """Pipeline 1. Pipeline 2 changes how answers are drafted and sent."""
+
+    version = prompts.PROMPT_VERSION
+
     def __init__(self, job: Job, emit: Emit) -> None:
         self._job = job
         self._emit = emit
@@ -55,6 +66,10 @@ class Run:
         self._documents: list[list[str]] = []
         self._paper = ""
         self._paper_tokens = 0
+        self._findings = hostile.Findings()
+        short = job.ledger.priced and not job.thinking
+        self._wanted = SHORT_SECTION if short else SECTION_TOKENS
+        self._least = LEAST_SHORT if short else LEAST_SECTION
 
     async def execute(self) -> None:
         """Runs to the end. Faults become events. Only a cancel gets out."""
@@ -94,11 +109,13 @@ class Run:
             {
                 "type": "started",
                 "model": self._job.caller.model,
-                "promptVersion": prompts.PROMPT_VERSION,
+                "promptVersion": self.version,
                 "pages": sum(len(d) for d in self._documents) if self._has_pages else 0,
                 "characters": sum(len(p) for d in self._documents for p in d),
             }
         )
+        for warning in self._findings.warnings:
+            await self._warning(warning)
         await self._stage("checking", "Checking that the paper uses machine learning.")
         await self._check()
         await self._stage("drafting", "Drafting details." if self._details else "Drafting answers.")
@@ -115,35 +132,78 @@ class Run:
                 raise fault("too_long")
             if len("".join(text.split())) < 200:
                 raise RunError("no_text", "The open full text is empty. Add the PDF instead.")
-            self._documents = [[strip_emails(text)]]
+            raw = [[text]]
         else:
+            raw = []
             for number, path in enumerate(job.pdfs):
+                pages: list[str] = []
                 try:
                     async with job.pdf_gate:
-                        pages = await read_pages(path)
+                        paper = await read_paper(path)
+                    pages = paper.pages
+                    self._findings.hidden(paper.hidden, number)
+                    if paper.scans:
+                        self._findings.add("scan", number)
+                    if paper.unchecked:
+                        self._findings.add("not_drawn", number)
                 except RunError as error:
                     if number == 0:
                         raise
-                    note = f"Supplementary file {number} was left out. {error.message}"
-                    await self._error(RunError(error.code, note), fatal=False)
-                    pages = []
+                    await self._leave_out(number, error)
                 finally:
                     path.unlink(missing_ok=True)
-                self._documents.append([strip_emails(p) for p in pages])
+                raw.append(pages)
+        for number, pages in enumerate(raw):
+            self._documents.append(await self._made_safe(number, pages))
         if sum(len(p) for d in self._documents for p in d) > MAX_CHARACTERS:
             raise RunError(
                 "too_long",
                 f"The files together are longer than {MAX_CHARACTERS:,} characters. "
                 "Remove a supplementary file.",
             )
-        title = strip_emails(clean(job.title)) if job.title else None
+        title = strip_emails(hostile.tidy(clean(job.title))[0]) if job.title else None
         self._paper = prompts.paper_block(self._documents, title, pages=self._has_pages)
         self._paper_tokens = estimate_tokens(self._system + self._paper)
         self._finder = QuoteFinder(self._documents)
+        self._guard = hostile.Guard(self._documents, self._findings, self._system)
         if self._details:
             self._evidence = detail_values.Evidence(self._documents)
 
-    async def _ask(self, task: str, schema: dict[str, Any], wanted: int, least: int) -> Completion:
+    async def _leave_out(self, number: int, error: RunError) -> None:
+        note = f"Supplementary file {number} was left out. {error.message}"
+        await self._error(RunError(error.code, note), fatal=False)
+
+    async def _made_safe(self, number: int, pages: list[str]) -> list[str]:
+        """The pages as they are sent. A file that would only waste the run is refused unsent."""
+        # Checked first: what is dropped as padding must not hide that the file is nothing else.
+        raw = "\n".join(pages)
+        found = hostile.Findings()
+        cleaned = hostile.clean_document(pages, number, found, numbered=self._has_pages)
+        text = "\n".join(cleaned)
+        problem = None
+        if hostile.is_padding(raw) or hostile.is_padding(text):
+            problem = "It is mostly the same text again and again."
+        elif not hostile.is_words(text):
+            problem = "It has very few words."
+        if problem:
+            error = RunError("bad_pdf", f"This file was not sent to the model. {problem}")
+            if number == 0:
+                raise error
+            await self._leave_out(number, error)
+            return []
+        for item in found.warnings:
+            self._findings.add(**item)
+        self._findings.flagged += found.flagged
+        return [strip_emails(p) for p in cleaned]
+
+    async def _ask(
+        self,
+        task: str,
+        schema: dict[str, Any],
+        wanted: int,
+        least: int,
+        paper: str | None = None,
+    ) -> Completion:
         job = self._job
         if job.thinking:
             wanted += THINKING_EXTRA
@@ -157,7 +217,7 @@ class Run:
                 if not job.ledger.waiting:
                     raise
                 await asyncio.sleep(0.2)
-        call = Call(self._system, self._paper, task, schema, limit)
+        call = Call(self._system, paper or self._paper, task, schema, limit)
         try:
             result = await job.caller.ask(call)
         except LostCall as lost:
@@ -172,7 +232,7 @@ class Run:
             raise
         job.ledger.settle(held, result.input_miss, result.input_hit, result.output)
         counted = result.input_miss + result.input_hit
-        if counted:
+        if counted and paper is None:
             # The provider's own count replaces the cautious estimate for later calls.
             self._paper_tokens = max(1, int(counted * 1.05))
         await self._usage()
@@ -185,22 +245,34 @@ class Run:
         wanted: int,
         least: int,
         read: Callable[[str], T],
+        paper: str | None = None,
     ) -> T:
-        """Asks once, and once more when the output is blank, cut short or not valid JSON."""
+        """Asks once, and once more when the output is blank or not valid JSON.
+
+        Output that ran to its limit is not asked for again. A second try would run as far.
+        """
         for suffix in ("", prompts.RETRY_LINE):
-            result = await self._ask(task + suffix, schema, wanted, least)
+            result = await self._ask(task + suffix, schema, wanted, least, paper)
             if result.declined:
                 raise RunError("internal", "The model declined to answer. Try another model.")
             try:
                 return read(result.text)
             except parse.BadOutput:
                 log.info("output not usable, cut short %s", result.cut_short)
+                if result.cut_short and result.text.strip():
+                    break
         raise RunError("internal", "The model did not give answers in a usable form. Try again.")
 
     async def _check(self) -> None:
         answer, reason = await self._ask_json(
-            prompts.gate_task(), prompts.gate_schema(), GATE_TOKENS, LEAST_GATE, parse.gate
+            prompts.gate_task(),
+            prompts.gate_schema(),
+            GATE_TOKENS,
+            LEAST_GATE,
+            parse.gate,
+            self._start_of_paper(),
         )
+        reason = self._guard.links(reason)
         await self._emit({"type": "gate", "isMachineLearning": answer, "reason": reason})
         if not answer:
             raise RunError(
@@ -208,6 +280,13 @@ class Run:
                 "Copilot found no machine learning method in this paper. If that is wrong, fill in "
                 "the form by hand.",
             )
+
+    def _start_of_paper(self) -> str | None:
+        """Only for our own model and a long paper."""
+        if not self._job.ledger.priced or len(self._paper) <= LONG_PAPER:
+            return None
+        end = self._paper.rsplit("\n", 1)[-1]
+        return f"{self._paper[:PAPER_START]}\n[The rest of the paper is not shown here]\n{end}"
 
     async def _draft(self) -> None:
         slots = asyncio.Semaphore(PARALLEL_SECTIONS)
@@ -239,32 +318,40 @@ class Run:
 
     async def _section_answers(self, name: str) -> None:
         answers = await self._ask_json(
-            prompts.section_task(name),
+            self._section_prompt(name),
             prompts.section_schema(name),
-            SECTION_TOKENS,
-            LEAST_SECTION,
-            lambda text: parse.section(text, name),
+            self._wanted,
+            self._least,
+            lambda text: self._read_answers(text, name),
         )
         for answer in answers:
-            place = self._find(answer)
-            self._done += 1
-            self._handled += 1
-            await self._emit(
-                {
-                    "type": "answer",
-                    "path": answer.path,
-                    "value": answer.value,
-                    **self._source(answer, place),
-                }
-            )
+            await self._keep(await self._checked(answer))
+
+    def _section_prompt(self, name: str) -> str:
+        return prompts.section_task(name)
+
+    async def _keep(self, answer: parse.Answer) -> None:
+        self._handled += 1
+        await self._send(answer)
+
+    async def _send(self, answer: parse.Answer) -> None:
+        self._done += 1
+        await self._emit(
+            {
+                "type": "answer",
+                "path": answer.path,
+                "value": answer.value,
+                **self._source(answer, self._find(answer)),
+            }
+        )
 
     async def _section_details(self, name: str) -> None:
         schema = details_schema()
         drafts = await self._ask_json(
             prompts.details_task(name),
             prompts.details_schema(name),
-            SECTION_TOKENS,
-            LEAST_SECTION,
+            self._wanted,
+            self._least,
             lambda text: detail_values.read_section(text, schema, name),
         )
         for draft in drafts:
@@ -272,6 +359,18 @@ class Run:
             value = detail_values.typed(draft, schema, self._evidence, place)
             if value is None:
                 continue
+            words = (
+                value
+                if isinstance(value, str)
+                else " ".join(map(str, value))
+                if isinstance(value, list)
+                else ""
+            )
+            if self._guard.refuses(words, draft.quote):
+                await self._removed(draft.document, place)
+                continue
+            if draft.detail.type == "text":
+                value = self._guard.links(words)
             if value == "not_reported":
                 # Nothing in the paper can support that it says nothing.
                 draft, place = replace(draft, quote=None, page=None, document=0), None
@@ -286,6 +385,29 @@ class Run:
                 }
             )
         self._handled += len(schema.section(name))
+
+    @staticmethod
+    def _read_answers(text: str, name: str) -> list[parse.Answer]:
+        answers = parse.section(text, name)
+        if hostile.one_text_everywhere([a.value for a in answers if a.value != NULL_TEXT]):
+            raise parse.BadOutput
+        return answers
+
+    async def _checked(self, answer: parse.Answer) -> parse.Answer:
+        """The answer without links that are not in the paper, or blank if it must not be used."""
+        if answer.value == NULL_TEXT:
+            return answer
+        if self._guard.refuses(answer.value, answer.quote):
+            await self._removed(answer.document, self._find(answer))
+            return parse.Answer(answer.path, NULL_TEXT, None, None, 0)
+        return parse.with_value(answer, self._guard.links(answer.value))
+
+    async def _removed(self, document: int, place: tuple[int, int] | None) -> None:
+        page = place[1] if place and self._has_pages else None
+        await self._warning({"code": "answer_removed", "document": document, "page": page})
+
+    async def _warning(self, item: dict[str, Any]) -> None:
+        await self._emit({"type": "warning", "message": hostile.MESSAGES[item["code"]], **item})
 
     def _find(self, draft: parse.Answer | detail_values.Draft) -> tuple[int, int] | None:
         if not draft.quote:

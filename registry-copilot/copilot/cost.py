@@ -65,6 +65,10 @@ class Ledger:
         self.output_tokens = 0
 
     @property
+    def priced(self) -> bool:
+        return self._priced
+
+    @property
     def cost_usd(self) -> float | None:
         return round(self.spent, 6) if self._priced else None
 

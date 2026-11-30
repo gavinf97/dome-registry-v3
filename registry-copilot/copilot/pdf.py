@@ -6,6 +6,7 @@ import json
 import os
 import signal
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .errors import RunError
@@ -37,6 +38,10 @@ _MESSAGES = {
 }
 
 
+# These can also come from a picture that is too much to draw.
+_MAY_BE_DRAWING = (_MESSAGES["malformed"][1], _MESSAGES["timeout"][1])
+
+
 def fault(kind: str) -> RunError:
     code, message = _MESSAGES[kind]
     return RunError(code, message)
@@ -46,8 +51,32 @@ def has_magic(head: bytes) -> bool:
     return b"%PDF-" in head[:1024]
 
 
+@dataclass(frozen=True)
+class Paper:
+    """The text that a reader can see, and what was left out."""
+
+    pages: list[str]
+    # (page, letters left out, the words)
+    hidden: list[tuple[int, int, str]] = field(default_factory=list, repr=False)
+    scans: int = 0
+    unchecked: int = 0
+
+
+async def read_paper(path: Path) -> Paper:
+    """Raises RunError with a clear code. A file that cannot be drawn is read without drawing."""
+    try:
+        return await _read(path)
+    except RunError as error:
+        if error.code != "bad_pdf" or error.message not in _MAY_BE_DRAWING:
+            raise
+    return await _read(path, "plain")
+
+
 async def read_pages(path: Path) -> list[str]:
-    """The text of each page. Raises RunError with a clear code."""
+    return (await read_paper(path)).pages
+
+
+async def _read(path: Path, *more: str) -> Paper:
     process = await asyncio.create_subprocess_exec(
         sys.executable,
         "-I",
@@ -56,6 +85,7 @@ async def read_pages(path: Path) -> list[str]:
         str(path),
         str(MAX_PAGES),
         str(MAX_CHARACTERS),
+        *more,
         stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,
@@ -92,4 +122,22 @@ async def read_pages(path: Path) -> list[str]:
     pages = [clean(p) for p in result.get("pages", []) if isinstance(p, str)]
     if sum(len("".join(p.split())) for p in pages) < MIN_CHARACTERS:
         raise fault("no_text")
-    return pages
+    return Paper(pages, _hidden(result), _count(result, "scans"), _count(result, "unchecked"))
+
+
+def _count(result: dict, name: str) -> int:
+    value = result.get(name)
+    return value if isinstance(value, int) and value >= 0 else 0
+
+
+def _hidden(result: dict) -> list[tuple[int, int, str]]:
+    rows = result.get("hidden")
+    return [
+        (row[0], row[1], clean(row[2]))
+        for row in (rows if isinstance(rows, list) else [])
+        if isinstance(row, list)
+        and len(row) == 3
+        and isinstance(row[0], int)
+        and isinstance(row[1], int)
+        and isinstance(row[2], str)
+    ]

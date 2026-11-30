@@ -25,7 +25,7 @@ def fake():
 
 
 class Service:
-    def __init__(self, folder: Path, fake: FakeProvider) -> None:
+    def __init__(self, folder: Path, fake: FakeProvider, pipeline: str = "1") -> None:
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
@@ -35,7 +35,7 @@ class Service:
         self.log = folder / "log"
         with self.log.open("wb") as log:
             self.process = subprocess.Popen(
-                [sys.executable, "-B", "-m", "tests.serve", str(self.port), fake.url],
+                [sys.executable, "-B", "-m", "tests.serve", str(self.port), fake.url, pipeline],
                 cwd=ROOT,
                 env={"PATH": os.environ["PATH"], "TMPDIR": str(self.tmp)},
                 stdout=log,
@@ -94,6 +94,15 @@ class Service:
 @pytest.fixture
 def service(tmp_path, fake):
     s = Service(tmp_path, fake)
+    yield s
+    s.close()
+
+
+@pytest.fixture
+def service2(tmp_path, fake):
+    folder = tmp_path / "two"
+    folder.mkdir()
+    s = Service(folder, fake, "2")
     yield s
     s.close()
 

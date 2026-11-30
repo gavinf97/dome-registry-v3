@@ -23,8 +23,8 @@ from .config_file import MODELS
 from .cost import Ledger, now_utc, rate_for
 from .details import schema as details_schema
 from .errors import RunError
-from .prompts import PROMPT_VERSION
-from .run import Job, Run
+from .pipeline2 import make, prompt_version
+from .run import Job
 from .settings import Settings
 from .upload import MAX_BODY, BadUpload, Upload, receive
 
@@ -137,7 +137,7 @@ def create_app(
             "status": "ok",
             "defaultModel": settings.default_model,
             "defaultAvailable": default_available(),
-            "promptVersion": PROMPT_VERSION,
+            "promptVersion": prompt_version(settings.pipeline),
         }
 
     def caller_for(request: Request, data: dict[str, Any]) -> catalogue.Caller:
@@ -200,8 +200,9 @@ def create_app(
         except BaseException:
             cleanup()
             raise
+        pipeline = upload.request.get("pipeline") or settings.pipeline
         job = _job(upload, caller, settings, pdf_gate)
-        return EventStream(lambda emit: Run(job, emit).execute(), cleanup)
+        return EventStream(lambda emit: make(job, emit, pipeline).execute(), cleanup)
 
     return app
 

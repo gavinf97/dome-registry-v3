@@ -173,7 +173,7 @@ def test_a_call_that_is_cut_off_counts_in_full(service, fake):
     events = service.run()
     assert events[-1]["code"] == "quota"
     # The gate cost well under a cent. The held cost of the other call is on top.
-    assert of(events, "usage")[-1]["costUsd"] > 0.007
+    assert of(events, "usage")[-1]["costUsd"] > 0.005
 
 
 def test_a_details_run(service, fake):

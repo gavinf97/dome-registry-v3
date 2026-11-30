@@ -14,6 +14,7 @@ settings = Settings(
     default_key="sk-default-canary-000000",
     default_provider="deepseek",
     default_model="deepseek-flash",
+    pipeline=sys.argv[3] if len(sys.argv) > 3 else "1",
 )
 serve(
     create_app(
