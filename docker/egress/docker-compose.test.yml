@@ -1,0 +1,47 @@
+# Used by test.sh only. It copies the copilot and egress parts of the main stack on its own subnets.
+# inside  stands for the copilot network. outside stands for the internet network, and also holds
+# a database, so the proxy has something private to refuse.
+name: dome-registry-v3-egress-test
+
+services:
+  copilot:
+    image: dome-registry-v3-egress-test-copilot
+    build: { context: ../.., dockerfile: registry-copilot/Dockerfile }
+    command: ["python", "-c", "import time; time.sleep(3600)"]
+    healthcheck: { disable: true }
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    mem_limit: 1g
+    environment: { HTTPS_PROXY: "http://egress:3128" }
+    volumes: ["./probe.py:/probe.py:ro"]
+    networks: [inside]
+
+  egress:
+    image: ubuntu/squid@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    volumes: ["./squid.conf:/etc/squid/squid.conf:ro"]
+    networks: [inside, outside]
+    # No provider is contacted. One allowed name points at a public package server, so the tunnel
+    # can be shown to work, and the others point at addresses that must be refused.
+    extra_hosts:
+      - "api.deepseek.com=${ALLOWED_ADDRESS:?set by test.sh}"
+      - "api.mistral.ai=192.168.238.90"
+      - "api.anthropic.com=192.168.238.81"
+      - "generativelanguage.googleapis.com=169.254.169.254" # blocked range
+      - "vllm.cloud.ai4eosc.eu=fd12:3456::1" # blocked range
+      - "api.openai.com=::1" # blocked range
+
+  mongo:
+    image: mongo:4.2
+    tmpfs: [/data/db, /data/configdb]
+    networks: { outside: { ipv4_address: 192.168.238.90 } }
+
+networks:
+  inside:
+    internal: true
+    driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: "${GATEWAY_MODE:-isolated}" }
+    ipam: { config: [{ subnet: 192.168.238.64/28 }] }
+  outside: { ipam: { config: [{ subnet: 192.168.238.80/28 }] } }
