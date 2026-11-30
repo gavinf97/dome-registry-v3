@@ -30,6 +30,8 @@ These have no exceptions without a written instruction from the maintainer for t
 7. **Paid model calls need approval** for anything larger than a single test paper.
 8. **CI never deploys.**
 
+9. **The site runs on the real test copy.** Automated browser tests and anything that makes invented entries run only with `docker-compose-throwaway.yml`. Never run them against `dome_observatory_test_registry`.
+
 ## Security model
 
 The lab database has no login and shares its host with other services. Anyone on the network could edit a row, so the API never trusts a row for authority.

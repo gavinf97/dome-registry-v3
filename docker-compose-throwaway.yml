@@ -1,0 +1,27 @@
+# Adds a local database that holds invented data only. Used for automated browser tests, so that a
+# test can never write to the real copy.
+# Use: docker compose -f docker-compose-local.yml -f docker-compose-throwaway.yml up -d --build
+services:
+  registry-ws:
+    environment:
+      REGISTRY_DB_URI: mongodb://mongo:27017
+      REGISTRY_DB_NAME: dome_registry_v3_dev
+    networks: [front, copilot, data]
+    depends_on:
+      mongo: { condition: service_healthy }
+
+  mongo:
+    image: mongo:4.2
+    volumes: ["mongo-data:/data/db"]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "mongo", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+networks:
+  data: { internal: true, ipam: { config: [{ subnet: 192.168.238.16/28 }] } }
+
+volumes:
+  mongo-data:

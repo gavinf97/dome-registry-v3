@@ -1,5 +1,7 @@
-# Local development. Every port is bound to this machine only.
+# The Registry on this computer, with the real test copy as its database. Every port is bound to
+# this computer only. The address of the database is in .env, which git ignores.
 # First run: scripts/init-local-secrets.sh
+# For a throwaway database instead, add: -f docker-compose-throwaway.yml
 name: dome-registry-v3
 
 services:
@@ -14,8 +16,8 @@ services:
     init: true
     environment:
       REGISTRY_STAGE: local
-      REGISTRY_DB_URI: mongodb://mongo:27017
-      REGISTRY_DB_NAME: dome_registry_v3_dev
+      REGISTRY_DB_URI: ${REGISTRY_DB_URI:-}
+      REGISTRY_DB_NAME: dome_observatory_test_registry
       REGISTRY_PUBLIC_ORIGIN: http://localhost:8180
       REGISTRY_PROVIDERS: ${REGISTRY_PROVIDERS:-keycloak}
       REGISTRY_KEYCLOAK_ISSUER: http://localhost:8181/realms/dome
@@ -33,9 +35,7 @@ services:
       REGISTRY_MAIL_PORT: "1025"
       REGISTRY_MAIL_ALLOWLIST: ${REGISTRY_MAIL_ALLOWLIST:-admin@example.org,curator@example.org,author@example.org,giga@example.org}
     secrets: [session_key, signing_key, copilot_shared_key, oidc_keycloak_secret, oidc_orcid_secret, oidc_lslogin_secret, oidc_eosc_secret, smtp_password]
-    networks: [front, data, copilot]
-    depends_on:
-      mongo: { condition: service_healthy }
+    networks: [front, copilot]
 
   registry-copilot:
     build: { context: ., dockerfile: registry-copilot/Dockerfile }
@@ -60,16 +60,6 @@ services:
     volumes: ["./docker/egress/squid.conf:/etc/squid/squid.conf:ro"]
     networks: [copilot, internet]
 
-  mongo:
-    image: mongo:4.2
-    volumes: ["mongo-data:/data/db"]
-    networks: [data]
-    healthcheck:
-      test: ["CMD", "mongo", "--quiet", "--eval", "db.adminCommand('ping').ok"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-
   # Invented people for local testing. Refused in production by the API.
   keycloak:
     image: quay.io/keycloak/keycloak:26.4
@@ -92,16 +82,12 @@ services:
 
 networks:
   front: { ipam: { config: [{ subnet: 192.168.238.0/28 }] } }
-  data: { internal: true, ipam: { config: [{ subnet: 192.168.238.16/28 }] } }
   # The gateway setting removes this computer's own address from the network. Needs Docker 28.
   copilot:
     internal: true
     driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: isolated }
     ipam: { config: [{ subnet: 192.168.238.32/28 }] }
   internet: { ipam: { config: [{ subnet: 192.168.238.48/28 }] } }
-
-volumes:
-  mongo-data:
 
 secrets:
   session_key: { file: ./secrets/session_key }

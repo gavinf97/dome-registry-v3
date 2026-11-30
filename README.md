@@ -22,7 +22,7 @@ docker compose -f docker-compose-local.yml up --build
 | http://localhost:8181 | Test login with invented people |
 | http://localhost:8182 | Emails the site has sent, caught locally |
 
-The local stack has its own database. It does not connect to any other server.
+The database is the test copy on the lab server, so you need the VPN and an `.env` file made from `.env.example`. To run without it, add `-f docker-compose-throwaway.yml`, which starts an empty local database.
 
 ## What is in here
 
