@@ -1,6 +1,6 @@
 import type { KeptRunDto, LatestRunDto } from './copilot.dto';
-import { checkAnswer, DraftedAnswer } from '../common/copilot-proof';
-import { Logger } from '@nestjs/common';
+import { checkAnswer, checkDetail, DraftedAnswer, DraftedDetail } from '../common/copilot-proof';
+import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -14,7 +14,7 @@ import supertest from 'supertest';
 import { APP_CONFIG } from '../config/configuration';
 import * as m from '../models';
 import { emptyContent } from '../scoring/fields';
-import { ActorRequest, IdentifierResolver } from '../seams';
+import { ActorRequest, IdentifierResolver, Resolved } from '../seams';
 import { Actor } from '../permissions/permissions';
 import { setupApp } from '../setup';
 import { clearTestDb, openTestDb } from '../testing/db';
@@ -62,6 +62,8 @@ describe('Copilot routes', () => {
   let closed: number;
   let health: Record<string, unknown>;
   let fullText: string | null;
+  let asked: string[];
+  let resolve: (id: string) => Promise<Partial<Resolved> | null>;
   let entries: Model<m.Entry>;
   let runs: Model<m.CopilotRun>;
   let days: Model<m.SpendDay>;
@@ -117,7 +119,16 @@ describe('Copilot routes', () => {
             { provide: APP_CONFIG, useValue: config },
             {
               provide: IdentifierResolver,
-              useValue: { fullText: () => Promise.resolve(fullText) },
+              useValue: {
+                fullText: (pmcid: string) => {
+                  asked.push(`fullText ${pmcid}`);
+                  return Promise.resolve(fullText);
+                },
+                resolve: (id: string) => {
+                  asked.push(`resolve ${id}`);
+                  return resolve(id);
+                },
+              },
             },
             ...[
               m.ENTRY_MODEL,
@@ -163,6 +174,8 @@ describe('Copilot routes', () => {
     seen = [];
     closed = 0;
     fullText = null;
+    asked = [];
+    resolve = () => Promise.resolve(null);
     actor = person();
     health = {
       status: 'ok',
@@ -191,6 +204,7 @@ describe('Copilot routes', () => {
     shortid: string,
     over: Partial<m.Entry> = {},
     state: m.RevisionState = 'draft',
+    ids: Partial<m.Publication> = { pmcid: 'PMC1' },
   ): Promise<void> {
     const now = new Date();
     const _id = new Types.ObjectId();
@@ -198,7 +212,7 @@ describe('Copilot routes', () => {
       entryId: _id,
       state,
       schemaVersion: '1.0.0',
-      publication: { title: 'Sorting invented marbles', pmcid: 'PMC1' },
+      publication: { title: 'Sorting invented marbles', ...ids },
       content: emptyContent(),
       score: {},
       createdAt: now,
@@ -426,6 +440,81 @@ describe('Copilot routes', () => {
     expect(seen[0]!.body).not.toContain('name="pdf"');
   });
 
+  describe('open full text with no PMCID on the entry', () => {
+    const DOI = '10.5555/marbles';
+    const run = () => post({ entryId: 'nopmc', useOpenFullText: 'true' }, []);
+    const answer = (normalised: Resolved['normalised'], open: boolean) => () =>
+      Promise.resolve({ normalised, fullText: open });
+    beforeEach(() => makeEntry('nopmc', {}, 'draft', { doi: DOI, pmid: '', pmcid: '' }));
+
+    it('looks the PMCID up once, for this run only', async () => {
+      resolve = answer({ doi: DOI, pmid: '7', pmcid: 'PMC7' }, true);
+      fullText = 'Open words of the paper';
+      await run().expect(200);
+      expect(asked).toEqual([`resolve ${DOI}`, 'fullText PMC7']);
+      expect(seen[0]!.body).toContain('Open words of the paper');
+      const entry = await entries.findOne({ shortid: 'nopmc' }).lean();
+      expect(JSON.stringify(entry)).not.toContain('PMC7');
+      const all = await db.model(m.REVISION_MODEL).find().lean();
+      expect(JSON.stringify(all)).not.toContain('PMC7');
+    });
+
+    it('asks with the PMID when there is one', async () => {
+      await makeEntry('pmid', {}, 'draft', { doi: DOI, pmid: '42', pmcid: '' });
+      resolve = answer({ pmid: '42', pmcid: 'PMC7' }, true);
+      fullText = 'words';
+      await post({ entryId: 'pmid', useOpenFullText: 'true' }, []).expect(200);
+      expect(asked).toEqual(['resolve 42', 'fullText PMC7']);
+    });
+
+    it.each<[string, () => void, number, string]>([
+      ['nothing is found', () => undefined, 422, 'No open full text was found for this paper. Add'],
+      [
+        'the paper is in PubMed and has no PMCID',
+        () => (resolve = answer({ pmid: '7' }, false)),
+        422,
+        'No open full text was found for this paper. Add',
+      ],
+      [
+        'only Crossref answered',
+        () => (resolve = answer({ doi: DOI }, false)),
+        422,
+        'Europe PMC did not answer',
+      ],
+      [
+        'the source is down',
+        () => (resolve = () => Promise.reject(new ServiceUnavailableException('other words'))),
+        503,
+        'could not be fetched just now',
+      ],
+      [
+        'the text is listed and does not come',
+        () => (resolve = answer({ pmid: '7', pmcid: 'PMC7' }, true)),
+        503,
+        'could not be fetched just now',
+      ],
+    ])('says so when %s, and starts no run', async (_name, prepare, status, words) => {
+      prepare();
+      const res = await run().expect(status);
+      expect(text(res)).toContain(words);
+      expect(asked.filter((a) => a.startsWith('resolve'))).toHaveLength(1);
+      expect(seen).toHaveLength(0);
+      expect(await runs.countDocuments()).toBe(0);
+      expect(await spent()).toBe(0);
+    });
+
+    it('does not look anything up for a PDF', async () => {
+      await post({ entryId: 'nopmc' }).expect(200);
+      expect(asked).toEqual([]);
+    });
+
+    it('does not look up an entry that has a PMCID', async () => {
+      fullText = 'words';
+      await post({ useOpenFullText: 'true' }, []).expect(200);
+      expect(asked).toEqual(['fullText PMC1']);
+    });
+  });
+
   it('keeps the daily limit for each person, also when runs start together', async () => {
     for (let i = 0; i < 3; i++) await post().expect(200);
     await post().expect(429);
@@ -513,9 +602,13 @@ describe('Copilot routes', () => {
   });
 
   /** Starts a run over a real connection and gives back the request once events arrive. */
-  async function startAndLeave(leave: boolean): Promise<ReturnType<typeof request>> {
+  async function startAndLeave(
+    leave: boolean,
+    over: Record<string, string> = {},
+  ): Promise<ReturnType<typeof request>> {
     const { port } = app.getHttpServer().address() as AddressInfo;
-    const fields = { entryId: 'mine', choice: 'default', consentVersion: CONSENT_VERSION };
+    const base = { entryId: 'mine', choice: 'default', consentVersion: CONSENT_VERSION };
+    const fields = { ...base, ...over };
     const form = Object.entries(fields)
       .map(([k, v]) => `--b\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`)
       .join('');
@@ -565,9 +658,9 @@ describe('Copilot routes', () => {
     const { type, ...sent } = GOOD.find((e) => e.type === 'answer') as Record<string, unknown>;
     expect(type).toBe('answer');
     expect(run.answers).toHaveLength(1);
-    expect(run.answers[0]).toMatchObject(sent);
-    const answer = { ...run.answers[0], runId: run.runId } as unknown as DraftedAnswer;
-    const proof = run.answers[0]!.proof as string;
+    expect(run.answers![0]).toMatchObject(sent);
+    const answer = { ...run.answers![0], runId: run.runId } as unknown as DraftedAnswer;
+    const proof = run.answers![0]!.proof as string;
     expect(checkAnswer(config.signingKey, answer, proof)).not.toBeNull();
     expect(new Date(run.expiresAt!).getTime()).toBeGreaterThan(Date.now());
     expect(await spent()).toBeCloseTo(0.01, 6);
@@ -581,7 +674,7 @@ describe('Copilot routes', () => {
       res.write(line(started) + line(answer));
     };
     const req = await startAndLeave(false);
-    await until(async () => (await latest())?.answers.length === 1);
+    await until(async () => (await latest())?.answers?.length === 1);
     await supertest(app.getHttpServer()).post('/api/copilot/runs/cancel').expect(204);
     await until(() => closed === 1);
     await until(async () => (await runs.findOne().lean())?.state === 'cancelled');
@@ -600,6 +693,157 @@ describe('Copilot routes', () => {
       expect(
         (await supertest(app.getHttpServer()).get(`/api/copilot/runs/latest?entryId=${id}`)).status,
       ).toBeGreaterThanOrEqual(400);
+  });
+
+  describe('a details run', () => {
+    const detail = (over: object): object => ({
+      type: 'detail',
+      path: 'optimization/parameters',
+      key: 'count',
+      value: 1250,
+      quote: 'The model has 1,250 parameters',
+      page: 2,
+      document: 0,
+      quoteVerified: true,
+      ...over,
+    });
+    const DETAILS = [
+      detail({}),
+      detail({ path: 'model/availability', key: 'links', value: ['https://example.org/x'] }),
+      detail({ path: 'dataset/splits', key: 'validationUsed', value: 'no', quoteVerified: false }),
+    ];
+    const RUN = [started, ...DETAILS, usage, { type: 'done', answers: 3 }];
+    beforeEach(() => {
+      respond = (res) => send(res, RUN);
+    });
+
+    it('asks for the task, proves each detail and keeps them', async () => {
+      const out = events(await post({ task: 'details' }).expect(200));
+      expect(seen[0]!.body).toContain('"task":"details"');
+      expect(seen[0]!.body).toContain(PDF.toString('latin1'));
+      const sent = out.filter((e) => e.type === 'detail');
+      expect(sent.map(({ proof, ...rest }) => (expect(proof).toBeTruthy(), rest))).toEqual(DETAILS);
+      const run = (await latest())!;
+      expect(run).toMatchObject({ task: 'details', state: 'done' });
+      expect(run.answers).toBeUndefined();
+      expect(run.details).toHaveLength(3);
+      expect(run.details).toEqual(
+        sent.map(({ type, ...rest }) => (expect(type).toBe('detail'), rest)),
+      );
+      for (const [i, verified] of [true, true, false].entries()) {
+        const kept = { ...run.details![i], runId: run.runId } as unknown as DraftedDetail;
+        const proof = run.details![i]!.proof as string;
+        expect(checkDetail(config.signingKey, kept, proof)).toEqual({ quoteVerified: verified });
+        for (const change of [{ value: 'other' }, { key: 'other' }, { page: 9 }, { quote: 'x' }])
+          expect(checkDetail(config.signingKey, { ...kept, ...change }, proof)).toBeNull();
+      }
+      expect(await runs.findOne().lean()).toMatchObject({ task: 'details', state: 'done' });
+      expect(await spent()).toBeCloseTo(0.01, 6);
+      await until(() => leftovers().length === 0);
+    });
+
+    it('works from open full text', async () => {
+      fullText = 'Open words of the paper';
+      await post({ task: 'details', useOpenFullText: 'true' }, []).expect(200);
+      expect(seen[0]!.body).toContain('Open words of the paper');
+    });
+
+    it('passes on no answer, no unknown detail and no key', async () => {
+      respond = (res) =>
+        send(res, [
+          started,
+          answer,
+          detail({ key: 'role', value: 'admin' }),
+          detail({ value: '1250' }),
+          detail({ path: 'model/output', key: 'target', value: `see ${KEY}` }),
+          { type: 'done', answers: 0 },
+        ]);
+      const res = await post({ choice: 'openai', task: 'details' }, [PDF], KEY).expect(200);
+      expect(events(res).map((e) => e.type)).toEqual(['started', 'done']);
+      expect((await latest())!.details).toEqual([]);
+      const stored = JSON.stringify([
+        await runs.find().lean(),
+        await db.model(m.COPILOT_ANSWERS_MODEL).find().lean(),
+      ]);
+      for (const place of [stored, text(res), ...logged]) expect(place).not.toContain(KEY);
+    });
+
+    it('an answers run passes on no detail', async () => {
+      const out = events(await post().expect(200));
+      expect(out.map((e) => e.type)).toEqual(['started', 'usage', 'done']);
+      expect(seen[0]!.body).toContain('"task":"answers"');
+    });
+
+    it('counts as one of the runs of the day', async () => {
+      const left = async (): Promise<number> => {
+        const res = await supertest(app.getHttpServer()).get('/api/copilot/options').expect(200);
+        return (res.body as { default: { runsLeftToday: number } }).default.runsLeftToday;
+      };
+      respond = (res) => send(res, GOOD);
+      await post().expect(200);
+      expect(await left()).toBe(2);
+      respond = (res) => send(res, RUN);
+      await post({ task: 'details' }).expect(200);
+      expect(await left()).toBe(1);
+      await post({ task: 'details' }).expect(200);
+      expect(await left()).toBe(0);
+      await post({ task: 'details' }).expect(429);
+    });
+
+    it('is reserved against the daily budget', async () => {
+      await days.create({ _id: dayOf(new Date()), reservedUsd: 1.9 });
+      await post({ task: 'details' }).expect(429);
+      expect(seen).toHaveLength(0);
+    });
+
+    it('the newest run is shown, whichever task it was', async () => {
+      await post({ task: 'details' }).expect(200);
+      respond = (res) => send(res, GOOD);
+      await post().expect(200);
+      const run = (await latest())!;
+      expect(run).toMatchObject({ task: 'answers' });
+      expect(run.answers).toHaveLength(1);
+      expect(run.details).toBeUndefined();
+    });
+
+    it('a run from before details existed is an answers run', async () => {
+      respond = (res) => send(res, GOOD);
+      await post().expect(200);
+      await runs.updateMany({}, { $unset: { task: 1 } });
+      expect(await latest()).toMatchObject({
+        task: 'answers',
+        answers: [{ path: 'dataset/splits' }],
+      });
+    });
+
+    it.each(['everything', 'Details', 'answers,details'])('refuses the task %p', async (task) => {
+      await post({ task }).expect(400);
+      expect(seen).toHaveLength(0);
+    });
+
+    it.each<[string, Actor | null, number]>([
+      ['nobody', null, 401],
+      ['an API token', person({ viaToken: true }), 403],
+      ['a stranger', person({ accountId: new Types.ObjectId().toHexString() }), 404],
+    ])('refuses %s', async (_name, who, status) => {
+      actor = who;
+      await post({ task: 'details' }).expect(status);
+      expect(seen).toHaveLength(0);
+    });
+
+    it('goes on when the page is closed', async () => {
+      let finish: () => void = () => undefined;
+      respond = (res) => {
+        res.writeHead(200);
+        res.write(line(started));
+        finish = () => res.end(RUN.slice(1).map(line).join(''));
+      };
+      await startAndLeave(true, { task: 'details' });
+      expect(await latest()).toMatchObject({ state: 'running', task: 'details', details: [] });
+      finish();
+      await until(async () => (await latest())?.state === 'done');
+      expect((await latest())!.details).toHaveLength(3);
+    });
   });
 
   it('removes the folder when an upload is broken off', async () => {

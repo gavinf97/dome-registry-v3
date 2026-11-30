@@ -75,6 +75,8 @@ export interface CopilotRun {
   _id: Types.ObjectId;
   accountId: Types.ObjectId;
   entryId?: Types.ObjectId;
+  /** Missing on runs from before details existed, which were all answers runs. */
+  task?: 'answers' | 'details';
   provider: string;
   model: string;
   ownKey: boolean;
@@ -88,13 +90,15 @@ export interface CopilotRun {
   finishedAt?: Date;
 }
 
-/** Answers a run sent, kept until they expire so that a closed page loses nothing. */
+/** Answers or details a run sent, kept until they expire so that a closed page loses nothing. */
 export interface CopilotAnswers {
   /** The id of the run. */
   _id: Types.ObjectId;
   accountId: Types.ObjectId;
   entryId: Types.ObjectId;
   answers: Record<string, unknown>[];
+  /** Filled by a details run in place of `answers`. */
+  details?: Record<string, unknown>[];
   expiresAt: Date;
 }
 
@@ -204,6 +208,7 @@ export const copilotRunSchema = new Schema<CopilotRun>(
   {
     accountId: { type: id, required: true },
     entryId: id,
+    task: { type: String, enum: ['answers', 'details'] },
     provider: { type: String, required: true },
     model: { type: String, required: true },
     ownKey: { type: Boolean, required: true },
@@ -226,6 +231,7 @@ export const copilotAnswersSchema = new Schema<CopilotAnswers>(
     accountId: { type: id, required: true },
     entryId: { type: id, required: true },
     answers: { type: [Schema.Types.Mixed], default: [] },
+    details: { type: [Schema.Types.Mixed], default: undefined },
     expiresAt: { type: Date, required: true },
   } as never,
   opts('copilot_answers'),

@@ -93,3 +93,62 @@ def test_gate():
     for text in ("", "True", '{"isMachineLearning": 1}', '{"isMachineLearning": "maybe"}'):
         with pytest.raises(parse.BadOutput):
             parse.gate(text)
+
+
+NT = NULL_TEXT
+FITTING = f"p > N: {NT}\nOver-fitting Evidence: {NT}"
+FEATURES = f"Number of Features (f): {NT}\nTraining-Restricted Selection: {NT}"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        FITTING,
+        FEATURES,
+        f"p > N: {NT}.\nOver-fitting Evidence: {NT}.",
+        f"- p > N: {NT}\n- Over-fitting Evidence: {NT}",
+        f"* p > N: {NT}\n\n* Over-fitting Evidence: {NT}",
+        f"\u2022 p > N: {NT}",
+        f"1. p > N: {NT}\n2) Over-fitting Evidence: {NT}",
+        f"**p > N:** {NT}\n**Over-fitting Evidence:** {NT}",
+        f"p > N: {NT} (parameter count is not stated)\nOver-fitting Evidence: {NT} [no text].",
+        f"Model A:\n- p > N: {NT}\nModel B:\n- p > N: {NT}",
+        f"Execution Time: Training: {NT} | Inference: {NT}",
+        f"Statistical Confidence: CIs: {NT}; p-values: {NT}",
+        f"Dataset URL/License: {NT} | {NT}",
+        f"p > N: {NT.upper()}\nOver-fitting Evidence: {NT.lower()}",
+        f'p > N: "{NT}"',
+        NT,
+        f"{NT}.",
+    ],
+)
+def test_parts_that_all_say_nothing_are_the_null_text(value):
+    text = answers(output={"value": value, "quote": "a quote that should go", "page": 2})
+    answer = next(a for a in parse.section(text, "model") if a.path == "model/output")
+    assert (answer.value, answer.quote, answer.page) == (NT, None, None)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        f"p > N: No\nOver-fitting Evidence: {NT}",
+        f"p > N: {NT}\nOver-fitting Evidence: Dropout",
+        f"Number of Features (f): 12\nTraining-Restricted Selection: {NT}",
+        f"p > N: {NT}, but early stopping was used",
+        f"p > N: {NT} for the first model. The second has no.",
+        f"p > N: {NT} (the test set has 91 items)",
+        f"Code URL/License: https://example.org/x: {NT}",
+        f"Code URL/License: https://example.org/x | {NT}",
+        f"Early stopping was used. {NT}",
+        f"{NT} and dropout",
+        "p > N: No",
+        "No",
+        "Not enough information",
+        "Enough information is available",
+        f"p > N: {NT}\nDropout",
+    ],
+)
+def test_a_partly_filled_answer_stays_as_it_is(value):
+    text = answers(output={"value": value, "quote": "a quote that stays here", "page": 2})
+    answer = next(a for a in parse.section(text, "model") if a.path == "model/output")
+    assert (answer.value, answer.quote, answer.page) == (value, "a quote that stays here", 2)

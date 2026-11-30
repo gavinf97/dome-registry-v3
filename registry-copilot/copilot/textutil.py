@@ -23,6 +23,10 @@ _DASHES = dict.fromkeys(_DASHES, "-")
 # sign before a number is kept.
 _WORD_HYPHEN = re.compile(r"(?<=[^\W\d_])-\s*(?=[^\W\d_])")
 MIN_QUOTE = 12
+# How far down the next page a sentence may go on, after headers.
+TOP_LINES = 6
+TOP_CHARACTERS = 300
+MAX_STARTS = 20
 
 
 def clean(text: str) -> str:
@@ -44,11 +48,60 @@ def fold(text: str) -> str:
     return "".join(text.split())
 
 
+def _line_starts(page: str) -> list[int]:
+    """Where each line starts in the folded page. Empty when the lines do not add up to it."""
+    starts, at = [], 0
+    for line in page.split("\n"):
+        starts.append(at)
+        at += len(fold(line))
+    # Folding a line alone keeps a hyphen at its end, so a page that breaks words needs a second go.
+    if at == len(fold(page)):
+        return starts
+    starts, at, lines = [], 0, page.split("\n")
+    for i, line in enumerate(lines):
+        starts.append(at)
+        rest = next((x for x in lines[i + 1 :] if x.strip()), "").lstrip()[:1]
+        folded = fold(line)
+        broken = folded.endswith("-") and folded[-2:-1].isalpha() and rest.isalpha()
+        at += len(folded) - broken
+    return starts if at == len(fold(page)) else []
+
+
 class QuoteFinder:
     """Finds quotes in the text that was sent to the model."""
 
     def __init__(self, documents: list[list[str]]) -> None:
+        self._raw = documents
+        self._starts: dict[tuple[int, int], list[int]] = {}
         self._folded = [[fold(page) for page in pages] for pages in documents]
+
+    def _over_page_end(self, wanted: str, d: int, i: int) -> bool:
+        """True when a sentence stops at a line end of page i and goes on at the top of the next.
+
+        Footers, notes and headers come between the two parts in the text of a PDF. Both parts must
+        fall on whole lines, so words from two places cannot be joined.
+        """
+        page, following = self._folded[d][i], self._folded[d][i + 1]
+        tops = [s for s in self._lines(d, i + 1)[:TOP_LINES] if s <= TOP_CHARACTERS]
+        at = -1
+        for _ in range(MAX_STARTS):
+            at = page.find(wanted[:MIN_QUOTE], at + 1)
+            if at < 0:
+                return False
+            for end in self._lines(d, i):
+                cut = end - at
+                if cut < MIN_QUOTE or len(wanted) - cut < MIN_QUOTE or wanted[cut - 1] in ".!?:;":
+                    continue
+                if not page.startswith(wanted[:cut], at):
+                    break
+                if any(following.startswith(wanted[cut:], t) for t in tops):
+                    return True
+        return False
+
+    def _lines(self, d: int, i: int) -> list[int]:
+        if (d, i) not in self._starts:
+            self._starts[d, i] = _line_starts(self._raw[d][i])
+        return self._starts[d, i]
 
     def find(self, quote: str, document: int, page: int | None) -> tuple[int, int] | None:
         """(document, page) where the quote is, or None. Pages start at 1."""
@@ -67,6 +120,6 @@ class QuoteFinder:
             # A sentence may run from one page to the next.
             for i in range(len(pages) - 1):
                 at = (pages[i] + pages[i + 1]).find(wanted)
-                if 0 <= at < len(pages[i]):
+                if 0 <= at < len(pages[i]) or self._over_page_end(wanted, d, i):
                     return d, i + 1
         return None

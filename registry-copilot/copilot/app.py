@@ -21,6 +21,7 @@ from starlette.types import Receive, Scope, Send
 from . import providers as catalogue
 from .config_file import MODELS
 from .cost import Ledger, now_utc, rate_for
+from .details import schema as details_schema
 from .errors import RunError
 from .prompts import PROMPT_VERSION
 from .run import Job, Run
@@ -87,6 +88,8 @@ class EventStream(Response):
                         "more_body": True,
                     }
                 )
+            # Before the end is sent, so nothing is left once the caller sees it.
+            self._cleanup()
             await send({"type": "http.response.body", "body": b"", "more_body": False})
         except OSError:
             log.info("caller went away, run stopped")
@@ -110,6 +113,7 @@ def create_app(
     default: catalogue.Provider | None = None,
 ) -> FastAPI:
     """`own` and `default` exist for tests, which point them at a local fake provider."""
+    details_schema()  # A changed schema file stops the start.
     own_providers = own or catalogue.OWN_KEY_PROVIDERS
     default_provider = default or catalogue.DEFAULT_PROVIDERS[settings.default_provider]
     client = http or catalogue.new_http_client()
@@ -170,9 +174,13 @@ def create_app(
             return JSONResponse({"detail": "Copilot is busy. Try again in a few minutes."}, 503)
         running += 1
         folder = Path(tempfile.mkdtemp(prefix="copilot-"))
+        cleaned = False
 
         def cleanup() -> None:
-            nonlocal running
+            nonlocal running, cleaned
+            if cleaned:
+                return
+            cleaned = True
             running -= 1
             shutil.rmtree(folder, ignore_errors=True)
 
@@ -209,5 +217,6 @@ def _job(
         pdfs=upload.pdfs,
         text=upload.text,
         title=upload.request.get("title"),
+        task=upload.request.get("task", "answers"),
         thinking=priced and settings.default_thinking,
     )
