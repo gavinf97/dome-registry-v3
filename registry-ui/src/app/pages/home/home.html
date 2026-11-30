@@ -1,4 +1,6 @@
 <section class="hero">
+  <app-hero-art class="art art-left" />
+  <app-hero-art class="art art-right" />
   <div class="hero-inner">
     <h1>DOME Registry</h1>
     <p class="subtitle">Reports on machine learning methods in biology</p>
@@ -55,7 +57,7 @@
 
 <div class="page">
   <section aria-labelledby="latest-heading">
-    <h2 id="latest-heading" class="section-heading">Latest entries</h2>
+    <h2 id="latest-heading" class="section-heading centred">Latest entries</h2>
     @if (latest.hasValue()) {
       @if (latest.value().items.length) {
         <app-entry-list [entries]="latest.value().items" [showDate]="true" />
@@ -83,7 +85,7 @@
   <hr class="section-divider" />
 
   <section class="about" aria-labelledby="about-heading">
-    <h2 id="about-heading" class="section-heading">What an entry tells you</h2>
+    <h2 id="about-heading" class="section-heading centred">What an entry tells you</h2>
     <div class="about-grid">
       <div class="measure">
         <p>

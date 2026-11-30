@@ -53,12 +53,20 @@ export class MyEntries {
       case 'changes_requested':
         return 'See the request';
       case 'submitted':
+      case 'withdrawn':
         return 'View';
       case 'rejected':
         return 'Revise';
       default:
         return 'Edit';
     }
+  }
+
+  protected publicNote(entry: MyEntry): string {
+    if (!entry.version) return 'Not published yet';
+    return entry.status === 'withdrawn'
+      ? 'No longer in the public lists'
+      : `Version ${entry.version} is published`;
   }
 
   protected discard(entry: MyEntry): void {

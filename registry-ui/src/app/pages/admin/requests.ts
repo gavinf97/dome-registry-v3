@@ -29,7 +29,7 @@ import { Loading } from '../../shared/loading';
               Asked by {{ r.requestedBy?.name ?? 'a registered user' }} on {{ r.at | date: 'd MMM y' }}.
               {{ r.issn ? 'ISSN ' + r.issn + '.' : 'No ISSN given.' }}
               @if (r.url) {
-                <a [href]="r.url" rel="noopener nofollow">{{ r.url }}</a>
+                <a [href]="r.url" rel="noopener nofollow">{{ r.url }}</a>.&ngsp;
               }
               @if (r.entryId) {
                 For <a [routerLink]="['/reviewing', r.entryId]">entry {{ r.entryId }}</a>.
@@ -38,10 +38,10 @@ import { Loading } from '../../shared/loading';
           </div>
           <div class="button-row">
             <button type="button" class="button button-small button-primary" (click)="start(r)">
-              Match to a journal<span class="visually-hidden">: {{ r.name }}</span>
+              Match to a journal<span class="visually-hidden"> {{ r.name }}</span>
             </button>
             <button type="button" class="button button-small" (click)="decline(r)">
-              Decline<span class="visually-hidden">: {{ r.name }}</span>
+              Decline<span class="visually-hidden"> {{ r.name }}</span>
             </button>
           </div>
         </article>

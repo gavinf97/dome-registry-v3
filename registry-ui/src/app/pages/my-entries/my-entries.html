@@ -32,7 +32,7 @@
               <p class="state-line">
                 <app-state-tag [state]="entry.status" />
                 <span class="muted small">
-                  {{ entry.version ? 'Version ' + entry.version + ' is published' : 'Not published yet' }}
+                  {{ publicNote(entry) }}
                 </span>
               </p>
               <h2>{{ entry.title || 'Untitled draft' }}</h2>
@@ -43,8 +43,12 @@
               <app-score-bar class="score" [score]="entry.score" />
             </div>
             <div class="actions">
-              <a class="button button-small button-primary" [routerLink]="['/submit', entry.id]">
-                {{ openLabel(entry) }}<span class="visually-hidden">: {{ entry.title }}</span>
+              <a
+                class="button button-small"
+                [class.button-primary]="entry.status === 'draft' || entry.status === 'changes_requested'"
+                [routerLink]="['/submit', entry.id]"
+              >
+                {{ openLabel(entry) }}<span class="visually-hidden"> {{ entry.title }}</span>
               </a>
               @if (entry.version) {
                 <a class="button button-small" [routerLink]="['/review', entry.id]">

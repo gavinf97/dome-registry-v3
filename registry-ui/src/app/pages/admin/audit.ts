@@ -18,18 +18,18 @@ import { Pager } from '../../shared/pager';
       <h1>Audit</h1>
       <p>Every recorded action. Each event is chained to the one before it, so a changed row shows.</p>
     </div>
-    <form role="search" class="filters" (submit)="search($event, stream.value, actor.value, action.value)">
+    <form role="search" class="filters" (submit)="search($event, streamBox.value, actorBox.value, actionBox.value)">
       <div class="field">
         <label for="a-stream">Entry or stream</label>
-        <input #stream id="a-stream" class="input" [value]="streamQ() ?? ''" />
+        <input #streamBox id="a-stream" class="input" [value]="stream() ?? ''" />
       </div>
       <div class="field">
         <label for="a-actor">Person</label>
-        <input #actor id="a-actor" class="input" [value]="actorQ() ?? ''" />
+        <input #actorBox id="a-actor" class="input" [value]="actor() ?? ''" />
       </div>
       <div class="field">
         <label for="a-action">Action</label>
-        <input #action id="a-action" class="input" [value]="actionQ() ?? ''" />
+        <input #actionBox id="a-action" class="input" [value]="action() ?? ''" />
       </div>
       <button type="submit" class="button">Show</button>
     </form>
@@ -114,9 +114,9 @@ import { Pager } from '../../shared/pager';
 export class Audit {
   private readonly api = inject(AdminApi);
   private readonly router = inject(Router);
-  readonly streamQ = input('', { alias: 'stream' });
-  readonly actorQ = input('', { alias: 'actor' });
-  readonly actionQ = input('', { alias: 'action' });
+  readonly stream = input('');
+  readonly actor = input('');
+  readonly action = input('');
   readonly skip = input(0, { transform: (v: unknown) => numberAttribute(v, 0) });
 
   protected readonly label = actionLabel;
@@ -124,9 +124,9 @@ export class Audit {
 
   protected readonly audit = rxResource({
     params: () => ({
-      stream: this.streamQ(),
-      actor: this.actorQ(),
-      action: this.actionQ(),
+      stream: this.stream(),
+      actor: this.actor(),
+      action: this.action(),
       skip: this.skip(),
       limit: 50,
     }),

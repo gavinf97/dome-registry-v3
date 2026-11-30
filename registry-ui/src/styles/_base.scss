@@ -19,7 +19,7 @@ h4 {
   color: var(--dome-navy);
   font-weight: 700;
   line-height: 1.25;
-  text-wrap: balance;
+  text-wrap: pretty;
 }
 
 h1 {
@@ -109,6 +109,7 @@ code {
   max-width: 52rem;
   margin: 0 auto var(--space-6);
   text-align: center;
+  text-wrap: balance;
 
   h1 {
     font-size: clamp(2rem, 5vw, 2.7rem);
@@ -129,6 +130,10 @@ code {
     max-width: var(--measure);
     margin-bottom: 0;
   }
+}
+
+.page-narrow {
+  max-width: 1008px;
 }
 
 .prose {

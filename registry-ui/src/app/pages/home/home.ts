@@ -3,6 +3,7 @@ import { Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { EntriesApi } from '../../core/api/entries.api';
+import { HeroArt } from './hero-art';
 import { EntryList } from '../../shared/entry-list';
 import { FlowStep, FlowStrip } from '../../shared/flow-strip';
 import { LoadError } from '../../shared/load-error';
@@ -10,7 +11,7 @@ import { Loading } from '../../shared/loading';
 
 @Component({
   selector: 'app-home',
-  imports: [DatePipe, DecimalPipe, EntryList, FlowStrip, LoadError, Loading, RouterLink],
+  imports: [DatePipe, DecimalPipe, EntryList, FlowStrip, HeroArt, LoadError, Loading, RouterLink],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })

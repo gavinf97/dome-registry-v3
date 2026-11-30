@@ -25,7 +25,7 @@
             <tr>
               <th scope="col">Journal</th>
               <th scope="col" class="wide-only">ISSN</th>
-              <th scope="col">Reviewed by</th>
+              <th scope="col" class="wide-only">Reviewed by</th>
               <th scope="col" class="num">Entries</th>
             </tr>
           </thead>
@@ -34,7 +34,7 @@
               <tr>
                 <th scope="row"><a [routerLink]="['/journals', journal.id]">{{ journal.name }}</a></th>
                 <td class="wide-only">{{ journal.issns.join(', ') || 'Not given' }}</td>
-                <td>{{ journal.active ? 'Journal team' : 'DOME admins' }}</td>
+                <td class="wide-only">{{ journal.active ? 'Journal team' : 'DOME admins' }}</td>
                 <td class="num">{{ journal.entries }}</td>
               </tr>
             }

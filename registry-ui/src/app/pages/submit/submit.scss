@@ -1,9 +1,9 @@
-h2 {
-  font-size: var(--text-xl);
-}
-
 section {
   margin-bottom: var(--space-5);
+
+  h2 {
+    font-size: var(--text-xl);
+  }
 }
 
 .found {

@@ -570,3 +570,12 @@ export const mockStream: typeof fetch = async (_input, init) => {
   });
   return new Response(stream, { headers: { 'Content-Type': 'application/x-ndjson' } });
 };
+
+/** Lets a test act as a second person who saves the same entry. */
+(window as unknown as Record<string, unknown>)['exampleSaveByOther'] = (id: string, path: string, value: string) => {
+  const w = findWorking(id);
+  const [s, k] = path.split('/');
+  w.copy.content[s as 'dataset'][k] = value;
+  w.copy.provenance[path] = { source: 'curator', accepted: true };
+  touch(w);
+};

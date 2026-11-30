@@ -483,7 +483,7 @@ export const adminAccounts: AdminAccount[] = [
 export const grants: Record<string, Grant[]> = {
   [journals[0].id]: [
     { id: 'g1', account: people.ines, grantedAt: '2026-02-12T09:00:00Z', endsAt: null },
-    { id: 'g2', account: people.kwame, grantedAt: '2026-09-01T09:00:00Z', endsAt: '2027-03-31T23:59:59Z' },
+    { id: 'g2', account: people.kwame, grantedAt: '2026-09-01T09:00:00Z', endsAt: '2027-03-31T20:00:00Z' },
   ],
   [journals[1].id]: [{ id: 'g3', account: people.yuki, grantedAt: '2026-06-15T09:00:00Z', endsAt: null }],
 };

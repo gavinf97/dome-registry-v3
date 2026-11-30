@@ -154,7 +154,7 @@
             Answer by hand
           </button>
         </div>
-        <p class="muted small after">The next page shows which model Copilot uses. Nothing is sent to it before you agree.</p>
+        <p class="muted small after">{{ ready() ? '' : byTitle() ? 'Give the title first.' : 'Find the paper first.' }} The next page shows which model Copilot uses. Nothing is sent to it before you agree.</p>
       </div>
 
       <aside aria-label="Your drafts">

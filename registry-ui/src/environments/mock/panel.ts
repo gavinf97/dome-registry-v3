@@ -6,7 +6,7 @@ import { Persona, persona, setPersona } from './persona';
 @Component({
   selector: 'app-example-panel',
   template: `
-    <div class="panel" role="note">
+    <aside class="panel" aria-label="Example data">
       <span>Example data. The people, journals and papers are invented.</span>
       <label>
         View as
@@ -16,7 +16,7 @@ import { Persona, persona, setPersona } from './persona';
           }
         </select>
       </label>
-    </div>
+    </aside>
   `,
   styles: `
     .panel {

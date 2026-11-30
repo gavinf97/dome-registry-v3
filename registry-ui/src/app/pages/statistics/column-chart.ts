@@ -5,8 +5,8 @@ export interface Column {
   value: number;
 }
 
-const HEIGHT = 240;
-const PAD = { top: 24, right: 4, bottom: 48, left: 4 };
+const HEIGHT = 246;
+const PAD = { top: 24, right: 4, bottom: 54, left: 4 };
 const MAX_BAR = 44;
 
 /** Columns in one navy hue. Every column carries its value, and the page shows the same table. */
@@ -33,7 +33,7 @@ const MAX_BAR = 44;
           }
         </g>
       }
-      <text class="axis" [attr.x]="width() / 2" [attr.y]="height - 4">{{ axis() }}</text>
+      <text class="axis" [attr.x]="width() / 2" [attr.y]="height - 8">{{ axis() }}</text>
     </svg>
   `,
   styles: `

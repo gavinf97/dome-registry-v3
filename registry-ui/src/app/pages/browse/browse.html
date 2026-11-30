@@ -97,7 +97,7 @@
 
     <section aria-labelledby="results-heading">
       <div class="results-bar">
-        <h2 id="results-heading" role="status">{{ range() }}</h2>
+        <div role="status"><h2 id="results-heading">{{ range() }}</h2></div>
         <div class="sort">
           <label for="sort">Sort by</label>
           <select id="sort" class="input" (change)="set({ sort: val($event) === 'newest' ? '' : val($event) })">

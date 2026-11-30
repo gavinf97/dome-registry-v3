@@ -16,7 +16,7 @@ import { Score } from '../core/api/types';
       min-width: 0;
     }
     .words {
-      margin: 0 0 var(--space-1);
+      margin: 0 0 6px;
       color: var(--dome-ink);
       font-size: var(--text-sm);
       line-height: 1.4;

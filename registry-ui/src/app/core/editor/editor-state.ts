@@ -15,8 +15,7 @@ export interface LocalEdit {
   accepted?: boolean;
 }
 
-const PUBLICATION_KEYS = ['title', 'authors', 'year', 'doi', 'pmid', 'pmcid'] as const;
-export type PublicationKey = (typeof PUBLICATION_KEYS)[number];
+export type PublicationKey = 'title' | 'authors' | 'year' | 'doi' | 'pmid' | 'pmcid';
 
 /** The saved value of a field, for both answers and publication details. */
 export function savedValue(copy: WorkingCopy, path: string): string {

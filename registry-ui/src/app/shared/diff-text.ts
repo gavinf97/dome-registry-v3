@@ -7,7 +7,7 @@ import { wordDiff } from '../core/dome/word-diff';
   template: `
     <div class="compare-grid">
       <div>
-        <h4>{{ beforeLabel() }}</h4>
+        <p class="side">{{ beforeLabel() }}</p>
         <div class="diff">
           @for (part of parts(); track $index) {
             @if (part.kind === 'removed') {
@@ -22,7 +22,7 @@ import { wordDiff } from '../core/dome/word-diff';
         </div>
       </div>
       <div>
-        <h4>{{ afterLabel() }}</h4>
+        <p class="side">{{ afterLabel() }}</p>
         <div class="diff">
           @for (part of parts(); track $index) {
             @if (part.kind === 'added') {

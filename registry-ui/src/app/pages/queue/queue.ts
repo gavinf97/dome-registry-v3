@@ -43,6 +43,7 @@ export class Queue {
   readonly skip = input(0, { transform: (v: unknown) => numberAttribute(v, 0) });
 
   protected readonly limit = LIMIT;
+  protected readonly filtersOpen = signal(false);
   protected readonly val = val;
   protected readonly plural = plural;
   protected readonly chosen = signal<ReadonlySet<string>>(new Set());

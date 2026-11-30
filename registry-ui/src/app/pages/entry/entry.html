@@ -86,14 +86,16 @@
                   <h3><span class="code">{{ field.code }}</span> {{ field.question }}</h3>
                   <app-answer-text [text]="value(field.path)" />
                   @if (answer(field.path); as a) {
-                    <p class="source">{{ sourceLabel(a) }}.</p>
                     @if (a.quote) {
                       <details>
                         <summary>
-                          Sentence from the paper<span class="visually-hidden"> for {{ field.label }}</span>@if (a.page) {, page {{ a.page }}}
+                          {{ sourceLabel(a) }}.
+                          <span class="show">See the sentence{{ a.page ? ' on page ' + a.page : ' in the paper' }}</span>
                         </summary>
                         <app-evidence [answer]="a" />
                       </details>
+                    } @else {
+                      <p class="source">{{ sourceLabel(a) }}.</p>
                     }
                   }
                 </div>

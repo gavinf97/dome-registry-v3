@@ -174,14 +174,14 @@
                     <div class="button-row">
                       @if (!s.accepted) {
                         <button type="button" class="button button-small button-primary" (click)="accept(field)">
-                          <i class="icon icon-common icon-check" aria-hidden="true"></i> Accept<span class="visually-hidden">: {{ field.label }}</span>
+                          <i class="icon icon-common icon-check" aria-hidden="true"></i> Accept<span class="visually-hidden"> {{ field.label }}</span>
                         </button>
                         <button type="button" class="button button-small" (click)="clear(field)">
-                          Clear<span class="visually-hidden">: {{ field.label }}</span>
+                          Clear<span class="visually-hidden"> {{ field.label }}</span>
                         </button>
                       } @else {
                         <button type="button" class="link-button small" (click)="undo(field)">
-                          Check again<span class="visually-hidden">: {{ field.label }}</span>
+                          Check again<span class="visually-hidden"> {{ field.label }}</span>
                         </button>
                       }
                     </div>
@@ -261,7 +261,7 @@
           @if (!locked()) {
             <div class="aside-block">
               <p class="save" role="status" [class.is-bad]="saveState() === 'failed' || saveState() === 'conflict'">
-                <strong>{{ saveText() }}</strong>
+                <strong>{{ saveText() }}</strong>&ngsp;
                 @if (saveState() === 'saved' && savedAt(); as at) {
                   <span class="muted">at {{ at | date: 'HH:mm' }}</span>
                 }

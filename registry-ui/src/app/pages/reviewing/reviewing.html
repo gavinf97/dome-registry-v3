@@ -122,7 +122,7 @@
                 <li class="version">
                   <div>
                     <p>
-                      <a [routerLink]="['/review', w.id, 'versions', v.version]"><strong>Version {{ v.version }}</strong></a>
+                      <a [routerLink]="['/review', w.id, 'versions', v.version]"><strong>Version {{ v.version }}</strong></a>&ngsp;
                       @if (v.hidden) {
                         <span class="state is-caution">Hidden</span>
                       }
@@ -296,7 +296,7 @@
                     {{ a ? sourceLabel(a) + '.' : '' }}
                     @if (can('entry.correct')) {
                       <button type="button" class="link-button" (click)="startCorrection(field.path)">
-                        Correct<span class="visually-hidden">: {{ field.label }}</span>
+                        Correct<span class="visually-hidden"> {{ field.label }}</span>
                       </button>
                     }
                   </p>

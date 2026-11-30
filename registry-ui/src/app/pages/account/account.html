@@ -22,7 +22,7 @@
             <span class="field-label">ORCID iD</span>
             @if (a.orcid) {
               <a [href]="'https://orcid.org/' + a.orcid">{{ a.orcid }}</a>
-              <span class="muted small">Confirmed by your login</span>
+              <br /><span class="muted small">Confirmed by your login</span>
             } @else {
               <span class="muted">Not linked. Add an ORCID login below.</span>
             }

@@ -246,6 +246,14 @@
     margin-bottom: var(--space-2);
     font-size: var(--text-md);
   }
+
+  app-score-bar {
+    margin-bottom: var(--space-3);
+  }
+
+  > :last-child {
+    margin-bottom: 0;
+  }
 }
 
 .diff {
@@ -282,10 +290,11 @@
     gap: var(--space-5);
   }
 
-  h4 {
+  .side {
     margin-bottom: var(--space-1);
     color: var(--dome-muted);
     font-size: var(--text-sm);
+    font-weight: 700;
   }
 }
 
@@ -327,4 +336,37 @@ details > summary {
   color: var(--dome-navy);
   font-weight: 700;
   cursor: pointer;
+}
+
+// Filters sit behind a button on small screens and stay open beside the list on wide ones.
+.filters-button {
+  width: 100%;
+
+  @media (min-width: 992px) {
+    display: none;
+  }
+}
+
+.filters {
+  display: none;
+  padding-top: var(--space-5);
+
+  &.is-open {
+    display: block;
+  }
+
+  h2 {
+    margin-bottom: var(--space-4);
+    font-size: var(--text-lg);
+  }
+
+  .choice {
+    margin-bottom: var(--space-2);
+    font-size: var(--text-sm);
+  }
+
+  @media (min-width: 992px) {
+    display: block;
+    padding-top: 0;
+  }
 }

@@ -1,18 +1,33 @@
 .hero {
   padding: var(--space-7) var(--space-4) var(--space-7);
+  position: relative;
+  overflow: hidden;
   background: var(--dome-surface);
   text-align: center;
+}
 
-  // Rows and points in the manner of the Registry mark, left and right of the search box.
+.art {
+  display: none;
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+
   @media (min-width: 1200px) {
-    background:
-      url('/assets/brand/registry-mark-light.svg') no-repeat left calc(50% - 36rem) center / 13rem,
-      url('/assets/brand/registry-mark-light.svg') no-repeat left calc(50% + 36rem) center / 13rem,
-      var(--dome-surface);
+    display: block;
   }
 }
 
+.art-left {
+  left: max(0px, calc(50% - 720px));
+}
+
+.art-right {
+  right: max(0px, calc(50% - 720px));
+  scale: -1 1;
+}
+
 .hero-inner {
+  position: relative;
   max-width: 46rem;
   margin: 0 auto;
 }
@@ -52,6 +67,11 @@ h1 {
 
   @media (max-width: 479px) {
     flex-direction: column;
+
+    .input {
+      padding-inline: var(--space-3);
+      font-size: var(--text-md);
+    }
   }
 }
 
@@ -138,6 +158,7 @@ h1 {
 
 .more {
   margin: var(--space-5) 0 0;
+  text-align: center;
 }
 
 .centred {
