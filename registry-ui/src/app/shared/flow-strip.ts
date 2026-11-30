@@ -4,7 +4,7 @@ export interface FlowStep {
   title: string;
   text: string;
   /** One of the line drawings below. */
-  mark: 'paper' | 'draft' | 'review' | 'publish';
+  mark: 'paper' | 'copilot' | 'review' | 'publish';
 }
 
 /**
@@ -30,17 +30,18 @@ export interface FlowStep {
                 <circle class="dot" cx="51" cy="46" r="1.8" />
                 <circle class="dot" cx="43" cy="56" r="1.8" />
               }
-              @case ('draft') {
+              @case ('copilot') {
                 <g class="line">
-                  <rect x="13" y="14" width="54" height="13" rx="3" />
-                  <rect x="13" y="33.5" width="54" height="13" rx="3" />
-                  <rect x="13" y="53" width="54" height="13" rx="3" />
-                  <path d="M24 20.5h26M24 40h18" />
+                  <path d="M36 21 Q40.6 39.4 59 44 Q40.6 48.6 36 67 Q31.4 48.6 13 44 Q31.4 39.4 36 21 Z" />
+                  <path d="M61 10 Q62.76 16.24 69 18 Q62.76 19.76 61 26 Q59.24 19.76 53 18 Q59.24 16.24 61 10 Z" />
+                  <path d="M36 44 61 18M36 21v46M13 44h46" />
                 </g>
-                <circle class="hot" cx="24" cy="20.5" r="2.6" />
-                <circle class="dot" cx="50" cy="20.5" r="1.8" />
-                <circle class="dot" cx="24" cy="40" r="2.2" />
-                <circle class="dot" cx="42" cy="40" r="1.8" />
+                <circle class="dot" cx="36" cy="21" r="2" />
+                <circle class="dot" cx="59" cy="44" r="2" />
+                <circle class="dot" cx="36" cy="67" r="2" />
+                <circle class="dot" cx="13" cy="44" r="2" />
+                <circle class="hot" cx="36" cy="44" r="3" />
+                <circle class="hot" cx="61" cy="18" r="2.25" />
               }
               @case ('review') {
                 <g class="line">

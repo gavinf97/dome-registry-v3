@@ -65,7 +65,7 @@ export function fromKept(kept: KeptRun): RunState {
   for (const answer of kept.answers) answers.set(answer.path, { ...answer, type: 'answer' });
   return {
     ...newRun(),
-    stage: kept.state === 'running' ? 'Copilot is still drafting' : 'Finished',
+    stage: kept.state === 'running' ? 'DOME Copilot is still drafting' : 'Finished',
     runId: kept.runId,
     model: kept.model,
     answers,

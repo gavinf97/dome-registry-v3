@@ -21,6 +21,9 @@ import { RunMemory } from '../../core/editor/run-memory';
 import { RunWatch } from '../../core/editor/run-watch';
 import { AnswerPatch, KeptRun, WorkingCopy } from '../../core/api/types';
 import { KeptAnswers } from '../../shared/kept-answers';
+import { CopilotBanner } from '../../shared/copilot-banner';
+import { AboutCopilot } from '../../shared/about-copilot';
+import { CopilotMark } from '../../shared/copilot-mark';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { PdfPicker } from './pdf-picker';
@@ -34,7 +37,17 @@ type Phase = 'choose' | 'running' | 'saving' | 'finished' | 'stopped' | 'failed'
 /** Steps 2 and 3. Chooses a model, says where the paper goes, and shows the draft arriving. */
 @Component({
   selector: 'app-copilot',
-  imports: [KeptAnswers, LoadError, Loading, PdfPicker, RouterLink, Steps],
+  imports: [
+    AboutCopilot,
+    CopilotBanner,
+    CopilotMark,
+    KeptAnswers,
+    LoadError,
+    Loading,
+    PdfPicker,
+    RouterLink,
+    Steps,
+  ],
   providers: [RunWatch],
   templateUrl: './copilot.html',
   styleUrl: './copilot.scss',
@@ -97,10 +110,16 @@ export class CopilotPage {
       : undefined,
   );
   protected readonly hasSource = computed(() => this.pdfs().length > 0 || this.useFullText());
-  protected readonly canStart = computed(() => {
-    if (!this.hasSource() || !this.consent()) return false;
-    return this.choice() === 'default' || (this.choice() === 'own' && this.key().trim() !== '');
+  /** What is still needed before a run can start, in words. */
+  protected readonly missing = computed(() => {
+    const missing: string[] = [];
+    if (!this.hasSource()) missing.push(this.resolved()?.fullText ? 'add a PDF or use the open full text' : 'add a PDF');
+    if (!this.choice()) missing.push('choose a model');
+    if (this.choice() === 'own' && !this.key().trim()) missing.push('give your API key');
+    if (!this.consent()) missing.push('agree to send the text');
+    return missing;
   });
+  protected readonly canStart = computed(() => this.missing().length === 0);
   protected readonly doneCount = computed(() => this.run().answers.size);
   protected readonly missingCount = computed(
     () => [...this.run().answers.values()].filter((a) => a.quote === null).length,
@@ -300,7 +319,7 @@ export class CopilotPage {
     if (!this.following || this.phase() !== 'running' || this.stopping()) return;
     this.merge(kept);
     if (kept.state === 'running') {
-      this.run.update((run) => ({ ...run, stage: 'Copilot is still drafting', failed: '' }));
+      this.run.update((run) => ({ ...run, stage: 'DOME Copilot is still drafting', failed: '' }));
       if (kept.answers.length) this.scheduleSave();
       return;
     }

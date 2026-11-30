@@ -19,7 +19,7 @@ import { ScoreBar } from './score-bar';
               <span>{{ entry.journalRef?.name ?? entry.journal }}</span>
               <span>{{ entry.year }}</span>
               @if (entry.isAiGenerated) {
-                <span>Drafted with Copilot, checked by a person</span>
+                <span>Drafted with DOME Copilot, checked by a person</span>
               }
               @if (showDate() && entry.publishedAt) {
                 <span>Added <time [attr.datetime]="entry.publishedAt">{{ entry.publishedAt | date: 'd MMM y' }}</time></span>

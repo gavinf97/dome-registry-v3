@@ -26,6 +26,9 @@ import {
 import { RegistryTitle } from '../../core/title.strategy';
 import { DiffText } from '../../shared/diff-text';
 import { Evidence } from '../../shared/evidence';
+import { SourceLine } from '../../shared/source-line';
+import { CopilotCard } from '../../shared/copilot-card';
+import { CopilotMark } from '../../shared/copilot-mark';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { answersToSave, fromKept, missingAnswers } from '../../core/editor/draft-answers';
@@ -55,6 +58,8 @@ const PUBLICATION_ROWS: { key: PublicationKey; label: string; help: string; wide
 @Component({
   selector: 'app-editor',
   imports: [
+    CopilotCard,
+    CopilotMark,
     DatePipe,
     DiffText,
     Evidence,
@@ -66,6 +71,7 @@ const PUBLICATION_ROWS: { key: PublicationKey; label: string; help: string; wide
     ReasonDialog,
     RouterLink,
     ScoreBar,
+    SourceLine,
     StateTag,
     Steps,
   ],
@@ -184,7 +190,7 @@ export class Editor implements HasUnsavedWork {
       if (!run) return;
       untracked(() => {
         if (run.state === 'running' || this.wasDrafting) void this.addArrived();
-        if (this.wasDrafting && run.state !== 'running') this.announcer.say('Copilot has finished drafting.');
+        if (this.wasDrafting && run.state !== 'running') this.announcer.say('DOME Copilot has finished drafting.');
         this.wasDrafting = run.state === 'running';
       });
     });

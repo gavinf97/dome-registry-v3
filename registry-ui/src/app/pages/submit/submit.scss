@@ -20,29 +20,41 @@ section {
   }
 }
 
-.ways {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: var(--space-5) var(--space-6);
+.start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  margin-bottom: var(--space-5);
 
-  dt {
-    color: var(--dome-navy);
-    font-size: var(--text-lg);
+  .button {
+    min-height: 52px;
+
+    @media (min-width: 480px) {
+      font-size: var(--text-lg);
+    }
   }
 
-  dd {
+  p {
+    flex: 1 1 18rem;
+    max-width: 34rem;
     margin: 0;
   }
+}
+
+.how {
+  max-width: var(--measure);
+}
+
+.others {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--dome-border);
 }
 
 .drafts li {
   display: flex;
   flex-direction: column;
   margin-bottom: var(--space-3);
-}
-
-.after {
-  margin-top: var(--space-3);
 }
 
 .field-error:empty {

@@ -35,13 +35,13 @@
     }
 
     @if (drafting(); as run) {
-      <section class="notice" aria-label="Copilot">
+      <app-copilot-card>
         <p>
-          <strong>Copilot is still drafting.</strong> {{ run.answers.length }} of 21 answers so far. They appear
+          <strong>DOME Copilot is still drafting.</strong> {{ run.answers.length }} of 21 answers so far. They appear
           below as they arrive, and your own text is not changed.
         </p>
         <p><a [routerLink]="['/submit', c.id, 'copilot']">See the progress or stop it</a></p>
-      </section>
+      </app-copilot-card>
     }
     @if (offer().length) {
       <app-kept-answers
@@ -181,10 +181,10 @@
                       <span class="muted">No answer yet</span>
                     } @else if (s.drafted && !s.accepted) {
                       <span class="state is-caution">To check</span>
-                      <span class="muted small">{{ a?.source === 'copilot' ? 'Drafted by DOME Copilot' : 'Drafted with the agent skill' }}</span>
+                      <app-source-line class="muted small" [answer]="a" [label]="a?.source === 'copilot' ? 'Drafted by DOME Copilot' : 'Drafted with the agent skill'" />
                     } @else if (s.drafted) {
                       <span class="state is-positive">Accepted</span>
-                      <span class="muted small">{{ a?.source === 'copilot' ? 'Drafted by DOME Copilot' : 'Drafted with the agent skill' }}</span>
+                      <app-source-line class="muted small" [answer]="a" [label]="a?.source === 'copilot' ? 'Drafted by DOME Copilot' : 'Drafted with the agent skill'" />
                     } @else {
                       <span class="muted small">{{ a ? sourceLabel(a) : 'Written by you' }}</span>
                     }
@@ -323,7 +323,11 @@
             </ul>
           </nav>
           @if (!locked()) {
-            <p class="small"><a [routerLink]="['/submit', c.id, 'copilot']">Draft answers with Copilot</a></p>
+            <p>
+              <a class="button button-small" [routerLink]="['/submit', c.id, 'copilot']">
+                <app-copilot-mark [size]="22" /> Draft with DOME Copilot
+              </a>
+            </p>
           }
         </div>
       </aside>

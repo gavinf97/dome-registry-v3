@@ -9,7 +9,7 @@ import { ReviewApi } from '../../core/api/review.api';
 import { Answer, Journal, VersionSummary } from '../../core/api/types';
 import { Announcer } from '../../core/announcer';
 import { DOME_SECTIONS, contentValue, pathCode, pathLabel } from '../../core/dome/fields';
-import { plural, sourceLabel } from '../../core/dome/labels';
+import { plural } from '../../core/dome/labels';
 import { checked, val } from '../../core/dom';
 import { RegistryTitle } from '../../core/title.strategy';
 import { AnswerText } from '../../shared/answer-text';
@@ -17,6 +17,7 @@ import { Dialog } from '../../shared/dialog';
 import { DiffText } from '../../shared/diff-text';
 import { Evidence } from '../../shared/evidence';
 import { JournalPicker } from '../../shared/journal-picker';
+import { SourceLine } from '../../shared/source-line';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { ReasonDialog, ReasonRequest } from '../../shared/reason-dialog';
@@ -43,6 +44,7 @@ import { AccountPicker } from '../admin/account-picker';
     ReasonDialog,
     RouterLink,
     ScoreBar,
+    SourceLine,
     StateTag,
     Tabs,
     TrailList,
@@ -67,7 +69,6 @@ export class ReviewingPage {
   protected readonly label = pathLabel;
   protected readonly code = pathCode;
   protected readonly plural = plural;
-  protected readonly sourceLabel = sourceLabel;
 
   protected readonly tab = signal('changes');
   protected readonly message = signal('');

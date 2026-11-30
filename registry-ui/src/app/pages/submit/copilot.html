@@ -1,10 +1,8 @@
+<app-copilot-banner
+  heading="Draft with DOME Copilot"
+  [paper]="working.hasValue() ? working.value().publication.title || 'Untitled draft' : ''"
+/>
 <div class="page">
-  <div class="work-head">
-    <h1>Draft with DOME Copilot</h1>
-    @if (working.hasValue()) {
-      <p>{{ working.value().publication.title || 'Untitled draft' }}</p>
-    }
-  </div>
   <app-steps [current]="phase() === 'choose' ? 'model' : 'draft'" />
 
   @if (added()) {
@@ -26,12 +24,12 @@
       @let o = options.value();
       <form class="choose" (submit)="start($event)">
         <section aria-labelledby="source">
-          <h2 id="source">What Copilot reads</h2>
+          <h2 id="source">What DOME Copilot reads</h2>
           @if (resolved()?.fullText) {
             <div class="choice">
               <input type="checkbox" id="fulltext" [checked]="useFullText()" (change)="useFullText.set(checked($event))" />
               <label for="fulltext">Use the open full text</label>
-              <p class="field-help">The full text of this paper is open. If you also add a PDF, Copilot reads the PDF.</p>
+              <p class="field-help">The full text of this paper is open. If you also add a PDF, DOME Copilot reads the PDF.</p>
             </div>
           }
           <app-pdf-picker inputId="copilot-pdf" [maxMb]="o.maxPdfMb" [(files)]="pdfs" />
@@ -135,7 +133,7 @@
               }
             </ul>
             <p>
-              <a routerLink="/about/privacy" fragment="copilot">More about Copilot and privacy</a>
+              <a routerLink="/about/privacy" fragment="copilot">More about DOME Copilot and privacy</a>
             </p>
           } @else {
             <ul>
@@ -153,14 +151,17 @@
           </div>
         </section>
 
-        @if (!hasSource()) {
-          <p class="muted">Add a PDF{{ resolved()?.fullText ? ' or use the open full text' : '' }} to start.</p>
+        @if (missing().length) {
+          <p id="start-missing"><strong>To start:</strong> {{ missing().join(', ') }}.</p>
         }
         <div class="button-row">
-          <button type="submit" class="button button-primary" [disabled]="!canStart()">Start drafting</button>
-          <a class="button" [routerLink]="['/submit', id()]">Answer by hand</a>
+          <button type="submit" class="button button-primary" [disabled]="!canStart()" aria-describedby="start-missing">
+            <app-copilot-mark /> Draft with DOME Copilot
+          </button>
+          <span>or <a [routerLink]="['/submit', id()]">answer by hand</a></span>
         </div>
       </form>
+      <app-about-copilot [options]="o" />
     } @else if (options.error()) {
       <app-load-error [error]="options.error()" (retry)="options.reload()" />
       <p><a class="button" [routerLink]="['/submit', id()]">Answer by hand</a></p>
@@ -183,7 +184,7 @@
           <p>
             {{ doneCount() }} of 21 questions done.
             @if (phase() !== 'running' && missingCount()) {
-              Copilot found nothing in the paper for {{ missingCount() }} of them.
+              DOME Copilot found nothing in the paper for {{ missingCount() }} of them.
             }
             @if (run().model) {
               <span class="muted">Model: {{ run().model }}</span>

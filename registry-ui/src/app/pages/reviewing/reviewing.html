@@ -59,7 +59,7 @@
                 <h2><span class="muted">{{ code(d.path) }}</span> {{ label(d.path) }}</h2>
                 <app-diff-text [before]="d.before" [after]="d.after" beforeLabel="Published" afterLabel="Sent for review" />
                 @if (answer(d.path); as a) {
-                  <p class="muted small source">{{ sourceLabel(a) }}.</p>
+                  <p class="muted small source"><app-source-line [answer]="a" /></p>
                   <app-evidence [answer]="a" />
                 }
               </section>
@@ -303,7 +303,7 @@
                 } @else {
                   <app-answer-text [text]="value(field.path)" />
                   <p class="muted small source">
-                    {{ a ? sourceLabel(a) + '.' : '' }}
+                    <app-source-line [answer]="a" />&ngsp;
                     @if (can('entry.correct')) {
                       <button type="button" class="link-button" (click)="startCorrection(field.path)">
                         Correct<span class="visually-hidden"> {{ field.label }}</span>

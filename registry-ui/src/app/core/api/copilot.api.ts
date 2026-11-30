@@ -77,7 +77,7 @@ export class CopilotApi {
       const message =
         typeof body?.message === 'string'
           ? body.message
-          : 'Copilot could not start. Your draft is unchanged. Try again in a few minutes.';
+          : 'DOME Copilot could not start. Your draft is unchanged. Try again in a few minutes.';
       throw new CopilotRequestError(message, response.status);
     }
     yield* readLines<CopilotEvent>(response.body);

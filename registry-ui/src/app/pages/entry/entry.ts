@@ -7,11 +7,12 @@ import { EntriesApi } from '../../core/api/entries.api';
 import { Answer } from '../../core/api/types';
 import { citation } from '../../core/dome/cite';
 import { DOME_SECTIONS, contentValue } from '../../core/dome/fields';
-import { isDrafted, sourceLabel } from '../../core/dome/labels';
+import { isDrafted } from '../../core/dome/labels';
 import { RegistryTitle } from '../../core/title.strategy';
 import { AnswerText } from '../../shared/answer-text';
 import { CopyButton } from '../../shared/copy-button';
 import { Evidence } from '../../shared/evidence';
+import { SourceLine } from '../../shared/source-line';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { ScoreBar } from '../../shared/score-bar';
@@ -27,7 +28,19 @@ interface GoneBody {
 /** One entry, at its latest version or at the version in the address. */
 @Component({
   selector: 'app-entry',
-  imports: [AnswerText, CopyButton, DatePipe, Evidence, LoadError, Loading, RouterLink, ScoreBar, StateTag, TrailList],
+  imports: [
+    AnswerText,
+    CopyButton,
+    DatePipe,
+    Evidence,
+    LoadError,
+    Loading,
+    RouterLink,
+    ScoreBar,
+    SourceLine,
+    StateTag,
+    TrailList,
+  ],
   templateUrl: './entry.html',
   styleUrl: './entry.scss',
 })
@@ -40,7 +53,6 @@ export class Entry {
   readonly n = input<string>();
 
   protected readonly sections = DOME_SECTIONS;
-  protected readonly sourceLabel = sourceLabel;
 
   protected readonly entry = rxResource({
     params: () => ({ id: this.id(), n: this.n() }),

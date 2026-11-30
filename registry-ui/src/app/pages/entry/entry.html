@@ -99,13 +99,13 @@
                     @if (a.quote) {
                       <details>
                         <summary>
-                          {{ sourceLabel(a) }}.
+                          <app-source-line [answer]="a" />&ngsp;
                           <span class="show">See the sentence{{ a.page ? ' on page ' + a.page : ' in the paper' }}</span>
                         </summary>
                         <app-evidence [answer]="a" />
                       </details>
                     } @else {
-                      <p class="source">{{ sourceLabel(a) }}.</p>
+                      <p class="source"><app-source-line [answer]="a" /></p>
                     }
                   }
                 </div>
