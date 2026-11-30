@@ -6,7 +6,10 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "start:mock": "ng serve -c mock",
+    "lint": "ng lint",
+    "e2e": "playwright test"
   },
   "private": true,
   "packageManager": "npm@11.19.0",
