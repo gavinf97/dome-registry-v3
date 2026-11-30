@@ -1,27 +1,51 @@
-import { AnswerPatch, CopilotEvent, KeptAnswer, KeptRun, WorkingCopy } from '../api/types';
+import { AnswerPatch, CopilotEvent, DetailPatch, KeptAnswer, KeptDetail, KeptRun, Origin, Task, WorkingCopy } from '../api/types';
+import { asText, detailId } from '../dome/details';
 import { DOME_FIELDS } from '../dome/fields';
 import { isDrafted } from '../dome/labels';
 import { sameText, savedValue } from './editor-state';
 
 export type QuestionState = 'waiting' | 'drafted' | 'unverified' | 'missing';
 
+/** What a run drafted: an answer, or a detail when it has a key. */
+export type Drafted = KeptAnswer | KeptDetail;
+export type DraftPatch = AnswerPatch | DetailPatch;
+
+/** The name a drafted value is saved under. */
+export const draftId = (draft: { path: string; key?: string }): string =>
+  draft.key === undefined ? draft.path : detailId(draft.path, draft.key);
+
+/** The two lists of a save. */
+export function asPatch(drafts: readonly DraftPatch[]): { answers?: AnswerPatch[]; details?: DetailPatch[] } {
+  const answers = drafts.filter((d): d is AnswerPatch => !('key' in d));
+  const details = drafts.filter((d): d is DetailPatch => 'key' in d);
+  return { ...(answers.length ? { answers } : {}), ...(details.length ? { details } : {}) };
+}
+
 export interface RunState {
+  task: Task;
   stage: string;
   runId: string;
   model: string;
-  answers: Map<string, Extract<CopilotEvent, { type: 'answer' }>>;
+  /** By path, or by `path#key` for details. */
+  drafts: Map<string, Drafted>;
+  /** From the progress events. A details run leaves out what the paper does not report. */
+  done: number;
+  total: number;
   notMachineLearning: string;
   problems: string[];
   failed: string;
   finished: boolean;
 }
 
-export function newRun(): RunState {
+export function newRun(task: Task = 'answers'): RunState {
   return {
+    task,
     stage: 'Sending the paper',
     runId: '',
     model: '',
-    answers: new Map(),
+    drafts: new Map(),
+    done: 0,
+    total: 0,
     notMachineLearning: '',
     problems: [],
     failed: '',
@@ -40,7 +64,13 @@ export function applyEvent(run: RunState, event: CopilotEvent): RunState {
     case 'gate':
       return event.isMachineLearning ? run : { ...run, notMachineLearning: event.reason };
     case 'answer':
-      return { ...run, answers: new Map(run.answers).set(event.path, event) };
+    case 'detail': {
+      const { type, ...draft } = event;
+      const drafts = new Map(run.drafts).set(draftId(draft), draft as Drafted);
+      return type === 'answer' ? { ...run, drafts, done: drafts.size } : { ...run, drafts };
+    }
+    case 'progress':
+      return { ...run, done: Math.max(run.done, event.done), total: event.total };
     case 'error':
       return event.fatal
         ? { ...run, failed: event.message }
@@ -53,74 +83,74 @@ export function applyEvent(run: RunState, event: CopilotEvent): RunState {
 }
 
 export function questionState(run: RunState, path: string): QuestionState {
-  const answer = run.answers.get(path);
-  if (!answer) return 'waiting';
-  if (answer.quote === null) return 'missing';
-  return answer.quoteVerified ? 'drafted' : 'unverified';
+  const draft = run.drafts.get(path);
+  if (!draft) return 'waiting';
+  if (draft.quote === null) return 'missing';
+  return draft.quoteVerified ? 'drafted' : 'unverified';
 }
+
+/** The drafts of a kept run, whichever task it had. */
+export const keptDrafts = (kept: KeptRun): Drafted[] => (kept.task === 'details' ? kept.details : kept.answers) ?? [];
 
 /** A run that was read back, in the same form as one that streams in. */
 export function fromKept(kept: KeptRun): RunState {
-  const answers: RunState['answers'] = new Map();
-  for (const answer of kept.answers) answers.set(answer.path, { ...answer, type: 'answer' });
+  const drafts = new Map(keptDrafts(kept).map((draft): [string, Drafted] => [draftId(draft), draft]));
   return {
-    ...newRun(),
-    stage: kept.state === 'running' ? 'Copilot is still drafting' : 'Finished',
+    ...newRun(kept.task),
+    stage: kept.state === 'running' ? 'DOME Copilot is still drafting' : 'Finished',
     runId: kept.runId,
     model: kept.model,
-    answers,
+    drafts,
+    done: drafts.size,
     finished: kept.state !== 'running',
   };
 }
 
 /** Exactly as Copilot sent it. The server checks `proof` and drops evidence that was changed. */
-function toPatch(answer: KeptAnswer, runId: string): AnswerPatch {
-  return {
-    path: answer.path,
-    value: answer.value,
+function toPatch(draft: Drafted, runId: string): DraftPatch {
+  const origin: Origin = {
     source: 'copilot',
     accepted: false,
     ...(runId ? { runId } : {}),
-    ...(answer.quote ? { quote: answer.quote } : {}),
-    ...(answer.page !== null ? { page: answer.page } : {}),
-    ...(answer.proof ? { proof: answer.proof } : {}),
+    ...(draft.quote ? { quote: draft.quote } : {}),
+    ...(draft.page !== null ? { page: draft.page } : {}),
+    ...(draft.proof ? { proof: draft.proof } : {}),
   };
+  return 'key' in draft
+    ? { path: draft.path, key: draft.key, value: draft.value, ...origin }
+    : { path: draft.path, value: draft.value, ...origin };
 }
+
+/** In the order of the form. */
+const inOrder = (run: RunState): [string, Drafted][] =>
+  DOME_FIELDS.flatMap(({ path }) => [...run.drafts].filter(([, draft]) => draft.path === path));
 
 /**
  * What to save while a run goes on. Text a person wrote or edited is never replaced: those fields
  * are returned separately, so the page can say which answers were left alone.
  */
-export function answersToSave(
+export function draftsToSave(
   run: RunState,
   copy: WorkingCopy,
   handled: ReadonlySet<string> = new Set(),
-): { answers: AnswerPatch[]; kept: string[] } {
-  const answers: AnswerPatch[] = [];
+): { drafts: DraftPatch[]; kept: string[] } {
+  const drafts: DraftPatch[] = [];
   const kept: string[] = [];
-  for (const field of DOME_FIELDS) {
-    const drafted = run.answers.get(field.path);
-    if (!drafted || handled.has(field.path)) continue;
-    const provenance = copy.provenance[field.path];
-    const existing = savedValue(copy, field.path);
-    if (sameText(existing, drafted.value) && isDrafted(provenance)) continue;
+  for (const [id, draft] of inOrder(run)) {
+    if (handled.has(id)) continue;
+    const provenance = copy.provenance[id];
+    const existing = savedValue(copy, id);
+    if (sameText(existing, asText(draft.value)) && isDrafted(provenance)) continue;
     const untouchedDraft = isDrafted(provenance) && !provenance.accepted && !provenance.edited;
-    if (existing.trim() && !untouchedDraft) kept.push(field.path);
-    else answers.push(toPatch(drafted, run.runId));
+    if (existing.trim() && !untouchedDraft) kept.push(id);
+    else drafts.push(toPatch(draft, run.runId));
   }
-  return { answers, kept };
+  return { drafts, kept };
 }
 
-/** What to offer from a run that ended: answers for fields that are empty and were never filled. */
-export function missingAnswers(
-  run: KeptRun,
-  copy: WorkingCopy,
-  handled: ReadonlySet<string>,
-): AnswerPatch[] {
-  const { answers } = fromKept(run);
-  return DOME_FIELDS.flatMap((field) => {
-    const drafted = answers.get(field.path);
-    if (!drafted || handled.has(field.path) || savedValue(copy, field.path).trim()) return [];
-    return [toPatch(drafted, run.runId)];
-  });
+/** What to offer from a run that ended: drafts for fields that are empty and were never filled. */
+export function missingDrafts(run: KeptRun, copy: WorkingCopy, handled: ReadonlySet<string>): DraftPatch[] {
+  return inOrder(fromKept(run)).flatMap(([id, draft]) =>
+    handled.has(id) || savedValue(copy, id).trim() ? [] : [toPatch(draft, run.runId)],
+  );
 }

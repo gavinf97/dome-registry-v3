@@ -1,0 +1,36 @@
+<section class="band">
+  <div>
+    <h1>Integrations</h1>
+    <p class="lead">The services and standards that the Registry works with, and what each one does here.</p>
+  </div>
+</section>
+
+@for (group of groups; track group.id) {
+  <section class="band" [attr.aria-labelledby]="group.id">
+    <div>
+      <h2 [id]="group.id">{{ group.title }}</h2>
+      <p>{{ group.text }}</p>
+      <ul class="card-grid">
+        @for (item of group.items; track item.name) {
+          <li>
+            <div class="card">
+              @if (item.logo; as logo) {
+                <p class="logo">
+                  <img [src]="'assets/logos/' + logo.file" alt="" [width]="logo.width" [height]="logo.height" loading="lazy" />
+                </p>
+              }
+              <h3>{{ item.name }}</h3>
+              <p>{{ item.what }}</p>
+              <p>{{ item.how }}</p>
+              <p class="links">
+                @for (link of item.links; track link.href) {
+                  <a [href]="link.href">{{ link.label }}</a>
+                }
+              </p>
+            </div>
+          </li>
+        }
+      </ul>
+    </div>
+  </section>
+}

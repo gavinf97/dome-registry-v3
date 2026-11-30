@@ -1,0 +1,129 @@
+@if (slots().length) {
+  <details [open]="open()" (toggle)="toggled($event)">
+    <summary>{{ summary() }}<span class="visually-hidden"> for {{ of() }}</span></summary>
+    <div class="fields">
+      @for (slot of slots(); track slot.id) {
+        @let text = value()(slot.id);
+        @let found = problems()(slot.id);
+        @let origin = answer()(slot.id);
+        @let state = status()?.(slot.id);
+        <div class="detail">
+          @if (slot.type === 'yes_no') {
+            <fieldset [disabled]="locked()">
+              <legend>{{ slot.label }}</legend>
+              @if (slot.help) {
+                <p class="field-help" [id]="'help-' + slot.id">{{ slot.help }}</p>
+              }
+              <div class="choices">
+                @for (choice of yesNo; track choice.value; let first = $first) {
+                  <div class="choice">
+                    <input
+                      type="radio"
+                      [name]="slot.id"
+                      [id]="first ? 'field-' + slot.id : slot.id + '-' + choice.value"
+                      [value]="choice.value"
+                      [checked]="text === choice.value"
+                      [attr.aria-describedby]="first ? describedBy(slot) : null"
+                      (change)="edited.emit({ id: slot.id, value: choice.value })"
+                    />
+                    <label [for]="first ? 'field-' + slot.id : slot.id + '-' + choice.value">{{ choice.label }}</label>
+                  </div>
+                }
+                @if (text && !locked() && !state?.drafted) {
+                  <button type="button" class="link-button small" (click)="clear(slot)">
+                    Clear<span class="visually-hidden"> {{ slot.label }}</span>
+                  </button>
+                }
+              </div>
+            </fieldset>
+          } @else {
+            <label [for]="'field-' + slot.id">{{ slot.label }}</label>
+            @if (slot.help) {
+              <p class="field-help" [id]="'help-' + slot.id">{{ slot.help }}</p>
+            }
+            @if (slot.type === 'integer') {
+              <input
+                class="input short"
+                inputmode="numeric"
+                autocomplete="off"
+                [id]="'field-' + slot.id"
+                [value]="text"
+                [readOnly]="locked()"
+                [attr.aria-describedby]="describedBy(slot)"
+                [attr.aria-invalid]="found.length ? true : null"
+                (input)="edited.emit({ id: slot.id, value: val($event) })"
+                (blur)="left.emit()"
+              />
+            } @else {
+              <textarea
+                class="input"
+                [rows]="rows(slot)"
+                [id]="'field-' + slot.id"
+                [value]="text"
+                [readOnly]="locked()"
+                [attr.spellcheck]="slot.type === 'url_list' || slot.type === 'licence_list' ? 'false' : null"
+                [attr.aria-describedby]="describedBy(slot)"
+                [attr.aria-invalid]="found.length ? true : null"
+                (input)="edited.emit({ id: slot.id, value: val($event) })"
+                (blur)="left.emit()"
+              ></textarea>
+            }
+            @if (slot.type === 'licence_list' && !locked()) {
+              <p class="suggestions">
+                <span class="muted small">Add:</span>
+                @for (licence of licences; track licence) {
+                  <button
+                    type="button"
+                    class="link-button small"
+                    [disabled]="hasLicence(slot, licence)"
+                    (click)="addLicence(slot, licence)"
+                  >
+                    {{ licence }}<span class="visually-hidden"> to {{ slot.label }}</span>
+                  </button>
+                }
+              </p>
+            }
+          }
+          @if (found.length) {
+            <div class="field-error" [id]="'problem-' + slot.id">
+              @for (p of found; track $index) {
+                <p>{{ p.line ? 'Line ' + p.line + ': ' : '' }}{{ p.text }}</p>
+              }
+            </div>
+          }
+          @if (state?.drafted) {
+            <app-evidence [answer]="origin" accepting />
+            <div class="foot">
+              <p>
+                <span class="state" [class]="state?.accepted ? 'is-positive' : 'is-caution'">{{
+                  state?.accepted ? 'Accepted' : 'To check'
+                }}</span>
+                <app-source-line
+                  class="muted small"
+                  [answer]="origin"
+                  [label]="origin?.source === 'copilot' ? 'Drafted by DOME Copilot' : 'Drafted with the agent skill'"
+                />
+              </p>
+              @if (!locked()) {
+                <div class="button-row">
+                  @if (!state?.accepted) {
+                    <button type="button" class="button button-small button-primary" (click)="accepted.emit(slot.id)">
+                      Accept<span class="visually-hidden"> {{ slot.label }}</span>
+                    </button>
+                    <button type="button" class="button button-small" (click)="clear(slot)">
+                      Clear<span class="visually-hidden"> {{ slot.label }}</span>
+                    </button>
+                  } @else {
+                    <button type="button" class="link-button small" (click)="undone.emit(slot.id)">
+                      Check again<span class="visually-hidden"> {{ slot.label }}</span>
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </details>
+}

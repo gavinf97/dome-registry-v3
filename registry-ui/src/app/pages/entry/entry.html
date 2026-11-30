@@ -99,15 +99,16 @@
                     @if (a.quote) {
                       <details>
                         <summary>
-                          {{ sourceLabel(a) }}.
+                          <app-source-line [answer]="a" />&ngsp;
                           <span class="show">See the sentence{{ a.page ? ' on page ' + a.page : ' in the paper' }}</span>
                         </summary>
                         <app-evidence [answer]="a" />
                       </details>
                     } @else {
-                      <p class="source">{{ sourceLabel(a) }}.</p>
+                      <p class="source"><app-source-line [answer]="a" /></p>
                     }
                   }
+                  <app-detail-list [path]="field.path" [details]="e.details" [provenance]="e.provenance" />
                 </div>
               }
             </section>
@@ -208,6 +209,7 @@
             <h2>Data</h2>
             <ul class="plain-list">
               <li><a [href]="'/api/entries/' + e.id + '/schema.json'">DOME schema JSON</a></li>
+              <li><a [href]="'/api/entries/' + e.id + '/details.json'">Details JSON</a></li>
               <li><a [href]="'/api/entries/' + e.id + '/jsonld'">JSON-LD for search engines</a></li>
             </ul>
             <p class="muted small">

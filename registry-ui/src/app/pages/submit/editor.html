@@ -35,17 +35,19 @@
     }
 
     @if (drafting(); as run) {
-      <section class="notice" aria-label="Copilot">
+      <app-copilot-card>
         <p>
-          <strong>Copilot is still drafting.</strong> {{ run.answers.length }} of 21 answers so far. They appear
+          <strong>DOME Copilot is still drafting.</strong> {{ draftedSoFar() }}
+          {{ run.task === 'details' ? 'details' : 'of 21 answers' }} so far. They appear
           below as they arrive, and your own text is not changed.
         </p>
         <p><a [routerLink]="['/submit', c.id, 'copilot']">See the progress or stop it</a></p>
-      </section>
+      </app-copilot-card>
     }
     @if (offer().length) {
       <app-kept-answers
         [count]="offer().length"
+        [noun]="offerNoun()"
         [busy]="adding()"
         [problem]="addProblem()"
         (add)="addKept()"
@@ -181,10 +183,10 @@
                       <span class="muted">No answer yet</span>
                     } @else if (s.drafted && !s.accepted) {
                       <span class="state is-caution">To check</span>
-                      <span class="muted small">{{ a?.source === 'copilot' ? 'Drafted by DOME Copilot' : 'Drafted with the agent skill' }}</span>
+                      <app-source-line class="muted small" [answer]="a" [label]="a?.source === 'copilot' ? 'Drafted by DOME Copilot' : 'Drafted with the agent skill'" />
                     } @else if (s.drafted) {
                       <span class="state is-positive">Accepted</span>
-                      <span class="muted small">{{ a?.source === 'copilot' ? 'Drafted by DOME Copilot' : 'Drafted with the agent skill' }}</span>
+                      <app-source-line class="muted small" [answer]="a" [label]="a?.source === 'copilot' ? 'Drafted by DOME Copilot' : 'Drafted with the agent skill'" />
                     } @else {
                       <span class="muted small">{{ a ? sourceLabel(a) : 'Written by you' }}</span>
                     }
@@ -206,6 +208,21 @@
                     </div>
                   }
                 </div>
+                <app-detail-fields
+                  class="details"
+                  [path]="field.path"
+                  [of]="field.label"
+                  [value]="detailValue"
+                  [problems]="detailProblems"
+                  [answer]="detailAnswer"
+                  [status]="detailStatus"
+                  [locked]="locked()"
+                  (edited)="edit($event.id, $event.value)"
+                  (left)="leaveDetail()"
+                  (accepted)="acceptDetail($event)"
+                  (cleared)="clearDetail($event)"
+                  (undone)="undoDetail($event)"
+                />
               </div>
             }
           </section>
@@ -225,7 +242,7 @@
                   @if (waiting().length) {
                     <li>
                       <button type="button" class="link-button" (click)="goTo(waiting()[0])">
-                        {{ plural(waiting().length, 'drafted answer') }} to check
+                        {{ plural(waiting().length, hasDetailDrafts() ? 'draft' : 'drafted answer') }} to check
                       </button>
                     </li>
                   }
@@ -298,7 +315,7 @@
           }
           @if (hasDrafted()) {
             <div class="aside-block">
-              <h2>Drafted answers</h2>
+              <h2>Drafts</h2>
               @if (waiting().length) {
                 <p>
                   <strong>{{ waiting().length }}</strong> left to check.
@@ -323,7 +340,18 @@
             </ul>
           </nav>
           @if (!locked()) {
-            <p class="small"><a [routerLink]="['/submit', c.id, 'copilot']">Draft answers with Copilot</a></p>
+            <p>
+              <a class="button button-small" [routerLink]="['/submit', c.id, 'copilot']">
+                <app-copilot-mark [size]="22" /> Draft with DOME Copilot
+              </a>
+            </p>
+            @if (hasCopilotAnswers() && !drafting()) {
+              <p class="small">
+                The answers are drafted. DOME Copilot can also
+                <a [routerLink]="['/submit', c.id, 'copilot']" [queryParams]="{ task: 'details' }">draft the details</a>.
+                This is optional.
+              </p>
+            }
           }
         </div>
       </aside>

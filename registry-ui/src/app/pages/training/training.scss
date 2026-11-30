@@ -1,0 +1,25 @@
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  max-width: none;
+  padding: 0;
+  list-style: none;
+}
+
+.more {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: var(--space-5) var(--space-7);
+  max-width: none;
+  padding: 0;
+  list-style: none;
+
+  p {
+    margin: 0;
+  }
+
+  h3 {
+    margin: 0 0 var(--space-1);
+  }
+}

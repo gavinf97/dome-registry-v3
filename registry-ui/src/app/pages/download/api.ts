@@ -17,12 +17,14 @@ export class ApiHelp {
   protected readonly origin = window.location.origin;
   protected readonly reading: Route[] = [
     { method: 'GET', path: '/api/entries', text: 'Published entries. Takes q, journal, year, ai, minScore, sort, skip and limit (up to 100).' },
-    { method: 'GET', path: '/api/entries/{id}', text: 'One entry with its answers, where each answer came from, and its versions.' },
+    { method: 'GET', path: '/api/entries/{id}', text: 'One entry with its answers and details, where each one came from, and its versions.' },
     { method: 'GET', path: '/api/entries/{id}/versions/{n}', text: 'One published version.' },
     { method: 'GET', path: '/api/entries/{id}/compare?from=1&to=2', text: 'Two versions, field by field.' },
     { method: 'GET', path: '/api/entries/{id}/trail', text: 'The public history, and whether its checks hold.' },
     { method: 'GET', path: '/api/entries/{id}/schema.json', text: 'The entry as a DOME schema v1.0.0 document.' },
     { method: 'GET', path: '/api/entries/{id}/jsonld', text: 'The entry as schema.org and Bioschemas JSON-LD.' },
+    { method: 'GET', path: '/api/entries/{id}/details.json', text: 'The optional details of the latest version, with the version of their definition.' },
+    { method: 'GET', path: '/api/details/schema', text: 'The definition of the optional details.' },
     { method: 'GET', path: '/api/stats', text: 'The figures on the Statistics page.' },
     { method: 'GET', path: '/api/journals', text: 'Journals by name or ISSN. Takes q and limit.' },
   ];

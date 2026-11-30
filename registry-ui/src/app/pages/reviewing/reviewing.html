@@ -59,7 +59,7 @@
                 <h2><span class="muted">{{ code(d.path) }}</span> {{ label(d.path) }}</h2>
                 <app-diff-text [before]="d.before" [after]="d.after" beforeLabel="Published" afterLabel="Sent for review" />
                 @if (answer(d.path); as a) {
-                  <p class="muted small source">{{ sourceLabel(a) }}.</p>
+                  <p class="muted small source"><app-source-line [answer]="a" /></p>
                   <app-evidence [answer]="a" />
                 }
               </section>
@@ -244,7 +244,10 @@
           @if (corrections().size) {
             <div class="aside-block">
               <h2>Corrections</h2>
-              <p class="small">{{ plural(corrections().size, 'answer') }} open for correction.</p>
+              <p class="small">{{ plural(corrections().size, 'field') }} open for correction.</p>
+              @if (correctionProblem()) {
+                <p class="field-error" role="alert">{{ correctionProblem() }}</p>
+              }
               <button type="button" class="button button-small button-primary" (click)="saveCorrections()">Save corrections</button>
             </div>
           }
@@ -303,13 +306,34 @@
                 } @else {
                   <app-answer-text [text]="value(field.path)" />
                   <p class="muted small source">
-                    {{ a ? sourceLabel(a) + '.' : '' }}
+                    <app-source-line [answer]="a" />&ngsp;
                     @if (can('entry.correct')) {
                       <button type="button" class="link-button" (click)="startCorrection(field.path)">
                         Correct<span class="visually-hidden"> {{ field.label }}</span>
                       </button>
                     }
                   </p>
+                }
+                @if (correctingDetails().has(field.path)) {
+                  <app-detail-fields
+                    [path]="field.path"
+                    [of]="field.label"
+                    [value]="detailValue"
+                    [problems]="detailProblems"
+                    startOpen
+                    (edited)="setCorrection($event.id, $event.value)"
+                    (cleared)="setCorrection($event, '')"
+                  />
+                  <p><button type="button" class="link-button small" (click)="keepDetails(field.path)">Keep the details as they were</button></p>
+                } @else {
+                  <app-detail-list [path]="field.path" [details]="w.details" [provenance]="w.provenance" />
+                  @if (can('entry.correct') && hasDetails(field.path)) {
+                    <p class="small source">
+                      <button type="button" class="link-button" (click)="correctDetails(field.path)">
+                        Correct details<span class="visually-hidden"> of {{ field.label }}</span>
+                      </button>
+                    </p>
+                  }
                 }
               </div>
               <app-evidence [answer]="a" />

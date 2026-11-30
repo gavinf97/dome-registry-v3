@@ -3,6 +3,7 @@
  * here is invented. Addresses use example.org and DOIs use the 10.5555 test prefix.
  */
 import {
+  Details,
   Account,
   AdminAccount,
   AdminJournal,
@@ -204,6 +205,22 @@ function provenanceFor(seed: Seed): Record<string, Answer> {
   );
 }
 
+/** Details of the first example entry. */
+export const exampleDetails: Details = {
+  'dataset/provenance': { sources: ['ExampleProt, release of March 2025', 'Example disorder set'], usedBefore: 'yes' },
+  'dataset/splits': { trainTestPoints: 'training 9,474, test 1,184', validationUsed: 'yes', validationPoints: 1184 },
+  'dataset/availability': { isPublic: 'yes', links: ['https://data.example.org/foldmosaic'], licences: ['CC-BY-4.0'] },
+  'optimization/regularization': { used: 'yes', techniques: ['dropout', 'early stopping'] },
+  'model/availability': { links: ['https://code.example.org/foldmosaic', 'https://models.example.org/foldmosaic'], licences: ['MIT'] },
+  'evaluation/confidence': { hasIntervals: 'not_reported' },
+};
+
+const detailOrigins: Record<string, Answer> = {
+  'dataset/splits#validationUsed': { source: 'copilot', accepted: true, quote: 'A validation set of 1,184 chains was held out.', page: 4, quoteVerified: true },
+  'dataset/splits#validationPoints': { source: 'copilot', accepted: true, quote: 'A validation set of 1,184 chains was held out.', page: 4, quoteVerified: true },
+  'dataset/splits#trainTestPoints': { source: 'manual', accepted: true },
+};
+
 export interface MockEntry {
   detail: EntryDetail;
   contents: Map<number, Content>;
@@ -279,7 +296,9 @@ export const entries: MockEntry[] = seeds.map((seed, i) => {
       status: seed.withdrawn ? 'withdrawn' : 'published',
       publication,
       content,
-      provenance: provenanceFor(seed),
+      details: i === 0 ? structuredClone(exampleDetails) : {},
+      detailsVersion: '0.1.0',
+      provenance: { ...provenanceFor(seed), ...(i === 0 ? detailOrigins : {}) },
       versions,
       withdrawn: seed.withdrawn ? { at: '2026-09-02T08:00:00Z', reason: seed.withdrawn } : undefined,
       schemaVersion: '1.0.0',
@@ -301,7 +320,7 @@ const newPaper: Publication = {
   tags: [],
 };
 
-function copilotDraft(acceptedUpTo: number): Pick<WorkingCopy, 'content' | 'provenance' | 'score'> {
+function copilotDraft(acceptedUpTo: number): Pick<WorkingCopy, 'content' | 'details' | 'detailsVersion' | 'provenance' | 'score'> {
   const content = emptyContent();
   const provenance: Record<string, Answer> = {};
   DOME_FIELDS.forEach((f, i) => {
@@ -318,7 +337,7 @@ function copilotDraft(acceptedUpTo: number): Pick<WorkingCopy, 'content' | 'prov
       quoteVerified: d.quoteVerified,
     };
   });
-  return { content, provenance, score: scoreOf(content) };
+  return { content, details: {}, detailsVersion: '0.1.0', provenance, score: scoreOf(content) };
 }
 
 export interface MockWorking {
@@ -341,6 +360,8 @@ function workingFrom(entry: MockEntry, state: WorkingCopy['state'], change: (c: 
     state,
     publication: structuredClone(entry.detail.publication),
     content,
+    details: structuredClone(entry.detail.details),
+    detailsVersion: '0.1.0',
     provenance: structuredClone(entry.detail.provenance),
     score: scoreOf(content),
     changeNote: note,
@@ -472,6 +493,8 @@ workings.push({
     state: 'draft',
     publication: { ...newPaper, title: 'Counting seabird nests in aerial images with a small detector', doi: '10.5555/example.4460', authors: 'Lindqvist M, Iwu C' },
     content: emptyContent(),
+    details: {},
+    detailsVersion: '0.1.0',
     provenance: {},
     score: scoreOf(emptyContent()),
     changeNote: '',

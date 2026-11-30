@@ -19,7 +19,7 @@ import { isDrafted } from '../core/dome/labels';
         </figure>
       } @else if (drafted()) {
         <p class="evidence">
-          Copilot found no sentence in the paper that supports this answer.
+          DOME Copilot found no sentence in the paper that supports this answer.
           {{ accepting() ? 'Check it before you accept it.' : '' }}
         </p>
       }

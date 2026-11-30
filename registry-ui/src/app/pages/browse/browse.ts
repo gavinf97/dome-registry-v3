@@ -85,7 +85,7 @@ export class Browse {
       chips.push({ key: 'journal', label: `Journal: ${name ?? this.journal()}` });
     }
     if (this.year()) chips.push({ key: 'year', label: `Year: ${this.year()}` });
-    if (this.ai() === 'true') chips.push({ key: 'ai', label: 'Drafted with Copilot' });
+    if (this.ai() === 'true') chips.push({ key: 'ai', label: 'Drafted with DOME Copilot' });
     if (this.ai() === 'false') chips.push({ key: 'ai', label: 'Written by people' });
     if (this.minScore()) chips.push({ key: 'minScore', label: `At least ${this.minScore()} fields` });
     return chips;

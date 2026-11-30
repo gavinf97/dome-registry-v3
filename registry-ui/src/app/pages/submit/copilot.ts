@@ -6,21 +6,29 @@ import { errorMessage, errorStatus } from '../../core/api/api-error';
 import { CopilotApi, CopilotRequestError } from '../../core/api/copilot.api';
 import { EntriesApi } from '../../core/api/entries.api';
 import { Announcer } from '../../core/announcer';
+import { DetailsLoader, isDetail, slotCount, slotsOf } from '../../core/dome/details';
 import { DOME_SECTIONS } from '../../core/dome/fields';
 import { checked, val } from '../../core/dom';
 import {
+  DraftPatch,
   RunState,
-  answersToSave,
   applyEvent,
+  asPatch,
+  draftId,
+  draftsToSave,
   fromKept,
-  missingAnswers,
+  keptDrafts,
+  missingDrafts,
   newRun,
   questionState,
 } from '../../core/editor/draft-answers';
 import { RunMemory } from '../../core/editor/run-memory';
 import { RunWatch } from '../../core/editor/run-watch';
-import { AnswerPatch, KeptRun, WorkingCopy } from '../../core/api/types';
+import { KeptRun, Task, WorkingCopy } from '../../core/api/types';
 import { KeptAnswers } from '../../shared/kept-answers';
+import { CopilotBanner } from '../../shared/copilot-banner';
+import { AboutCopilot } from '../../shared/about-copilot';
+import { CopilotMark } from '../../shared/copilot-mark';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { PdfPicker } from './pdf-picker';
@@ -34,7 +42,17 @@ type Phase = 'choose' | 'running' | 'saving' | 'finished' | 'stopped' | 'failed'
 /** Steps 2 and 3. Chooses a model, says where the paper goes, and shows the draft arriving. */
 @Component({
   selector: 'app-copilot',
-  imports: [KeptAnswers, LoadError, Loading, PdfPicker, RouterLink, Steps],
+  imports: [
+    AboutCopilot,
+    CopilotBanner,
+    CopilotMark,
+    KeptAnswers,
+    LoadError,
+    Loading,
+    PdfPicker,
+    RouterLink,
+    Steps,
+  ],
   providers: [RunWatch],
   templateUrl: './copilot.html',
   styleUrl: './copilot.scss',
@@ -49,7 +67,13 @@ export class CopilotPage {
   private readonly watch = inject(RunWatch);
   private readonly document = inject(DOCUMENT);
 
+  private readonly details = inject(DetailsLoader).load();
+
   readonly id = input.required<string>();
+  /** The second, optional step asks for the details. */
+  readonly task = input<Task, string | undefined>('answers', {
+    transform: (v) => (v === 'details' ? 'details' : 'answers'),
+  });
   protected readonly sections = DOME_SECTIONS;
   protected readonly val = val;
   protected readonly checked = checked;
@@ -97,21 +121,38 @@ export class CopilotPage {
       : undefined,
   );
   protected readonly hasSource = computed(() => this.pdfs().length > 0 || this.useFullText());
-  protected readonly canStart = computed(() => {
-    if (!this.hasSource() || !this.consent()) return false;
-    return this.choice() === 'default' || (this.choice() === 'own' && this.key().trim() !== '');
+  /** What is still needed before a run can start, in words. */
+  protected readonly missing = computed(() => {
+    const missing: string[] = [];
+    if (!this.hasSource()) missing.push(this.resolved()?.fullText ? 'add a PDF or use the open full text' : 'add a PDF');
+    if (!this.choice()) missing.push('choose a model');
+    if (this.choice() === 'own' && !this.key().trim()) missing.push('give your API key');
+    if (!this.consent()) missing.push('agree to send the text');
+    return missing;
   });
-  protected readonly doneCount = computed(() => this.run().answers.size);
+  protected readonly canStart = computed(() => this.missing().length === 0);
+  /** What the run on this page drafts, once there is one. */
+  protected readonly isDetails = computed(
+    () => (this.phase() === 'choose' ? this.task() : this.run().task) === 'details',
+  );
+  protected readonly noun = computed(() => (this.isDetails() ? 'detail' : 'answer'));
+  protected readonly draftCount = computed(() => this.run().drafts.size);
+  protected readonly total = computed(() =>
+    this.isDetails() ? this.run().total || slotCount() || 1 : 21,
+  );
+  protected readonly doneCount = computed(() =>
+    this.phase() === 'finished' ? this.total() : Math.min(this.total(), this.run().done),
+  );
   protected readonly missingCount = computed(
-    () => [...this.run().answers.values()].filter((a) => a.quote === null).length,
+    () => [...this.run().drafts.values()].filter((a) => a.quote === null).length,
   );
 
   /** Answers of an ended run that are not in the entry and were not cleared. */
-  protected readonly offer = computed<AnswerPatch[]>(() => {
+  protected readonly offer = computed<DraftPatch[]>(() => {
     const run = this.watch.run();
     if (!run || run.state === 'running' || this.memory.isPutOff(run.runId)) return [];
     if (!this.working.hasValue() || !isOpen(this.working.value())) return [];
-    return missingAnswers(run, this.working.value(), this.memory.handled(run.runId));
+    return missingDrafts(run, this.working.value(), this.memory.handled(run.runId));
   });
 
   constructor() {
@@ -182,6 +223,13 @@ export class CopilotPage {
     this.forgetKey();
   }
 
+  protected readonly hasAnswers = computed(
+    () =>
+      this.working.hasValue() &&
+      Object.entries(this.working.value().provenance).some(([id, a]) => !isDetail(id) && a.source === 'copilot'),
+  );
+  protected readonly detailCount = slotCount;
+
   protected state(path: string): { text: string; tone: string } {
     switch (questionState(this.run(), path)) {
       case 'drafted':
@@ -200,7 +248,7 @@ export class CopilotPage {
     if (!this.canStart() || !this.options.hasValue()) return;
     const own = this.choice() === 'own' ? this.own() : undefined;
     this.problem.set('');
-    this.run.set(newRun());
+    this.run.set(newRun(this.task()));
     this.watch.stop();
     this.following = false;
     this.added.set(0);
@@ -220,6 +268,7 @@ export class CopilotPage {
       const events = this.copilot.run(
         {
           entryId: this.id(),
+          task: this.task(),
           choice: own ? own.id : 'default',
           model: own ? this.model() || own.models[0] : undefined,
           consentVersion: this.options.value().default.consentVersion,
@@ -234,10 +283,10 @@ export class CopilotPage {
       let announced = 0;
       for await (const e of events) {
         this.run.update((run) => applyEvent(run, e));
-        if (e.type === 'answer') this.scheduleSave();
+        if (e.type === 'answer' || e.type === 'detail') this.scheduleSave();
         if (this.doneCount() >= announced + 7) {
           announced = this.doneCount();
-          this.announcer.say(`${announced} of 21 questions done`);
+          this.announcer.say(`${announced} of ${this.total()} ${this.isDetails() ? 'details' : 'questions'} done`);
         }
         if (this.run().failed) break;
       }
@@ -291,7 +340,9 @@ export class CopilotPage {
       ...run,
       runId: read.runId,
       model: read.model,
-      answers: new Map([...run.answers, ...read.answers]),
+      task: read.task,
+      drafts: new Map([...run.drafts, ...read.drafts]),
+      done: Math.max(run.done, read.done),
     }));
   }
 
@@ -300,8 +351,8 @@ export class CopilotPage {
     if (!this.following || this.phase() !== 'running' || this.stopping()) return;
     this.merge(kept);
     if (kept.state === 'running') {
-      this.run.update((run) => ({ ...run, stage: 'Copilot is still drafting', failed: '' }));
-      if (kept.answers.length) this.scheduleSave();
+      this.run.update((run) => ({ ...run, stage: 'DOME Copilot is still drafting', failed: '' }));
+      if (keptDrafts(kept).length) this.scheduleSave();
       return;
     }
     this.following = false;
@@ -356,24 +407,24 @@ export class CopilotPage {
       .then(async () => {
         const run = this.run();
         await this.saveDrafted(run.runId, (latest) => {
-          const { answers, kept } = answersToSave(run, latest, this.memory.handled(run.runId));
+          const { drafts, kept } = draftsToSave(run, latest, this.memory.handled(run.runId));
           for (const path of kept) this.keptPaths.add(path);
           this.kept.set(this.keptPaths.size);
-          return answers;
+          return drafts;
         });
       }));
   }
 
   /** Picks from the newest copy and saves. When someone saved in between, it picks once more. */
-  private async saveDrafted(runId: string, pick: (copy: WorkingCopy) => AnswerPatch[]): Promise<number> {
+  private async saveDrafted(runId: string, pick: (copy: WorkingCopy) => DraftPatch[]): Promise<number> {
     for (let attempt = 0; ; attempt++) {
       const latest = await firstValueFrom(this.entries.working(this.id()));
-      const answers = isOpen(latest) ? pick(latest) : [];
-      if (!answers.length) return 0;
+      const drafts = isOpen(latest) ? pick(latest) : [];
+      if (!drafts.length) return 0;
       try {
-        await firstValueFrom(this.entries.save(this.id(), { rev: latest.rev, answers }));
-        this.memory.remember(runId, answers.map((answer) => answer.path));
-        return answers.length;
+        await firstValueFrom(this.entries.save(this.id(), { rev: latest.rev, ...asPatch(drafts) }));
+        this.memory.remember(runId, drafts.map(draftId));
+        return drafts.length;
       } catch (error) {
         if (errorStatus(error) !== 409 || attempt) throw error;
       }
@@ -387,11 +438,11 @@ export class CopilotPage {
     this.addProblem.set('');
     try {
       const count = await this.saveDrafted(run.runId, (latest) =>
-        missingAnswers(run, latest, this.memory.handled(run.runId)),
+        missingDrafts(run, latest, this.memory.handled(run.runId)),
       );
       this.added.set(count);
       this.working.reload();
-      this.announcer.say(`${count} answers added`);
+      this.announcer.say(`${count} ${run.task} added`);
     } catch (error) {
       this.addProblem.set(errorMessage(error));
     } finally {
@@ -409,7 +460,7 @@ export class CopilotPage {
     clearTimeout(this.saveTimer);
     this.saveTimer = undefined;
     this.ending = state;
-    if (run.answers.size) {
+    if (run.drafts.size) {
       this.phase.set('saving');
       try {
         await this.saveArrived();
@@ -423,9 +474,9 @@ export class CopilotPage {
     this.phase.set(state === 'done' ? 'finished' : state === 'cancelled' ? 'stopped' : 'failed');
     this.announcer.say(
       state === 'done'
-        ? `Drafting finished. ${run.answers.size} answers are ready to check.`
+        ? `Drafting finished. ${run.drafts.size} ${run.task} are ready to check.`
         : state === 'cancelled'
-          ? 'Drafting stopped. The answers so far are saved.'
+          ? `Drafting stopped. The ${run.task} so far are saved.`
           : run.failed,
     );
   }
@@ -441,6 +492,29 @@ export class CopilotPage {
     this.consent.set(false);
     void this.watch.start(this.id());
   }
+
+  /** Goes on to the optional step. The paper is sent again, so a PDF has to be chosen again. */
+  protected draftDetails(): void {
+    this.phase.set('choose');
+    this.run.set(newRun('details'));
+    this.pdfs.set([]);
+    this.consent.set(false);
+    this.added.set(0);
+    this.kept.set(0);
+    this.working.reload();
+    void this.router.navigate([], { queryParams: { task: 'details' } });
+    this.document.defaultView?.scrollTo({ top: 0 });
+  }
+
+  /** For the second step: how many details of one answer were drafted. */
+  protected detailState(path: string): { text: string; tone: string } {
+    const slots = slotsOf(path);
+    const drafted = slots.filter((slot) => this.run().drafts.has(slot.id)).length;
+    if (drafted) return { text: `${drafted} of ${slots.length} details drafted`, tone: 'is-done' };
+    return { text: this.phase() === 'running' ? 'Waiting' : 'No detail drafted', tone: '' };
+  }
+
+  protected readonly watchedNoun = computed(() => (this.watch.run()?.task === 'details' ? 'detail' : 'answer'));
 
   protected open(): void {
     void this.router.navigate(['/submit', this.id()]);

@@ -17,6 +17,10 @@ pre {
   overflow-x: auto;
 }
 
-.table th {
-  overflow-wrap: anywhere;
+.table {
+  min-width: 38rem;
+
+  th {
+    overflow-wrap: anywhere;
+  }
 }

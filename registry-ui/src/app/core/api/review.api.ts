@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { QueryValue, toParams } from './query';
-import { AnswerPatch, Message, Publication, QueuePage, Reviewing } from './types';
+import { AnswerPatch, DetailPatch, Message, Publication, QueuePage, Reviewing } from './types';
 
 @Injectable({ providedIn: 'root' })
 export class ReviewApi {
@@ -24,7 +24,13 @@ export class ReviewApi {
   }
   correct(
     id: string,
-    body: { rev: number; publication?: Partial<Publication>; answers?: AnswerPatch[]; reason: string },
+    body: {
+      rev: number;
+      publication?: Partial<Publication>;
+      answers?: AnswerPatch[];
+      details?: DetailPatch[];
+      reason: string;
+    },
   ) {
     return this.http.patch<Reviewing>(`/api/reviewing/${id}/correct`, body);
   }

@@ -1,0 +1,10 @@
+/* The example data build. It may read files outside registry-ui, which the Docker build cannot. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": [],
+    "resolveJsonModule": true
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/*.spec.ts"]
+}

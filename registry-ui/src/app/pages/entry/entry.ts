@@ -6,12 +6,15 @@ import { errorBody, errorMessage, errorStatus } from '../../core/api/api-error';
 import { EntriesApi } from '../../core/api/entries.api';
 import { Answer } from '../../core/api/types';
 import { citation } from '../../core/dome/cite';
-import { DOME_SECTIONS, contentValue } from '../../core/dome/fields';
-import { isDrafted, sourceLabel } from '../../core/dome/labels';
+import { DOME_FIELDS, DOME_SECTIONS, contentValue } from '../../core/dome/fields';
+import { isDrafted } from '../../core/dome/labels';
+import { DetailsLoader } from '../../core/dome/details';
 import { RegistryTitle } from '../../core/title.strategy';
 import { AnswerText } from '../../shared/answer-text';
 import { CopyButton } from '../../shared/copy-button';
 import { Evidence } from '../../shared/evidence';
+import { SourceLine } from '../../shared/source-line';
+import { DetailList } from '../../shared/detail-list';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { ScoreBar } from '../../shared/score-bar';
@@ -27,7 +30,20 @@ interface GoneBody {
 /** One entry, at its latest version or at the version in the address. */
 @Component({
   selector: 'app-entry',
-  imports: [AnswerText, CopyButton, DatePipe, Evidence, LoadError, Loading, RouterLink, ScoreBar, StateTag, TrailList],
+  imports: [
+    AnswerText,
+    CopyButton,
+    DatePipe,
+    DetailList,
+    Evidence,
+    LoadError,
+    Loading,
+    RouterLink,
+    ScoreBar,
+    SourceLine,
+    StateTag,
+    TrailList,
+  ],
   templateUrl: './entry.html',
   styleUrl: './entry.scss',
 })
@@ -36,11 +52,12 @@ export class Entry {
   private readonly title = inject(RegistryTitle);
   private readonly document = inject(DOCUMENT);
 
+  private readonly details = inject(DetailsLoader).load();
+
   readonly id = input.required<string>();
   readonly n = input<string>();
 
   protected readonly sections = DOME_SECTIONS;
-  protected readonly sourceLabel = sourceLabel;
 
   protected readonly entry = rxResource({
     params: () => ({ id: this.id(), n: this.n() }),
@@ -85,7 +102,9 @@ export class Entry {
     this.entry.hasValue() && this.isPublic() ? citation(this.entry.value(), this.document.location.origin) : null,
   );
   protected readonly draftedCount = computed(() =>
-    this.entry.hasValue() ? Object.values(this.entry.value().provenance).filter(isDrafted).length : 0,
+    this.entry.hasValue()
+      ? DOME_FIELDS.filter((f) => isDrafted(this.entry.value()?.provenance[f.path])).length
+      : 0,
   );
 
   constructor() {

@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { EntriesApi } from '../../core/api/entries.api';
 import { checked, val } from '../../core/dom';
 import { pathCode, pathLabel } from '../../core/dome/fields';
+import { DetailsLoader, withDetailsInPlace } from '../../core/dome/details';
 import { plural } from '../../core/dome/labels';
 import { DiffText } from '../../shared/diff-text';
 import { LoadError } from '../../shared/load-error';
@@ -19,6 +20,8 @@ import { Loading } from '../../shared/loading';
 export class Compare {
   private readonly api = inject(EntriesApi);
   private readonly router = inject(Router);
+
+  private readonly details = inject(DetailsLoader).load();
 
   readonly id = input.required<string>();
   readonly from = input<string>();
@@ -54,11 +57,12 @@ export class Compare {
         : undefined,
     stream: ({ params }) => this.api.compare(params.id, params.from, params.to),
   });
-  protected readonly changed = computed(() =>
-    this.comparison.hasValue() ? this.comparison.value().fields.filter((f) => f.changed) : [],
+  private readonly rows = computed(() =>
+    this.comparison.hasValue() ? withDetailsInPlace(this.comparison.value().fields) : [],
   );
+  protected readonly changed = computed(() => this.rows().filter((f) => f.changed));
   protected readonly shown = computed(() =>
-    this.all() && this.comparison.hasValue() ? this.comparison.value().fields : this.changed(),
+    this.all() ? this.rows() : this.changed(),
   );
 
   protected choose(key: 'from' | 'to', value: string): void {

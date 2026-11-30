@@ -1,22 +1,21 @@
-<div class="page page-narrow">
-  <div class="page-head">
+<section class="band">
+  <div>
     <h1>DOME agent skill</h1>
-    <p>Draft a DOME report for a paper in the coding agent you already use.</p>
-  </div>
-
-  <div class="notice is-caution narrow">
+    <p class="lead">Draft a DOME report for a paper in the coding agent you already use.</p>
+    <div class="notice is-caution narrow">
     <h2>This is a prototype</h2>
     <p>
       It has not been benchmarked. The current version writes answers for a different DOME schema, so
       its output does not fit this Registry until it is updated. Check every answer against the paper.
     </p>
+    </div>
   </div>
+</section>
 
-  <hr class="section-divider" />
-
-  <section aria-labelledby="install">
-    <h2 id="install" class="section-heading">Install</h2>
-    <p class="measure">
+<section class="band" aria-labelledby="install">
+  <div>
+    <h2 id="install">Install</h2>
+    <p>
       You need Python 3.10 or later, and an agent that can read files and run commands.
     </p>
     <app-tabs label="Choose your agent" [tabs]="agents" [(active)]="active" />
@@ -58,12 +57,12 @@
       The source is on GitHub:
       <a href="https://github.com/gavinf97/dome-agent-skill">gavinf97/dome-agent-skill</a>
     </p>
-  </section>
+  </div>
+</section>
 
-  <hr class="section-divider" />
-
-  <section aria-labelledby="know">
-    <h2 id="know" class="section-heading">Before you use it</h2>
+<section class="band" aria-labelledby="know">
+  <div>
+    <h2 id="know">Before you use it</h2>
     <dl class="know">
       <div>
         <dt>Cost</dt>
@@ -85,12 +84,12 @@
         </dd>
       </div>
     </dl>
-  </section>
+  </div>
+</section>
 
-  <hr class="section-divider" />
-
-  <section aria-labelledby="compare">
-    <h2 id="compare" class="section-heading">Three ways to write an entry</h2>
+<section class="band" aria-labelledby="compare">
+  <div>
+    <h2 id="compare">Three ways to write an entry</h2>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Comparison table">
       <table class="table routes">
         <thead>
@@ -150,5 +149,5 @@
     <p class="button-row">
       <a class="button button-accent" routerLink="/submit">Submit an entry</a>
     </p>
-  </section>
-</div>
+  </div>
+</section>

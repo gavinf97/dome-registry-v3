@@ -81,6 +81,9 @@ export interface EntryDetail extends EntrySummary {
   status: PublicStatus;
   publication: Publication;
   content: Content;
+  details: Details;
+  detailsVersion: string;
+  /** By path, and by `path#key` for details. */
   provenance: Record<string, Answer>;
   versions: VersionSummary[];
   withdrawn?: { at: string; reason: string };
@@ -114,6 +117,9 @@ export interface WorkingCopy {
   state: RevisionState;
   publication: Publication;
   content: Content;
+  details: Details;
+  detailsVersion: string;
+  /** By path, and by `path#key` for details. */
   provenance: Record<string, Answer>;
   score: Score;
   changeNote: string;
@@ -255,9 +261,27 @@ export interface Resolved {
   duplicates: DuplicateRef[];
 }
 
-export interface AnswerPatch {
-  path: string;
-  value: string;
+export type DetailType = 'yes_no' | 'integer' | 'text' | 'text_list' | 'url_list' | 'licence_list';
+/** A yes_no value is one of its four words. Lists hold at least one item. */
+export type DetailValue = string | number | string[];
+/** Only what is filled, by the path of the answer and the key of the detail. */
+export type Details = Record<string, Record<string, DetailValue>>;
+
+export interface DetailsSchema {
+  version: string;
+  types: {
+    yes_no: { values: string[] };
+    integer: { minimum: number; maximum: number };
+    text: { maxLength: number };
+    text_list: { maxItems: number; maxLength: number };
+    url_list: { maxItems: number; maxLength: number; schemes: string[] };
+    licence_list: { maxItems: number; maxLength: number };
+  };
+  groups: { path: string; details: { key: string; type: DetailType; label: string; help: string }[] }[];
+}
+
+/** Where a value came from, for an answer or a detail. */
+export interface Origin {
   source?: 'manual' | 'copilot' | 'agent_skill';
   accepted?: boolean;
   runId?: string;
@@ -267,10 +291,23 @@ export interface AnswerPatch {
   proof?: string;
 }
 
+export interface DetailPatch extends Origin {
+  path: string;
+  key: string;
+  /** Null clears it. */
+  value: DetailValue | null;
+}
+
+export interface AnswerPatch extends Origin {
+  path: string;
+  value: string;
+}
+
 export interface WorkingPatch {
   rev: number;
   publication?: Partial<Publication>;
   answers?: AnswerPatch[];
+  details?: DetailPatch[];
   changeNote?: string;
 }
 
@@ -391,6 +428,13 @@ export interface KeptAnswer {
   proof: string;
 }
 
+export interface KeptDetail extends Omit<KeptAnswer, 'value'> {
+  key: string;
+  value: DetailValue;
+}
+
+export type Task = 'answers' | 'details';
+
 /** A run as the API keeps it. Closing the page does not stop it. */
 export interface KeptRun {
   runId: string;
@@ -400,7 +444,11 @@ export interface KeptRun {
   finishedAt?: string;
   /** When the kept answers are deleted. */
   expiresAt?: string;
-  answers: KeptAnswer[];
+  task: Task;
+  /** For an answers run. */
+  answers?: KeptAnswer[];
+  /** For a details run. */
+  details?: KeptDetail[];
 }
 
 export type CopilotEvent =
@@ -418,6 +466,7 @@ export type CopilotEvent =
       /** Added by the API. Proves that the answer and its evidence came from this run. */
       proof: string;
     }
+  | ({ type: 'detail' } & KeptDetail)
   | { type: 'progress'; done: number; total: number }
   | { type: 'usage'; inputTokens: number; outputTokens: number; costUsd: number | null }
   | { type: 'error'; code: string; message: string; fatal: boolean }

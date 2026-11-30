@@ -1,9 +1,5 @@
+<app-copilot-banner heading="Submit with DOME Copilot" />
 <div class="page">
-  <div class="work-head">
-    <h1>Submit an entry</h1>
-    <p>Describe the machine learning method in one paper. DOME Copilot can draft the answers for you to check.</p>
-  </div>
-
   @if (!auth.loaded()) {
     <p role="status">Checking your sign-in</p>
   } @else if (!auth.signedIn()) {
@@ -12,25 +8,31 @@
         <p>We could not check whether you are signed in. <button type="button" class="link-button" (click)="auth.refresh()">Try again</button></p>
       </div>
     }
-    <div class="notice">
-      <p>Sign in first, so that your draft is kept.</p>
-      <p><a class="button button-primary" routerLink="/sign-in" [queryParams]="{ returnTo: '/submit' }">Sign in to start</a></p>
+    <div class="start">
+      <a class="button button-primary" routerLink="/sign-in" [queryParams]="{ returnTo: '/submit' }">
+        <app-copilot-mark /> Sign in to draft with DOME Copilot
+      </a>
+      <p>An account keeps your draft. You sign in with a service you already use, such as ORCID.</p>
     </div>
-    <h2 class="section-heading">Three ways to write an entry</h2>
-    <dl class="ways">
-      <div>
-        <dt>With DOME Copilot</dt>
-        <dd>Give a DOI or a PDF. Copilot drafts the 21 answers with a sentence from the paper beside each one. You check them.</dd>
-      </div>
-      <div>
-        <dt>By hand</dt>
-        <dd>Answer the questions yourself in the same form. The paper's details are filled in from its identifier.</dd>
-      </div>
-      <div>
-        <dt>With your own agent</dt>
-        <dd>Draft the answers in a coding agent with the <a routerLink="/agent-skill">DOME agent skill</a>. It is a prototype.</dd>
-      </div>
-    </dl>
+    <section aria-labelledby="happens">
+      <h2 id="happens">What happens</h2>
+      <app-steps current="none" />
+      <ol class="how">
+        <li>You give the DOI of the paper, or its PDF.</li>
+        <li>DOME Copilot shows which model it uses and where the text goes. Nothing is sent before you agree.</li>
+        <li>DOME Copilot drafts the 21 answers.</li>
+        <li>You check each answer against the paper, and accept, edit or clear it.</li>
+        <li>You send the entry. A curator for the journal, or a DOME admin, reviews it.</li>
+      </ol>
+    </section>
+    <section aria-labelledby="other">
+      <h2 id="other">Other ways to write an entry</h2>
+      <p class="measure">
+        After you sign in you can also answer the questions by hand, in the same form. With your own coding
+        agent you can use the <a routerLink="/agent-skill">DOME agent skill</a>, which is a prototype.
+      </p>
+    </section>
+    <app-about-copilot />
   } @else {
     <app-steps current="paper" />
     <div class="with-aside">
@@ -53,7 +55,7 @@
                     [value]="identifier()"
                     (input)="identifier.set(val($event))"
                   />
-                  <button type="submit" class="button" [disabled]="busy() === 'lookup'">
+                  <button type="submit" class="button" [class.button-primary]="!resolved()" [disabled]="busy() === 'lookup'">
                     {{ busy() === 'lookup' ? 'Looking' : 'Find paper' }}
                   </button>
                 </div>
@@ -119,7 +121,7 @@
                   @if (r.fullText) {
                     Open full text is available{{ r.licence ? ' (' + r.licence + ')' : '' }}. You do not need a PDF.
                   } @else {
-                    We found no open full text. Copilot needs a PDF.
+                    We found no open full text. DOME Copilot needs a PDF.
                   }
                 </dd>
               </dl>
@@ -140,21 +142,38 @@
 
         <section aria-labelledby="file">
           <h2 id="file">PDF</h2>
-          <app-pdf-picker inputId="pdf" label="PDF of the paper (only for Copilot)" [(files)]="pdfs" />
+          <app-pdf-picker inputId="pdf" label="PDF of the paper (only for DOME Copilot)" [(files)]="pdfs" />
         </section>
 
         @if (startProblem()) {
           <div class="notice is-danger" role="alert"><p>{{ startProblem() }}</p></div>
         }
-        <div class="button-row">
-          <button type="button" class="button button-primary" [disabled]="!ready() || busy() !== ''" (click)="start('copilot')">
-            Draft with Copilot
+        <div class="start">
+          <button
+            type="button"
+            class="button"
+            [class.button-primary]="ready()"
+            [disabled]="busy() === 'start'"
+            aria-describedby="start-help"
+            (click)="start('copilot')"
+          >
+            <app-copilot-mark /> {{ busy() === 'start' ? 'Starting the draft' : 'Draft with DOME Copilot' }}
           </button>
-          <button type="button" class="button" [disabled]="!ready() || busy() !== ''" (click)="start('manual')">
-            Answer by hand
-          </button>
+          <p id="start-help">
+            @if (ready()) {
+              The next page shows which model DOME Copilot uses. Nothing is sent to it before you agree.
+            } @else if (byTitle()) {
+              <strong>Give the title of the paper first.</strong> Then DOME Copilot can start.
+            } @else {
+              <strong>Find the paper first.</strong> Then DOME Copilot can start.
+            }
+          </p>
         </div>
-        <p class="muted small after">{{ ready() ? '' : byTitle() ? 'Give the title first.' : 'Find the paper first.' }} The next page shows which model Copilot uses. Nothing is sent to it before you agree.</p>
+        <p class="others">
+          Without DOME Copilot:
+          <button type="button" class="link-button" [disabled]="busy() === 'start'" (click)="start('manual')">Answer by hand</button>
+          or use the <a routerLink="/agent-skill">agent skill</a>.
+        </p>
       </div>
 
       <aside aria-label="Your drafts">
@@ -183,5 +202,6 @@
         </div>
       </aside>
     </div>
+    <app-about-copilot [options]="options.hasValue() ? options.value() ?? undefined : undefined" />
   }
 </div>

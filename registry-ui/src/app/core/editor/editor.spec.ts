@@ -1,5 +1,5 @@
 import { CopilotEvent, WorkingCopy } from '../api/types';
-import { answersToSave, applyEvent, newRun, questionState } from './draft-answers';
+import { applyEvent, draftsToSave, newRun, questionState } from './draft-answers';
 import { LocalEdit, buildPatch, fieldStatus, findConflicts, settle, unaccepted, yearIncomplete } from './editor-state';
 
 function copy(over: Partial<WorkingCopy> = {}): WorkingCopy {
@@ -15,6 +15,8 @@ function copy(over: Partial<WorkingCopy> = {}): WorkingCopy {
       evaluation: {},
     },
     provenance: { 'dataset/availability': { source: 'copilot', accepted: false, quote: 'q' } },
+    details: {},
+    detailsVersion: '0.1.0',
     score: { version: 1, total: 1, max: 21, sections: {} },
     changeNote: '',
     journalSource: 'doi',
@@ -145,20 +147,20 @@ describe('a Copilot run', () => {
   });
 
   it('sends value, quote, page and proof back unchanged', () => {
-    const { answers } = answersToSave(run, copy({ provenance: {}, content: { ...copy().content, dataset: {} } }));
-    expect(answers[0]).toEqual({
+    const { drafts } = draftsToSave(run, copy({ provenance: {}, content: { ...copy().content, dataset: {} } }));
+    expect(drafts[0]).toEqual({
       path: 'dataset/availability', value: 'Drafted', quote: 'A sentence', page: 4, proof: 'proof-dataset/availability',
       source: 'copilot', accepted: false, runId: 'r1',
     });
     // No quote and no page: the keys are left out, and the proof still goes back.
-    expect(answers[2]).toEqual({
+    expect(drafts[2]).toEqual({
       path: 'dataset/redundancy', value: 'Drafted', proof: 'proof-dataset/redundancy', source: 'copilot', accepted: false, runId: 'r1',
     });
   });
 
   it('sends an answer once, because a second copy would count as an edit', () => {
-    const { answers } = answersToSave(run, copy(), new Set(['dataset/availability']));
-    expect(answers.map((a) => a.path)).not.toContain('dataset/availability');
+    const { drafts } = draftsToSave(run, copy(), new Set(['dataset/availability']));
+    expect(drafts.map((a) => a.path)).not.toContain('dataset/availability');
   });
 
   it('never replaces words a person wrote, and saves the rest as not accepted', () => {
@@ -166,15 +168,15 @@ describe('a Copilot run', () => {
       content: { ...copy().content, dataset: { availability: 'Yes.', provenance: 'My words', redundancy: '', splits: '' } },
       provenance: { 'dataset/availability': { source: 'copilot', accepted: false }, 'dataset/provenance': { source: 'manual', accepted: true } },
     });
-    const { answers, kept } = answersToSave(run, mine);
+    const { drafts, kept } = draftsToSave(run, mine);
     expect(kept).toEqual(['dataset/provenance']);
-    expect(answers.map((a) => a.path)).toEqual(['dataset/availability', 'dataset/redundancy']);
-    expect(answers.every((a) => a.accepted === false && a.source === 'copilot' && a.runId === 'r1')).toBe(true);
+    expect(drafts.map((a) => a.path)).toEqual(['dataset/availability', 'dataset/redundancy']);
+    expect(drafts.every((a) => a.accepted === false && a.source === 'copilot' && a.runId === 'r1')).toBe(true);
   });
 
   it('keeps a drafted answer the author has accepted', () => {
     const accepted = copy({ provenance: { 'dataset/availability': { source: 'copilot', accepted: true } } });
-    expect(answersToSave(run, accepted).kept).toEqual(['dataset/availability']);
+    expect(draftsToSave(run, accepted).kept).toEqual(['dataset/availability']);
   });
 
   it('ignores events it does not know', () => {

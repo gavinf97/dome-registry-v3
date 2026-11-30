@@ -1,4 +1,5 @@
 import { SectionKey } from '../api/types';
+import { isDetail, slotById, splitId } from './details';
 
 /**
  * The 21 fields of DOME schema v1.0.0 as questions a person can read.
@@ -103,6 +104,10 @@ export function pathLabel(path: string): string {
   const clean = normalisePath(path);
   const field = BY_PATH.get(clean);
   if (field) return field.label;
+  if (isDetail(clean)) {
+    const { path, key } = splitId(clean);
+    return `${BY_PATH.get(path)?.label ?? path}, ${slotById(clean)?.label.toLowerCase() ?? key}`;
+  }
   const [group, key] = clean.split('/');
   if (group === 'publication' && key) return PUBLICATION_LABELS[key] ?? key;
   if (group === 'publication') return 'Publication details';
@@ -110,7 +115,7 @@ export function pathLabel(path: string): string {
 }
 
 export function pathCode(path: string): string {
-  return fieldByPath(path)?.code ?? '';
+  return fieldByPath(path.split('#')[0])?.code ?? '';
 }
 
 export function contentValue(

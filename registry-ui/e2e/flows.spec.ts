@@ -25,7 +25,7 @@ test.describe('finding entries', () => {
     await page.goto(url('/browse'));
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page).toHaveURL(/skip=20/);
-    const radio = page.getByLabel('Drafted with Copilot');
+    const radio = page.getByLabel('Drafted with DOME Copilot');
     await radio.focus();
     await page.keyboard.press('Space');
     await expect(page).toHaveURL(/ai=true/);
@@ -39,6 +39,16 @@ test.describe('finding entries', () => {
     ['/search', '/browse'],
     ['/stats', '/statistics'],
     ['/DSW', '/submit'],
+    ['/teams', '/about/team'],
+    ['/governance', '/about/governance'],
+    ['/policies', '/about/policies'],
+    ['/integrations', '/about/integrations'],
+    ['/privacy', '/about/privacy'],
+    ['/privacy#copilot', '/about/privacy#copilot'],
+    ['/support', '/about/support'],
+    ['/faq', '/about/support#faq'],
+    ['/api', '/download/api'],
+    ['/help/api', '/download/api'],
   ]) {
     test(`the old address ${from} leads to ${to}`, async ({ page }) => {
       await page.goto(from);
@@ -155,13 +165,16 @@ test.describe('writing an entry', () => {
 
   test('from a DOI through Copilot to review', async ({ page }) => {
     await page.goto(url('/submit', 'author'));
-    await expect(page.getByRole('button', { name: 'Draft with Copilot' })).toBeDisabled();
+    await expect(page.getByRole('img', { name: 'DOME Copilot' })).toBeVisible();
+    await page.getByRole('button', { name: 'Draft with DOME Copilot' }).click();
+    await expect(page.getByText('Find the paper first. Enter its identifier')).toBeVisible();
+    await expect(page.getByLabel(/DOI, PubMed ID/)).toBeFocused();
     await page.getByLabel(/DOI, PubMed ID/).fill('10.5555/example.4499');
     await page.getByRole('button', { name: 'Find paper' }).click();
     await expect(page.getByText('Set from the identifier').first()).toBeVisible();
-    await page.getByRole('button', { name: 'Draft with Copilot' }).click();
+    await page.getByRole('button', { name: 'Draft with DOME Copilot' }).click();
 
-    const start = page.getByRole('button', { name: 'Start drafting' });
+    const start = page.getByRole('button', { name: 'Draft with DOME Copilot' });
     await expect(start).toBeDisabled();
     await page.getByLabel(/I am allowed to share this paper/).check();
     await start.click();

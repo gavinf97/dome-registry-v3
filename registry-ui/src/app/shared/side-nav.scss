@@ -1,0 +1,73 @@
+nav {
+  border: 1px solid var(--dome-border);
+  border-radius: var(--radius-card);
+  background: var(--dome-surface);
+
+  @media (min-width: 992px) {
+    position: sticky;
+    top: var(--space-4);
+    z-index: 1;
+    max-height: calc(100vh - 2 * var(--space-4));
+    overflow-y: auto;
+  }
+}
+
+ul {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2);
+  overflow-x: auto;
+  list-style: none;
+
+  @media (min-width: 992px) {
+    flex-direction: column;
+    padding: var(--space-3);
+    overflow-x: visible;
+  }
+}
+
+li {
+  flex: none;
+}
+
+a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--dome-navy);
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:hover {
+    background: var(--dome-navy-tint);
+    color: var(--dome-navy-deep);
+  }
+
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+
+  &.is-active {
+    background: var(--dome-navy);
+    color: var(--dome-surface);
+
+    &:focus-visible {
+      outline-color: var(--dome-orange);
+    }
+  }
+}
+
+.icon {
+  width: 1.2em;
+  text-align: center;
+}
+
+// On small screens the strip shows words only, so more of them fit.
+@media (max-width: 991px) {
+  .icon {
+    display: none;
+  }
+}

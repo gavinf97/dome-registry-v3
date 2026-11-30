@@ -8,7 +8,7 @@ const copilot = `/submit/${ENTRY}/copilot?as=author`;
 async function startDrafting(page: Page, answers = 3): Promise<void> {
   await page.goto(copilot);
   await page.getByLabel(/I am allowed to share this paper/).check();
-  await page.getByRole('button', { name: 'Start drafting' }).click();
+  await page.getByRole('button', { name: 'Draft with DOME Copilot' }).click();
   await expect(page.getByRole('heading', { name: 'Drafting answers' })).toBeVisible();
   await expect
     .poll(async () => Number(await page.getByRole('progressbar').getAttribute('aria-valuenow')))
@@ -28,7 +28,7 @@ async function expectAccessible(page: Page): Promise<void> {
 }
 
 const offer = (page: Page, count: number) =>
-  page.getByText(`Copilot drafted ${count} answers that are not in this entry yet.`);
+  page.getByText(`DOME Copilot drafted ${count} answers that are not in this entry yet.`);
 
 test.describe('a Copilot run outlives the page', () => {
   test.slow();
@@ -49,10 +49,10 @@ test.describe('a Copilot run outlives the page', () => {
   test('coming back to the editor while it drafts shows the count and fills the fields', async ({ page }) => {
     await startDrafting(page);
     await page.goto(editor);
-    await expect(page.getByText('Copilot is still drafting.')).toBeVisible();
+    await expect(page.getByText('DOME Copilot is still drafting.')).toBeVisible();
     await expectAccessible(page);
     await expect(page.getByText('21 left to check')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText('Copilot is still drafting.')).toHaveCount(0);
+    await expect(page.getByText('DOME Copilot is still drafting.')).toHaveCount(0);
     await expect(page.getByText('We collected 11,842 chains')).toBeVisible();
     await expect(page.getByText(/not in this entry yet/)).toHaveCount(0);
   });
@@ -60,7 +60,7 @@ test.describe('a Copilot run outlives the page', () => {
   test('coming back to the Copilot page shows the run and its end', async ({ page }) => {
     await startDrafting(page);
     await page.goto(copilot);
-    await expect(page.getByRole('heading', { name: 'Copilot is still drafting' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'DOME Copilot is still drafting' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Draft ready' })).toBeVisible({ timeout: 15_000 });
     await page.getByRole('button', { name: 'Check the answers' }).click();
     await expect(page.getByText('21 left to check')).toBeVisible();
@@ -77,7 +77,7 @@ test.describe('a Copilot run outlives the page', () => {
     await expect(page.getByText('We collected 11,842 chains')).toBeVisible();
     await page.getByRole('button', { name: 'Clear Redundancy' }).click();
     await expect(page.locator('.save')).toContainText('Saved at', { timeout: 5_000 });
-    await page.getByRole('link', { name: 'Draft answers with Copilot' }).click();
+    await page.getByRole('link', { name: 'Draft with DOME Copilot' }).click();
     await expect(page.getByRole('heading', { name: 'Draft with DOME Copilot' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Which model' })).toBeVisible();
     await expect(page.getByText(/not in this entry yet/)).toHaveCount(0);

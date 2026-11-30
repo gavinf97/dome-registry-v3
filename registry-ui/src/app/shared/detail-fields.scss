@@ -1,0 +1,124 @@
+:host {
+  display: block;
+}
+
+// One quiet line for a person who does not want it.
+summary {
+  width: fit-content;
+  padding: 2px 0;
+  font-size: var(--text-sm);
+  font-weight: 400;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  max-width: 46rem;
+  margin-top: var(--space-3);
+  padding: var(--space-4) 0 var(--space-2) var(--space-4);
+  border-left: 3px solid var(--dome-border);
+
+  @media (min-width: 768px) {
+    padding-left: var(--space-5);
+  }
+}
+
+label,
+legend {
+  margin-bottom: var(--space-1);
+  color: var(--dome-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  float: none;
+  width: auto;
+  padding: 0;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+}
+
+.choice {
+  margin: 0;
+
+  label {
+    margin: 0;
+    font-weight: 400;
+  }
+}
+
+.field-help {
+  margin-bottom: var(--space-2);
+}
+
+textarea.input {
+  min-height: 0;
+}
+
+.short {
+  max-width: 14rem;
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-2) 0 0;
+
+  button {
+    min-height: 24px;
+    font-size: var(--text-sm);
+  }
+
+  button:disabled {
+    color: var(--dome-muted);
+    text-decoration: none;
+    cursor: default;
+  }
+}
+
+.field-error p {
+  margin: 0;
+}
+
+app-evidence {
+  display: block;
+  margin-top: var(--space-2);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-2);
+
+  p {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+  }
+}

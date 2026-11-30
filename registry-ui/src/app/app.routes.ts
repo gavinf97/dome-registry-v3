@@ -1,12 +1,15 @@
 import { inject } from '@angular/core';
 import { RedirectFunction, Router, Routes } from '@angular/router';
 import { signedInGuard, unsavedGuard } from './core/auth/guards';
+import { ABOUT_SECTION, DOWNLOAD_SECTION, HELP_SECTION } from './pages/section/sections';
 
-/** Old addresses keep their query, so saved searches still work. */
+/** Old addresses keep their query and fragment, so saved searches and links into a page still work. */
 const to =
-  (path: string): RedirectFunction =>
-  ({ queryParams }) =>
-    inject(Router).createUrlTree([path], { queryParams });
+  (path: string, section?: string): RedirectFunction =>
+  ({ queryParams, fragment }) =>
+    inject(Router).createUrlTree([path], { queryParams, fragment: fragment ?? section });
+
+const sectionLayout = () => import('./pages/section/section-layout').then((m) => m.SectionLayout);
 
 const signedIn = [signedInGuard];
 
@@ -18,6 +21,17 @@ export const routes: Routes = [
   { path: 'search', redirectTo: to('/browse') },
   { path: 'stats', redirectTo: '/statistics' },
   { path: 'DSW', redirectTo: '/submit' },
+  { path: 'teams', redirectTo: to('/about/team') },
+  { path: 'team', redirectTo: to('/about/team') },
+  { path: 'governance', redirectTo: to('/about/governance') },
+  { path: 'integrations', redirectTo: to('/about/integrations') },
+  { path: 'policies', redirectTo: to('/about/policies') },
+  { path: 'licensing', redirectTo: to('/about/policies') },
+  { path: 'privacy', redirectTo: to('/about/privacy') },
+  { path: 'support', redirectTo: to('/about/support') },
+  { path: 'faq', redirectTo: to('/about/support', 'faq') },
+  { path: 'api', redirectTo: to('/download/api') },
+  { path: 'help/api', redirectTo: to('/download/api') },
 
   { path: 'browse', title: 'Browse', loadComponent: () => import('./pages/browse/browse').then((m) => m.Browse) },
   { path: 'review/:id', loadComponent: () => import('./pages/entry/entry').then((m) => m.Entry) },
@@ -36,15 +50,52 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/journals/team').then((m) => m.Team),
   },
   { path: 'statistics', title: 'Statistics', loadComponent: () => import('./pages/statistics/statistics').then((m) => m.Statistics) },
-  { path: 'about', title: 'About', loadComponent: () => import('./pages/about/about').then((m) => m.About) },
-  { path: 'help', title: 'Help', loadComponent: () => import('./pages/help/help').then((m) => m.Help) },
-  { path: 'help/api', title: 'API', loadComponent: () => import('./pages/help/api').then((m) => m.ApiHelp) },
+
+  // Pages with the links of their group beside them. Some keep short addresses of their own.
   {
-    path: 'agent-skill',
-    title: 'DOME agent skill',
-    loadComponent: () => import('./pages/agent-skill/agent-skill').then((m) => m.AgentSkill),
+    path: 'about',
+    data: ABOUT_SECTION,
+    loadComponent: sectionLayout,
+    children: [
+      { path: '', pathMatch: 'full', title: 'About', loadComponent: () => import('./pages/about/about').then((m) => m.About) },
+      { path: 'team', title: 'Team', loadComponent: () => import('./pages/about/team').then((m) => m.AboutTeam) },
+      { path: 'governance', title: 'Governance', loadComponent: () => import('./pages/about/governance').then((m) => m.AboutGovernance) },
+      { path: 'integrations', title: 'Integrations', loadComponent: () => import('./pages/about/integrations').then((m) => m.AboutIntegrations) },
+      { path: 'policies', title: 'Policies and licence', loadComponent: () => import('./pages/about/policies').then((m) => m.AboutPolicies) },
+      { path: 'privacy', title: 'Privacy', loadComponent: () => import('./pages/about/privacy').then((m) => m.AboutPrivacy) },
+      { path: 'support', title: 'Support', loadComponent: () => import('./pages/about/support').then((m) => m.AboutSupport) },
+    ],
   },
-  { path: 'privacy', title: 'Privacy', loadComponent: () => import('./pages/privacy/privacy').then((m) => m.Privacy) },
+  {
+    path: 'news',
+    data: ABOUT_SECTION,
+    loadComponent: sectionLayout,
+    children: [{ path: '', pathMatch: 'full', title: 'News', loadComponent: () => import('./pages/news/news').then((m) => m.News) }],
+  },
+  {
+    path: 'download',
+    data: DOWNLOAD_SECTION,
+    loadComponent: sectionLayout,
+    children: [
+      { path: '', pathMatch: 'full', title: 'Download', loadComponent: () => import('./pages/download/download').then((m) => m.Download) },
+      { path: 'api', title: 'API', loadComponent: () => import('./pages/download/api').then((m) => m.ApiHelp) },
+    ],
+  },
+  {
+    path: '',
+    data: HELP_SECTION,
+    loadComponent: sectionLayout,
+    children: [
+      { path: 'help', title: 'Using the Registry', loadComponent: () => import('./pages/help/help').then((m) => m.Help) },
+      { path: 'guidelines', title: 'Guidelines', loadComponent: () => import('./pages/guidelines/guidelines').then((m) => m.Guidelines) },
+      { path: 'training', title: 'Training', loadComponent: () => import('./pages/training/training').then((m) => m.Training) },
+      {
+        path: 'agent-skill',
+        title: 'DOME agent skill',
+        loadComponent: () => import('./pages/agent-skill/agent-skill').then((m) => m.AgentSkill),
+      },
+    ],
+  },
 
   // The API sends failed logins here, with a code.
   { path: 'login', title: 'Sign in', loadComponent: () => import('./pages/account/sign-in').then((m) => m.SignIn) },

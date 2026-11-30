@@ -1,0 +1,37 @@
+.questions {
+  margin: 0;
+
+  > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1) var(--space-6);
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--dome-border);
+
+    @media (min-width: 768px) {
+      grid-template-columns: 20rem minmax(0, 1fr);
+    }
+  }
+
+  dt {
+    color: var(--dome-navy);
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.level {
+  color: var(--dome-muted);
+  font-size: var(--text-sm);
+
+  &.is-required {
+    color: var(--dome-navy);
+    font-weight: 700;
+  }
+}
