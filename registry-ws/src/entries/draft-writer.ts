@@ -1,5 +1,8 @@
+import { APP_CONFIG } from '../config/configuration';
+import type { AppConfig } from '../config/configuration';
 import {
   ForbiddenException,
+  Inject,
   Injectable,
   ServiceUnavailableException,
   UnprocessableEntityException,
@@ -39,6 +42,7 @@ export class DraftWriter {
     private readonly tools: WriterTools,
     private readonly journals: JournalAssigner,
     private readonly sync: JournalSync,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   async create(actor: Actor, input: CreateInput): Promise<WorkingCopyDto> {
@@ -209,6 +213,7 @@ export class DraftWriter {
       editor: this.editor(actor, entry),
       runs: await this.tools.store.runsOf(idOf(actor), entry._id, runIds),
       now: new Date(),
+      proofKey: this.config.signingKey,
     };
     const applied = applyAnswers(before, answers, context);
     this.tools.requireNoProblems(applied.problems, 'Some answers could not be saved.');

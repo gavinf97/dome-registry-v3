@@ -1,3 +1,4 @@
+import { proveAnswer } from '../common/copilot-proof';
 import { HttpException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { COPILOT_RUN_MODEL, CopilotRun, NOTE_MODEL } from '../models';
@@ -246,9 +247,22 @@ describe('EntryWriter', () => {
     it('takes the model and prompt from the run and waits for a person', async () => {
       const { id, rev } = await h.draft();
       const answer = { path: 'model/output', value: 'Classes', source: 'copilot' as const };
+      const copilotSent = {
+        runId: await run(),
+        path: answer.path,
+        value: answer.value,
+        quote: 'We predict classes.',
+        page: 3,
+      };
       const drafted = await h.writer.save(h.actors.owner, id, {
         rev,
-        answers: [{ ...answer, runId: await run(), quote: 'We predict classes.', page: 3 }],
+        answers: [
+          {
+            ...copilotSent,
+            source: 'copilot',
+            proof: proveAnswer('k'.repeat(64), copilotSent, true),
+          },
+        ],
       });
       expect(drafted.provenance['model/output']).toEqual({
         source: 'copilot',
@@ -257,6 +271,7 @@ describe('EntryWriter', () => {
         promptVersion: 'p1',
         quote: 'We predict classes.',
         page: 3,
+        quoteVerified: true,
       });
       expect((await h.entry(id)).isAiGenerated).toBe(true);
       const err = await refused(h.writer.submit(h.actors.owner, id, { rev: drafted.rev }), 422);

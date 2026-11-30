@@ -172,7 +172,7 @@ export class ReviewWriter {
     const applied = applyAnswers(
       { content: before.content, provenance: base.provenance ?? {} },
       (input.answers ?? []).map(({ path, value }) => ({ path, value })),
-      { actorId: idOf(actor), editor: 'curator', runs: new Map(), now: new Date() },
+      { actorId: idOf(actor), editor: 'curator', runs: new Map(), now: new Date(), proofKey: '' },
     );
     const publication = mergePublication(before.publication, input.publication, (p) =>
       this.journals.normalise(p),

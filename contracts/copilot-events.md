@@ -16,7 +16,7 @@ The service keeps nothing after the response ends. If the caller goes away, the 
 
 ## Events
 
-One JSON object on each line, `application/x-ndjson`. `registry-ws` passes these to the browser unchanged, except that it adds `runId` to `started`.
+One JSON object on each line, `application/x-ndjson`. `registry-ws` passes these to the browser unchanged, except that it adds `runId` to `started` and `proof` to each `answer`. The browser returns `proof`, `value`, `quote` and `page` unchanged when it saves the answer. If any of them changed, the answer is recorded as edited and the quote is not kept.
 
 | `type` | Fields |
 |---|---|

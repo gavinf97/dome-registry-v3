@@ -73,7 +73,7 @@ interface Page<T> { items: T[]; total: number; skip: number; limit: number }
 | `POST /entries` `{ identifier?, publication? }` | `WorkingCopy`. The server sets the journal from the identifier |
 | `GET /my/entries?state&skip&limit` | `Page<EntrySummary & { status, rev, owned: true }>` |
 | `GET /entries/:id/working` | `WorkingCopy`. Opens one from the published version on first save, not on read |
-| `PATCH /entries/:id/working` | `{ rev, publication?, answers?: { path, value, source?: 'manual'|'copilot'|'agent_skill', accepted?: boolean, runId?, quote?, page? }[], changeNote? }`. Returns `WorkingCopy`. 409 when stale |
+| `PATCH /entries/:id/working` | `{ rev, publication?, answers?: { path, value, source?: 'manual'|'copilot'|'agent_skill', accepted?: boolean, runId?, quote?, page?, proof? }[], changeNote? }`. Returns `WorkingCopy`. 409 when stale |
 | `POST /entries/:id/submit` `{ rev, changeNote }` | 422 `{ problems }` when a rule fails. Refused while any drafted answer is not accepted |
 | `POST /entries/:id/unsubmit` `{ rev }` | Back to draft |
 | `DELETE /entries/:id/working` `{ rev }` | Discards the working copy. An entry never published disappears from lists |

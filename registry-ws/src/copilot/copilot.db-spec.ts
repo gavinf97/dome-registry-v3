@@ -1,3 +1,4 @@
+import { checkAnswer, DraftedAnswer } from '../common/copilot-proof';
 import { Logger } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -65,6 +66,7 @@ describe('Copilot routes', () => {
   let days: Model<m.SpendDay>;
   const owner = new Types.ObjectId();
   const config = {
+    signingKey: 'k'.repeat(64),
     copilot: { url: '', sharedKey: SHARED, dailyRunsPerUser: 3, dailySpendCapUsd: 2 },
   };
   const logged: string[] = [];
@@ -242,7 +244,15 @@ describe('Copilot routes', () => {
     const out = events(res);
     const run = (await runs.findOne().lean())!;
     expect(out[0]).toEqual({ ...started, runId: run._id.toHexString() });
-    expect(out.slice(1)).toEqual(GOOD.slice(1));
+    const { proof, ...sent } = out.find((e) => e.type === 'answer')!;
+    expect(sent).toEqual(GOOD.find((e) => e.type === 'answer'));
+    const answer = { ...sent, runId: run._id.toHexString() } as unknown as DraftedAnswer;
+    expect(checkAnswer(config.signingKey, answer, proof as string)).toEqual({
+      quoteVerified: false,
+    });
+    expect(out.filter((e) => e.type !== 'answer').slice(1)).toEqual(
+      GOOD.filter((e) => e.type !== 'answer').slice(1),
+    );
     expect(run).toMatchObject({
       accountId: owner,
       provider: 'deepseek',

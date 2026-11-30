@@ -115,6 +115,12 @@ export class AnswerInputDto {
   @Min(1)
   @Max(100_000)
   page?: number;
+
+  @ApiPropertyOptional({ description: 'Sent by Copilot with the answer. Return it unchanged.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(66)
+  proof?: string;
 }
 
 export class CreateEntryDto {

@@ -15,6 +15,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Response } from 'express';
 import { once } from 'node:events';
 import { Model, Types } from 'mongoose';
+import { DraftedAnswer, proveAnswer } from '../common/copilot-proof';
 import { APP_CONFIG } from '../config/configuration';
 import type { AppConfig } from '../config/configuration';
 import {
@@ -211,6 +212,11 @@ export class CopilotService {
           continue;
         }
         if (event.type === 'started') event.runId = input.request.runId;
+        if (event.type === 'answer') {
+          const { path, value, quote, page } = event as unknown as DraftedAnswer;
+          const answer = { runId: input.request.runId, path, value, quote, page };
+          event.proof = proveAnswer(this.config.signingKey, answer, event.quoteVerified === true);
+        }
         if (event.type === 'usage') {
           outcome.inputTokens = event.inputTokens as number;
           outcome.outputTokens = event.outputTokens as number;

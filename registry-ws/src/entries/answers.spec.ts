@@ -1,9 +1,11 @@
 import { Types } from 'mongoose';
 import type { AnswerProvenance } from '../models';
+import { proveAnswer } from '../common/copilot-proof';
 import { emptyContent } from '../scoring/fields';
 import { AnswerContext, applyAnswers } from './answers';
 import type { AnswerInputDto } from './dto/inputs';
 
+const KEY = 'k'.repeat(64);
 const me = new Types.ObjectId();
 const now = new Date('2026-01-01T00:00:00Z');
 const runA = { _id: new Types.ObjectId(), model: 'm', promptVersion: 'p' };
@@ -30,7 +32,7 @@ function apply(
   const result = applyAnswers(
     { content, provenance: previous ? { [PATH]: previous } : {} },
     [{ path: PATH, ...answer }],
-    { actorId: me, editor, runs, now },
+    { actorId: me, editor, runs, now, proofKey: KEY },
   );
   return {
     value: result.content.dataset.splits,
@@ -51,11 +53,28 @@ describe('answers from an owner', () => {
 
   it('records a Copilot draft with its run and evidence, and does not accept it', () => {
     const answer = { value: 'Five', source: 'copilot' as const, runId: String(runA._id) };
-    expect(apply('', undefined, { ...answer, quote: 'five folds', page: 2 }).provenance).toEqual({
+    const sent = { runId: answer.runId, path: PATH, value: 'Five', quote: 'five folds', page: 2 };
+    const proof = proveAnswer(KEY, sent, true);
+    const evidence = { quote: 'five folds', page: 2, proof };
+    expect(apply('', undefined, { ...answer, ...evidence }).provenance).toEqual({
       ...draftOf(runA),
       quote: 'five folds',
       page: 2,
+      quoteVerified: true,
     });
+    for (const change of [
+      { value: 'Ten' },
+      { quote: 'ten folds' },
+      { page: 3 },
+      { proof: undefined },
+      { proof: proof.replace('v.', 'u.') },
+      { runId: String(runB._id) },
+    ]) {
+      const changed = apply('', undefined, { ...answer, ...evidence, ...change }).provenance!;
+      expect(changed).toMatchObject({ source: 'copilot', edited: true });
+      expect(changed.quote).toBeUndefined();
+      expect(changed.quoteVerified).toBeUndefined();
+    }
     expect(apply('', undefined, { ...answer, accepted: true }).provenance).toMatchObject(accepted);
   });
 
@@ -97,7 +116,13 @@ describe('answers from an owner', () => {
   });
 
   it('replaces a draft with one from another run', () => {
-    const answer = { value: 'Ten', source: 'copilot' as const, runId: String(runB._id) };
+    const sent = { runId: String(runB._id), path: PATH, value: 'Ten', quote: null, page: null };
+    const answer = {
+      value: 'Ten',
+      source: 'copilot' as const,
+      runId: sent.runId,
+      proof: proveAnswer(KEY, sent, false),
+    };
     expect(apply('Five', { ...draftOf(runA), ...accepted }, answer).provenance).toEqual(
       draftOf(runB),
     );

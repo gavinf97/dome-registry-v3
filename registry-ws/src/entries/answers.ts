@@ -1,4 +1,5 @@
 import type { Types } from 'mongoose';
+import { checkAnswer } from '../common/copilot-proof';
 import type { AnswerProvenance, CopilotRun } from '../models';
 import { isDrafted, needsAcceptance, Problem } from '../schema-document/submission-rules';
 import type { DomeContent } from '../scoring/fields';
@@ -17,6 +18,8 @@ export interface AnswerContext {
   /** Copilot runs that belong to the actor and to this entry. */
   runs: ReadonlyMap<string, Pick<CopilotRun, '_id' | 'model' | 'promptVersion'>>;
   now: Date;
+  /** Checks the evidence that came back through the browser. */
+  proofKey: string;
 }
 
 export interface AppliedAnswers extends Answers {
@@ -85,6 +88,14 @@ const evidence = (a: AnswerInputDto): Pick<AnswerProvenance, 'quote' | 'page'> =
   ...(a.quote ? { quote: clean(a.quote) } : {}),
   ...(a.page ? { page: a.page } : {}),
 });
+
+/** Evidence counts only when it is exactly what Copilot sent. Anything else was edited. */
+function provenEvidence(a: AnswerInputDto, key: string): Partial<AnswerProvenance> {
+  const { path, value, quote = null, page = null } = a;
+  const proven = checkAnswer(key, { runId: a.runId!, path, value, quote, page }, a.proof);
+  if (!proven) return { edited: true };
+  return quote ? { ...evidence(a), quoteVerified: proven.quoteVerified } : {};
+}
 
 /** An agent may fill an empty answer or replace its own draft. It may not replace a person's text. */
 function tokenDraft(
@@ -161,7 +172,7 @@ function newDraft(
       runId: run._id,
       model: run.model,
       promptVersion: run.promptVersion,
-      ...evidence(answer),
+      ...provenEvidence(answer, context.proofKey),
       ...acceptance,
     },
   };
