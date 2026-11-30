@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { APP_CONFIG } from '../config/configuration';
@@ -20,17 +20,31 @@ export interface JournalItem {
   entries: number;
 }
 
-const INDEX_MS = 10 * 60_000;
+const INDEX_MS = 6 * 60 * 60_000;
 const COUNTS_MS = 60_000;
 const MAX_JOURNALS = 200_000;
-const LOAD_MAX_TIME_MS = 30_000;
+const LOAD_MAX_TIME_MS = 60_000;
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 const texts = (v: unknown): string[] => (Array.isArray(v) ? v.filter(isText) : []);
 
+const LISTED = 'name abbreviation issns aliases keys kind active';
+const isListed = (r: Journal): boolean => isText(r._id) && isText(r.name);
+const listed = (r: Journal): ListedJournal => ({
+  _id: r._id,
+  name: r.name,
+  ...(isText(r.abbreviation) ? { abbreviation: r.abbreviation } : {}),
+  issns: texts(r.issns),
+  aliases: texts(r.aliases),
+  keys: texts(r.keys),
+  kind: r.kind,
+  active: r.active === true,
+});
+
 /** The journal list, the lookups that use it, and the JournalDirectory seam. */
 @Injectable()
-export class JournalsService extends JournalDirectory {
+export class JournalsService extends JournalDirectory implements OnApplicationBootstrap {
+  private readonly logger = new Logger(JournalsService.name);
   private index?: { value: JournalIndex; until: number };
   private loading?: Promise<JournalIndex>;
   private generation = 0;
@@ -128,24 +142,47 @@ export class JournalsService extends JournalDirectory {
     return rows.map((r) => r._id);
   }
 
-  /** Called after an admin changes a journal. */
+  /** Forgets the whole list. For tests. */
   invalidate(): void {
     this.index = undefined;
     this.loading = undefined;
     this.generation++;
   }
 
+  /**
+   * The list, loaded once. An old list is used while a new one loads, because a full load takes
+   * well over ten seconds across the lab network.
+   */
   async loaded(): Promise<JournalIndex> {
-    if (this.index && this.index.until > Date.now()) return this.index.value;
-    const stale = this.index?.value;
+    const current = this.index;
+    if (current && current.until > Date.now()) return current.value;
     this.loading ??= this.load();
-    try {
-      return await this.loading;
-    } catch (err) {
-      // The old list is better than none while the database is away.
-      if (stale) return stale;
-      throw err;
-    }
+    if (!current) return this.loading;
+    this.loading.catch(() => undefined);
+    return current.value;
+  }
+
+  /** Starts the first load with the service. The service does not wait for it. */
+  onApplicationBootstrap(): void {
+    this.loaded().catch(() => this.logger.warn('The journal list could not be loaded yet'));
+  }
+
+  /** Called after an admin changes one journal. The rest of the list stays as it is. */
+  async changed(id: string): Promise<void> {
+    if (!this.index) return;
+    const row = await this.journals
+      .findOne({ _id: { $eq: id } })
+      .select(LISTED)
+      .maxTimeMS(this.config.mongo.maxTimeMs)
+      .lean<Journal>();
+    const others = this.index.value.all().filter((journal) => journal._id !== id);
+    // A load that began before this change would bring the old row back.
+    this.generation++;
+    this.loading = undefined;
+    this.index = {
+      value: new JournalIndex(row && isListed(row) ? [...others, listed(row)] : others),
+      until: this.index.until,
+    };
   }
 
   private async load(): Promise<JournalIndex> {
@@ -154,25 +191,14 @@ export class JournalsService extends JournalDirectory {
       // Read in batches, so the raw rows never sit in memory beside the index.
       const cursor = this.journals
         .find({})
-        .select('name abbreviation issns aliases keys kind active')
+        .select(LISTED)
         .limit(MAX_JOURNALS)
         .maxTimeMS(LOAD_MAX_TIME_MS)
         .lean<Journal[]>()
         .cursor({ batchSize: 2000 });
-      const listed: ListedJournal[] = [];
-      for await (const r of cursor as AsyncIterable<Journal>)
-        if (isText(r._id) && isText(r.name))
-          listed.push({
-            _id: r._id,
-            name: r.name,
-            ...(isText(r.abbreviation) ? { abbreviation: r.abbreviation } : {}),
-            issns: texts(r.issns),
-            aliases: texts(r.aliases),
-            keys: texts(r.keys),
-            kind: r.kind,
-            active: r.active === true,
-          });
-      const index = new JournalIndex(listed);
+      const rows: ListedJournal[] = [];
+      for await (const r of cursor as AsyncIterable<Journal>) if (isListed(r)) rows.push(listed(r));
+      const index = new JournalIndex(rows);
       if (generation === this.generation)
         this.index = { value: index, until: Date.now() + (index.size > 0 ? INDEX_MS : 5_000) };
       return index;

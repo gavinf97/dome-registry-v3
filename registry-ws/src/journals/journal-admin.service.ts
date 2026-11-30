@@ -102,7 +102,7 @@ export class JournalAdminService {
         throw new ConflictException('A journal with this name was already added.');
       throw err;
     }
-    this.directory.invalidate();
+    await this.directory.changed(row._id);
     await this.record(actor, row._id, 'journal.added', { name: row.name });
     return this.view(row._id);
   }
@@ -125,7 +125,7 @@ export class JournalAdminService {
     this.check(actor);
     const before = await this.change(id, { $set: { active } });
     if ((before.active === true) !== active) {
-      this.directory.invalidate();
+      await this.directory.changed(id);
       this.grants.forget(id);
       await this.record(actor, id, active ? 'journal.opened' : 'journal.closed');
     }
