@@ -66,7 +66,7 @@ export class NotesService {
       actorRole: can({ ...actor, isAdmin: false }, 'entry.note', factsOf(entry))
         ? 'curator'
         : 'admin',
-      action: input.audience === 'owner' ? 'message' : 'note',
+      action: input.audience === 'owner' ? 'message-sent' : 'note-added',
       detail: { noteId: String(note._id) },
       isPublic: false,
     });

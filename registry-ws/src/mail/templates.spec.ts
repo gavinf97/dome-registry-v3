@@ -47,6 +47,9 @@ describe('email templates', () => {
     expect(digest.subject).toBe('3 updates in DOME Registry');
     expect(digest.text).toContain('There are 2 more.');
     expect(links(digest.text)).toEqual([`${ORIGIN}/queue`]);
+    expect(links(renderAlert('new-submission', data, ORIGIN).text)).toEqual([
+      `${ORIGIN}/reviewing/abc123`,
+    ]);
   });
 
   it('escapes everything a person can write', () => {

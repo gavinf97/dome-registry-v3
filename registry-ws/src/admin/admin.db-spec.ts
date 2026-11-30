@@ -10,8 +10,8 @@ import { APP_CONFIG } from '../config/configuration';
 import { MODELS } from '../database/database.module';
 import { AUDIT_MODEL, ENTRY_MODEL } from '../models';
 import { ActorRequest, AuditLog, Alerts, JournalDirectory, People } from '../seams';
-import { ReviewViews, ReviewWriter } from '../review/ports';
-import { setupApp } from '../setup';
+import { ReviewViews, ReviewActions } from '../review/ports';
+import { buildOpenApi, setupApp } from '../setup';
 import { clearTestDb, openTestDb } from '../testing/db';
 import { AdminModule } from './admin.module';
 import {
@@ -46,7 +46,7 @@ const providers = [
   provide(JournalRequestsAdmin, requests),
   provide(AuditLog, audit),
   provide(Alerts, {}),
-  provide(ReviewWriter, {}),
+  provide(ReviewActions, {}),
   provide(ReviewViews, {}),
   provide(People, {
     adminIds: () => Promise.resolve([ADMIN]),
@@ -168,6 +168,21 @@ describe('admin', () => {
     if (call) expect(call).not.toHaveBeenCalled();
     expect((await send(ADMIN)).status).toBeLessThan(300);
     if (call) expect(call).toHaveBeenCalledTimes(1);
+  });
+
+  it('describes its routes', () => {
+    const { paths } = buildOpenApi(app);
+    expect(Object.keys(paths)).toEqual(
+      expect.arrayContaining([
+        '/api/queue',
+        '/api/reviewing/{id}',
+        '/api/reviewing/{id}/versions/{n}/restore',
+        '/api/admin/entries/assign',
+        '/api/admin/entries/{id}/purge',
+        '/api/admin/grants/{id}',
+        '/api/admin/audit',
+      ]),
+    );
   });
 
   it('answers the same for an entry that does not exist', async () => {

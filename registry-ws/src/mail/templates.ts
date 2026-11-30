@@ -33,10 +33,10 @@ const facts = (data: AlertData): string[] => [
   ...(data.title ? [`Entry: ${data.title}`] : []),
   ...(data.journal ? [`Journal: ${data.journal}`] : []),
 ];
-const ownerPath = (data: AlertData): string => (data.entry ? `/submit/${id(data)}` : '/my/entries');
-const reviewPath = (data: AlertData): string => (data.entry ? `/queue/${id(data)}` : '/queue');
+const ownerPath = (data: AlertData): string => (data.entry ? `/submit/${id(data)}` : '/my-entries');
+const reviewPath = (data: AlertData): string => (data.entry ? `/reviewing/${id(data)}` : '/queue');
 const publicPath = (data: AlertData): string =>
-  data.entry ? `/review/${id(data)}` : '/my/entries';
+  data.entry ? `/review/${id(data)}` : '/my-entries';
 
 const COPY: Record<Exclude<MailTemplate, 'confirm-email'>, (data: AlertData) => Copy> = {
   'submission-received': (d) => ({
@@ -196,8 +196,10 @@ export function renderDigest(
 ): Email {
   const lines = items.map((item) => cleanText(COPY[item.template](item.data).subject, 200));
   const rest = total > lines.length ? [`There are ${total - lines.length} more.`] : [];
-  const reviewing = items.every((item) => COPY[item.template](item.data).path.startsWith('/queue'));
-  const path = reviewing ? '/queue' : '/my/entries';
+  const reviewing = items.every((item) =>
+    /^\/(queue|reviewing)/.test(COPY[item.template](item.data).path),
+  );
+  const path = reviewing ? '/queue' : '/my-entries';
   return build(
     total === 1 ? 'One update in DOME Registry' : `${total} updates in DOME Registry`,
     'Sign in to read these updates.',

@@ -8,7 +8,7 @@ import { ReviewScope } from './scope';
 import { TrailView } from './trail';
 
 /**
- * Needs ReviewWriter and ReviewViews from a global module, and the Alerts, AuditLog, People and
+ * Needs ReviewActions and ReviewViews from a global module, and the Alerts, AuditLog, People and
  * JournalDirectory seams.
  */
 @Module({

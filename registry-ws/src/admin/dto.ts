@@ -156,9 +156,15 @@ export class JournalChangeDto {
   @IsBoolean()
   active?: boolean;
 
-  @ApiPropertyOptional({ type: String, nullable: true, description: 'Null removes the mailbox.' })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Null or empty removes the mailbox.',
+  })
   @ValidateIf((_, value) => value !== undefined && value !== null)
-  @Transform(trim)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
   @IsEmail({}, { message: 'Please give one email address.' })
   @MaxLength(254)
   alertMailbox?: string | null;

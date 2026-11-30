@@ -128,11 +128,11 @@ export class ReviewMessageDto extends ReviewRevDto {
 }
 
 export class ReviewReasonDto {
-  @ApiProperty({ maxLength: 1000 })
+  @ApiProperty({ maxLength: 2000 })
   @Transform(trim)
   @IsString()
   @IsNotEmpty({ message: 'Please give a reason.' })
-  @MaxLength(1000)
+  @MaxLength(2000)
   reason!: string;
 }
 
@@ -143,11 +143,20 @@ export class CorrectionPublicationDto {
   @MaxLength(1000)
   title?: string;
 
-  @ApiPropertyOptional({ maxLength: 10000 })
+  @ApiPropertyOptional({ maxLength: 20000 })
   @IsOptional()
   @IsString()
-  @MaxLength(10000)
+  @MaxLength(20000)
   authors?: string;
+
+  @ApiPropertyOptional({
+    description: 'Accepted and ignored. An admin sets the journal.',
+    maxLength: 500,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  journal?: string;
 
   @ApiPropertyOptional({ example: '2024' })
   @IsOptional()
@@ -161,16 +170,16 @@ export class CorrectionPublicationDto {
   @MaxLength(300)
   doi?: string;
 
-  @ApiPropertyOptional({ maxLength: 40 })
+  @ApiPropertyOptional({ maxLength: 30 })
   @IsOptional()
   @IsString()
-  @MaxLength(40)
+  @MaxLength(30)
   pmid?: string;
 
-  @ApiPropertyOptional({ maxLength: 40 })
+  @ApiPropertyOptional({ maxLength: 30 })
   @IsOptional()
   @IsString()
-  @MaxLength(40)
+  @MaxLength(30)
   pmcid?: string;
 
   @ApiPropertyOptional({ type: [String] })
@@ -209,11 +218,11 @@ export class CorrectionDto extends ReviewRevDto {
   @Type(() => CorrectionAnswerDto)
   answers?: CorrectionAnswerDto[];
 
-  @ApiProperty({ maxLength: 1000 })
+  @ApiProperty({ maxLength: 2000 })
   @Transform(trim)
   @IsString()
   @IsNotEmpty({ message: 'Please give a reason.' })
-  @MaxLength(1000)
+  @MaxLength(2000)
   reason!: string;
 }
 
@@ -278,13 +287,23 @@ export class QueuePageDto {
 }
 
 export class ReviewingDto {
-  @ApiProperty({ allOf: [ref('WorkingCopyDto')], nullable: true }) working!: object | null;
+  @ApiProperty({
+    allOf: [ref('WorkingCopyDto')],
+    description: 'The open copy. With none open, the published version.',
+  })
+  working!: object;
   @ApiPropertyOptional({ allOf: [ref('EntryDetailDto')] }) published?: object;
   @ApiProperty({ type: 'array', items: ref('FieldDiffDto') }) diff!: object[];
   @ApiProperty({ type: 'array', items: ref('MessageDto') }) notes!: object[];
   @ApiProperty({ type: 'array', items: ref('TrailEventDto') }) trail!: object[];
   @ApiProperty({ description: 'False when the stored trail has been changed.' })
   trailIntact!: boolean;
-  @ApiProperty({ type: 'object', additionalProperties: { type: 'boolean' } })
+  @ApiProperty() locked!: boolean;
+  @ApiPropertyOptional({ allOf: [ref('PersonDto')] }) assignedTo?: object;
+  @ApiProperty({
+    type: 'object',
+    description: 'What the caller may do now, by action name.',
+    additionalProperties: { type: 'boolean' },
+  })
   can!: Record<string, boolean>;
 }

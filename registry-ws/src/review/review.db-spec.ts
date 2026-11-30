@@ -14,7 +14,7 @@ import { emptyContent } from '../scoring/fields';
 import { ActorRequest, Alerts, AuditLog, JournalDirectory, People } from '../seams';
 import { setupApp } from '../setup';
 import { clearTestDb, openTestDb } from '../testing/db';
-import { ReviewViews, ReviewWriter } from './ports';
+import { ReviewViews, ReviewActions } from './ports';
 import { ReviewModule } from './review.module';
 
 const ADMIN = new Types.ObjectId();
@@ -41,7 +41,7 @@ const writer = {
 const alerts = { toAccount: jest.fn(), toReviewers: jest.fn(), confirmation: jest.fn() };
 const audit = { append: jest.fn(), read: jest.fn() };
 const views = {
-  workingCopy: jest.fn(() => Promise.resolve({ state: 'submitted' })),
+  working: jest.fn(() => Promise.resolve({ state: 'submitted' })),
   detail: jest.fn(() => Promise.resolve({ status: 'published' })),
 };
 const people = {
@@ -62,14 +62,14 @@ const journals = {
 @Module({
   providers: [
     { provide: APP_CONFIG, useValue: { mongo: { maxTimeMs: 5000 } } },
-    { provide: ReviewWriter, useValue: writer },
+    { provide: ReviewActions, useValue: writer },
     { provide: ReviewViews, useValue: views },
     { provide: Alerts, useValue: alerts },
     { provide: AuditLog, useValue: audit },
     { provide: People, useValue: people },
     { provide: JournalDirectory, useValue: journals },
   ],
-  exports: [APP_CONFIG, ReviewWriter, ReviewViews, Alerts, AuditLog, People, JournalDirectory],
+  exports: [APP_CONFIG, ReviewActions, ReviewViews, Alerts, AuditLog, People, JournalDirectory],
 })
 class Seams {}
 
@@ -499,7 +499,7 @@ describe('review', () => {
       [{ rev: 1 }],
       [{ rev: 1, reason: 'r', answers: [{ path: '__proto__/x', value: 'v' }] }],
       [{ rev: 1, reason: 'r', answers: [{ path: 'model/output', value: 'v', source: 'manual' }] }],
-      [{ rev: 1, reason: 'r', publication: { journal: 'Other' } }],
+      [{ rev: 1, reason: 'r', publication: { journalId: 'j2' } }],
       [{ rev: 1, reason: 'r', ownerId: String(CURATOR) }],
     ])('refuses the correction %j', async (body) => {
       const id = await seed();
@@ -515,7 +515,9 @@ describe('review', () => {
         publication: { year: '2024' },
         answers: [{ path: 'model/output', value: 'v' }],
       };
-      await as(CURATOR, 'patch', `/reviewing/${id}/correct`).send(body).expect(200);
+      await as(CURATOR, 'patch', `/reviewing/${id}/correct`)
+        .send({ ...body, publication: { ...body.publication, journal: 'Other' } })
+        .expect(200);
       expect(writer.correct).toHaveBeenCalledWith(expect.anything(), id, body);
     });
 
@@ -561,12 +563,26 @@ describe('review', () => {
       expect(audit.read).toHaveBeenCalledWith(String(entry!._id), { publicOnly: false });
       expect(body.trail).toMatchObject([{ seq: 1, version: 1, action: 'publish' }]);
       expect(body.trailIntact).toBe(false);
-      expect(body.can).toMatchObject({ approve: true, note: true, lock: false, purge: false });
+      expect(body.can).toMatchObject({
+        'entry.approve': true,
+        'entry.note': true,
+        'entry.lock': false,
+        'entry.purge': false,
+      });
       const admin = await as(ADMIN, 'get', `/reviewing/${id}`).expect(200);
-      expect(admin.body.can).toMatchObject({ approve: true, lock: true, purge: true });
+      expect(admin.body.can).toMatchObject({ 'entry.approve': true, 'entry.purge': true });
       const done = await seed({ state: 'published' });
       const after = await as(CURATOR, 'get', `/reviewing/${done}`).expect(200);
-      expect(after.body).toMatchObject({ working: null, diff: [], can: { approve: false } });
+      expect(after.body).toMatchObject({
+        locked: false,
+        diff: [],
+        can: { 'entry.approve': false },
+      });
+      expect(views.working).toHaveBeenLastCalledWith(
+        expect.objectContaining({ shortid: done }),
+        expect.objectContaining({ state: 'published' }),
+        expect.objectContaining({ accountId: String(CURATOR) }),
+      );
     });
   });
 

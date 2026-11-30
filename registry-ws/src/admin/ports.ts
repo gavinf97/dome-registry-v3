@@ -59,7 +59,7 @@ export abstract class JournalAdmin {
   abstract list(
     actor: Actor,
     query: { q?: string; active?: boolean; skip: number; limit: number },
-  ): Promise<PageOf<View>>;
+  ): Promise<View[]>;
   abstract create(
     actor: Actor,
     input: { name: string; issns: string[]; kind: 'journal' | 'preprint' | 'other' },
@@ -87,7 +87,7 @@ export abstract class JournalRequestsAdmin {
   abstract list(
     actor: Actor,
     query: { state?: 'open' | 'added' | 'declined'; skip: number; limit: number },
-  ): Promise<PageOf<View>>;
+  ): Promise<View[]>;
   abstract decide(
     actor: Actor,
     id: string,

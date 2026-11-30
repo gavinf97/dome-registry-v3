@@ -1,7 +1,8 @@
 /**
- * What this folder needs from the entries folder. The method names and shapes match EntryWriter in
- * src/entries. The lead binds these classes to the real services.
+ * What this folder needs from the entries folder. The method names and shapes match EntryWriter and
+ * EntryViews there. The lead binds these classes to them with `useExisting`.
  */
+import type { Entry, Revision } from '../models';
 import type { Actor } from '../permissions/permissions';
 
 export interface PublicationChange {
@@ -21,8 +22,8 @@ export interface CorrectionInput {
   reason: string;
 }
 
-/** Each method checks `can()` again, writes the trail and queues the alerts. */
-export abstract class ReviewWriter {
+/** EntryWriter in src/entries. Each method checks `can()` again, writes the trail and queues the alerts. */
+export abstract class ReviewActions {
   abstract publish(
     actor: Actor,
     shortid: string,
@@ -58,8 +59,11 @@ export abstract class ReviewWriter {
   ): Promise<unknown>;
 }
 
-/** The views the entries folder already builds. Null when there is nothing to show. */
+/**
+ * EntryViews in src/entries. With no open copy, `working` describes the published version and its
+ * rev is the version number, which is what a correction of a published version must send.
+ */
 export abstract class ReviewViews {
-  abstract workingCopy(actor: Actor, shortid: string): Promise<Record<string, unknown> | null>;
-  abstract detail(actor: Actor, shortid: string): Promise<Record<string, unknown> | null>;
+  abstract working(entry: Entry, revision: Revision, actor: Actor): Promise<object>;
+  abstract detail(entry: Entry, revision: Revision, actor: Actor | null): Promise<object>;
 }

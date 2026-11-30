@@ -14,15 +14,23 @@ import { RequiredActor } from '../seams';
 import {
   ApproveDto,
   CorrectionDto,
+  CorrectionPublicationDto,
   NewNoteDto,
   ReviewingDto,
   ReviewMessageDto,
   ReviewReasonDto,
 } from './dto';
 import { Message, NotesService } from './notes.service';
-import { ReviewWriter } from './ports';
+import { PublicationChange, ReviewActions } from './ports';
 import { ReviewingService } from './reviewing.service';
 import { EntryHead, ReviewScope } from './scope';
+
+/** The fields a correction may change. The journal is left out, because it decides who reviews. */
+function publicationChange(input: CorrectionPublicationDto): PublicationChange {
+  const { title, authors, year, doi, pmid, pmcid, tags } = input;
+  const named = { title, authors, year, doi, pmid, pmcid, tags };
+  return Object.fromEntries(Object.entries(named).filter(([, value]) => value !== undefined));
+}
 
 @ApiTags('review')
 @ApiCookieAuth()
@@ -33,7 +41,7 @@ export class ReviewingController {
   constructor(
     private readonly reviewing: ReviewingService,
     private readonly scope: ReviewScope,
-    private readonly writer: ReviewWriter,
+    private readonly writer: ReviewActions,
     private readonly notes: NotesService,
   ) {}
 
@@ -96,7 +104,7 @@ export class ReviewingController {
       this.writer.correct(actor, entry.shortid, {
         rev,
         reason,
-        ...(publication ? { publication } : {}),
+        ...(publication ? { publication: publicationChange(publication) } : {}),
         ...(answers ? { answers } : {}),
       }),
     );

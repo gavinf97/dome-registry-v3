@@ -23,7 +23,7 @@ import {
   NewJournalDto,
 } from './dto';
 import { JournalIdPipe, ObjectIdPipe } from './ids';
-import { GrantsAdmin, JournalAdmin, JournalRequestsAdmin, PageOf, View } from './ports';
+import { GrantsAdmin, JournalAdmin, JournalRequestsAdmin, View } from './ports';
 import { requireAdmin } from './require-admin';
 
 @ApiTags('admin')
@@ -41,7 +41,7 @@ export class AdminJournalsController {
   list(
     @RequiredActor() actor: Actor,
     @Query() { q, active, skip, limit }: AdminJournalsQueryDto,
-  ): Promise<PageOf<View>> {
+  ): Promise<View[]> {
     requireAdmin(actor, 'journal.manage');
     return this.journals.list(actor, { q, active, skip, limit });
   }
@@ -107,7 +107,7 @@ export class AdminJournalsController {
   listRequests(
     @RequiredActor() actor: Actor,
     @Query() { state, skip, limit }: JournalRequestsQueryDto,
-  ): Promise<PageOf<View>> {
+  ): Promise<View[]> {
     requireAdmin(actor, 'journal.manage');
     return this.requests.list(actor, { state, skip, limit });
   }
