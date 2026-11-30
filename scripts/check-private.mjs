@@ -14,9 +14,14 @@ const rules = [
 ];
 // Our own pinned Docker range and the ranges the egress proxy must block are the only exceptions.
 const allowed = [/git@github\.com:/, /192\.168\.238\./, /^\s*(#|\/\/).*blocked range/, /BLOCKED_RANGE/];
+// Role addresses that dome-ml.org, the Observatory or Registry v1 already publish. Never a person's.
+const roles =
+  /\b(contact@dome-ml\.org|dome-support(\+subscribe)?@googlegroups\.com|management@biocomputingup\.it|privacy@unipd\.it)\b/g;
 let bad = 0;
 for (const file of files)
-  readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+  readFileSync(file, 'utf8').split('\n').forEach((raw, i) => {
+    // Encoded forms are read as the address they show. Public role addresses are taken out first.
+    const line = raw.replace(/&#(64|x40);|&commat;/gi, '@').replace(roles, '');
     if (allowed.some((re) => re.test(line))) return;
     for (const [re, why] of rules) if (re.test(line)) { bad++; console.error(`${file}:${i + 1}: ${why}`); }
   });
