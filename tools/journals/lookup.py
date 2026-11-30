@@ -3,9 +3,13 @@
 
 Reads the lookup report of a migration dry run, which holds published entries only, and writes the
 JSON file that `npm run migrate -- run --journals` takes. Sends identifiers and nothing else.
+The DOI decides. Many PMIDs in the old Registry belong to another paper, so a PMID or PMCID is used
+only for an entry without a DOI. Each answer is kept in <output>.cache, so a stopped run continues.
+Entries whose journal differs from their own journal text are listed for a person.
 Usage: lookup.py <lookup-report.json> <journals.json> <output.json>
 """
 import json
+import os
 import re
 import sys
 import time
@@ -16,12 +20,23 @@ import urllib.request
 API = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
 BATCH = 25
 PAUSE = 0.5
+KEPT = ("pmid", "pmcid", "doi", "source", "journalInfo", "bookOrReportDetails")
 
 
 def fold(text):
     text = unicodedata.normalize("NFKD", text.replace("&", " and ")).lower()
     text = "".join(c for c in text if not unicodedata.combining(c))
     return re.sub(r"[^a-z0-9]", "", re.sub(r"^the\s+", "", text.strip()))
+
+
+def identifier(e):
+    """The one identifier that decides the journal of an entry."""
+    if e.get("doi") and '"' not in e["doi"]:
+        return "doi", e["doi"].lower()
+    for kind in ("pmcid", "pmid"):
+        if e.get(kind):
+            return kind, str(e[kind]).lower()
+    return None, None
 
 
 def ask(query):
@@ -57,20 +72,27 @@ def main(report, journals, output):
         return next(iter(found)) if found and len(found) == 1 else None
 
     terms = {}
-    for sid, e in entries.items():
-        if e.get("pmid"):
-            terms[f'(EXT_ID:{e["pmid"]} AND SRC:MED)'] = ("pmid", e["pmid"])
-        elif e.get("pmcid"):
-            terms[f'PMCID:{e["pmcid"]}'] = ("pmcid", e["pmcid"])
-        elif e.get("doi") and '"' not in e["doi"]:
-            terms[f'DOI:"{e["doi"]}"'] = ("doi", e["doi"])
-    found, failed = {}, 0
-    wanted = list(terms)
+    for e in entries.values():
+        kind, value = identifier(e)
+        if kind:
+            terms[(kind, value)] = {"doi": f'DOI:"{value}"', "pmcid": f"PMCID:{value.upper()}",
+                                    "pmid": f"(EXT_ID:{value} AND SRC:MED)"}[kind]
+    found, failed, real = {}, 0, {}
+    cache_file = output + ".cache"
+    cache = json.load(open(cache_file)) if os.path.exists(cache_file) else {}
+    wanted = list(terms.values())
     for start in range(0, len(wanted), BATCH):
-        results = ask(" OR ".join(wanted[start:start + BATCH]))
+        query = " OR ".join(wanted[start:start + BATCH])
+        results = cache.get(query)
         if results is None:
-            failed += 1
-            continue
+            results = ask(query)
+            if results is None:
+                failed += 1
+                continue
+            cache[query] = results = [{k: r.get(k) for k in KEPT} for r in results]
+            json.dump(cache, open(cache_file, "w"))
+            time.sleep(PAUSE)
+        print(f"batch {start // BATCH + 1} of {-(-len(wanted) // BATCH)}", flush=True)
         for r in results:
             j = (r.get("journalInfo") or {}).get("journal") or {}
             jid = str(j["nlmid"]) if str(j.get("nlmid")) in ids else None
@@ -80,30 +102,40 @@ def main(report, journals, output):
             publisher = ((r.get("bookOrReportDetails") or {}).get("publisher") or "").strip()
             if not jid and r.get("source") == "PPR" and publisher:
                 jid = only({k for k in keys.get(fold(publisher), ()) if k.startswith("server:")})
+            if r.get("doi") and r.get("pmid"):
+                real[r["doi"].lower()] = str(r["pmid"])
             if not jid:
                 continue
             for kind, value in (("pmid", r.get("pmid")), ("pmcid", r.get("pmcid")), ("doi", (r.get("doi") or "").lower())):
                 if value:
                     found[(kind, str(value).lower())] = jid
-        time.sleep(PAUSE)
 
     mapping, how = {}, {"europe_pmc": 0, "exact_name": 0, "none": 0}
-    unresolved = {}
+    unresolved, differs, wrong_pmid = {}, {}, []
     for sid, e in entries.items():
         assert e.get("public") is True
-        jid = next((found[k] for k in ((n, str(e.get(n) or "").lower()) for n in ("pmid", "pmcid", "doi")) if k in found), None)
+        text = fold(e.get("journalText") or "")
+        jid = found.get(identifier(e))
         if jid:
             how["europe_pmc"] += 1
+            if text and jid not in keys.get(text, ()):
+                differs[sid] = [e["journalText"], jid]
         else:
-            jid = only(keys.get(fold(e.get("journalText") or ""))) if fold(e.get("journalText") or "") else None
+            jid = only(keys.get(text)) if text else None
             how["exact_name" if jid else "none"] += 1
         if jid:
             mapping[sid] = jid
         else:
-            text = e.get("journalText") or "(empty)"
-            unresolved[text] = unresolved.get(text, 0) + 1
+            name = e.get("journalText") or "(empty)"
+            unresolved[name] = unresolved.get(name, 0) + 1
+        pmid = real.get((e.get("doi") or "").lower())
+        if pmid and e.get("pmid") and str(e["pmid"]) != pmid:
+            wrong_pmid.append(sid)
     json.dump(mapping, open(output, "w"), indent=0, sort_keys=True)
     print(json.dumps({"entries": len(entries), "failedBatches": failed, **how}, indent=1))
+    json.dump({"differs": differs, "wrongPmid": wrong_pmid}, open(output + ".check", "w"), indent=1)
+    print("journal differs from the entry's own text:", differs)
+    print("PMID belongs to another paper:", len(wrong_pmid))
     print("not matched:", sorted(unresolved.items(), key=lambda x: -x[1])[:15])
 
 
