@@ -482,6 +482,12 @@ describe('Entry routes', () => {
       const second = await h.writer.create(owner, { publication: { doi: '10.1000/dup' } });
       expect(second.duplicates).toEqual([{ id: mine.id, title: 'Mine' }]);
       expect(JSON.stringify(second)).not.toContain(secret.id);
+
+      const shown = await h.published();
+      const other = await h.draft();
+      await h.writer.hideVersion(h.actors.admin, shown, { version: 1, reason: 'Private' });
+      const working = await h.as('owner').get(`/entries/${other.id}/working`);
+      expect(JSON.stringify(working.body)).not.toContain(shown);
     });
   });
 

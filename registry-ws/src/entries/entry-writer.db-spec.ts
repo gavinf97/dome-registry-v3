@@ -351,6 +351,15 @@ describe('EntryWriter', () => {
       await refused(h.writer.publish(h.actors.curator, id, { rev }), 409);
     });
 
+    it('says which state stops an action', async () => {
+      const draft = await h.draft();
+      const early = await refused(h.writer.publish(h.actors.curator, draft.id, draft), 409);
+      expect(early.message).toContain('is a draft');
+      const sent = await h.submitted();
+      const late = await refused(h.writer.discard(h.actors.owner, sent.id, sent), 409);
+      expect(late.message).toContain('with the reviewers');
+    });
+
     it('discards a draft, and an entry that was never published disappears', async () => {
       const { id, rev } = await h.draft();
       await refused(h.writer.discard(h.actors.owner, id, { rev: rev - 1 }), 409);

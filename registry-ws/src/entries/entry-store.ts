@@ -205,10 +205,11 @@ export class EntryStore {
       .lean<Entry[]>();
   }
 
-  async titles(ids: Types.ObjectId[]): Promise<Map<string, string>> {
+  /** Titles of revisions that are not hidden. */
+  async visibleTitles(ids: Types.ObjectId[]): Promise<Map<string, string>> {
     if (!ids.length) return new Map();
     const rows = await this.revisions
-      .find({ _id: { $in: ids } }, { 'publication.title': 1 })
+      .find({ _id: { $in: ids }, hidden: { $exists: false } }, { 'publication.title': 1 })
       .limit(ids.length)
       .maxTimeMS(this.ms)
       .lean<Revision[]>();

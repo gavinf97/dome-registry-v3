@@ -23,6 +23,15 @@ export const EDITABLE: Revision['state'][] = ['draft', 'changes_requested', 'rej
 
 export const idOf = (actor: Actor): Types.ObjectId => new Types.ObjectId(actor.accountId);
 
+const STATE_TEXT: Record<Revision['state'], string> = {
+  draft: 'This entry is a draft and is not with the reviewers.',
+  submitted: 'This entry is with the reviewers.',
+  changes_requested: 'This entry went back to its owner for changes.',
+  published: 'This version is already published.',
+  rejected: 'This entry was rejected.',
+  superseded: 'This copy was replaced by a newer one.',
+};
+
 /** Facts about one revision that a copy does not inherit. */
 const OWN_FIELDS = ['versionNumber', 'hidden', 'publishedAt', 'decidedAt', 'decidedBy'] as const;
 
@@ -89,8 +98,9 @@ export class WriterTools {
   /** The working revision, which must still be at `rev` and in one of the states. */
   async workingAt(entry: Entry, rev: number, states: Revision['state'][]): Promise<Revision> {
     const working = await this.store.findRevision(entry.workingRevisionId);
-    if (!working || working.rev !== rev || !states.includes(working.state))
-      throw await this.conflict(entry.shortid);
+    if (!working || working.rev !== rev) throw await this.conflict(entry.shortid);
+    if (!states.includes(working.state))
+      throw await this.conflict(entry.shortid, `${STATE_TEXT[working.state]} Reload the page.`);
     return working;
   }
 

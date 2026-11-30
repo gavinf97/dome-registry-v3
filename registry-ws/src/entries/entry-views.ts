@@ -91,6 +91,7 @@ export class EntryViews {
   async detail(entry: Entry, revision: Revision, actor: Actor | null): Promise<EntryDetailDto> {
     const rows = await this.store.versions(entry);
     const names = await this.people.publicNames([entry.ownerId, ...rows.map((r) => r.createdBy)]);
+    const scoreOf = await this.store.scores(rows);
     const content = fullContent(revision.content);
     const summary = summaryView(
       { entry, revision, score: computeScore(content) },
@@ -102,7 +103,7 @@ export class EntryViews {
       publication: fullPublication(revision.publication),
       content,
       provenance: answersView(revision.provenance),
-      versions: rows.map((row) => this.version(row, names)),
+      versions: rows.map((row) => this.version(row, scoreOf(row), names)),
       withdrawn: entry.withdrawn
         ? { at: entry.withdrawn.at, reason: entry.withdrawn.reason }
         : undefined,
@@ -113,13 +114,13 @@ export class EntryViews {
     };
   }
 
-  version(row: VersionRow, names: Map<string, PersonDto>): VersionSummaryDto {
+  version(row: VersionRow, score: ScoreDto, names: Map<string, PersonDto>): VersionSummaryDto {
     return {
       version: row.versionNumber ?? 0,
       publishedAt: row.publishedAt ?? row.updatedAt,
       by: row.createdBy ? names.get(String(row.createdBy)) : undefined,
       changeNote: row.changeNote,
-      score: row.score as ScoreDto,
+      score,
       schemaVersion: row.schemaVersion,
       hidden: Boolean(row.hidden),
       hiddenReason: row.hidden?.reason,
@@ -128,7 +129,7 @@ export class EntryViews {
 
   async versionOf(revision: Revision): Promise<VersionSummaryDto> {
     const names = await this.people.publicNames([revision.createdBy]);
-    return { ...this.version(revision, names), score: computeScore(revision.content) };
+    return this.version(revision, computeScore(revision.content), names);
   }
 
   /** The editable state. When nothing is open it is the published version, with its number as rev. */
@@ -178,11 +179,11 @@ export class EntryViews {
       const id = other.publishedRevisionId ?? other.workingRevisionId;
       return id ? [{ other, id }] : [];
     });
-    const titles = await this.store.titles(shown.map((s) => s.id));
-    return shown.map(({ other, id }) => ({
-      id: other.shortid,
-      title: titles.get(String(id)) ?? '',
-    }));
+    const titles = await this.store.visibleTitles(shown.map((s) => s.id));
+    return shown.flatMap(({ other, id }) => {
+      const title = titles.get(String(id));
+      return title === undefined ? [] : [{ id: other.shortid, title }];
+    });
   }
 
   private async messages(entry: Entry): Promise<MessageDto[]> {
