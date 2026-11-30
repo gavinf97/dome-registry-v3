@@ -1,3 +1,4 @@
+import { DETAIL_COUNT, isDetail } from './details-schema';
 import { lines, parseEvent } from './events';
 
 const answer = {
@@ -22,7 +23,7 @@ describe('Copilot events', () => {
     { type: 'error', code: 'bad_pdf', message: 'm', fatal: true },
     { type: 'done', answers: 21 },
   ])('keeps $type unchanged', (event) => {
-    expect(parseEvent(JSON.stringify(event))).toEqual(event);
+    expect(parseEvent(JSON.stringify(event), 'answers')).toEqual(event);
   });
 
   it.each([
@@ -41,7 +42,73 @@ describe('Copilot events', () => {
     JSON.stringify({ type: 'usage', inputTokens: 1, outputTokens: 2, costUsd: -5 }),
     JSON.stringify({ type: 'done' }),
   ])('leaves out %p', (line) => {
-    expect(parseEvent(line)).toBeNull();
+    expect(parseEvent(line, 'answers')).toBeNull();
+  });
+
+  const detail = {
+    type: 'detail',
+    path: 'dataset/splits',
+    key: 'validationUsed',
+    value: 'yes',
+    quote: null,
+    page: null,
+    document: 0,
+    quoteVerified: false,
+  };
+
+  it('keeps a detail of a details run, and no answer', () => {
+    expect(parseEvent(JSON.stringify(detail), 'details')).toEqual(detail);
+    expect(parseEvent(JSON.stringify(detail), 'answers')).toBeNull();
+    expect(parseEvent(JSON.stringify(answer), 'details')).toBeNull();
+    expect(parseEvent('{"type":"done","answers":3}', 'details')).not.toBeNull();
+  });
+
+  it.each([
+    { key: 'role' },
+    { key: 'constructor' },
+    { path: 'dataset/provenance' },
+    { path: 'publication/title' },
+    { value: 'maybe' },
+    { value: true },
+    { value: null },
+    { key: undefined },
+    { extra: 1 },
+    { quote: 'x'.repeat(1001) },
+    { page: -1 },
+    { quoteVerified: 'yes' },
+  ])('leaves out a detail with %p', (over) => {
+    expect(parseEvent(JSON.stringify({ ...detail, ...over }), 'details')).toBeNull();
+  });
+
+  it('knows all details', () => expect(DETAIL_COUNT).toBe(61));
+
+  it.each<[string, unknown, boolean]>([
+    ['optimization/parameters/count', 1250, true],
+    ['optimization/parameters/count', 0, true],
+    ['optimization/parameters/count', '1250', false],
+    ['optimization/parameters/count', 1.5, false],
+    ['optimization/parameters/count', -1, false],
+    ['optimization/parameters/count', 1e16, false],
+    ['model/output/target', 'x', true],
+    ['model/output/target', ' ', false],
+    ['model/output/target', 'x'.repeat(1001), false],
+    ['model/output/target', ['x'], false],
+    ['model/output/types', ['x'], true],
+    ['model/output/types', [], false],
+    ['model/output/types', ['x', 1], false],
+    ['model/output/types', Array(31).fill('x'), false],
+    ['model/output/types', ['x'.repeat(201)], false],
+    ['model/availability/links', ['https://example.org/x', 'http://example.org'], true],
+    ['model/availability/links', ['javascript:alert(1)'], false],
+    ['model/availability/links', ['ftp://example.org'], false],
+    ['model/availability/links', ['https://u:p@example.org'], false],
+    ['model/availability/links', ['example.org'], false],
+    ['model/availability/licences', ['MIT', 'GPL-3.0-or-later'], true],
+    ['model/availability/licences', ['MIT License'], false],
+    ['model/availability/licences', 'MIT', false],
+  ])('%s %p', (name, value, good) => {
+    const at = name.lastIndexOf('/');
+    expect(isDetail(name.slice(0, at), name.slice(at + 1), value)).toBe(good);
   });
 
   async function read(...chunks: string[]): Promise<string[]> {

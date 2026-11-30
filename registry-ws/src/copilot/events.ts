@@ -1,4 +1,5 @@
 import { DOME_FIELD_PATHS } from '../scoring/fields';
+import { isDetail } from './details-schema';
 
 type Check = (value: unknown) => boolean;
 const text =
@@ -30,6 +31,16 @@ const EVENTS: Record<string, Record<string, Check>> = {
     document: count,
     quoteVerified: bool,
   },
+  // The value is checked against schema/details below, together with its path and key.
+  detail: {
+    path: text(100),
+    key: text(100),
+    value: () => true,
+    quote: orNull(text(1000)),
+    page: orNull(count),
+    document: count,
+    quoteVerified: bool,
+  },
   progress: { done: count, total: count },
   usage: { inputTokens: count, outputTokens: count, costUsd: orNull(money) },
   error: {
@@ -50,10 +61,14 @@ const EVENTS: Record<string, Record<string, Check>> = {
   done: { answers: count },
 };
 
+export type Task = 'answers' | 'details';
+/** The event that one task sends and the other must not. */
+const OTHER: Record<Task, string> = { answers: 'detail', details: 'answer' };
+
 export type CopilotEvent = { type: string } & Record<string, unknown>;
 
-/** Reads one line. Null when it is not an event we know, or has a field we do not know. */
-export function parseEvent(line: string): CopilotEvent | null {
+/** Reads one line. Null when it is not an event of this task, or has a field we do not know. */
+export function parseEvent(line: string, task: Task): CopilotEvent | null {
   let data: unknown;
   try {
     data = JSON.parse(line);
@@ -62,11 +77,12 @@ export function parseEvent(line: string): CopilotEvent | null {
   }
   if (typeof data !== 'object' || data === null || Array.isArray(data)) return null;
   const { type, ...rest } = data as Record<string, unknown>;
-  if (typeof type !== 'string' || !Object.hasOwn(EVENTS, type)) return null;
+  if (typeof type !== 'string' || !Object.hasOwn(EVENTS, type) || type === OTHER[task]) return null;
   const shape = EVENTS[type]!;
   const names = Object.keys(shape);
   if (Object.keys(rest).length !== names.length) return null;
   if (!names.every((name) => Object.hasOwn(rest, name) && shape[name]!(rest[name]))) return null;
+  if (type === 'detail' && !isDetail(rest.path, rest.key, rest.value)) return null;
   return { type, ...rest };
 }
 

@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { APP_CONFIG } from '../config/configuration';
 import type { AppConfig } from '../config/configuration';
+import type { Task } from './events';
 import { StoredPdf } from './upload';
 
 export interface CopilotHealth {
@@ -14,6 +15,7 @@ export interface CopilotHealth {
 export interface ExtractInput {
   request: {
     runId: string;
+    task: Task;
     provider: string;
     model?: string;
     title?: string;
