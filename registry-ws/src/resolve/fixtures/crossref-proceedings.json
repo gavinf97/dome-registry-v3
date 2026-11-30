@@ -1,0 +1,43 @@
+{
+  "status": "ok",
+  "message": {
+    "type": "proceedings-article",
+    "title": [
+      "Deep Residual Learning for Image Recognition"
+    ],
+    "container-title": [
+      "2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR)"
+    ],
+    "short-container-title": [],
+    "issued": {
+      "date-parts": [
+        [
+          2016,
+          6
+        ]
+      ]
+    },
+    "published": {
+      "date-parts": [
+        [
+          2016,
+          6
+        ]
+      ]
+    },
+    "DOI": "10.1109/cvpr.2016.90",
+    "author": [
+      {
+        "given": "Ada",
+        "family": "Example"
+      },
+      {
+        "given": "Ben C.",
+        "family": "Sample"
+      },
+      {
+        "name": "The Test Group"
+      }
+    ]
+  }
+}

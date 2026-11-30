@@ -1,0 +1,22 @@
+{
+  "version": "6.9",
+  "hitCount": 1,
+  "resultList": {
+    "result": [
+      {
+        "id": "PPR188088",
+        "source": "PPR",
+        "doi": "10.1101/2020.07.15.204214",
+        "title": "The genetic architecture underlying ecological adaptation in Atlantic herring is not consistent with the infinitesimal model",
+        "authorString": "Example A, Sample BC.",
+        "pubYear": "2020",
+        "isOpenAccess": "N",
+        "inEPMC": "N",
+        "bookOrReportDetails": {
+          "publisher": "bioRxiv",
+          "yearOfPublication": 2020
+        }
+      }
+    ]
+  }
+}

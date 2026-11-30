@@ -1,0 +1,26 @@
+{
+  "version": "6.9",
+  "hitCount": 19,
+  "resultList": {
+    "result": [
+      {
+        "id": "PMC10050823",
+        "source": "PMC",
+        "pmcid": "PMC10050823",
+        "title": "The aerolayer: airborne filtration by aerodynamic focusing and growth",
+        "authorString": "Example A, Sample BC.",
+        "pubYear": "2023",
+        "isOpenAccess": "Y",
+        "inEPMC": "Y",
+        "journalInfo": {
+          "yearOfPublication": 2023,
+          "journal": {
+            "title": "S\u0101dhan\u0101",
+            "essn": "0973-7677",
+            "issn": "0256-2499"
+          }
+        }
+      }
+    ]
+  }
+}
