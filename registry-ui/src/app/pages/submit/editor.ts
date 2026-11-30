@@ -4,7 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { errorBody, errorMessage, errorStatus, StaleInfo } from '../../core/api/api-error';
 import { EntriesApi } from '../../core/api/entries.api';
-import { Answer, Problem, WorkingCopy } from '../../core/api/types';
+import { Answer, AnswerPatch, Problem, WorkingCopy } from '../../core/api/types';
 import { Announcer } from '../../core/announcer';
 import { HasUnsavedWork } from '../../core/auth/guards';
 import { NameAsked } from '../../core/auth/name-asked';
@@ -28,6 +28,10 @@ import { DiffText } from '../../shared/diff-text';
 import { Evidence } from '../../shared/evidence';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
+import { answersToSave, fromKept, missingAnswers } from '../../core/editor/draft-answers';
+import { RunMemory } from '../../core/editor/run-memory';
+import { RunWatch } from '../../core/editor/run-watch';
+import { KeptAnswers } from '../../shared/kept-answers';
 import { NameChoice } from '../../shared/name-choice';
 import { ReasonDialog } from '../../shared/reason-dialog';
 import { ScoreBar } from '../../shared/score-bar';
@@ -55,6 +59,7 @@ const PUBLICATION_ROWS: { key: PublicationKey; label: string; help: string; wide
     DiffText,
     Evidence,
     JournalRequestForm,
+    KeptAnswers,
     LoadError,
     Loading,
     NameChoice,
@@ -66,10 +71,13 @@ const PUBLICATION_ROWS: { key: PublicationKey; label: string; help: string; wide
   ],
   templateUrl: './editor.html',
   styleUrl: './editor.scss',
+  providers: [RunWatch],
   host: { '(window:beforeunload)': 'beforeUnload($event)' },
 })
 export class Editor implements HasUnsavedWork {
   private readonly api = inject(EntriesApi);
+  private readonly memory = inject(RunMemory);
+  private readonly watch = inject(RunWatch);
   private readonly nameAsked = inject(NameAsked);
   private readonly announcer = inject(Announcer);
   private readonly document = inject(DOCUMENT);
@@ -143,12 +151,49 @@ export class Editor implements HasUnsavedWork {
     }
   });
 
+  /** A Copilot run that goes on while this page is open. */
+  protected readonly drafting = computed(() => {
+    const run = this.watch.run();
+    return run?.state === 'running' && !this.locked() ? run : null;
+  });
+  /** Answers of an ended run that are not in the entry and were not cleared. */
+  protected readonly offer = computed<AnswerPatch[]>(() => {
+    const run = this.watch.run();
+    const copy = this.copy();
+    if (!run || !copy || run.state === 'running' || this.locked() || this.memory.isPutOff(run.runId)) return [];
+    return this.withoutMine(missingAnswers(run, copy, this.memory.handled(run.runId)));
+  });
+  protected readonly adding = signal(false);
+  protected readonly addProblem = signal('');
+  private wasDrafting = false;
+  private queue: Promise<unknown> = Promise.resolve();
+
   constructor() {
     effect(() => {
       const id = this.id();
-      untracked(() => void this.load(id));
+      untracked(() => void this.loadAll(id));
+    });
+    effect(() => {
+      const run = this.watch.run();
+      const copy = this.copy();
+      if (run && copy) untracked(() => this.memory.note(run, copy));
+    });
+    // Answers that arrive while the person works here go into the entry, as on the Copilot page.
+    effect(() => {
+      const run = this.watch.run();
+      if (!run) return;
+      untracked(() => {
+        if (run.state === 'running' || this.wasDrafting) void this.addArrived();
+        if (this.wasDrafting && run.state !== 'running') this.announcer.say('Copilot has finished drafting.');
+        this.wasDrafting = run.state === 'running';
+      });
     });
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+  }
+
+  private async loadAll(id: string): Promise<void> {
+    await this.load(id);
+    if (this.canEdit()) await this.watch.start(id);
   }
 
   protected async load(id = this.id()): Promise<void> {
@@ -224,15 +269,81 @@ export class Editor implements HasUnsavedWork {
     this.timer = setTimeout(() => void this.save(), SAVE_AFTER_MS);
   }
 
+  /** Saves go one at a time, so that two never use the same rev. */
+  private exclusive<T>(work: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(work, work);
+    this.queue = result.catch(() => undefined);
+    return result;
+  }
+
+  /** Never an answer for a field with unsaved text in it. */
+  private withoutMine(answers: AnswerPatch[]): AnswerPatch[] {
+    return answers.filter((answer) => !this.edits().get(answer.path)?.value.trim());
+  }
+
+  private async addArrived(): Promise<void> {
+    try {
+      await this.addDrafted((copy) => {
+        const run = this.watch.run();
+        return run ? answersToSave(fromKept(run), copy, this.memory.handled(run.runId)).answers : [];
+      });
+    } catch {
+      // Not shown. The answers are kept, and they are tried again or offered later.
+    }
+  }
+
+  protected async addKept(): Promise<void> {
+    this.adding.set(true);
+    this.addProblem.set('');
+    try {
+      const count = await this.addDrafted((copy) => {
+        const run = this.watch.run();
+        return run ? missingAnswers(run, copy, this.memory.handled(run.runId)) : [];
+      });
+      this.announcer.say(`${plural(count, 'answer')} added. Check each one.`);
+    } catch (error) {
+      this.addProblem.set(errorMessage(error));
+    } finally {
+      this.adding.set(false);
+    }
+  }
+
+  protected notNow(): void {
+    const run = this.watch.run();
+    if (run) this.memory.later(run.runId);
+  }
+
+  /** Puts drafted answers into the entry. When someone saved in between, it picks once more. */
+  private addDrafted(pick: (copy: WorkingCopy) => AnswerPatch[]): Promise<number> {
+    return this.exclusive(async () => {
+      for (let attempt = 0; ; attempt++) {
+        const copy = this.copy();
+        const runId = this.watch.run()?.runId ?? '';
+        if (!copy || this.locked() || this.saveState() === 'conflict') return 0;
+        const answers = this.withoutMine(pick(copy));
+        if (!answers.length) return 0;
+        try {
+          const next = await firstValueFrom(this.api.save(copy.id, { rev: copy.rev, answers }));
+          this.memory.remember(runId, answers.map((answer) => answer.path));
+          this.copy.set(next);
+          return answers.length;
+        } catch (error) {
+          if (errorStatus(error) !== 409 || attempt) throw error;
+          await this.stale(copy, error);
+        }
+      }
+    });
+  }
+
   /** Returns true when the server holds everything on the page. */
-  protected async save(): Promise<boolean> {
+  protected save(): Promise<boolean> {
     clearTimeout(this.timer);
+    return this.exclusive(() => this.saveNow());
+  }
+
+  private async saveNow(): Promise<boolean> {
     const copy = this.copy();
     if (!copy || this.saveState() === 'conflict') return false;
-    if (this.saveState() === 'saving') {
-      this.schedule();
-      return false;
-    }
     const patch = buildPatch(copy, this.edits(), this.changeNote());
     if (!patch) {
       this.saveState.set('saved');

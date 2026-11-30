@@ -18,7 +18,6 @@ import {
   MockWorking,
   accounts,
   adminAccounts,
-  draftFor,
   emptyContent,
   entries,
   grants,
@@ -30,6 +29,7 @@ import {
   workings,
 } from './data';
 import { persona, setPersona, wait } from './persona';
+import { answersOf, cancelRun, current, latestRun, proofOf, startRun, stateOf } from './runs';
 
 type Handler = (request: HttpRequest<unknown>, match: string[], query: URLSearchParams) => unknown;
 
@@ -185,10 +185,6 @@ function checkRev(w: MockWorking, rev: number): void {
     });
   }
 }
-
-/** Stands in for the signature that the API puts on each drafted answer. */
-const proofOf = (path: string, value: string, quote: string | null, page: number | null) =>
-  `v.${JSON.stringify([path, value, quote, page]).length}`;
 
 const body = <T>(request: HttpRequest<unknown>) => request.body as T;
 
@@ -532,6 +528,8 @@ const routes: [string, RegExp, Handler][] = [
   }],
 
   // Copilot
+  ['GET', /^\/api\/copilot\/runs\/latest$/, (_r, _m, q) => { need(); return { run: latestRun(q.get('entryId') ?? '') }; }],
+  ['POST', /^\/api\/copilot\/runs\/cancel$/, () => { need(); cancelRun(); return null; }],
   ['GET', /^\/api\/copilot\/options$/, () => {
     need();
     return {
@@ -582,43 +580,46 @@ export const mockInterceptor: HttpInterceptorFn = (request): Observable<HttpResp
   return throwError(() => new HttpErrorResponse({ status: 404, url: request.url, error: { statusCode: 404, message: `The example data has no ${request.method} ${path}.` } }));
 };
 
-/** Sends a made-up run as real NDJSON, in small pieces, so the reader is exercised too. */
+/** Sends the answers of a made-up run as real NDJSON, in small pieces, so the reader is tested too. */
 export const mockStream: typeof fetch = async (_input, init) => {
+  const run = startRun(String((init?.body as FormData).get('entryId')));
   const encoder = new TextEncoder();
   const signal = init?.signal;
-  const speed = wait() ? 260 : 15;
   const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-  const missing = ['optimization/parameters', 'dataset/redundancy', 'evaluation/confidence'];
-  const drafted = (path: string): CopilotEvent => {
-    const draft = draftFor(path, 0, missing);
-    return { type: 'answer', document: 0, ...draft, proof: proofOf(path, draft.value, draft.quote, draft.page) };
-  };
-  const events: CopilotEvent[] = [
-    { type: 'stage', stage: 'reading', message: 'Reading the paper' },
-    { type: 'started', runId: 'run-example', model: 'deepseek-flash', promptVersion: '2026-04', pages: 0, characters: 51_200 },
-    { type: 'stage', stage: 'checking', message: 'Checking that the paper describes a machine learning method' },
-    { type: 'gate', isMachineLearning: true, reason: 'The paper trains and tests a classifier.' },
-    { type: 'stage', stage: 'drafting', message: 'Drafting answers' },
-    ...DOME_FIELDS.flatMap((f, i): CopilotEvent[] => [
-      drafted(f.path),
-      { type: 'progress', done: i + 1, total: 21 },
-      { type: 'usage', inputTokens: 2_000 + 640 * i, outputTokens: 180 * (i + 1), costUsd: 0.0002 * (i + 1) },
-    ]),
-    { type: 'done', answers: 21 },
-  ];
+  let open = true;
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      for (const event of events) {
-        if (signal?.aborted) {
-          controller.error(new DOMException('Aborted', 'AbortError'));
-          return;
-        }
+      const send = (event: CopilotEvent): void => {
         const bytes = encoder.encode(JSON.stringify(event) + '\n');
         controller.enqueue(bytes.slice(0, 20));
         controller.enqueue(bytes.slice(20));
-        await pause(event.type === 'answer' || event.type === 'stage' ? speed : 5);
+      };
+      send({ type: 'stage', stage: 'reading', message: 'Reading the paper' });
+      send({ type: 'started', runId: run.runId, model: 'deepseek-flash', promptVersion: '2026-04', pages: 0, characters: 51_200 });
+      send({ type: 'stage', stage: 'checking', message: 'Checking that the paper describes a machine learning method' });
+      send({ type: 'gate', isMachineLearning: true, reason: 'The paper trains and tests a classifier.' });
+      send({ type: 'stage', stage: 'drafting', message: 'Drafting answers' });
+      let sent = 0;
+      while (open) {
+        // The page was left: the reader is gone, and the run goes on by the clock.
+        if (signal?.aborted) return controller.error(new DOMException('Aborted', 'AbortError'));
+        const now = current() ?? run;
+        for (const answer of answersOf(now).slice(sent)) {
+          send({ type: 'answer', ...answer });
+          sent++;
+          send({ type: 'progress', done: sent, total: 21 });
+          send({ type: 'usage', inputTokens: 2_000 + 640 * sent, outputTokens: 180 * sent, costUsd: 0.0002 * sent });
+        }
+        if (stateOf(now) === 'cancelled') return controller.close();
+        if (stateOf(now) === 'done') {
+          send({ type: 'done', answers: sent });
+          return controller.close();
+        }
+        await pause(30);
       }
-      controller.close();
+    },
+    cancel() {
+      open = false;
     },
   });
   return new Response(stream, { headers: { 'Content-Type': 'application/x-ndjson' } });

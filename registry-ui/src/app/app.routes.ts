@@ -72,7 +72,6 @@ export const routes: Routes = [
     path: 'submit/:id/copilot',
     title: 'Draft with DOME Copilot',
     canActivate: signedIn,
-    canDeactivate: [unsavedGuard],
     loadComponent: () => import('./pages/submit/copilot').then((m) => m.CopilotPage),
   },
   {
