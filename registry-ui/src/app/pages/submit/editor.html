@@ -34,6 +34,25 @@
       <div class="notice is-caution"><p>You can read this draft but not change it.</p></div>
     }
 
+    @if (drafting(); as run) {
+      <section class="notice" aria-label="Copilot">
+        <p>
+          <strong>Copilot is still drafting.</strong> {{ run.answers.length }} of 21 answers so far. They appear
+          below as they arrive, and your own text is not changed.
+        </p>
+        <p><a [routerLink]="['/submit', c.id, 'copilot']">See the progress or stop it</a></p>
+      </section>
+    }
+    @if (offer().length) {
+      <app-kept-answers
+        [count]="offer().length"
+        [busy]="adding()"
+        [problem]="addProblem()"
+        (add)="addKept()"
+        (later)="notNow()"
+      />
+    }
+
     @if (ownerMessages().length) {
       <section class="notice is-caution" aria-labelledby="messages">
         <h2 id="messages">Messages from the reviewers</h2>

@@ -54,7 +54,11 @@
       @if (!isPublic()) {
         <div class="notice is-caution">
           <h2>This entry is not published</h2>
-          <p>Only its author and the reviewers can see this page. <app-state-tag [state]="e.status" /></p>
+          <p>
+            Its author and DOME admins can see this page. Reviewers of the journal can see it from the first time it
+            is sent.
+            <app-state-tag [state]="e.status" />
+          </p>
         </div>
       }
       @if (isOld()) {

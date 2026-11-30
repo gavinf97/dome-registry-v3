@@ -1,15 +1,26 @@
-import { Component, DOCUMENT, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, DOCUMENT, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { errorMessage, errorStatus } from '../../core/api/api-error';
-import { CopilotApi } from '../../core/api/copilot.api';
+import { CopilotApi, CopilotRequestError } from '../../core/api/copilot.api';
 import { EntriesApi } from '../../core/api/entries.api';
 import { Announcer } from '../../core/announcer';
-import { HasUnsavedWork } from '../../core/auth/guards';
 import { DOME_SECTIONS } from '../../core/dome/fields';
 import { checked, val } from '../../core/dom';
-import { RunState, answersToSave, applyEvent, newRun, questionState } from '../../core/editor/draft-answers';
+import {
+  RunState,
+  answersToSave,
+  applyEvent,
+  fromKept,
+  missingAnswers,
+  newRun,
+  questionState,
+} from '../../core/editor/draft-answers';
+import { RunMemory } from '../../core/editor/run-memory';
+import { RunWatch } from '../../core/editor/run-watch';
+import { AnswerPatch, KeptRun, WorkingCopy } from '../../core/api/types';
+import { KeptAnswers } from '../../shared/kept-answers';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { PdfPicker } from './pdf-picker';
@@ -23,17 +34,19 @@ type Phase = 'choose' | 'running' | 'saving' | 'finished' | 'stopped' | 'failed'
 /** Steps 2 and 3. Chooses a model, says where the paper goes, and shows the draft arriving. */
 @Component({
   selector: 'app-copilot',
-  imports: [LoadError, Loading, PdfPicker, RouterLink, Steps],
+  imports: [KeptAnswers, LoadError, Loading, PdfPicker, RouterLink, Steps],
+  providers: [RunWatch],
   templateUrl: './copilot.html',
   styleUrl: './copilot.scss',
-  host: { '(window:beforeunload)': 'beforeUnload($event)' },
 })
-export class CopilotPage implements HasUnsavedWork {
+export class CopilotPage {
   private readonly copilot = inject(CopilotApi);
   private readonly entries = inject(EntriesApi);
   private readonly session = inject(SubmitSession);
   private readonly router = inject(Router);
   private readonly announcer = inject(Announcer);
+  private readonly memory = inject(RunMemory);
+  private readonly watch = inject(RunWatch);
   private readonly document = inject(DOCUMENT);
 
   readonly id = input.required<string>();
@@ -61,8 +74,16 @@ export class CopilotPage implements HasUnsavedWork {
   private abort: AbortController | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
   private saving: Promise<void> = Promise.resolve();
-  /** Saved in this run. An answer is sent once, because a second copy would count as an edit. */
-  private readonly saved = new Set<string>();
+  /** True while this page reads a run it did not start, or whose stream was lost. */
+  private following = false;
+  /** True while this page reads the stream of a run it started. */
+  private streaming = false;
+  private ending: 'done' | 'failed' | 'cancelled' = 'done';
+  protected readonly stopping = signal(false);
+  protected readonly stopProblem = signal('');
+  protected readonly adding = signal(false);
+  protected readonly addProblem = signal('');
+  protected readonly added = signal(0);
   private readonly keptPaths = new Set<string>();
 
   protected readonly resolved = computed(() =>
@@ -85,7 +106,31 @@ export class CopilotPage implements HasUnsavedWork {
     () => [...this.run().answers.values()].filter((a) => a.quote === null).length,
   );
 
+  /** Answers of an ended run that are not in the entry and were not cleared. */
+  protected readonly offer = computed<AnswerPatch[]>(() => {
+    const run = this.watch.run();
+    if (!run || run.state === 'running' || this.memory.isPutOff(run.runId)) return [];
+    if (!this.working.hasValue() || !isOpen(this.working.value())) return [];
+    return missingAnswers(run, this.working.value(), this.memory.handled(run.runId));
+  });
+
   constructor() {
+    // A run may still be going on from an earlier visit.
+    effect(() => {
+      const id = this.id();
+      untracked(() => void this.watch.start(id).then((run) => this.resume(run)));
+    });
+    effect(() => {
+      const run = this.watch.run();
+      if (run) untracked(() => this.readBack(run));
+    });
+    effect(() => {
+      const run = this.watch.run();
+      if (run && this.working.hasValue()) {
+        const copy = this.working.value();
+        untracked(() => this.memory.note(run, copy));
+      }
+    });
     effect(() => {
       if (this.session.entryId() === this.id()) this.pdfs.set(this.session.pdfs());
     });
@@ -156,10 +201,14 @@ export class CopilotPage implements HasUnsavedWork {
     const own = this.choice() === 'own' ? this.own() : undefined;
     this.problem.set('');
     this.run.set(newRun());
-    this.saved.clear();
+    this.watch.stop();
+    this.following = false;
+    this.added.set(0);
+    this.stopping.set(false);
     this.keptPaths.clear();
     this.kept.set(0);
     this.phase.set('running');
+    this.streaming = true;
     this.abort = new AbortController();
     // The form is gone, so start reading at the progress.
     setTimeout(() => {
@@ -193,15 +242,98 @@ export class CopilotPage implements HasUnsavedWork {
         if (this.run().failed) break;
       }
     } catch (error) {
-      if (!this.abort.signal.aborted) {
-        this.run.update((run) => ({ ...run, failed: errorMessage(error) }));
+      if (this.abort.signal.aborted) return;
+      // Refused before it began: nothing runs, and the server says why.
+      if (error instanceof CopilotRequestError) {
+        this.run.update((run) => ({ ...run, failed: error.message }));
+        return this.finish('failed');
       }
     }
-    await this.finish(this.abort.signal.aborted);
+    this.streaming = false;
+    // The page was left, or `cancel` is at work and will finish.
+    if (this.abort.signal.aborted || this.stopping()) return;
+    await this.afterStream();
   }
 
-  protected cancel(): void {
+  /** The stream is over. When it broke, the run itself may still be going on. */
+  private async afterStream(): Promise<void> {
+    if (this.run().finished) return this.finish('done');
+    if (this.run().failed) return this.finish('failed');
+    const latest = await this.watch.start(this.id());
+    const own = this.run().runId;
+    // Without an id the stream broke before it said which run it was.
+    if (latest && (own ? latest.runId === own : latest.state === 'running')) {
+      if (latest.state === 'running') {
+        this.following = true;
+        this.readBack(latest);
+        return;
+      }
+      this.merge(latest);
+      if (latest.state !== 'failed') return this.finish(latest.state);
+    }
+    this.run.update((run) => ({ ...run, failed: 'Drafting ended early.' }));
+    await this.finish('failed');
+  }
+
+  /** On opening the page: shows a run that is still going on. */
+  private resume(run: KeptRun | null): void {
+    if (run?.state !== 'running' || this.phase() !== 'choose') return;
+    this.run.set(newRun());
+    this.keptPaths.clear();
+    this.phase.set('running');
+    this.following = true;
+    this.readBack(run);
+  }
+
+  private merge(kept: KeptRun): void {
+    const read = fromKept(kept);
+    this.run.update((run) => ({
+      ...run,
+      runId: read.runId,
+      model: read.model,
+      answers: new Map([...run.answers, ...read.answers]),
+    }));
+  }
+
+  /** New answers of a run that this page follows. */
+  private readBack(kept: KeptRun): void {
+    if (!this.following || this.phase() !== 'running' || this.stopping()) return;
+    this.merge(kept);
+    if (kept.state === 'running') {
+      this.run.update((run) => ({ ...run, stage: 'Copilot is still drafting', failed: '' }));
+      if (kept.answers.length) this.scheduleSave();
+      return;
+    }
+    this.following = false;
+    if (kept.state === 'failed') {
+      this.run.update((run) => ({ ...run, failed: 'Drafting ended early.' }));
+    }
+    void this.finish(kept.state);
+  }
+
+  /** Stops the run on the server, then keeps what it had drafted by then. */
+  protected async cancel(): Promise<void> {
+    this.stopping.set(true);
+    this.problem.set('');
+    try {
+      await firstValueFrom(this.copilot.cancel());
+    } catch (error) {
+      this.stopping.set(false);
+      this.stopProblem.set(errorMessage(error));
+      // The stream may have ended while this waited.
+      if (!this.streaming && !this.following) await this.afterStream();
+      return;
+    }
+    this.stopProblem.set('');
     this.abort?.abort();
+    this.following = false;
+    await this.watch.refresh();
+    const latest = this.watch.run();
+    this.watch.stop();
+    const own = this.run().runId;
+    const isThis = own ? latest?.runId === own : latest?.state === 'running' || latest?.state === 'cancelled';
+    if (latest && isThis) this.merge(latest);
+    await this.finish('cancelled');
   }
 
   /** Called a moment after answers arrive. Each batch goes as one save, so a run makes a few. */
@@ -222,29 +354,61 @@ export class CopilotPage implements HasUnsavedWork {
     return (this.saving = this.saving
       .catch(() => undefined)
       .then(async () => {
-        try {
-          await this.saveOnce();
-        } catch (error) {
-          if (errorStatus(error) !== 409) throw error;
-          await this.saveOnce();
-        }
+        const run = this.run();
+        await this.saveDrafted(run.runId, (latest) => {
+          const { answers, kept } = answersToSave(run, latest, this.memory.handled(run.runId));
+          for (const path of kept) this.keptPaths.add(path);
+          this.kept.set(this.keptPaths.size);
+          return answers;
+        });
       }));
   }
 
-  private async saveOnce(): Promise<void> {
-    const latest = await firstValueFrom(this.entries.working(this.id()));
-    const { answers, kept } = answersToSave(this.run(), latest, this.saved);
-    for (const path of kept) this.keptPaths.add(path);
-    this.kept.set(this.keptPaths.size);
-    if (!answers.length) return;
-    await firstValueFrom(this.entries.save(this.id(), { rev: latest.rev, answers }));
-    for (const answer of answers) this.saved.add(answer.path);
+  /** Picks from the newest copy and saves. When someone saved in between, it picks once more. */
+  private async saveDrafted(runId: string, pick: (copy: WorkingCopy) => AnswerPatch[]): Promise<number> {
+    for (let attempt = 0; ; attempt++) {
+      const latest = await firstValueFrom(this.entries.working(this.id()));
+      const answers = isOpen(latest) ? pick(latest) : [];
+      if (!answers.length) return 0;
+      try {
+        await firstValueFrom(this.entries.save(this.id(), { rev: latest.rev, answers }));
+        this.memory.remember(runId, answers.map((answer) => answer.path));
+        return answers.length;
+      } catch (error) {
+        if (errorStatus(error) !== 409 || attempt) throw error;
+      }
+    }
   }
 
-  private async finish(stopped: boolean): Promise<void> {
+  protected async addKept(): Promise<void> {
+    const run = this.watch.run();
+    if (!run) return;
+    this.adding.set(true);
+    this.addProblem.set('');
+    try {
+      const count = await this.saveDrafted(run.runId, (latest) =>
+        missingAnswers(run, latest, this.memory.handled(run.runId)),
+      );
+      this.added.set(count);
+      this.working.reload();
+      this.announcer.say(`${count} answers added`);
+    } catch (error) {
+      this.addProblem.set(errorMessage(error));
+    } finally {
+      this.adding.set(false);
+    }
+  }
+
+  protected notNow(): void {
+    const run = this.watch.run();
+    if (run) this.memory.later(run.runId);
+  }
+
+  private async finish(state: 'done' | 'failed' | 'cancelled'): Promise<void> {
     const run = this.run();
     clearTimeout(this.saveTimer);
     this.saveTimer = undefined;
+    this.ending = state;
     if (run.answers.size) {
       this.phase.set('saving');
       try {
@@ -256,35 +420,34 @@ export class CopilotPage implements HasUnsavedWork {
       }
     }
     this.session.clear();
-    this.phase.set(run.failed ? 'failed' : stopped ? 'stopped' : 'finished');
+    this.phase.set(state === 'done' ? 'finished' : state === 'cancelled' ? 'stopped' : 'failed');
     this.announcer.say(
-      run.failed || (stopped ? 'Drafting stopped.' : `Drafting finished. ${run.answers.size} answers are ready to check.`),
+      state === 'done'
+        ? `Drafting finished. ${run.answers.size} answers are ready to check.`
+        : state === 'cancelled'
+          ? 'Drafting stopped. The answers so far are saved.'
+          : run.failed,
     );
   }
 
   /** Tries again to save answers that arrived but could not be stored. */
   protected saveAgain(): void {
     this.problem.set('');
-    void this.finish(false);
+    void this.finish(this.ending);
   }
 
   protected again(): void {
     this.phase.set('choose');
     this.consent.set(false);
+    void this.watch.start(this.id());
   }
 
   protected open(): void {
     void this.router.navigate(['/submit', this.id()]);
   }
+}
 
-  canLeave(): boolean {
-    return (
-      this.phase() !== 'running' ||
-      window.confirm('Copilot is still drafting. If you leave, the run stops and answers that have not been saved are lost.')
-    );
-  }
-
-  protected beforeUnload(event: BeforeUnloadEvent): void {
-    if (this.phase() === 'running' || this.phase() === 'saving') event.preventDefault();
-  }
+/** A copy that is with the reviewers is not changed. */
+function isOpen(copy: WorkingCopy): boolean {
+  return copy.state !== 'submitted' && !!copy.can['entry.edit'];
 }

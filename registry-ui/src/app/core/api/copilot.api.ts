@@ -2,7 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { AuthStore } from '../auth/auth.store';
 import { readLines } from './ndjson';
-import { CopilotEvent, CopilotOptions } from './types';
+import { toParams } from './query';
+import { CopilotEvent, CopilotOptions, KeptRun } from './types';
 
 export interface RunRequest {
   entryId: string;
@@ -38,6 +39,18 @@ export class CopilotApi {
 
   options() {
     return this.http.get<CopilotOptions>('/api/copilot/options');
+  }
+
+  /** The newest run on an entry, with the answers kept from it. */
+  latest(entryId: string) {
+    return this.http.get<{ run: KeptRun | null }>('/api/copilot/runs/latest', {
+      params: toParams({ entryId }),
+    });
+  }
+
+  /** Stops the person's run. Answers that arrived stay. */
+  cancel() {
+    return this.http.post<void>('/api/copilot/runs/cancel', {});
   }
 
   async *run(request: RunRequest, signal: AbortSignal): AsyncGenerator<CopilotEvent> {

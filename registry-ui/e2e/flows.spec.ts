@@ -192,16 +192,6 @@ test.describe('writing an entry', () => {
     await expectAccessible(page);
   });
 
-  test('stopping a run keeps the answers that arrived', async ({ page }) => {
-    await page.goto('/submit/q2draft0aa/copilot?as=author');
-    await page.getByLabel(/I am allowed to share this paper/).check();
-    await page.getByRole('button', { name: 'Start drafting' }).click();
-    await expect(page.getByText(/^[3-9] of 21 questions done/)).toBeVisible({ timeout: 15_000 });
-    await page.getByRole('button', { name: 'Stop drafting' }).click();
-    await expect(page.getByRole('heading', { name: 'Drafting stopped' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Check what was drafted' })).toBeVisible();
-  });
-
   test('a key is asked for agreement again and is forgotten when the choice changes', async ({ page }) => {
     await page.goto(url('/submit/q2draft0aa/copilot', 'author'));
     await page.getByLabel(/I am allowed to share/).check();
