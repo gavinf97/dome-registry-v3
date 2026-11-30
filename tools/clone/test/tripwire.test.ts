@@ -19,7 +19,10 @@ describe('tripwire', () => {
   before(async () => {
     client = await connect(SOURCE_URI);
     await reset(client, SOURCE_DB);
-    await client.db(SOURCE_DB).collection<{ _id: number }>('reviews').insertMany([{ _id: 1 }, { _id: 2 }]);
+    await client
+      .db(SOURCE_DB)
+      .collection<{ _id: number }>('reviews')
+      .insertMany([{ _id: 1 }, { _id: 2 }]);
     first = await dbHash(client, SOURCE_DB);
   });
   after(closeAll);
@@ -55,12 +58,21 @@ describe('tripwire', () => {
     });
 
   it('limits a command to the listed collections', () => {
-    const policy = { label: 't', database: SOURCE_DB, commands: { ...READ_COMMANDS, insert: ['entries'] } };
+    const policy = {
+      label: 't',
+      database: SOURCE_DB,
+      commands: { ...READ_COMMANDS, insert: ['entries'] },
+    };
     const event = (collection: string) => ({
-      commandName: 'insert', databaseName: SOURCE_DB, command: { insert: collection },
+      commandName: 'insert',
+      databaseName: SOURCE_DB,
+      command: { insert: collection },
     });
     assert.equal(violation(policy, event('entries')), null);
     assert.match(violation(policy, event('reviews'))!, /outside the list/);
-    assert.match(violation(policy, { commandName: 'toString', databaseName: SOURCE_DB, command: {} })!, /toString/);
+    assert.match(
+      violation(policy, { commandName: 'toString', databaseName: SOURCE_DB, command: {} })!,
+      /toString/,
+    );
   });
 });

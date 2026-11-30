@@ -4,7 +4,12 @@ import { BSON, type Document } from 'mongodb';
 const sha = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
 
 /** Options that can be created again as they are. */
-const COLLECTION_OPTIONS = new Set(['validator', 'validationLevel', 'validationAction', 'collation']);
+const COLLECTION_OPTIONS = new Set([
+  'validator',
+  'validationLevel',
+  'validationAction',
+  'collation',
+]);
 /** Server bookkeeping that holds no Registry data. Left out of the copy and reported. */
 const SKIPPED_SYSTEM = new Set(['system.profile']);
 
@@ -107,17 +112,17 @@ export function planDigest(
   return sha(
     plan.refused.join('\n') +
       plan.collections
-      .map(({ name, options, indexes }) =>
-        [
-          name,
-          sha(BSON.serialize(options)),
-          ...indexes
-            .filter((index) => include(name, index.name))
-            .map(({ spec }) => `${String(spec.name)} ${sha(BSON.serialize(spec))}`)
-            .sort(),
-        ].join('\n'),
-      )
-      .join('\n\n'),
+        .map(({ name, options, indexes }) =>
+          [
+            name,
+            sha(BSON.serialize(options)),
+            ...indexes
+              .filter((index) => include(name, index.name))
+              .map(({ spec }) => `${String(spec.name)} ${sha(BSON.serialize(spec))}`)
+              .sort(),
+          ].join('\n'),
+        )
+        .join('\n\n'),
   );
 }
 
@@ -136,7 +141,12 @@ export class Fingerprint {
   }
 
   get digest(): string {
-    return sha([...this.seen].map(([hash, n]) => `${hash} ${n}`).sort().join('\n'));
+    return sha(
+      [...this.seen]
+        .map(([hash, n]) => `${hash} ${n}`)
+        .sort()
+        .join('\n'),
+    );
   }
 
   /** Documents in this reading that the other does not have. A changed document counts once in each. */

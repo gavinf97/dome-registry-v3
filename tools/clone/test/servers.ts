@@ -50,8 +50,16 @@ export async function insertRaw(client: MongoClient, db: string, coll: string, d
 
 /** Hashes of every raw document, in _id order, read by a separate connection. */
 export async function rawHashes(client: MongoClient, db: string, coll: string): Promise<string[]> {
-  const found = await client.db(db).collection(coll).find({}, { raw: true, sort: { _id: 1 } }).toArray();
-  return found.map((bytes) => createHash('sha256').update(bytes as unknown as Buffer).digest('hex'));
+  const found = await client
+    .db(db)
+    .collection(coll)
+    .find({}, { raw: true, sort: { _id: 1 } })
+    .toArray();
+  return found.map((bytes) =>
+    createHash('sha256')
+      .update(bytes as unknown as Buffer)
+      .digest('hex'),
+  );
 }
 
 /** The server's own hash of every collection. */

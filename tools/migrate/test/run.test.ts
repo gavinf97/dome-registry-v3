@@ -4,7 +4,17 @@ import { join } from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import type { Document, MongoClient } from 'mongodb';
 import { spawnSync } from 'node:child_process';
-import { closeAll, connect, dbHash, rawHashes, reset, target, TARGET_DB, TARGET_URI, tempDir } from '../../clone/test/servers';
+import {
+  closeAll,
+  connect,
+  dbHash,
+  rawHashes,
+  reset,
+  target,
+  TARGET_DB,
+  TARGET_URI,
+  tempDir,
+} from '../../clone/test/servers';
 import { openMigrationDb } from '../database';
 import { EXIT, readJournalFile, runMigration, type MigrateOptions } from '../run';
 import { runVerify } from '../verify';
@@ -17,7 +27,10 @@ describe('migration', () => {
   let lines: string[];
   let reports: string;
   const db = () => client.db(TARGET_DB);
-  const reviews = () => Object.entries(messyReviews()).filter(([name]) => !BLOCKED.includes(name)).map(([, doc]) => doc);
+  const reviews = () =>
+    Object.entries(messyReviews())
+      .filter(([name]) => !BLOCKED.includes(name))
+      .map(([, doc]) => doc);
 
   before(async () => {
     client = await connect(TARGET_URI);
@@ -30,11 +43,15 @@ describe('migration', () => {
     await db().collection('reviews-new').insertOne({ other: true });
     await db().collection('entries').createIndex({ shortid: 1 }, { unique: true });
     await db().collection('entries').createIndex({ uuid: 1 }, { unique: true });
-    await db().collection('entries').createIndex({ 'legacy.v1Id': 1 }, { unique: true, sparse: true });
-    await db().collection('revisions').createIndex(
-      { entryId: 1, versionNumber: 1 },
-      { unique: true, partialFilterExpression: { versionNumber: { $exists: true } } },
-    );
+    await db()
+      .collection('entries')
+      .createIndex({ 'legacy.v1Id': 1 }, { unique: true, sparse: true });
+    await db()
+      .collection('revisions')
+      .createIndex(
+        { entryId: 1, versionNumber: 1 },
+        { unique: true, partialFilterExpression: { versionNumber: { $exists: true } } },
+      );
     await db().collection('audit_events').createIndex({ stream: 1, seq: 1 }, { unique: true });
     lines = [];
     reports = tempDir();
@@ -53,9 +70,17 @@ describe('migration', () => {
     ...over,
   });
   const verify = (signingKey: string | undefined = KEY) =>
-    runVerify({ address: target, remoteApproved: false, signingKey, print: (line) => lines.push(line), reportDirectory: reports });
+    runVerify({
+      address: target,
+      remoteApproved: false,
+      signingKey,
+      print: (line) => lines.push(line),
+      reportDirectory: reports,
+    });
   const lastReport = (): Document => {
-    const files = readdirSync(reports).filter((f) => /^migrate-2/.test(f)).sort();
+    const files = readdirSync(reports)
+      .filter((f) => /^migrate-2/.test(f))
+      .sort();
     return JSON.parse(readFileSync(join(reports, files.at(-1)!), 'utf8'));
   };
   const count = async () => ({
@@ -86,7 +111,9 @@ describe('migration', () => {
   it('writes nothing in a dry run and needs no key', async () => {
     const before = await dbHash(client, TARGET_DB);
     assert.equal(
-      await runMigration(options({ confirm: false, signingKey: undefined, askPerson: () => assert.fail() })),
+      await runMigration(
+        options({ confirm: false, signingKey: undefined, askPerson: () => assert.fail() }),
+      ),
       EXIT.ok,
     );
     assert.deepEqual(await dbHash(client, TARGET_DB), before);
@@ -95,7 +122,10 @@ describe('migration', () => {
 
   it('writes nothing without confirmation, a key or the indexes', async () => {
     const before = await count();
-    assert.equal(await runMigration(options({ askPerson: () => Promise.reject(new Error('no')) })), EXIT.refused);
+    assert.equal(
+      await runMigration(options({ askPerson: () => Promise.reject(new Error('no')) })),
+      EXIT.refused,
+    );
     await assert.rejects(runMigration(options({ signingKey: undefined })), /signing-key-file/);
     await db().collection('entries').dropIndex('uuid_1');
     assert.equal(await runMigration(options()), EXIT.refused);
@@ -129,29 +159,39 @@ describe('migration', () => {
   it('leaves an entry alone when a person has edited it', async () => {
     await runMigration(options());
     const entry = (await db().collection('entries').findOne({ shortid: 'inv0000001' }))!;
-    await db().collection('entries').updateOne(
-      { _id: entry._id },
-      { $set: { isAiGenerated: true, updatedAt: new Date() }, $inc: { rev: 1 } },
-    );
-    await db().collection('reviews').updateOne({ shortid: 'inv0000001' }, { $set: { 'dataset.splits': 'Changed.' } });
+    await db()
+      .collection('entries')
+      .updateOne(
+        { _id: entry._id },
+        { $set: { isAiGenerated: true, updatedAt: new Date() }, $inc: { rev: 1 } },
+      );
+    await db()
+      .collection('reviews')
+      .updateOne({ shortid: 'inv0000001' }, { $set: { 'dataset.splits': 'Changed.' } });
     const before = await rawHashes(client, TARGET_DB, 'entries');
     assert.equal(await runMigration(options()), EXIT.needsDecision);
     assert.deepEqual(await rawHashes(client, TARGET_DB, 'entries'), before);
-    assert.deepEqual(lastReport().attention, { 'source changed, entry left alone': ['inv0000001'] });
+    assert.deepEqual(lastReport().attention, {
+      'source changed, entry left alone': ['inv0000001'],
+    });
     assert.equal(await verify(), 1);
     assert.match(lines.join('\n'), /the raw record changed after the import/);
   });
 
   it('reports an edited entry when the source is the same', async () => {
     await runMigration(options());
-    await db().collection('entries').updateOne({ shortid: 'inv0000001' }, { $inc: { rev: 1 } });
+    await db()
+      .collection('entries')
+      .updateOne({ shortid: 'inv0000001' }, { $inc: { rev: 1 } });
     assert.equal(await runMigration(options()), EXIT.ok);
     assert.deepEqual(lastReport().attention, { 'edited since import': ['inv0000001'] });
   });
 
   it('leaves an untouched entry alone too when its source changed', async () => {
     await runMigration(options());
-    await db().collection('reviews').updateOne({ shortid: 'inv0000002' }, { $set: { 'dataset.splits': 'Changed.' } });
+    await db()
+      .collection('reviews')
+      .updateOne({ shortid: 'inv0000002' }, { $set: { 'dataset.splits': 'Changed.' } });
     const before = await dbHash(client, TARGET_DB);
     assert.equal(await runMigration(options()), EXIT.needsDecision);
     assert.deepEqual(await dbHash(client, TARGET_DB), before);
@@ -159,15 +199,25 @@ describe('migration', () => {
 
   it('does not use a half-written revision that differs', async () => {
     let stopped = false;
-    await runMigration(options({
-      afterWrite: async (name) => {
-        if (name === 'revisions' && !stopped) { stopped = true; throw new Error('stopped'); }
-      },
-    }));
-    await db().collection('revisions').updateOne({}, { $set: { changeNote: 'Someone changed this.' } });
+    await runMigration(
+      options({
+        afterWrite: async (name) => {
+          if (name === 'revisions' && !stopped) {
+            stopped = true;
+            throw new Error('stopped');
+          }
+        },
+      }),
+    );
+    await db()
+      .collection('revisions')
+      .updateOne({}, { $set: { changeNote: 'Someone changed this.' } });
     assert.equal(await runMigration(options()), EXIT.needsDecision);
     assert.equal(lastReport().attention.conflict.length, 1);
-    assert.equal((await db().collection('revisions').findOne({ changeNote: 'Someone changed this.' }))?.rev, 0);
+    assert.equal(
+      (await db().collection('revisions').findOne({ changeNote: 'Someone changed this.' }))?.rev,
+      0,
+    );
   });
 
   it('reports a short id already used by a new entry', async () => {
@@ -178,32 +228,60 @@ describe('migration', () => {
 
   it('blocks records with a missing or shared id and imports the rest', async () => {
     const messy = messyReviews();
-    await db().collection('reviews').insertMany(BLOCKED.map((name) => messy[name]!));
+    await db()
+      .collection('reviews')
+      .insertMany(BLOCKED.map((name) => messy[name]!));
     assert.equal(await runMigration(options()), EXIT.needsDecision);
     const report = lastReport();
     assert.equal(report.blocked.length, 4);
-    assert.deepEqual(report.duplicateShortids.map((d: Document) => [d.shortid, d.records.length]), [['duplicate1', 2]]);
+    assert.deepEqual(
+      report.duplicateShortids.map((d: Document) => [d.shortid, d.records.length]),
+      [['duplicate1', 2]],
+    );
     assert.equal((await count()).entries, reviews().length);
     assert.equal(await verify(), 1);
   });
 
   it('reports duplicates, scores, journals and owners', async () => {
-    await runMigration(options({ confirm: false, journals: new Map([['inv0000001', '101234567'], ['nosuchid', '1']]) }));
+    await runMigration(
+      options({
+        confirm: false,
+        journals: new Map([
+          ['inv0000001', '101234567'],
+          ['nosuchid', '1'],
+        ]),
+      }),
+    );
     const report = lastReport();
-    assert.deepEqual(report.duplicatePapers.map((d: Document) => [d.kind, d.id, d.shortids.length]), [['doi', '10.1000/invented.url', 2]]);
+    assert.deepEqual(
+      report.duplicatePapers.map((d: Document) => [d.kind, d.id, d.shortids.length]),
+      [['doi', '10.1000/invented.url', 2]],
+    );
     assert.ok(report.scoreDifferences.some((d: Document) => d.old === 17 && d.new === 19));
     assert.equal(report.journalsUnresolved.length, reviews().length - 1);
     assert.deepEqual(report.journalMappingUnknownShortids, ['nosuchid']);
     assert.equal(report.notes['owner_not_found user'].length, 1);
     assert.deepEqual(report.ignored, ['reviews-new']);
-    const text = lines.join('\n') + readdirSync(reports).map((f) => readFileSync(join(reports, f), 'utf8')).join('');
-    assert.doesNotMatch(text, /@example\.org|Invented Person|Second Invented|0000-000|Invented answer|127\.0\.0\.1/);
+    const text =
+      lines.join('\n') +
+      readdirSync(reports)
+        .map((f) => readFileSync(join(reports, f), 'utf8'))
+        .join('');
+    assert.doesNotMatch(
+      text,
+      /@example\.org|Invented Person|Second Invented|0000-000|Invented answer|127\.0\.0\.1/,
+    );
   });
 
   it('finds tampering and wrong keys', async () => {
     await runMigration(options());
     assert.equal(await verify('x'.repeat(64)), 1);
-    const break_ = async (collection: string, filter: Document, change: Document, expected: RegExp) => {
+    const break_ = async (
+      collection: string,
+      filter: Document,
+      change: Document,
+      expected: RegExp,
+    ) => {
       const old = (await db().collection(collection).findOne(filter))!;
       await db().collection(collection).updateOne({ _id: old._id }, change);
       lines = [];
@@ -212,13 +290,28 @@ describe('migration', () => {
       await db().collection(collection).replaceOne({ _id: old._id }, old);
     };
     await break_('audit_events', {}, { $set: { scoreAfter: 1 } }, /chain does not verify/);
-    await break_('revisions', { state: 'published' }, { $set: { 'content.model.output': 'x' } }, /imported version was altered/);
-    await break_('revisions', { state: 'published' }, { $set: { 'content.model.output': 5 } }, /does not follow schema/);
+    await break_(
+      'revisions',
+      { state: 'published' },
+      { $set: { 'content.model.output': 'x' } },
+      /imported version was altered/,
+    );
+    await break_(
+      'revisions',
+      { state: 'published' },
+      { $set: { 'content.model.output': 5 } },
+      /does not follow schema/,
+    );
     await break_('revisions', {}, { $set: { 'score.total': 3 } }, /stored score is wrong/);
     await break_('entries', {}, { $set: { shortid: 'changed' } }, /short id does not lead/);
     await break_('entries', {}, { $set: { 'legacy.listScore': 0.5 } }, /legacy listScore differs/);
     await break_('entries', {}, { $set: { email: 'invented@example.org' } }, /name or address/);
-    await break_('entries', { publishedVersions: 1 }, { $set: { publishedRevisionId: USERS[0]!._id } }, /does not lead to a revision/);
+    await break_(
+      'entries',
+      { publishedVersions: 1 },
+      { $set: { publishedRevisionId: USERS[0]!._id } },
+      /does not lead to a revision/,
+    );
     lines = [];
     assert.equal(await verify(), 0, lines.join('\n'));
   });
@@ -228,7 +321,10 @@ describe('migration', () => {
       const { openMigrationDb } = require('./migrate/database');
       const { target } = require('./clone/test/servers');
       openMigrationDb(target, 'write', false).then((d) => d.insert('reviews', { x: 1 })).then(() => console.log('SENT'));`;
-    const child = spawnSync(process.execPath, ['--import', 'tsx', '-e', script], { encoding: 'utf8', cwd: join(__dirname, '../..') });
+    const child = spawnSync(process.execPath, ['--import', 'tsx', '-e', script], {
+      encoding: 'utf8',
+      cwd: join(__dirname, '../..'),
+    });
     assert.equal(child.status, 86, child.stderr);
     assert.match(child.stderr, /insert on a collection outside the list/);
     const reader = await openMigrationDb(target, 'read', false);
@@ -238,9 +334,13 @@ describe('migration', () => {
 
   it('checks the journal file', () => {
     const path = join(tempDir(), 'journals.json');
-    const read = (value: unknown) => { writeFileSync(path, JSON.stringify(value)); return readJournalFile(path); };
+    const read = (value: unknown) => {
+      writeFileSync(path, JSON.stringify(value));
+      return readJournalFile(path);
+    };
     assert.equal(read({ abc: 'server:bioRxiv' }).get('abc'), 'server:bioRxiv');
-    for (const bad of [[], null, { a: 1 }, { a: '' }, { a: '$x' }, { '': 'x' }]) assert.throws(() => read(bad), /journal/);
+    for (const bad of [[], null, { a: 1 }, { a: '' }, { a: '$x' }, { '': 'x' }])
+      assert.throws(() => read(bad), /journal/);
   });
 
   it('works from the command line', async () => {
@@ -249,9 +349,15 @@ describe('migration', () => {
     writeFileSync(uri, TARGET_URI);
     chmodSync(uri, 0o600);
     const cli = (...args: string[]) =>
-      spawnSync(process.execPath, ['--import', 'tsx', 'migrate/cli.ts', ...args, '--uri-file', uri], {
-        encoding: 'utf8', cwd: join(__dirname, '../..'), env: { ...process.env, TMPDIR: dir },
-      });
+      spawnSync(
+        process.execPath,
+        ['--import', 'tsx', 'migrate/cli.ts', ...args, '--uri-file', uri],
+        {
+          encoding: 'utf8',
+          cwd: join(__dirname, '../..'),
+          env: { ...process.env, TMPDIR: dir },
+        },
+      );
     const dry = cli('run');
     assert.equal(dry.status, 0, dry.stderr + dry.stdout);
     assert.equal(cli('run', '--confirm').status, EXIT.refused);
@@ -260,5 +366,4 @@ describe('migration', () => {
     await runMigration(options());
     assert.equal(cli('verify').status, 0);
   });
-
 });

@@ -11,7 +11,9 @@ const PUBLICATION_TEXT = ['title', 'authors', 'journal', 'year', 'doi', 'pmid', 
 /** The same form as registry-ws/src/schema-document. verify.test.ts compares both when it is present. */
 export function toSchemaDocument(entry: Document, revision: Document): Document {
   const score = computeScore(revision.content);
-  const publication = Object.fromEntries(PUBLICATION_TEXT.map((k) => [k, revision.publication[k] ?? '']));
+  const publication = Object.fromEntries(
+    PUBLICATION_TEXT.map((k) => [k, revision.publication[k] ?? '']),
+  );
   const done = PUBLICATION_TEXT.filter((k) => publication[k].trim()).length;
   const tags = revision.publication.tags ?? [];
   return {
@@ -47,7 +49,8 @@ export function schemaChecker(): (document: Document) => string[] {
     strict: false,
     formats: {
       uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-      'date-time': (text: string) => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/.test(text) && !Number.isNaN(Date.parse(text)),
+      'date-time': (text: string) =>
+        /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/.test(text) && !Number.isNaN(Date.parse(text)),
     },
   });
   const validate = ajv.compile(JSON.parse(readFileSync(SCHEMA, 'utf8')));

@@ -9,7 +9,9 @@ export async function confirmOnTerminal(): Promise<void> {
   const answer = await new Promise<string>((resolve) => {
     prompt.once('SIGINT', () => prompt.close());
     prompt.once('close', () => resolve(''));
-    void prompt.question(`Type ${TARGET_DATABASE} to write to it: `).then(resolve, () => resolve(''));
+    void prompt
+      .question(`Type ${TARGET_DATABASE} to write to it: `)
+      .then(resolve, () => resolve(''));
   });
   prompt.close();
   if (answer !== TARGET_DATABASE)

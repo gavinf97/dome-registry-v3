@@ -47,18 +47,47 @@ export type MapResult =
   | { state: 'blocked'; v1Id: string; shortid: string | null; reasons: string[] };
 
 const ROOT_KEYS = new Set([
-  '_id', '__v', 'shortid', 'uuid', 'created', 'updated', 'public', 'user', 'score', 'isAiGenerated',
-  'publication', ...DOME_SECTIONS,
+  '_id',
+  '__v',
+  'shortid',
+  'uuid',
+  'created',
+  'updated',
+  'public',
+  'user',
+  'score',
+  'isAiGenerated',
+  'publication',
+  ...DOME_SECTIONS,
   // Known v1 keys that v3 has no place for. They stay in the raw copy.
-  'reviewState', 'update', 'tags',
+  'reviewState',
+  'update',
+  'tags',
 ]);
 const PUBLICATION_TEXT = ['title', 'authors', 'journal', 'year', 'doi', 'pmid', 'pmcid'] as const;
-const PUBLICATION_KNOWN = new Set<string>([...PUBLICATION_TEXT, 'tags', 'done', 'skip', 'updated', 'created', 'user']);
+const PUBLICATION_KNOWN = new Set<string>([
+  ...PUBLICATION_TEXT,
+  'tags',
+  'done',
+  'skip',
+  'updated',
+  'created',
+  'user',
+]);
 const REVIEW_STATES = new Set([
-  'onReview', 'published', 'submitted', 'accepted', 'inPreparation', 'none', 'undefined', 'undenfined', 'approved',
+  'onReview',
+  'published',
+  'submitted',
+  'accepted',
+  'inPreparation',
+  'none',
+  'undefined',
+  'undenfined',
+  'approved',
 ]);
 
-export const sha256Hex = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
+export const sha256Hex = (bytes: Uint8Array | string) =>
+  createHash('sha256').update(bytes).digest('hex');
 
 /** The same source always gives the same ids, so a run that stopped half way can be run again. */
 export function derivedId(v1Id: string, kind: 'revision' | 'event'): ObjectId {
@@ -69,7 +98,8 @@ export function typeName(value: unknown): string {
   if (value === null) return 'null';
   if (Array.isArray(value)) return 'array';
   if (value instanceof Date) return 'date';
-  if (typeof value === 'object') return String((value as { _bsontype?: string })._bsontype ?? 'object');
+  if (typeof value === 'object')
+    return String((value as { _bsontype?: string })._bsontype ?? 'object');
   return typeof value;
 }
 
@@ -89,7 +119,13 @@ export function toText(value: unknown): { text: string; converted?: string } {
   if (value instanceof Date)
     return { text: Number.isNaN(value.getTime()) ? '' : value.toISOString(), converted };
   if (Array.isArray(value))
-    return { text: value.map((v) => toText(v).text).filter(Boolean).join(', '), converted };
+    return {
+      text: value
+        .map((v) => toText(v).text)
+        .filter(Boolean)
+        .join(', '),
+      converted,
+    };
   if (value instanceof BSON.Long || value instanceof BSON.Decimal128 || value instanceof ObjectId)
     return { text: value.toString(), converted };
   return { text: BSON.EJSON.stringify(value), converted };
@@ -129,9 +165,14 @@ export function mapReview(raw: Uint8Array, context: Context): MapResult {
   if (reasons.length) return { state: 'blocked', v1Id, shortid: shortid || null, reasons };
   if (!/^[0-9a-z]{4,24}$/.test(shortid)) note('unusual_shortid');
 
-  for (const key of Object.keys(review)) if (!ROOT_KEYS.has(key)) note('extra_key', safeKey(key), typeName(review[key]));
+  for (const key of Object.keys(review))
+    if (!ROOT_KEYS.has(key)) note('extra_key', safeKey(key), typeName(review[key]));
   if ('reviewState' in review)
-    note('review_state_not_carried', undefined, REVIEW_STATES.has(review.reviewState) ? review.reviewState : 'other');
+    note(
+      'review_state_not_carried',
+      undefined,
+      REVIEW_STATES.has(review.reviewState) ? review.reviewState : 'other',
+    );
 
   // Content
   const content = emptyContent();
@@ -158,7 +199,8 @@ export function mapReview(raw: Uint8Array, context: Context): MapResult {
 
   // Publication
   const stored = isSection(review.publication) ? review.publication : {};
-  if (stored !== review.publication) note('section_unreadable', 'publication', typeName(review.publication));
+  if (stored !== review.publication)
+    note('section_unreadable', 'publication', typeName(review.publication));
   const text = {} as Record<(typeof PUBLICATION_TEXT)[number], string>;
   for (const field of PUBLICATION_TEXT) {
     const result = toText(stored[field]);
@@ -166,12 +208,19 @@ export function mapReview(raw: Uint8Array, context: Context): MapResult {
     if (result.converted) note('converted_to_text', `publication/${field}`, result.converted);
   }
   for (const key of Object.keys(stored))
-    if (!PUBLICATION_KNOWN.has(key)) note('extra_key', `publication/${safeKey(key)}`, typeName(stored[key]));
-  const tags = [...new Set([...tagList(stored.tags, 'publication/tags', note), ...tagList(review.tags, 'tags', note)])];
+    if (!PUBLICATION_KNOWN.has(key))
+      note('extra_key', `publication/${safeKey(key)}`, typeName(stored[key]));
+  const tags = [
+    ...new Set([
+      ...tagList(stored.tags, 'publication/tags', note),
+      ...tagList(review.tags, 'tags', note),
+    ]),
+  ];
   const normalised = normalise(text);
   for (const id of ['doi', 'pmid', 'pmcid'] as const) {
     if (text[id].trim() && !normalised[id]) note('identifier_not_recognised', `publication/${id}`);
-    else if (normalised[id] && normalised[id] !== text[id]) note('identifier_text_differs', `publication/${id}`);
+    else if (normalised[id] && normalised[id] !== text[id])
+      note('identifier_text_differs', `publication/${id}`);
   }
   if (!normalised.doi && !normalised.pmid && !normalised.pmcid) note('no_identifier');
 
@@ -187,7 +236,8 @@ export function mapReview(raw: Uint8Array, context: Context): MapResult {
 
   // Flags. Only a stored true publishes an entry.
   const isPublic = review.public === true;
-  if (typeof review.public !== 'boolean') note('public_not_boolean', 'public', typeName(review.public));
+  if (typeof review.public !== 'boolean')
+    note('public_not_boolean', 'public', typeName(review.public));
   let isAiGenerated: boolean | null = null;
   if (typeof review.isAiGenerated === 'boolean') isAiGenerated = review.isAiGenerated;
   else if (review.isAiGenerated !== undefined && review.isAiGenerated !== null)
@@ -198,7 +248,8 @@ export function mapReview(raw: Uint8Array, context: Context): MapResult {
 
   // Scores
   const score = computeScore(content);
-  const old = typeof review.score === 'number' && Number.isFinite(review.score) ? review.score : null;
+  const old =
+    typeof review.score === 'number' && Number.isFinite(review.score) ? review.score : null;
   if (old === null) note('old_score_missing', 'score', typeName(review.score));
   const list = v1ListScore(review);
   if (list.failed) note('old_list_score_failed');
@@ -269,7 +320,17 @@ export function mapReview(raw: Uint8Array, context: Context): MapResult {
   };
   return {
     state: 'ready',
-    mapped: { v1Id, shortid, uuid, isPublic, entry, revision, event, notes, scores: { old, new: score.total } },
+    mapped: {
+      v1Id,
+      shortid,
+      uuid,
+      isPublic,
+      entry,
+      revision,
+      event,
+      notes,
+      scores: { old, new: score.total },
+    },
   };
 }
 

@@ -15,15 +15,33 @@ describe('database names', () => {
     it(`accepts ${name}`, () => assert.equal(assertSourceDatabase(name), name));
 
   for (const name of [
-    'DOME', 'Dome', ' dome', 'dome ', 'dome\n', 'dome\u0000', 'dome_observatory', 'dome_registry',
-    'Dome_Registry_V3_Dev', 'admin', 'local', 'config', '', undefined, null, ['dome'],
+    'DOME',
+    'Dome',
+    ' dome',
+    'dome ',
+    'dome\n',
+    'dome\u0000',
+    'dome_observatory',
+    'dome_registry',
+    'Dome_Registry_V3_Dev',
+    'admin',
+    'local',
+    'config',
+    '',
+    undefined,
+    null,
+    ['dome'],
   ])
     it(`refuses ${JSON.stringify(name)}`, () =>
       assert.throws(() => assertSourceDatabase(name), /must be one of/));
 
   for (const name of [
-    'dome_registry_v3_test', 'DOME_REGISTRY_V3_TEST', 'Dome_Registry_v3_Test',
-    ' dome_registry_v3_test', 'dome_registry_v3_test\n', 'dome_registry_v3_ｔest',
+    'dome_registry_v3_test',
+    'DOME_REGISTRY_V3_TEST',
+    'Dome_Registry_v3_Test',
+    ' dome_registry_v3_test',
+    'dome_registry_v3_test\n',
+    'dome_registry_v3_ｔest',
   ])
     it(`refuses ${JSON.stringify(name)} as the target`, () =>
       assert.throws(() => assertSourceDatabase(name), /same database/));
@@ -41,16 +59,30 @@ describe('addresses', () => {
   });
 
   for (const uri of [
-    'mongodb://h:1/dome', 'mongodb://h:1/dome?tls=true', 'mongodb://h/dome_registry_v3_test',
-    'mongodb://h/%64ome', 'mongodb://a,b', 'mongodb+srv://h', 'http://h', '', 'mongodb://',
-    'mongodb://127.0.0.1@other.example.org/x', 'mongodb://h/?readPreference=primary',
-    'mongodb://h/?replicaSet=x', 'mongodb://h/?w=0', 'mongodb://%2Ftmp%2Fsock', 'mongodb://h\nmongodb://i',
+    'mongodb://h:1/dome',
+    'mongodb://h:1/dome?tls=true',
+    'mongodb://h/dome_registry_v3_test',
+    'mongodb://h/%64ome',
+    'mongodb://a,b',
+    'mongodb+srv://h',
+    'http://h',
+    '',
+    'mongodb://',
+    'mongodb://127.0.0.1@other.example.org/x',
+    'mongodb://h/?readPreference=primary',
+    'mongodb://h/?replicaSet=x',
+    'mongodb://h/?w=0',
+    'mongodb://%2Ftmp%2Fsock',
+    'mongodb://h\nmongodb://i',
   ])
     it(`refuses ${JSON.stringify(uri)}`, () => assert.throws(() => parseServerUri(uri), SafeError));
 
   it('does not repeat the address', () => {
     const uri = `mongodb://${'someone:example-pass'}@db.example.org/dome`;
-    assert.throws(() => parseServerUri(uri), (err: Error) => !/example/.test(err.message));
+    assert.throws(
+      () => parseServerUri(uri),
+      (err: Error) => !/example/.test(err.message),
+    );
   });
 });
 
@@ -63,10 +95,16 @@ describe('address files', () => {
     return path;
   };
   it('accepts mode 600', () =>
-    assert.equal(readUriFile(write('ok', 'mongodb://127.0.0.1\n', 0o600), 'source').loopback, true));
+    assert.equal(
+      readUriFile(write('ok', 'mongodb://127.0.0.1\n', 0o600), 'source').loopback,
+      true,
+    ));
   for (const mode of [0o644, 0o640, 0o660, 0o700])
     it(`refuses mode ${mode.toString(8)}`, () =>
-      assert.throws(() => readUriFile(write(`m${mode}`, 'mongodb://127.0.0.1', mode), 'source'), /mode 600/));
+      assert.throws(
+        () => readUriFile(write(`m${mode}`, 'mongodb://127.0.0.1', mode), 'source'),
+        /mode 600/,
+      ));
   it('refuses a link, a folder and a missing file', () => {
     const real = write('real', 'mongodb://127.0.0.1', 0o600);
     symlinkSync(real, join(dir, 'link'));
@@ -85,9 +123,14 @@ describe('address files', () => {
 describe('errors', () => {
   it('keeps the type and code, and drops the message', () => {
     const err = Object.assign(new Error('connect to db.example.org person@example.org'), {
-      name: 'MongoServerError', code: 11000, codeName: 'DuplicateKey',
+      name: 'MongoServerError',
+      code: 11000,
+      codeName: 'DuplicateKey',
     });
-    assert.equal(describeError(err), 'Database or system error: MongoServerError, code 11000, DuplicateKey.');
+    assert.equal(
+      describeError(err),
+      'Database or system error: MongoServerError, code 11000, DuplicateKey.',
+    );
     assert.equal(describeError('db.example.org'), 'Unknown failure.');
   });
 });

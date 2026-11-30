@@ -33,7 +33,10 @@ export interface TargetWriter extends TargetReader {
 /** A reader cannot send a write. A writer can create and insert, and nothing else. */
 export async function openTarget(address: ServerAddress, mode: 'read'): Promise<TargetReader>;
 export async function openTarget(address: ServerAddress, mode: 'write'): Promise<TargetWriter>;
-export async function openTarget(address: ServerAddress, mode: 'read' | 'write'): Promise<TargetReader> {
+export async function openTarget(
+  address: ServerAddress,
+  mode: 'read' | 'write',
+): Promise<TargetReader> {
   const client = new MongoClient(address.uri, CLIENT_OPTIONS);
   armTripwire(client, {
     label: 'target',
@@ -49,7 +52,10 @@ export async function openTarget(address: ServerAddress, mode: 'read' | 'write')
     buildInfo: async () => String((await client.db('admin').command({ buildInfo: 1 })).version),
     listCollections: () => db.listCollections({}, { maxTimeMS: MAX_TIME_MS, ...EXACT }).toArray(),
     listIndexes: (collection) =>
-      db.collection(collection).listIndexes({ maxTimeMS: MAX_TIME_MS, ...EXACT }).toArray(),
+      db
+        .collection(collection)
+        .listIndexes({ maxTimeMS: MAX_TIME_MS, ...EXACT })
+        .toArray(),
     // A generator, so the caller never holds the cursor and its client.
     find: async function* (collection, batchSize) {
       yield* db

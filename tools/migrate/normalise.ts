@@ -19,14 +19,17 @@ export function normaliseDoi(text: string): string | undefined {
 }
 
 export function normalisePmid(text: string): string | undefined {
-  const match = /^(?:pmid:?\s*|https?:\/\/(?:www\.)?(?:pubmed\.ncbi\.nlm\.nih\.gov|ncbi\.nlm\.nih\.gov\/pubmed)\/)?0*([1-9]\d{0,8})\/?$/i.exec(
-    text.trim(),
-  );
+  const match =
+    /^(?:pmid:?\s*|https?:\/\/(?:www\.)?(?:pubmed\.ncbi\.nlm\.nih\.gov|ncbi\.nlm\.nih\.gov\/pubmed)\/)?0*([1-9]\d{0,8})\/?$/i.exec(
+      text.trim(),
+    );
   return match?.[1];
 }
 
 export function normalisePmcid(text: string): string | undefined {
-  const match = /^(?:.*\/)?(?:pmcid:?\s*)?(?:pmc)?\s*0*([1-9]\d{0,9})(?:\.\d+)?\/?$/i.exec(text.trim());
+  const match = /^(?:.*\/)?(?:pmcid:?\s*)?(?:pmc)?\s*0*([1-9]\d{0,9})(?:\.\d+)?\/?$/i.exec(
+    text.trim(),
+  );
   return match ? `PMC${match[1]}` : undefined;
 }
 
@@ -40,7 +43,10 @@ export function normalise(publication: { doi: string; pmid: string; pmcid: strin
 /** The bare iD when the text holds one with a correct check digit. */
 export function normaliseOrcid(text: unknown): string | undefined {
   if (typeof text !== 'string') return undefined;
-  const match = /^(?:https?:\/\/(?:www\.)?orcid\.org\/)?(\d{4})-?(\d{4})-?(\d{4})-?(\d{3}[\dX])\/?$/i.exec(text.trim());
+  const match =
+    /^(?:https?:\/\/(?:www\.)?orcid\.org\/)?(\d{4})-?(\d{4})-?(\d{4})-?(\d{3}[\dX])\/?$/i.exec(
+      text.trim(),
+    );
   if (!match) return undefined;
   const digits = match.slice(1).join('').toUpperCase();
   let total = 0;

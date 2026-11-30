@@ -10,7 +10,14 @@ export interface CommandPolicy {
 }
 
 /** Sent by the driver itself. They carry no data. */
-const CONNECTION = new Set(['hello', 'ismaster', 'ping', 'buildinfo', 'killcursors', 'endsessions']);
+const CONNECTION = new Set([
+  'hello',
+  'ismaster',
+  'ping',
+  'buildinfo',
+  'killcursors',
+  'endsessions',
+]);
 
 export const READ_COMMANDS = {
   listCollections: true,
@@ -33,7 +40,8 @@ export function violation(
   const rule = Object.hasOwn(policy.commands, name) ? policy.commands[name] : undefined;
   if (event.databaseName !== policy.database) return `${name} on another database`;
   if (rule === undefined) return name;
-  if (rule !== true && !rule.includes(String(event.command[name]))) return `${name} on a collection outside the list`;
+  if (rule !== true && !rule.includes(String(event.command[name])))
+    return `${name} on a collection outside the list`;
   return null;
 }
 
@@ -48,7 +56,10 @@ export function armTripwire(client: MongoClient, policy: CommandPolicy): void {
     const found = violation(policy, event);
     if (!found) return;
     try {
-      writeSync(2, `STOPPED. The ${policy.label} connection tried to send: ${found}. It was not sent.\n`);
+      writeSync(
+        2,
+        `STOPPED. The ${policy.label} connection tried to send: ${found}. It was not sent.\n`,
+      );
     } finally {
       process.exit(TRIPWIRE_EXIT);
     }

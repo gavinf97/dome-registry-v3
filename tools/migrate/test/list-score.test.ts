@@ -40,7 +40,12 @@ const V1_PIPELINE: Document[] = [
                   $filter: {
                     input: { $objectToArray: '$$ROOT' },
                     as: 'param',
-                    cond: { $in: ['$$param.k', ['publication', 'dataset', 'model', 'optimization', 'evaluation']] },
+                    cond: {
+                      $in: [
+                        '$$param.k',
+                        ['publication', 'dataset', 'model', 'optimization', 'evaluation'],
+                      ],
+                    },
                   },
                 },
                 as: 'section',
@@ -88,11 +93,19 @@ describe('v1 list score', () => {
       cases.push([`${done} done and ${skip} skipped`, base]);
     }
   for (const [name, value] of [
-    ['a decimal count', Decimal128.fromString('3')], ['a long count', Long.fromNumber(3)], ['a double count', new Double(2.5)],
-    ['a date count', new Date(5)], ['an object count', { a: 1 }], ['an array count', [1]], ['a boolean count', true],
+    ['a decimal count', Decimal128.fromString('3')],
+    ['a long count', Long.fromNumber(3)],
+    ['a double count', new Double(2.5)],
+    ['a date count', new Date(5)],
+    ['an object count', { a: 1 }],
+    ['an array count', [1]],
+    ['a boolean count', true],
   ] as const)
     cases.push([name, withSection(++n, 'dataset', { done: value })]);
-  cases.push(['a key ending in Done', withSection(++n, 'model', { wellDone: new Int32(4), Skip: new Int32(1) })]);
+  cases.push([
+    'a key ending in Done',
+    withSection(++n, 'model', { wellDone: new Int32(4), Skip: new Int32(1) }),
+  ]);
   cases.push(['an array section', review(++n, { model: [] })]);
   cases.push(['a date section', review(++n, { model: new Date() })]);
   cases.push(['an empty section', review(++n, { model: {} })]);
@@ -101,14 +114,19 @@ describe('v1 list score', () => {
 
   it(`agrees with MongoDB 4.2 on ${cases.length} documents`, async () => {
     const coll = client.db(TARGET_DB).collection('list_score');
-    await coll.insertMany(cases.map(([, doc]) => doc), { ignoreUndefined: false });
+    await coll.insertMany(
+      cases.map(([, doc]) => doc),
+      { ignoreUndefined: false },
+    );
     let errors = 0;
     for (const [name, doc] of cases) {
       const [raw] = await coll.find({ _id: doc._id }, { raw: true }).toArray();
       const ours = v1ListScore(readReview(raw as unknown as Buffer));
       let theirs: number | null | 'failed';
       try {
-        const [row] = await coll.aggregate([{ $match: { _id: doc._id } }, ...V1_PIPELINE]).toArray();
+        const [row] = await coll
+          .aggregate([{ $match: { _id: doc._id } }, ...V1_PIPELINE])
+          .toArray();
         const score = row!.score;
         theirs = score === null || score === undefined ? null : Number(score);
       } catch {

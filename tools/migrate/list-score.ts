@@ -14,7 +14,8 @@ const isObject = (value: unknown): value is Document =>
 function numeric(value: unknown): number | null | undefined {
   if (value === null || value === undefined) return null;
   if (typeof value === 'number') return value;
-  if (value instanceof BSON.Long || value instanceof BSON.Decimal128) return Number(value.toString());
+  if (value instanceof BSON.Long || value instanceof BSON.Decimal128)
+    return Number(value.toString());
   return undefined;
 }
 

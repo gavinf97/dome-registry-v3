@@ -134,7 +134,9 @@ async function survey(
     print(`Source ${report.source} on MongoDB ${report.serverVersions.source}`);
     print(`Target ${report.target} on MongoDB ${report.serverVersions.target}`);
     if ((await reader.listCollections()).length)
-      throw new SafeError(`${TARGET_DATABASE} is not empty. The copy only goes into an empty database.`);
+      throw new SafeError(
+        `${TARGET_DATABASE} is not empty. The copy only goes into an empty database.`,
+      );
   } finally {
     await reader.close();
   }

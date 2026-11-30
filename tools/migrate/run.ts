@@ -62,7 +62,9 @@ type State =
 
 export async function runMigration(options: MigrateOptions): Promise<number> {
   if (options.confirm && !options.signingKey)
-    throw new SafeError('Writing needs --signing-key-file, the key that the API uses on this database.');
+    throw new SafeError(
+      'Writing needs --signing-key-file, the key that the API uses on this database.',
+    );
   const release = takeLock('migrate', options.lockDirectory);
   const report: Document = {
     runId: randomUUID(),
@@ -104,7 +106,9 @@ export async function runMigration(options: MigrateOptions): Promise<number> {
   options.print(`Result: ${report.result}. Exit code ${code}.`);
   options.print(`Report: ${writeReport('migrate', report, options.reportDirectory)}`);
   if (lookup && !options.confirm)
-    options.print(`For the journal lookup: ${writeReport('migrate-journal-lookup', lookup, options.reportDirectory)}`);
+    options.print(
+      `For the journal lookup: ${writeReport('migrate-journal-lookup', lookup, options.reportDirectory)}`,
+    );
   return code;
 }
 
@@ -143,7 +147,11 @@ async function survey(db: MigrationDb, options: MigrateOptions, report: Document
   const uuids = groups(ready, (m) => [m.uuid]);
   const clashing = new Set([...shortids, ...uuids].flatMap(([, members]) => members));
   for (const m of clashing)
-    blocked.push({ v1Id: m.v1Id, shortid: m.shortid, reasons: ['another record has the same short id or uuid'] });
+    blocked.push({
+      v1Id: m.v1Id,
+      shortid: m.shortid,
+      reasons: ['another record has the same short id or uuid'],
+    });
   const usable = ready.filter((m) => !clashing.has(m));
 
   const has = (name: string) => collections.includes(name);
@@ -153,21 +161,34 @@ async function survey(db: MigrationDb, options: MigrateOptions, report: Document
   const work: Work = {
     ready: usable,
     states: new Map(),
-    existing: new Map(entries.filter((e) => e.legacy?.v1Id).map((e) => [e.legacy.v1Id as string, e])),
+    existing: new Map(
+      entries.filter((e) => e.legacy?.v1Id).map((e) => [e.legacy.v1Id as string, e]),
+    ),
     revisionIds: new Set(revisionIds.map((r) => String(r._id))),
-    events: Map.groupBy(eventList.sort((a, b) => a.seq - b.seq), (e) => e.stream as string),
+    events: Map.groupBy(
+      eventList.sort((a, b) => a.seq - b.seq),
+      (e) => e.stream as string,
+    ),
     missingIndexes: [],
     lookup: {},
   };
   for (const [collection, needed] of Object.entries(NEEDED_INDEXES)) {
     const found = has(collection) ? await db.uniqueIndexes(collection) : [];
-    for (const index of needed) if (!found.includes(index)) work.missingIndexes.push(`${collection} ${index}`);
+    for (const index of needed)
+      if (!found.includes(index)) work.missingIndexes.push(`${collection} ${index}`);
   }
-  const taken = new Map(entries.flatMap((e) => [[`s:${e.shortid}`, e], [`u:${e.uuid}`, e], [`i:${e._id}`, e]]));
+  const taken = new Map(
+    entries.flatMap((e) => [
+      [`s:${e.shortid}`, e],
+      [`u:${e.uuid}`, e],
+      [`i:${e._id}`, e],
+    ]),
+  );
   for (const m of usable) work.states.set(m.v1Id, stateOf(m, work, taken));
 
   const pending = usable.filter((m) => work.states.get(m.v1Id) === 'to import');
-  for (const m of pending.slice(options.limit ?? pending.length)) work.states.set(m.v1Id, 'not reached');
+  for (const m of pending.slice(options.limit ?? pending.length))
+    work.states.set(m.v1Id, 'not reached');
 
   const knownShortids = new Set(usable.map((m) => m.shortid));
   Object.assign(report, {
@@ -176,20 +197,29 @@ async function survey(db: MigrationDb, options: MigrateOptions, report: Document
     drafts: usable.filter((m) => !m.isPublic).length,
     users: context.owners.size,
     blocked,
-    duplicateShortids: shortids.map(([id, members]) => ({ shortid: id, records: members.map((m) => m.v1Id) })),
+    duplicateShortids: shortids.map(([id, members]) => ({
+      shortid: id,
+      records: members.map((m) => m.v1Id),
+    })),
     duplicatePapers: (['doi', 'pmid', 'pmcid'] as const).flatMap((kind) =>
-      groups(usable, (m) => [m.entry.normalised[kind] as string | undefined]).map(([id, members]) => ({
-        kind,
-        id,
-        shortids: members.map((m) => m.shortid),
-      })),
+      groups(usable, (m) => [m.entry.normalised[kind] as string | undefined]).map(
+        ([id, members]) => ({
+          kind,
+          id,
+          shortids: members.map((m) => m.shortid),
+        }),
+      ),
     ),
-    shortidsDifferingByCase: groups(usable, (m) => [m.shortid.toLowerCase()]).map(([, m]) => m.map((x) => x.shortid)),
+    shortidsDifferingByCase: groups(usable, (m) => [m.shortid.toLowerCase()]).map(([, m]) =>
+      m.map((x) => x.shortid),
+    ),
     scoreDifferences: usable
       .filter((m) => m.scores.old !== m.scores.new)
       .map((m) => ({ shortid: m.shortid, old: m.scores.old, new: m.scores.new })),
     journalsUnresolved: usable.filter((m) => m.entry.journalId === null).map((m) => m.shortid),
-    journalMappingUnknownShortids: [...options.journals.keys()].filter((id) => !knownShortids.has(id)),
+    journalMappingUnknownShortids: [...options.journals.keys()].filter(
+      (id) => !knownShortids.has(id),
+    ),
     notes: noteTable(usable),
     missingIndexes: work.missingIndexes,
   });
@@ -202,7 +232,10 @@ async function survey(db: MigrationDb, options: MigrateOptions, report: Document
   return work;
 }
 
-function groups(items: Mapped[], keys: (m: Mapped) => (string | undefined)[]): [string, Mapped[]][] {
+function groups(
+  items: Mapped[],
+  keys: (m: Mapped) => (string | undefined)[],
+): [string, Mapped[]][] {
   const found = new Map<string, Mapped[]>();
   for (const item of items)
     for (const key of keys(item)) if (key) found.set(key, [...(found.get(key) ?? []), item]);
@@ -238,7 +271,8 @@ function stateOf(m: Mapped, work: Work, taken: Map<string, Document>): State {
     String(events[0]._id) === String(m.event._id);
   if (!complete && !(untouched && !events.length && work.revisionIds.has(importRevision)))
     return 'incomplete, needs a person';
-  if (entry.legacy.sourceHash !== m.entry.legacy.sourceHash) return 'source changed, entry left alone';
+  if (entry.legacy.sourceHash !== m.entry.legacy.sourceHash)
+    return 'source changed, entry left alone';
   if (!untouched) return 'edited since import';
   return 'unchanged';
 }
@@ -299,7 +333,9 @@ function summarise(options: MigrateOptions, work: Work, report: Document): numbe
   report.attention = attention;
   report.importedEntriesWithoutReview = orphans;
   const { print } = options;
-  print(`Reviews: ${report.reviews} (${report.published} published, ${report.drafts} drafts, ${report.blocked.length} blocked)`);
+  print(
+    `Reviews: ${report.reviews} (${report.published} published, ${report.drafts} drafts, ${report.blocked.length} blocked)`,
+  );
   for (const [state, n] of Object.entries(counts)) print(`  ${state}: ${n}`);
   print(`Papers with more than one entry: ${report.duplicatePapers.length}`);
   print(`Score differences: ${report.scoreDifferences.length}`);
@@ -310,7 +346,9 @@ function summarise(options: MigrateOptions, work: Work, report: Document): numbe
   const decide =
     report.blocked.length > 0 ||
     orphans.length > 0 ||
-    ['conflict', 'incomplete, needs a person', 'source changed, entry left alone'].some((s) => counts[s]);
+    ['conflict', 'incomplete, needs a person', 'source changed, entry left alone'].some(
+      (s) => counts[s],
+    );
   report.result = decide
     ? 'finished, and some records need a decision. See "blocked" and "attention" in the report'
     : options.confirm
@@ -318,4 +356,3 @@ function summarise(options: MigrateOptions, work: Work, report: Document): numbe
       : 'dry run finished, nothing written';
   return decide ? EXIT.needsDecision : EXIT.ok;
 }
-

@@ -28,10 +28,12 @@ export async function openSource(address: ServerAddress, database: string): Prom
   const db = client.db(name);
   const reader: SourceReader = {
     buildInfo: async () => String((await client.db('admin').command({ buildInfo: 1 })).version),
-    listCollections: () =>
-      db.listCollections({}, { maxTimeMS: MAX_TIME_MS, ...EXACT }).toArray(),
+    listCollections: () => db.listCollections({}, { maxTimeMS: MAX_TIME_MS, ...EXACT }).toArray(),
     listIndexes: (collection) =>
-      db.collection(collection).listIndexes({ maxTimeMS: MAX_TIME_MS, ...EXACT }).toArray(),
+      db
+        .collection(collection)
+        .listIndexes({ maxTimeMS: MAX_TIME_MS, ...EXACT })
+        .toArray(),
     count: (collection) =>
       db.collection(collection).estimatedDocumentCount({ maxTimeMS: MAX_TIME_MS }),
     // A generator, so the caller never holds the cursor and its client.

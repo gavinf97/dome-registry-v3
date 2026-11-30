@@ -61,7 +61,11 @@ describe('mapping', () => {
     assert.ok(codes(map('publicText')).includes('public_not_boolean public string'));
   });
 
-  for (const [name, pmid] of [['numericPmid', '12345678'], ['longPmid', '23456789'], ['decimalPmid', '34567890']] as const)
+  for (const [name, pmid] of [
+    ['numericPmid', '12345678'],
+    ['longPmid', '23456789'],
+    ['decimalPmid', '34567890'],
+  ] as const)
     it(`turns ${name} into text`, () => {
       const m = map(name);
       assert.equal(m.revision.publication.pmid, pmid);
@@ -81,11 +85,16 @@ describe('mapping', () => {
 
   it('reports owners without naming them', () => {
     for (const [name, code] of [
-      ['missingUser', 'owner_missing'], ['orphanUser', 'owner_not_found'],
-      ['userWithoutOrcid', 'owner_without_orcid'], ['userBadOrcid', 'owner_orcid_invalid'],
+      ['missingUser', 'owner_missing'],
+      ['orphanUser', 'owner_not_found'],
+      ['userWithoutOrcid', 'owner_without_orcid'],
+      ['userBadOrcid', 'owner_orcid_invalid'],
       ['embeddedUser', 'owner_embedded'],
     ] as const)
-      assert.ok(map(name).notes.some((n) => n.code === code), name);
+      assert.ok(
+        map(name).notes.some((n) => n.code === code),
+        name,
+      );
     assert.equal(map('embeddedUser').entry.legacy.ownerOrcid, '0000-0001-5109-3700');
     assert.equal(map('userUrlOrcid').entry.legacy.ownerOrcid, '0000-0001-5109-3700');
     for (const name of ['missingUser', 'orphanUser', 'userWithoutOrcid', 'userBadOrcid'])
@@ -94,13 +103,21 @@ describe('mapping', () => {
 
   it('carries no name or address from the users', () => {
     for (const name of Object.keys(all).filter((n) => !BLOCKED.includes(n)))
-      assert.doesNotMatch(BSON.EJSON.stringify(map(name)), /example\.org|Invented Person|Second Invented|GigaScince/, name);
+      assert.doesNotMatch(
+        BSON.EJSON.stringify(map(name)),
+        /example\.org|Invented Person|Second Invented|GigaScince/,
+        name,
+      );
   });
 
   it('turns answers that are not text into text and reports them', () => {
     const m = map('nonText');
     assert.deepEqual(m.revision.content.evaluation, {
-      method: 'one, two', measure: '0.5', comparison: '{"a":1}', confidence: 'true', availability: '',
+      method: 'one, two',
+      measure: '0.5',
+      comparison: '{"a":1}',
+      confidence: 'true',
+      availability: '',
     });
     assert.equal(codes(m).filter((c) => c.startsWith('converted_to_text evaluation/')).length, 5);
   });
@@ -149,7 +166,11 @@ describe('mapping', () => {
       ['textSection', 21, null, 17],
     ] as const) {
       const m = map(name);
-      assert.deepEqual([m.entry.legacy.score, m.entry.legacy.listScore, m.revision.score.total], [old, list, now], name);
+      assert.deepEqual(
+        [m.entry.legacy.score, m.entry.legacy.listScore, m.revision.score.total],
+        [old, list, now],
+        name,
+      );
       assert.equal(m.revision.score.total, computeScore(m.revision.content).total);
     }
     assert.ok(codes(map('textCount')).includes('old_list_score_failed'));
@@ -171,76 +192,119 @@ describe('mapping', () => {
       const m = map(name);
       assert.deepEqual(check(toSchemaDocument(m.entry, m.revision)), [], name);
     }
-    assert.notDeepEqual(check({ ...toSchemaDocument(map('tidy').entry, map('tidy').revision), score: 22 }), []);
+    assert.notDeepEqual(
+      check({ ...toSchemaDocument(map('tidy').entry, map('tidy').revision), score: 22 }),
+      [],
+    );
   });
 
   const projection = join(ws, 'src/schema-document/to-schema-document.ts');
-  it('matches the projection in registry-ws', { skip: !existsSync(projection) && 'not merged yet' }, () => {
-    const theirs = require(projection).toSchemaDocument as (e: Document, r: Document) => Document;
-    for (const name of Object.keys(all).filter((n) => !BLOCKED.includes(n))) {
-      const m = map(name);
-      assert.deepEqual(toSchemaDocument(m.entry, m.revision), theirs(m.entry, m.revision), name);
-    }
-  });
+  it(
+    'matches the projection in registry-ws',
+    { skip: !existsSync(projection) && 'not merged yet' },
+    () => {
+      const theirs = require(projection).toSchemaDocument as (e: Document, r: Document) => Document;
+      for (const name of Object.keys(all).filter((n) => !BLOCKED.includes(n))) {
+        const m = map(name);
+        assert.deepEqual(toSchemaDocument(m.entry, m.revision), theirs(m.entry, m.revision), name);
+      }
+    },
+  );
 });
 
 describe('models in registry-ws', () => {
   const mongoose = join(ws, 'node_modules/mongoose');
-  it('accept every document', { skip: !existsSync(mongoose) && 'registry-ws is not installed' }, () => {
-    const { model } = require(mongoose) as {
-      model: (name: string, schema: unknown) => new (doc: Document) => { validateSync(): unknown };
-    };
-    const models = require(join(ws, 'src/models/index.ts'));
-    const Entry = model('EntryCheck', models.entrySchema);
-    const Revision = model('RevisionCheck', models.revisionSchema);
-    const Audit = model('AuditCheck', models.auditSchema);
-    for (const name of Object.keys(all).filter((n) => !BLOCKED.includes(n))) {
-      const m = map(name);
-      const event = { ...m.event, at: new Date(), hash: 'x' };
-      // strict: 'throw' refuses any key the model does not know.
-      assert.equal(new Entry(plainIds(m.entry)).validateSync(), undefined, name);
-      assert.equal(new Revision(plainIds(m.revision)).validateSync(), undefined, name);
-      assert.equal(new Audit(plainIds(event)).validateSync(), undefined, name);
-    }
-  });
+  it(
+    'accept every document',
+    { skip: !existsSync(mongoose) && 'registry-ws is not installed' },
+    () => {
+      const { model } = require(mongoose) as {
+        model: (
+          name: string,
+          schema: unknown,
+        ) => new (doc: Document) => { validateSync(): unknown };
+      };
+      const models = require(join(ws, 'src/models/index.ts'));
+      const Entry = model('EntryCheck', models.entrySchema);
+      const Revision = model('RevisionCheck', models.revisionSchema);
+      const Audit = model('AuditCheck', models.auditSchema);
+      for (const name of Object.keys(all).filter((n) => !BLOCKED.includes(n))) {
+        const m = map(name);
+        const event = { ...m.event, at: new Date(), hash: 'x' };
+        // strict: 'throw' refuses any key the model does not know.
+        assert.equal(new Entry(plainIds(m.entry)).validateSync(), undefined, name);
+        assert.equal(new Revision(plainIds(m.revision)).validateSync(), undefined, name);
+        assert.equal(new Audit(plainIds(event)).validateSync(), undefined, name);
+      }
+    },
+  );
 });
 
 /** The two packages have their own ObjectId class, so ids cross as text. */
 function plainIds(doc: Document): Document {
-  return Object.fromEntries(Object.entries(doc).map(([k, v]) => [k, v instanceof ObjectId ? v.toHexString() : v]));
+  return Object.fromEntries(
+    Object.entries(doc).map(([k, v]) => [k, v instanceof ObjectId ? v.toHexString() : v]),
+  );
 }
 
 describe('text', () => {
   it('keeps strings exactly', () => assert.deepEqual(toText('  a b '), { text: '  a b ' }));
   for (const [value, text] of [
-    [1e21, '1000000000000000000000'], [NaN, ''], [-0, '0'], [0.1, '0.1'], [null, ''], [undefined, ''],
-    [[1, [2, null]], '1, 2'], [new Date(NaN), ''],
+    [1e21, '1000000000000000000000'],
+    [NaN, ''],
+    [-0, '0'],
+    [0.1, '0.1'],
+    [null, ''],
+    [undefined, ''],
+    [[1, [2, null]], '1, 2'],
+    [new Date(NaN), ''],
   ] as const)
     it(`turns ${String(value)} into "${text}"`, () => assert.equal(toText(value).text, text));
 });
 
 describe('identifiers', () => {
   for (const [from, to] of [
-    ['10.1000/ABC', '10.1000/abc'], [' doi: 10.1000/abc. ', '10.1000/abc'],
-    ['https://dx.doi.org/10.1000%2Fabc', '10.1000/abc'], ['https://doi.org/10.1000/abc?x=1#y', '10.1000/abc'],
-    ['10.1016/S0140-6736(20)30183-5', '10.1016/s0140-6736(20)30183-5'], ['(see 10.1000/a(b))', '10.1000/a(b)'],
+    ['10.1000/ABC', '10.1000/abc'],
+    [' doi: 10.1000/abc. ', '10.1000/abc'],
+    ['https://dx.doi.org/10.1000%2Fabc', '10.1000/abc'],
+    ['https://doi.org/10.1000/abc?x=1#y', '10.1000/abc'],
+    ['10.1016/S0140-6736(20)30183-5', '10.1016/s0140-6736(20)30183-5'],
+    ['(see 10.1000/a(b))', '10.1000/a(b)'],
     ['https://example.org/articles/10.1000/abc/full', '10.1000/abc'],
-    ['undefined', undefined], ['', undefined], ['https://example.org/paper', undefined], ['110.1000/abc', undefined], ['%', undefined],
+    ['undefined', undefined],
+    ['', undefined],
+    ['https://example.org/paper', undefined],
+    ['110.1000/abc', undefined],
+    ['%', undefined],
   ] as const)
     it(`DOI ${from}`, () => assert.equal(normaliseDoi(from), to));
   for (const [from, to] of [
-    ['12345', '12345'], ['PMID: 0012345', '12345'], ['https://pubmed.ncbi.nlm.nih.gov/12345/', '12345'],
-    ['PMC12345', undefined], ['0', undefined], ['12 34', undefined], ['', undefined],
+    ['12345', '12345'],
+    ['PMID: 0012345', '12345'],
+    ['https://pubmed.ncbi.nlm.nih.gov/12345/', '12345'],
+    ['PMC12345', undefined],
+    ['0', undefined],
+    ['12 34', undefined],
+    ['', undefined],
   ] as const)
     it(`PMID ${from}`, () => assert.equal(normalisePmid(from), to));
   for (const [from, to] of [
-    ['PMC123', 'PMC123'], ['pmc00123', 'PMC123'], ['123', 'PMC123'], ['PMC123.2', 'PMC123'],
-    ['https://www.ncbi.nlm.nih.gov/pmc/articles/PMC123/', 'PMC123'], ['none', undefined], ['', undefined],
+    ['PMC123', 'PMC123'],
+    ['pmc00123', 'PMC123'],
+    ['123', 'PMC123'],
+    ['PMC123.2', 'PMC123'],
+    ['https://www.ncbi.nlm.nih.gov/pmc/articles/PMC123/', 'PMC123'],
+    ['none', undefined],
+    ['', undefined],
   ] as const)
     it(`PMCID ${from}`, () => assert.equal(normalisePmcid(from), to));
   for (const [from, to] of [
-    ['0000-0002-1825-0097', '0000-0002-1825-0097'], ['https://orcid.org/0000000218250097', '0000-0002-1825-0097'],
-    ['0000-0002-1694-233x', '0000-0002-1694-233X'], ['0000-0002-1825-0098', undefined], ['', undefined], [5, undefined],
+    ['0000-0002-1825-0097', '0000-0002-1825-0097'],
+    ['https://orcid.org/0000000218250097', '0000-0002-1825-0097'],
+    ['0000-0002-1694-233x', '0000-0002-1694-233X'],
+    ['0000-0002-1825-0098', undefined],
+    ['', undefined],
+    [5, undefined],
   ] as const)
     it(`ORCID ${from}`, () => assert.equal(normaliseOrcid(from), to));
 });
@@ -248,10 +312,19 @@ describe('identifiers', () => {
 describe('audit seal', () => {
   const key = 'k'.repeat(64);
   const event = {
-    stream: '64b00b000000000000000001', seq: 1, at: new Date(1_700_000_000_000), actorId: null,
-    actorRole: 'system', action: 'imported', revisionId: new ObjectId('64b00b000000000000000002'),
-    changedFields: [], reason: IMPORT_NOTE, scoreAfter: 21,
-    detail: { source: 'registry-v1', sourceHash: 'ab'.repeat(32) }, isPublic: true, previousHash: '',
+    stream: '64b00b000000000000000001',
+    seq: 1,
+    at: new Date(1_700_000_000_000),
+    actorId: null,
+    actorRole: 'system',
+    action: 'imported',
+    revisionId: new ObjectId('64b00b000000000000000002'),
+    changedFields: [],
+    reason: IMPORT_NOTE,
+    scoreAfter: 21,
+    detail: { source: 'registry-v1', sourceHash: 'ab'.repeat(32) },
+    isPublic: true,
+    previousHash: '',
   };
   /** Made with registry-ws/src/audit/chain.ts. */
   const VECTOR =

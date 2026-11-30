@@ -52,7 +52,10 @@ export async function openMigrationDb(
         .map((bytes) => bytes as unknown as Buffer);
     },
     owners: async () => {
-      const users = await db.collection('users').find({}, { projection: { orcid: 1 }, maxTimeMS }).toArray();
+      const users = await db
+        .collection('users')
+        .find({}, { projection: { orcid: 1 }, maxTimeMS })
+        .toArray();
       return new Map(users.map((user) => [String(user._id), { orcid: user.orcid }]));
     },
     personalStrings: async () => {
@@ -65,7 +68,10 @@ export async function openMigrationDb(
         .filter((value): value is string => typeof value === 'string' && value.trim().length > 3);
     },
     all: (collection, projection = {}) =>
-      db.collection(collection).find({}, { projection, sort: { _id: 1 }, maxTimeMS }).toArray(),
+      db
+        .collection(collection)
+        .find({}, { projection, sort: { _id: 1 }, maxTimeMS })
+        .toArray(),
     byId: (collection, id) => db.collection(collection).findOne({ _id: id }, { maxTimeMS }),
     insert: async (collection, document) => {
       if (mode !== 'write') throw new SafeError('This connection is read only.');
