@@ -1,0 +1,375 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model, PipelineStage, FilterQuery, Types } from 'mongoose';
+import { APP_CONFIG } from '../config/configuration';
+import type { AppConfig } from '../config/configuration';
+import { ENTRY_MODEL, Entry, REVISION_MODEL, Revision } from '../models';
+import { Actor } from '../permissions/permissions';
+import { computeScore } from '../scoring/score';
+import { JournalDirectory, People } from '../seams';
+import { QUEUE_STATUSES, QueueItemDto, QueuePageDto, QueueQueryDto, QueueStatus } from './dto';
+import { HEAD_FIELDS, scopeFilter } from './scope';
+
+const DAY_MS = 86_400_000;
+const IDENTIFIERS = ['doi', 'pmid', 'pmcid'] as const;
+const DRAFTED = ['copilot', 'agent_skill'];
+const DUPLICATE_LIMIT = 5000;
+
+interface Row {
+  _id: Types.ObjectId;
+  status: QueueStatus;
+  aiAnswers: number;
+}
+type PageEntry = Pick<
+  Entry,
+  | '_id'
+  | 'shortid'
+  | 'ownerId'
+  | 'journalId'
+  | 'assignedTo'
+  | 'withdrawalRequested'
+  | 'publishedRevisionId'
+  | 'workingRevisionId'
+  | 'isAiGenerated'
+  | 'normalised'
+  | 'updatedAt'
+>;
+
+const escapeRegex = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const str = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+@Injectable()
+export class QueueService {
+  constructor(
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @InjectModel(ENTRY_MODEL) private readonly entries: Model<Entry>,
+    @InjectModel(REVISION_MODEL) private readonly revisions: Model<Revision>,
+    private readonly people: People,
+    private readonly journals: JournalDirectory,
+  ) {}
+
+  async list(actor: Actor, query: QueueQueryDto): Promise<QueuePageDto> {
+    const { skip, limit } = query;
+    const [result] = await this.entries
+      .aggregate<{
+        rows: Row[];
+        total: { n: number }[];
+        counts: { _id: string; n: number }[];
+        withdrawals: { n: number }[];
+      }>(await this.pipeline(actor, query))
+      .option({ maxTimeMS: this.config.mongo.maxTimeMs });
+
+    const counts: Record<string, number> = Object.fromEntries(QUEUE_STATUSES.map((s) => [s, 0]));
+    for (const { _id, n } of result?.counts ?? []) counts[_id] = n;
+    counts.withdrawal_requested = result?.withdrawals[0]?.n ?? 0;
+    return {
+      items: await this.items(actor, result?.rows ?? []),
+      total: result?.total[0]?.n ?? 0,
+      skip,
+      limit,
+      counts,
+    };
+  }
+
+  private async pipeline(actor: Actor, query: QueueQueryDto): Promise<PipelineStage[]> {
+    const where: FilterQuery<Entry>[] = [
+      scopeFilter(actor),
+      { purgedAt: { $exists: false } },
+      { $or: [{ workingRevisionId: { $ne: null } }, { publishedRevisionId: { $ne: null } }] },
+    ];
+    if (query.journal !== undefined)
+      where.push({ journalId: query.journal === 'none' ? null : query.journal });
+    if (query.assigned === 'me') where.push({ assignedTo: new Types.ObjectId(actor.accountId) });
+    if (query.assigned === 'none') where.push({ assignedTo: { $exists: false } });
+    if (query.duplicate !== undefined) {
+      const shared = await this.sharedIdentifiers(actor);
+      where.push(query.duplicate ? { $or: shared } : { $nor: shared });
+    }
+
+    const after: Record<string, unknown>[] = [];
+    if (query.ai === true)
+      after.push({ $or: [{ isAiGenerated: true }, { aiAnswers: { $gt: 0 } }] });
+    if (query.ai === false) after.push({ isAiGenerated: { $ne: true }, aiAnswers: 0 });
+    if (query.q) {
+      const like = { $regex: escapeRegex(query.q), $options: 'i' };
+      after.push({ $or: [{ 'shown.title': like }, { 'shown.doi': like }, { shortid: query.q }] });
+    }
+
+    const requested = { withdrawalRequested: { $exists: true } };
+    const state: Record<string, unknown> =
+      query.state === 'all'
+        ? {}
+        : query.state === 'waiting'
+          ? { $or: [{ status: 'submitted' }, requested] }
+          : query.state === 'withdrawal_requested'
+            ? requested
+            : { status: query.state };
+    const order: Record<string, 1 | -1> = {
+      waiting: { since: 1 as const },
+      newest: { updatedAt: -1 as const },
+      score: { 'shown.score': -1 as const },
+      title: { sortTitle: 1 as const },
+    }[query.sort];
+
+    return [
+      { $match: { $and: where } },
+      {
+        $lookup: {
+          from: this.revisions.collection.name,
+          let: { id: { $ifNull: ['$workingRevisionId', '$publishedRevisionId'] } },
+          pipeline: [
+            { $match: { $expr: { $eq: ['$_id', '$$id'] } } },
+            {
+              $project: {
+                state: 1,
+                submittedAt: 1,
+                title: text('$publication.title'),
+                doi: text('$publication.doi'),
+                score: number('$score.total'),
+                aiAnswers: countDrafted,
+              },
+            },
+          ],
+          as: 'shown',
+        },
+      },
+      { $addFields: { shown: { $arrayElemAt: ['$shown', 0] } } },
+      {
+        $addFields: {
+          status: STATUS,
+          aiAnswers: { $ifNull: ['$shown.aiAnswers', 0] },
+          sortTitle: { $toLower: '$shown.title' },
+          since: {
+            $ifNull: ['$shown.submittedAt', { $ifNull: ['$withdrawalRequested.at', '$updatedAt'] }],
+          },
+        },
+      },
+      ...(after.length ? [{ $match: { $and: after } }] : []),
+      {
+        $facet: {
+          counts: [{ $group: { _id: '$status', n: { $sum: 1 } } }],
+          withdrawals: [{ $match: requested }, { $count: 'n' }],
+          total: [{ $match: state }, { $count: 'n' }],
+          rows: [
+            { $match: state },
+            { $sort: { ...order, _id: 1 } },
+            { $skip: query.skip },
+            { $limit: query.limit },
+            { $project: { status: 1, aiAnswers: 1 } },
+          ],
+        },
+      },
+    ];
+  }
+
+  /**
+   * Entries that count as possible duplicates: public ones, and those this person reviews. A draft
+   * in another journal is left out, so the count does not reveal it.
+   */
+  private comparable(actor: Actor): FilterQuery<Entry> {
+    return {
+      $and: [
+        { purgedAt: { $exists: false } },
+        {
+          $or: [
+            { publishedRevisionId: { $ne: null }, withdrawn: { $exists: false } },
+            {
+              $and: [
+                scopeFilter(actor),
+                {
+                  $or: [
+                    { workingRevisionId: { $ne: null } },
+                    { publishedRevisionId: { $ne: null } },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+  }
+
+  private async sharedIdentifiers(actor: Actor): Promise<FilterQuery<Entry>[]> {
+    const filters = await Promise.all(
+      IDENTIFIERS.map(async (name) => {
+        const path = `normalised.${name}`;
+        const groups = await this.entries
+          .aggregate<{ _id: string }>([
+            {
+              $match: { $and: [this.comparable(actor), { [path]: { $type: 'string', $ne: '' } }] },
+            },
+            { $group: { _id: `$${path}`, n: { $sum: 1 } } },
+            { $match: { n: { $gt: 1 } } },
+            { $limit: DUPLICATE_LIMIT },
+            { $project: { _id: 1 } },
+          ])
+          .option({ maxTimeMS: this.config.mongo.maxTimeMs });
+        return { [path]: { $in: groups.map((group) => group._id) } };
+      }),
+    );
+    return filters;
+  }
+
+  private async duplicateCounts(
+    actor: Actor,
+    page: PageEntry[],
+  ): Promise<(entry: PageEntry) => number> {
+    const or = IDENTIFIERS.flatMap((name) => {
+      const values = page.flatMap((entry) => {
+        const value = entry.normalised?.[name];
+        return typeof value === 'string' && value ? [value] : [];
+      });
+      return values.length ? [{ [`normalised.${name}`]: { $in: values } }] : [];
+    });
+    if (or.length === 0) return () => 0;
+    const matches = await this.entries
+      .find({ $and: [this.comparable(actor), { $or: or }] }, { normalised: 1 })
+      .limit(DUPLICATE_LIMIT)
+      .maxTimeMS(this.config.mongo.maxTimeMs)
+      .lean<Pick<Entry, '_id' | 'normalised'>[]>();
+    return (entry) =>
+      matches.filter(
+        (other) =>
+          String(other._id) !== String(entry._id) &&
+          IDENTIFIERS.some(
+            (name) =>
+              entry.normalised?.[name] && other.normalised?.[name] === entry.normalised[name],
+          ),
+      ).length;
+  }
+
+  private async items(actor: Actor, rows: Row[]): Promise<QueueItemDto[]> {
+    if (rows.length === 0) return [];
+    const { maxTimeMs } = this.config.mongo;
+    // The scope is applied again here. A row that moved out of it in between is left out.
+    const page = await this.entries
+      .find(
+        { $and: [{ _id: { $in: rows.map((row) => row._id) } }, scopeFilter(actor)] },
+        { ...HEAD_FIELDS, isAiGenerated: 1, normalised: 1, updatedAt: 1 },
+      )
+      .limit(rows.length)
+      .maxTimeMS(maxTimeMs)
+      .lean<PageEntry[]>();
+    const revisionIds = page.flatMap((entry) =>
+      [entry.workingRevisionId, entry.publishedRevisionId].filter((id) => id !== null),
+    );
+    const revisions = await this.revisions
+      .find(
+        { _id: { $in: revisionIds } },
+        {
+          publication: 1,
+          content: 1,
+          createdBy: 1,
+          submittedAt: 1,
+          publishedAt: 1,
+          updatedAt: 1,
+          versionNumber: 1,
+        },
+      )
+      .limit(revisionIds.length)
+      .maxTimeMS(maxTimeMs)
+      .lean<Revision[]>();
+    const byId = new Map(revisions.map((revision) => [String(revision._id), revision]));
+    const submitterId = (entry: PageEntry) =>
+      entry.ownerId ?? byId.get(String(entry.workingRevisionId))?.createdBy ?? null;
+
+    const [names, journals, duplicates] = await Promise.all([
+      this.people.publicNames(page.flatMap((entry) => [submitterId(entry), entry.assignedTo])),
+      this.journals.names([
+        ...new Set(page.flatMap((entry) => (entry.journalId ? [entry.journalId] : []))),
+      ]),
+      this.duplicateCounts(actor, page),
+    ]);
+    const now = Date.now();
+    const person = (id: Types.ObjectId | null | undefined) =>
+      id ? (names.get(String(id)) ?? null) : null;
+
+    return rows.flatMap((row): QueueItemDto[] => {
+      const entry = page.find((candidate) => String(candidate._id) === String(row._id));
+      if (!entry) return [];
+      const published = byId.get(String(entry.publishedRevisionId));
+      const shown = byId.get(String(entry.workingRevisionId)) ?? published;
+      const publication = shown?.publication;
+      const journalName = entry.journalId ? journals.get(entry.journalId) : undefined;
+      const submittedAt = row.status === 'submitted' ? (shown?.submittedAt ?? null) : null;
+      const assignedTo = person(entry.assignedTo);
+      return [
+        {
+          id: entry.shortid,
+          title: str(publication?.title),
+          authors: str(publication?.authors),
+          journal: journalName ?? str(publication?.journal),
+          ...(entry.journalId
+            ? {
+                journalRef: { id: entry.journalId, name: journalName ?? str(publication?.journal) },
+              }
+            : {}),
+          year: str(publication?.year),
+          doi: str(publication?.doi),
+          score: computeScore(shown?.content),
+          isAiGenerated: entry.isAiGenerated ?? null,
+          publishedAt: published?.publishedAt ?? null,
+          updatedAt: shown?.updatedAt ?? entry.updatedAt,
+          version: published?.versionNumber ?? 0,
+          status: row.status,
+          submittedAt,
+          waitingDays: submittedAt
+            ? Math.max(0, Math.floor((now - submittedAt.getTime()) / DAY_MS))
+            : 0,
+          submitter: person(submitterId(entry)),
+          ...(assignedTo ? { assignedTo } : {}),
+          duplicates: duplicates(entry),
+          aiAnswers: row.aiAnswers,
+          ...(entry.withdrawalRequested
+            ? { withdrawalRequested: { reason: str(entry.withdrawalRequested.reason) } }
+            : {}),
+        },
+      ];
+    });
+  }
+}
+
+/** A field as text, and empty when the stored value is something else. */
+function text(path: string) {
+  return { $cond: [{ $eq: [{ $type: path }, 'string'] }, path, ''] };
+}
+
+function number(path: string) {
+  return { $cond: [{ $in: [{ $type: path }, ['int', 'long', 'double']] }, path, 0] };
+}
+
+const countDrafted = {
+  $cond: [
+    { $eq: [{ $type: '$provenance' }, 'object'] },
+    {
+      $size: {
+        $filter: {
+          input: { $objectToArray: '$provenance' },
+          cond: { $in: ['$$this.v.source', DRAFTED] },
+        },
+      },
+    },
+    0,
+  ],
+};
+
+/** The working copy decides the status while there is one. */
+const STATUS = {
+  $switch: {
+    branches: [
+      {
+        case: {
+          $and: [
+            { $ne: [{ $ifNull: ['$workingRevisionId', null] }, null] },
+            { $in: ['$shown.state', ['draft', 'submitted', 'changes_requested', 'rejected']] },
+          ],
+        },
+        then: '$shown.state',
+      },
+      { case: { $eq: [{ $type: '$withdrawn' }, 'object'] }, then: 'withdrawn' },
+      { case: { $ne: [{ $ifNull: ['$publishedRevisionId', null] }, null] }, then: 'published' },
+    ],
+    default: 'draft',
+  },
+};
