@@ -19,7 +19,7 @@
     "journals": "node dist/journals/load-journals.js"
   },
   "dependencies": {
-    "@nestjs/common": "^11.2.12",
+    "@nestjs/common": "^12.6.3",
     "@nestjs/config": "^4.0.4",
     "@nestjs/core": "^11.2.12",
     "@nestjs/mongoose": "^11.0.4",
