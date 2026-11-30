@@ -7,7 +7,7 @@ import { NOTE_MODEL, Note, REVISION_MODEL, Revision } from '../models';
 import { Actor, can } from '../permissions/permissions';
 import { Alerts, AuditLog, People } from '../seams';
 import { NewNoteDto } from './dto';
-import { EntryHead } from './scope';
+import { EntryHead, factsOf } from './scope';
 
 export interface Message {
   id: string;
@@ -63,7 +63,9 @@ export class NotesService {
     await this.audit.append({
       stream: String(entry._id),
       actor,
-      actorRole: can(actor, 'audit.read') ? 'admin' : 'curator',
+      actorRole: can({ ...actor, isAdmin: false }, 'entry.note', factsOf(entry))
+        ? 'curator'
+        : 'admin',
       action: input.audience === 'owner' ? 'message' : 'note',
       detail: { noteId: String(note._id) },
       isPublic: false,
