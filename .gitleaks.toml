@@ -1,3 +1,16 @@
-# Paths agents must not leave in git are listed in .gitignore.
 [extend]
 useDefault = true
+
+# A checksum of the journal list. It is public and is not a key.
+[[allowlists]]
+condition = "AND"
+paths = ['''^registry-ws/assets/journals/journals\.lock\.json$''']
+regexTarget = "line"
+regexes = ['''"keysSha256": "[0-9a-f]{64}"''']
+
+# The placeholder in the API help page.
+[[allowlists]]
+condition = "AND"
+paths = ['''^registry-ui/src/app/pages/help/api\.ts$''']
+regexTarget = "match"
+regexes = ['''Bearer YOUR_TOKEN''']
