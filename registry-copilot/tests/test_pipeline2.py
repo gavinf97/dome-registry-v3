@@ -233,25 +233,18 @@ def test_sections_are_asked_for_when_the_whole_draft_fails(service2, fake):
     assert kinds(fake) == ["other", "all", "all", "other", "other", "other", "other", "review"]
 
 
-def test_one_section_at_a_time(service2, fake):
-    playing(fake)
-    events = service2.run(pipeline="2a")
-    assert events[-1] == {"type": "done", "answers": 21}
-    assert [e["path"] for e in of(events, "answer")] == list(PATHS)
-    assert kinds(fake).count("all") == 0
-    assert kinds(fake)[-1] == "review"
-
-
 def test_drafts_are_sent_when_the_provider_stops(service2, fake):
     def script(entry, _):
         task = FakeProvider.task(entry)
-        if '### Field "evaluation/' in task:
+        if '### Field "evaluation/' in task and '### Field "dataset/' not in task:
             time.sleep(1)
             return 402, {}, b""
+        if ALL in task:
+            return 200, {}, openai_reply("not json")
         return None
 
     fake.script = script
-    events = service2.run(pipeline="2a")
+    events = service2.run()
     assert events[-1]["code"] == "quota"
     assert len(of(events, "answer")) >= 8
 

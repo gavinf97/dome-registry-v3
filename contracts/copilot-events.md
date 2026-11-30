@@ -43,7 +43,7 @@ A paper is never trusted. Before any model call the service leaves out text that
 
 ## Pipelines
 
-`COPILOT_PIPELINE` is `1` or `2`. Pipeline 1 sends each section's answers as they come. Pipeline 2 drafts, compares all 21 answers with the paper in one more call, and then sends them. The model only proposes: a change is used when its quote is in the paper, or when it empties an answer whose own quote is not. If that call fails, the drafts are sent with an `error` that is not fatal. A details run is the same in both. `promptVersion` in `started` says which words were used.
+`COPILOT_PIPELINE` is `1` or `2`. Compose sets 2. Pipeline 1 sends each section's answers as they come. Pipeline 2 drafts, compares all 21 answers with the paper in one more call, and then sends them. The model only proposes: a change is used when its quote is in the paper, or when it empties an answer whose own quote is not. If that call fails, the drafts are sent with an `error` that is not fatal. A details run is the same in both. `promptVersion` in `started` says which words were used.
 
 ## Second step: details
 

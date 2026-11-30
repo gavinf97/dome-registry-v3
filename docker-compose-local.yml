@@ -50,7 +50,7 @@ services:
       COPILOT_DEFAULT_BASE_URL: https://api.deepseek.com
       COPILOT_DEFAULT_MODEL: ${COPILOT_DEFAULT_MODEL:-deepseek-flash}
       # 1 or 2. Going back to 1 needs only this and a restart.
-      COPILOT_PIPELINE: ${COPILOT_PIPELINE:-1}
+      COPILOT_PIPELINE: ${COPILOT_PIPELINE:-2}
     secrets: [copilot_shared_key, deepseek_api_key]
     networks: [copilot]
 

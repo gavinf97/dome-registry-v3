@@ -72,18 +72,17 @@ def _reason(item: dict[str, Any]) -> str:
 
 
 class Run2(Run):
-    """`whole` asks for all 21 answers in one call. Otherwise there is one call a section."""
+    """All 21 answers in one call, or one call a section when that fails."""
 
     version = prompts2.PROMPT_VERSION
 
-    def __init__(self, *args: Any, whole: bool) -> None:
+    def __init__(self, *args: Any) -> None:
         super().__init__(*args)
-        self._whole = whole
         self._drafts: dict[str, parse.Answer] = {}
 
     async def _draft(self) -> None:
         try:
-            if not (self._whole and await self._draft_whole()):
+            if not await self._draft_whole():
                 await super()._draft()
         except RunError:
             # What was drafted before the fault is still of use.
@@ -210,7 +209,7 @@ def make(job: Any, emit: Any, pipeline: str) -> Run:
     # The details have their own words and nothing to compare.
     if pipeline == "1" or job.task == "details":
         return Run(job, emit)
-    return Run2(job, emit, whole=pipeline != "2a")
+    return Run2(job, emit)
 
 
 def prompt_version(pipeline: str) -> str:

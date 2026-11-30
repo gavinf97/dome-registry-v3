@@ -20,7 +20,7 @@ MAX_HEADERS = 4 * 1024
 MAX_BODY = MAX_FILES * MAX_FILE + MAX_TEXT + 64 * 1024
 UPLOAD_SECONDS = 120
 TASKS = ("answers", "details")
-PIPELINES = ("1", "2", "2a", "2b")
+PIPELINES = ("1", "2")
 _FIELDS = {"runId", "task", "provider", "model", "title", "maxCostUsd", "pipeline"}
 
 
