@@ -63,18 +63,27 @@
             <td><code>/api/entries/&#123;id&#125;/schema.json</code></td>
           </tr>
           <tr>
+            <th scope="row">Details</th>
+            <td>The optional details beside the answers, such as links, licences and numbers.</td>
+            <td><code>/api/entries/&#123;id&#125;/details.json</code></td>
+          </tr>
+          <tr>
             <th scope="row">JSON-LD</th>
             <td>The entry as schema.org and Bioschemas data.</td>
             <td><code>/api/entries/&#123;id&#125;/jsonld</code></td>
           </tr>
           <tr>
             <th scope="row">JSON</th>
-            <td>The answers with where each one came from, the score and the list of versions.</td>
+            <td>The answers and details with where each one came from, the score and the list of versions.</td>
             <td><code>/api/entries/&#123;id&#125;</code></td>
           </tr>
         </tbody>
       </table>
     </div>
+    <p>
+      The DOME schema document holds the 21 answers only. Details have their own file, and they never change
+      the score.
+    </p>
   </div>
 </section>
 

@@ -6,7 +6,7 @@ import { errorBody, errorMessage, errorStatus } from '../../core/api/api-error';
 import { EntriesApi } from '../../core/api/entries.api';
 import { Answer } from '../../core/api/types';
 import { citation } from '../../core/dome/cite';
-import { DOME_SECTIONS, contentValue } from '../../core/dome/fields';
+import { DOME_FIELDS, DOME_SECTIONS, contentValue } from '../../core/dome/fields';
 import { isDrafted } from '../../core/dome/labels';
 import { DetailsLoader } from '../../core/dome/details';
 import { RegistryTitle } from '../../core/title.strategy';
@@ -102,7 +102,9 @@ export class Entry {
     this.entry.hasValue() && this.isPublic() ? citation(this.entry.value(), this.document.location.origin) : null,
   );
   protected readonly draftedCount = computed(() =>
-    this.entry.hasValue() ? Object.values(this.entry.value().provenance).filter(isDrafted).length : 0,
+    this.entry.hasValue()
+      ? DOME_FIELDS.filter((f) => isDrafted(this.entry.value()?.provenance[f.path])).length
+      : 0,
   );
 
   constructor() {

@@ -17,6 +17,7 @@ summary {
 
 .fields {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   max-width: 46rem;
   margin-top: var(--space-3);
@@ -86,6 +87,7 @@ textarea.input {
 
   button {
     min-height: 24px;
+    font-size: var(--text-sm);
   }
 
   button:disabled {
@@ -113,6 +115,10 @@ app-evidence {
   margin-top: var(--space-2);
 
   p {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
     margin: 0;
   }
 }
