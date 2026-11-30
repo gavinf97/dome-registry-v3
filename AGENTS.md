@@ -26,7 +26,7 @@ These have no exceptions without a written instruction from the maintainer for t
 3. **No connection to the lab database host** until the maintainer has opened the VPN and approved that step in the current conversation.
 4. **No secrets in git or in output.** Do not print `.env` files or anything in `secrets/`. Do not run `docker compose config` or `docker inspect` on running services, because both print secrets.
 5. **No personal data in git.** Tests use invented people and `example.org` addresses. Database reports go in `reports/`, which is ignored.
-6. **Never drop or replace a collection.** Scripts that write are dry run by default and need a typed confirmation.
+6. **Never drop or replace a collection.** Scripts that write are dry run by default and need a typed confirmation. One exception, allowed by the maintainer on 30 November 2026: after a yes in the current conversation, an agent may confirm `tools/migrate` writes to `dome_observatory_test_registry` with `--approved-database`. It must do a dry run first and show the counts. Nothing else on the server may be touched.
 7. **Paid model calls need approval** for anything larger than a single test paper.
 8. **CI never deploys.**
 

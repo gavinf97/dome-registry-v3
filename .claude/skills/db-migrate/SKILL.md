@@ -5,7 +5,7 @@ description: Turn the raw copy in dome_observatory_test_registry into v3 entries
 
 # Migrate the copy
 
-The migration reads `reviews` and `users` in `dome_observatory_test_registry` and inserts into `entries`, `revisions` and `audit_events`. It cannot update or delete. Each STOP needs a yes from the maintainer in this conversation.
+The migration reads `reviews` and `users` in `dome_observatory_test_registry` and inserts into `entries`, `revisions` and `audit_events`. It cannot update. Only published reviews are imported: drafts, and the entries in `tools/migrate/left-out.json`, stay in the raw copy. Pass `--exclude migrate/left-out.json` to every command here. Each STOP needs a yes from the maintainer in this conversation.
 
 ## 1. Before
 
@@ -36,9 +36,7 @@ Copy the sign-off to the decisions log without any personal data.
 
 ## 3. Journals
 
-The second file, `migrate-journal-lookup`, lists the identifiers and the old journal text for each short id.
-
-**STOP.** The file includes unpublished drafts, marked `"public": false`. Looking up their DOIs tells Europe PMC about them. Ask the maintainer whether to include them.
+The second file, `migrate-journal-lookup`, lists the identifiers and the old journal text for each short id. It holds published entries only.
 
 Make the mapping with the journals code: a JSON object of short id to journal id, holding only the ones that resolved. Run the dry run again with `--journals <file>` and show what is still unresolved. The mapping is only used when an entry is first imported, so finish it before step 5.
 
@@ -48,7 +46,7 @@ Make the mapping with the journals code: a JSON object of short id to journal id
 
 ## 5. Write
 
-**STOP.** Say: "The next command writes entries to dome_observatory_test_registry. Please run it yourself and type the name when it asks. Start with --limit 3." Do not run it for them, and do not imitate a terminal.
+**STOP.** Say: "The next command writes <n> entries to dome_observatory_test_registry. May I run it?" After a yes, add `--approved-database dome_observatory_test_registry`, starting with `--limit 3`. Never imitate a terminal.
 
 ```
 npm run migrate -- run --uri-file <file> --signing-key-file <file> --journals <file> --remote-approved --limit 3 --confirm
@@ -56,7 +54,7 @@ npm run migrate -- run --uri-file <file> --signing-key-file <file> --journals <f
 
 The signing key file must be the one the API uses on this database. With another key the API reports every trail as changed.
 
-Open the three entries in the running site: one published, its version list and its trail. If they are right, the maintainer runs the same command without `--limit`.
+Open the three entries in the running site: one published, its version list and its trail. If they are right, run the same command without `--limit`.
 
 ## 6. Verify
 
@@ -70,7 +68,7 @@ Run the write command once more. It must say `unchanged` for every entry and cha
 
 ## 7. If a check fails
 
-Do not edit or delete a document. Give the maintainer the failed check and the short ids from the report.
+Do not edit or delete a document by hand. Give the maintainer the failed check and the short ids from the report.
 
 | Message | What to do |
 |---|---|
@@ -83,6 +81,12 @@ Do not edit or delete a document. Give the maintainer the failed check and the s
 | does not follow schema v1.0.0 | The path is in the report. Usually a uuid in another form. A person decides |
 | a name or address from users was carried over | Stop. Close access to the site until it is understood |
 
-## 8. Finish
+## 8. Take imported entries out
+
+`npm run migrate -- remove --exclude <file> ...` removes the imported copies of drafts and of the listed entries, but only when nobody has worked on them. It saves them to `reports/` first and never touches the raw copy.
+
+**STOP.** Show the dry run counts and ask for a yes before `--confirm`.
+
+## 9. Finish
 
 Ask the maintainer to close the VPN and remove the address and key files. Report the counts and the lists that still need a decision. The copy has no removal date.

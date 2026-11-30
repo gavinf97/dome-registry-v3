@@ -66,10 +66,12 @@ npm run migrate -- verify --uri-file <file> --signing-key-file <file>
 The signing key is the one the API uses on that database. It seals the audit events. The API's indexes must exist first.
 
 - The command reads `reviews` and the ids and ORCIDs in `users`. It ignores `reviews-new`.
-- It can only insert, and only into its three collections. It never updates or deletes.
+- `run` can only insert, and only into its three collections. It never updates or deletes.
+- `remove` takes out the imported copies of drafts and of the entries in the `--exclude` list, but only when nobody has worked on them. It saves them to `reports/` first. The raw copy is never written to.
 - It makes no accounts. The only thing kept about a person is the ORCID of the owner, in `legacy.ownerOrcid`.
 - Short ids and uuids stay as they are. A record with a missing or shared id is reported and left out.
-- A public review becomes version 1. Any other review becomes a working draft.
+- A public review becomes version 1. Any other review is left out.
+- `migrate/left-out.json` lists published entries that are left out because their PMID belongs to another paper.
 - Running it again changes nothing. An entry that exists is never written to, even if its source changed. The report lists those.
 - A run that stopped half way is completed by running it again.
 - Answers keep their text exactly. Other types become text and are reported. Keys that v3 has no place for are reported and stay in the raw copy.
