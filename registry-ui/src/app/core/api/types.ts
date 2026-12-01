@@ -425,7 +425,7 @@ export interface AdminAccountDetail {
   logins: AdminLogin[];
   grants: (Grant & { journal: JournalRef })[];
   entries: MyEntry[];
-  activity: TrailEvent[];
+  activity: (TrailEvent & { stream: string; entry?: string })[];
 }
 
 export interface AdminOverview {

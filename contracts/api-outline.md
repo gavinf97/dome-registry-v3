@@ -122,7 +122,7 @@ type Details = Record<string /* path */, Record<string /* key */, DetailValue>>;
 | `POST /admin/entries/assign` `{ ids, accountId }` | Bulk |
 | `GET /admin/overview` | `{ entries: {draft,submitted,rejected,published,removed,flagged}, oldestWaitingDays: number|null, removalRequests, openJournalRequests, accounts, newAccounts30d, suspended, admins, curators, activity: (TrailEvent & {stream, entry?})[] (10), copilot: {runsToday, runs30d, failed30d, spentTodayUsd, capUsd}, mail: {waiting, failed, blocked, lastSentAt: string|null, mode}, generated }` |
 | `GET /admin/entries?q&state&journal&owner&flagged&sort&skip&limit` | `Page<QueueItem> & { counts }`. Every entry |
-| `GET /admin/accounts/:id` | `{ account: AdminAccount, logins: {provider, issuer, subject, linkedAt, valid}[], grants: (Grant & {journal: JournalRef})[], entries: MyEntry[] (50), activity: TrailEvent[] (20) }` |
+| `GET /admin/accounts/:id` | `{ account: AdminAccount, logins: {provider, issuer, subject, linkedAt, valid}[], grants: (Grant & {journal: JournalRef})[], entries: MyEntry[] (50), activity: (TrailEvent & {stream, entry?})[] (20) }`. `curatorOf` lists only journals whose team is started |
 | `GET /admin/accounts?q&role=admin|curator&provider&suspended&sort=name|newest|last_login&skip&limit`, items gain `isAdmin`, `curatorOf: JournalRef[]`, `entries: number`. `PATCH /admin/accounts/:id` `{ suspended, reason }` | |
 | `GET /admin/journals?q&active`, `PATCH /admin/journals/:id` `{ active?, alertMailbox? }`, `POST /admin/journals` `{ name, issns, kind }` | |
 | `GET /admin/journals/:id/grants`, `POST` `{ accountId, endsAt? }`, `DELETE /admin/grants/:id` `{ reason }` | |

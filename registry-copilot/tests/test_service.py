@@ -508,6 +508,31 @@ def test_only_so_many_runs_at_once(service, fake):
     assert service.run()[-1]["type"] == "done"
 
 
+def test_a_slow_typed_host_leaves_room_for_the_other_models(service, fake):
+    fake.delay = 1.5
+    fake.script = lambda entry, _: (
+        relayed(openai_reply(fake.text_for(entry))) if entry["path"] == "/call" else None
+    )
+    typed = {"key": KEY, **own("llm.example.org/v1", "org/model-1", ticket=TICKET)}
+    data = {k: v for k, v in typed.items() if k != "key"}
+    with httpx.Client(trust_env=False, timeout=30) as client:
+        stream = client.send(
+            client.build_request(
+                "POST",
+                f"{service.url}/extract",
+                headers={"X-Copilot-Key": SHARED, "X-Model-Key": KEY},
+                files=service.files([paper()], **data),
+            ),
+            stream=True,
+        )
+        try:
+            assert stream.status_code == 200
+            assert service.post(**typed).status_code == 503
+            assert service.run()[-1]["type"] == "done"
+        finally:
+            stream.close()
+
+
 def test_there_are_no_other_routes(service):
     for path in ("/docs", "/openapi.json", "/redoc", "/"):
         assert httpx.get(service.url + path, trust_env=False).status_code == 404
