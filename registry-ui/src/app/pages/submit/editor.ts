@@ -39,6 +39,7 @@ import { Loading } from '../../shared/loading';
 import { DraftPatch, asPatch, draftId, draftsToSave, fromKept, keptDrafts, missingDrafts } from '../../core/editor/draft-answers';
 import { RunMemory } from '../../core/editor/run-memory';
 import { RunWatch } from '../../core/editor/run-watch';
+import { InfoTip } from '../../shared/info-tip';
 import { KeptAnswers } from '../../shared/kept-answers';
 import { RunNotes } from '../../shared/run-notes';
 import { NameChoice } from '../../shared/name-choice';
@@ -51,20 +52,20 @@ import { Steps } from './steps';
 type SaveState = 'saved' | 'held' | 'waiting' | 'saving' | 'failed' | 'conflict';
 
 const SAVE_AFTER_MS = 1500;
-const PUBLICATION_ROWS: { key: PublicationKey; label: string; help: string; wide: boolean }[] = [
-  { key: 'title', label: 'Title', help: '', wide: true },
-  { key: 'authors', label: 'Authors', help: 'In the order of the paper, for example "Rossi M, Lind K".', wide: true },
-  { key: 'year', label: 'Year', help: '', wide: false },
-  { key: 'doi', label: 'DOI', help: 'Without https://doi.org/', wide: false },
-  { key: 'pmid', label: 'PubMed ID (optional)', help: '', wide: false },
-  { key: 'pmcid', label: 'PubMed Central ID (optional)', help: '', wide: false },
+const PUBLICATION_ROWS: { key: PublicationKey; label: string; wide: boolean }[] = [
+  { key: 'title', label: 'Title', wide: true },
+  { key: 'authors', label: 'Authors', wide: true },
+  { key: 'year', label: 'Year', wide: false },
+  { key: 'doi', label: 'DOI (optional)', wide: false },
+  { key: 'pmid', label: 'PubMed ID (optional)', wide: false },
+  { key: 'pmcid', label: 'PubMed Central ID (optional)', wide: false },
 ];
 
 /** Steps 4 and 5, and every later edit. One form for drafted and hand-written answers. */
 @Component({
   selector: 'app-editor',
   imports: [
-    CopilotCard,
+    InfoTip, CopilotCard,
     CopilotMark,
     DatePipe,
     DetailFields,
@@ -144,11 +145,6 @@ export class Editor implements HasUnsavedWork {
     return fromServer;
   });
   protected readonly needsNote = computed(() => (this.copy()?.publishedVersion ?? 0) > 0);
-  protected readonly answered = computed(() => {
-    const copy = this.copy();
-    if (!copy) return 0;
-    return DOME_FIELDS.filter((f) => this.value(f.path).trim()).length;
-  });
   protected readonly ownerMessages = computed(() =>
     (this.copy()?.messages ?? []).filter((m) => m.audience === 'owner'),
   );

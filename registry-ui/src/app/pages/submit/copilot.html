@@ -28,7 +28,8 @@
         <div class="notice optional">
           <h2>An optional step</h2>
           <p>
-            Drafting links, licences and numbers uses one more run and sends the paper again, so choose its PDF again.
+            Short facts, such as links and licences. They never change the score. It uses one more run and the
+            paper is sent again.
           </p>
           <p><a class="button button-primary" [routerLink]="['/submit', id()]">Skip this step</a></p>
         </div>
@@ -75,9 +76,6 @@
               <div class="choice">
                 <input type="radio" name="choice" id="choice-own" [checked]="choice() === 'own'" (change)="choose('own')" />
                 <label for="choice-own"><strong>Your own key</strong>, charged to your account</label>
-                <p class="field-help">
-                  For papers that should not go to the default provider.
-                </p>
               </div>
               @if (choice() === 'own') {
                 <div class="own">
@@ -100,7 +98,7 @@
                   <div class="field">
                     <label for="key">API key</label>
                     <p class="field-help" id="key-help">
-                      The key is used for this run only and is never stored or logged.
+                      Used for this run only. Not stored.
                       @if (own(); as p) {
                         <a [href]="p.keyUrl" rel="noopener">Get a key from {{ p.label }}</a>
                       }
@@ -233,7 +231,7 @@
 
       @if (phase() === 'running') {
         <p class="measure">
-          You can leave this page. Drafting continues and the {{ noun() }}s are kept for 30 days.
+          You can leave this page. Drafting continues.
         </p>
       }
       @if (stopProblem()) {
@@ -292,7 +290,8 @@
         <div class="notice optional">
           <h3>Draft the details too (optional)</h3>
           <p>
-            DOME Copilot can also draft {{ detailCount() }} optional details with one more run, which sends the paper again, so choose its PDF again.
+            {{ detailCount() }} short facts, such as links and licences. They never change the score. It uses one more
+            run and the paper is sent again.
           </p>
           <p><button type="button" class="button button-small" (click)="draftDetails()">Draft the details too</button></p>
         </div>

@@ -14,8 +14,10 @@
     <hr class="section-divider" />
 
     <section aria-labelledby="fields-heading">
-      <h2 id="fields-heading" class="section-heading centre">Which fields are reported</h2>
-      <p class="lead">The share of entries that answer each field.</p>
+      <h2 id="fields-heading" class="section-heading centre">
+        Which fields are reported
+        <app-info-tip about="these charts">The share of entries that answer each field.</app-info-tip>
+      </h2>
       <div class="section-grid">
         @for (section of sections(); track section.key) {
           <figure class="card">
@@ -47,10 +49,10 @@
     <hr class="section-divider" />
 
     <section aria-labelledby="scores-heading">
-      <h2 id="scores-heading" class="section-heading centre">Fields reported in each entry</h2>
-      <p class="lead">
-        How many of the 21 fields each entry answers.
-      </p>
+      <h2 id="scores-heading" class="section-heading centre">
+        Fields reported in each entry
+        <app-info-tip about="this chart">How many of the 21 fields each entry answers.</app-info-tip>
+      </h2>
       <app-column-chart [data]="scores()" axis="Fields reported" [summary]="scoreSummary()" />
       <details>
         <summary>Show as a table<span class="visually-hidden"> fields reported</span></summary>

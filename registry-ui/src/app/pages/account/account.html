@@ -1,7 +1,6 @@
 <div class="page">
   <div class="work-head">
     <h1>Account</h1>
-    <p>Manage your name, alerts, logins and tokens.</p>
   </div>
 
   @if (account(); as a) {
@@ -48,7 +47,7 @@
               } @else if (a.email) {
                 Confirmed.
               } @else {
-                Used for alerts only and never shown.
+                Never shown.
               }
             </p>
             <input
@@ -73,7 +72,6 @@
                   (change)="alerts.set(choice.id)"
                 />
                 <label [for]="'alerts-' + choice.id">{{ choice.label }}</label>
-                <p class="field-help">{{ choice.help }}</p>
               </div>
             }
           </fieldset>
@@ -85,8 +83,12 @@
       </section>
 
       <section aria-labelledby="logins">
-        <h2 id="logins" class="section-heading">Linked logins</h2>
-        <p>To add another login, you must have signed in within the last 15 minutes.</p>
+        <h2 id="logins" class="section-heading">
+          Linked logins
+          <app-info-tip about="linked logins"
+            >Each of these opens this account. To add one, you must have signed in within the last 15 minutes.</app-info-tip
+          >
+        </h2>
         <ul class="plain-list rows">
           @for (identity of a.identities; track identity.provider) {
             <li>
@@ -145,10 +147,13 @@
       </section>
 
       <section aria-labelledby="tokens">
-        <h2 id="tokens" class="section-heading">Personal tokens</h2>
-        <p>
-          A token lets a program such as the <a routerLink="/agent-skill">agent skill</a> save drafts for you, but not send them for review.
-        </p>
+        <h2 id="tokens" class="section-heading">
+          Personal tokens
+          <app-info-tip about="tokens"
+            >A token lets a program, such as the agent skill, save drafts for you. It cannot send an entry for
+            review.</app-info-tip
+          >
+        </h2>
         @if (newToken()) {
           <div class="notice is-positive" role="status">
             <h3>Copy this token now</h3>

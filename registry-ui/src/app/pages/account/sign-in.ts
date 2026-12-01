@@ -14,13 +14,6 @@ import { Loading } from '../../shared/loading';
     <div class="page">
       <div class="page-head">
         <h1>{{ toSubmit() ? 'Sign in to submit' : 'Sign in' }}</h1>
-        <p>
-          {{
-            toSubmit()
-              ? 'Your draft is saved to your account.'
-              : 'Sign in to write or review entries.'
-          }}
-        </p>
       </div>
       <div class="box">
         @if (problem()) {
@@ -45,12 +38,6 @@ import { Loading } from '../../shared/loading';
                 </li>
               }
             </ul>
-            <p class="muted small">
-              Your account is created the first time you sign in, and the Registry never sees your password.
-            </p>
-            <p class="muted small">
-              Use ORCID to claim entries from the earlier Registry. <a routerLink="/about/privacy">How we use your data</a>
-            </p>
           } @else {
             <div class="empty"><p>No login service is set up at the moment. Try again later.</p></div>
           }

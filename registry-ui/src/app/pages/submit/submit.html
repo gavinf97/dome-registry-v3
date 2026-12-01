@@ -119,9 +119,9 @@
           </button>
           <p id="start-help">
             @if (ready()) {
-              Nothing is sent to a model before you agree.
+              Nothing is sent before you agree.
             } @else {
-              Add the PDF or find the paper by its DOI to start.
+              Add a PDF or find the paper by its DOI.
             }
           </p>
         </div>
@@ -150,10 +150,13 @@
           }
         </div>
         <div class="aside-block">
-          <h2>Confidential paper?</h2>
-          <p class="small">
-            The default model sends the text to an outside company, so use your own key or answer by hand.
-          </p>
+          <h2 class="tip-title">
+            Confidential paper?
+            <app-info-tip about="confidential papers"
+              >The default model sends the text to a company outside the Registry. Use your own key, the agent skill, or
+              answer by hand.</app-info-tip
+            >
+          </h2>
         </div>
       </aside>
     </div>

@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { EntriesApi } from '../../core/api/entries.api';
 import { DOME_SECTIONS, fieldByPath } from '../../core/dome/fields';
 import { plural } from '../../core/dome/labels';
+import { InfoTip } from '../../shared/info-tip';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { Column, ColumnChart } from './column-chart';
@@ -25,7 +26,7 @@ export function everyYear(rows: { year: string; count: number }[]): Column[] {
 
 @Component({
   selector: 'app-statistics',
-  imports: [ColumnChart, DatePipe, DecimalPipe, LoadError, Loading, PercentPipe, RouterLink, ShareChart],
+  imports: [InfoTip, ColumnChart, DatePipe, DecimalPipe, LoadError, Loading, PercentPipe, RouterLink, ShareChart],
   templateUrl: './statistics.html',
   styleUrl: './statistics.scss',
 })

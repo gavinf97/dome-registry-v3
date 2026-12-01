@@ -100,15 +100,11 @@
               @let path = 'publication/' + row.key;
               <div class="field" [class.wide]="row.wide">
                 <label [for]="'field-' + path">{{ row.label }}</label>
-                @if (row.help) {
-                  <p class="field-help" [id]="'help-' + path">{{ row.help }}</p>
-                }
                 <input
                   class="input"
                   [id]="'field-' + path"
                   [value]="value(path)"
                   [readOnly]="locked()"
-                  [attr.aria-describedby]="row.help ? 'help-' + path : null"
                   [attr.aria-invalid]="problemFor(path) ? true : null"
                   (input)="edit(path, val($event))"
                   (blur)="save()"
@@ -123,12 +119,14 @@
               @if (c.journalRef; as journal) {
                 <p>
                   {{ journal.name }}
-                  <span class="muted small block-line">Set from the identifier. It decides who reviews the entry, so it cannot be changed here.</span>
+                  <app-info-tip about="the journal"
+                    >Set from the identifier. It decides who reviews the entry, so it cannot be changed here.</app-info-tip
+                  >
                 </p>
               } @else {
                 <p>
                   {{ c.publication.journal || 'Not known' }}
-                  <span class="muted small block-line">Not in our list of journals. DOME admins review the entry.</span>
+                  <app-info-tip about="the journal">Not in our list of journals. DOME admins review the entry.</app-info-tip>
                 </p>
                 <app-journal-request [suggested]="c.publication.journal" [entryId]="c.id" />
               }
@@ -160,10 +158,13 @@
               @let a = answer(field.path);
               <div class="question" [class.has-evidence]="s.drafted">
                 <div class="answer">
-                  <label [for]="'field-' + field.path">
-                    <span class="code-tile">{{ field.code }}</span> {{ field.question }}
-                  </label>
-                  <p class="field-help" [id]="'help-' + field.path">{{ field.help }}</p>
+                  <div class="ask">
+                    <label [for]="'field-' + field.path">
+                      <span class="code-tile">{{ field.code }}</span> {{ field.question }}
+                    </label>
+                    <app-info-tip [about]="field.label">{{ field.help }}</app-info-tip>
+                  </div>
+                  <p class="visually-hidden" [id]="'help-' + field.path">{{ field.help }}</p>
                   <textarea
                     class="input"
                     rows="4"
@@ -302,7 +303,6 @@
         <div class="sticky">
           <div class="aside-block">
             <app-score-bar [score]="c.score" [large]="true" />
-            <p class="muted small">{{ answered() }} of 21 have text, and the score updates when the draft is saved.</p>
           </div>
           @if (!locked()) {
             <div class="aside-block">
