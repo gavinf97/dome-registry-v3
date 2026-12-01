@@ -57,13 +57,15 @@
                   [checked]="choice() === 'default'"
                   (change)="choose('default')"
                 />
-                <label for="choice-default"><strong>Default model</strong>, no charge</label>
-                @if (o.default.available) {
-                  <span class="usage" [class.is-low]="o.default.runsLeftToday <= 1">
-                    <i class="icon icon-common icon-chart-bar" aria-hidden="true"></i>
-                    {{ o.default.runsLeftToday }} of {{ o.default.runsPerDay }} runs left today
-                  </span>
-                }
+                <div class="line">
+                  <label for="choice-default"><strong>Default model</strong>, no charge</label>
+                  @if (o.default.available) {
+                    <span class="usage" [class.is-low]="o.default.runsLeftToday <= 1">
+                      <i class="icon icon-common icon-chart-bar" aria-hidden="true"></i>
+                      {{ o.default.runsLeftToday }} of {{ o.default.runsPerDay }} runs left today
+                    </span>
+                  }
+                </div>
                 <p class="field-help">
                   {{ o.default.model ? o.default.model + ', run' : 'Run' }} by {{ o.default.provider }} in {{ o.default.country }}
                 </p>
@@ -75,10 +77,12 @@
             <div class="option" [class.is-chosen]="choice() === 'own'">
               <div class="choice">
                 <input type="radio" name="choice" id="choice-own" [checked]="choice() === 'own'" (change)="choose('own')" />
-                <label for="choice-own"><strong>Your API key</strong>, charged to your account</label>
-                <app-info-tip about="using your API key"
-                  >You need a key and a model name from your provider - the key is used for one run and never stored</app-info-tip
-                >
+                <div class="line">
+                  <label for="choice-own"><strong>Your API key</strong>, charged to your account</label>
+                  <app-info-tip about="using your API key"
+                    >You need a key and a model name from your provider - the key is used for one run and never stored</app-info-tip
+                  >
+                </div>
               </div>
               @if (choice() === 'own') {
                 <div class="own">

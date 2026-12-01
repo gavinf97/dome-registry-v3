@@ -274,6 +274,13 @@ test.describe('writing an entry', () => {
     await expectAccessible(page);
     await page.getByLabel('Model name').fill('a-model-of-next-year');
     await expect(start).toBeEnabled();
+    for (const width of [320, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const radio = (await page.getByLabel(/^Default model/).boundingBox())!;
+      const words = (await page.getByText('Default model', { exact: true }).boundingBox())!;
+      expect(words.x - radio.x - radio.width).toBeLessThan(30);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    }
   });
 
   test('a drafted entry leads to the check and does not offer Copilot again by itself', async ({ page }) => {
