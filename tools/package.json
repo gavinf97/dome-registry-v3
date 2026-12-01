@@ -5,10 +5,12 @@
   "private": true,
   "engines": { "node": ">=24" },
   "scripts": {
+    "archive": "tsx archive/cli.ts",
     "clone": "tsx clone/cli.ts",
     "migrate": "tsx migrate/cli.ts",
-    "typecheck": "tsc --noEmit",
-    "test": "tsx --test --test-concurrency=1 \"clone/test/*.test.ts\" \"migrate/test/*.test.ts\""
+    "typecheck": "tsc --noEmit && tsc --noEmit -p archive",
+    "test:archive": "tsx --test --test-concurrency=1 \"archive/test/*.test.ts\"",
+    "test": "tsx --test --test-concurrency=1 \"archive/test/*.test.ts\" \"clone/test/*.test.ts\" \"migrate/test/*.test.ts\""
   },
   "dependencies": {
     "ajv": "8.20.0",
