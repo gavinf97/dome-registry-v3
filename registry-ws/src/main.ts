@@ -6,6 +6,7 @@ import { SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { APP_CONFIG, AppConfig } from './config/configuration';
 import { buildOpenApi, setupApp } from './setup';
+import { StatsService } from './stats/stats.service';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { abortOnError: false });
@@ -14,6 +15,8 @@ async function bootstrap(): Promise<void> {
   SwaggerModule.setup('api/docs', app, buildOpenApi(app), { jsonDocumentUrl: 'api/docs-json' });
   await app.listen(config.port, '0.0.0.0');
   new Logger('Bootstrap').log(`Listening on port ${config.port}`);
+  // The home page shows these figures, so count them before the first visitor asks.
+  app.get(StatsService).refreshInBackground();
 }
 
 bootstrap().catch((err: unknown) => {
