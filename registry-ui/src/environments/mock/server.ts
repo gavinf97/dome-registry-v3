@@ -9,6 +9,7 @@ import {
   EntryDetail,
   EntrySummary,
   FieldChange,
+  Flag,
   PublicStatus,
   QueueItem,
   TrailEvent,
@@ -34,7 +35,7 @@ import {
   workings,
 } from './data';
 import { persona, setPersona, wait } from './persona';
-import { ALL_DETAILS, answersOf, cancelRun, current, detailsOf, latestRun, proofOf, startRun, stateOf } from './runs';
+import { ALL_DETAILS, RUN_REVIEWS, RUN_WARNINGS, answersOf, cancelRun, current, detailsOf, latestRun, proofOf, startRun, stateOf } from './runs';
 
 type Handler = (request: HttpRequest<unknown>, match: string[], query: URLSearchParams) => unknown;
 
@@ -58,8 +59,8 @@ function page<T>(items: T[], query: URLSearchParams, fallback = 20) {
 }
 
 function summary(e: EntryDetail): EntrySummary {
-  const { id, title, authors, journal, journalRef, year, doi, score, isAiGenerated, authorship, flag, publishedAt, updatedAt, version } = e;
-  return { id, title, authors, journal, journalRef, year, doi, score, isAiGenerated, authorship, ...(flag ? { flag } : {}), doiUrl: `https://doi.org/${doi}`, publishedAt, updatedAt, version };
+  const { id, title, authors, journal, journalRef, year, doi, score, isAiGenerated, authorship, flag, doiUrl, publishedAt, updatedAt, version } = e;
+  return { id, title, authors, journal, journalRef, year, doi, score, isAiGenerated, authorship, ...(flag ? { flag } : {}), ...(doiUrl ? { doiUrl } : {}), publishedAt, updatedAt, version };
 }
 
 const split = (list: EntryDetail[]) => ({ ai: list.filter((d) => d.authorship === 'ai').length, human: list.filter((d) => d.authorship === 'human').length });
@@ -542,6 +543,7 @@ const routes: [string, RegExp, Handler][] = [
       { seq: 90, at: w.submittedAt ?? w.updatedAt, actor: w.submitter, role: 'owner', action: 'submitted', changedFields: [], detail: { revisionId: '0123456789abcdef01234567', state: 'submitted' } },
       { seq: 89, at: '2026-11-17T15:02:00Z', actor: w.submitter, role: 'owner', action: 'saved', changedFields: ['evaluation/confidence', 'dataset/splits'] },
       ...(entry?.trail ?? []),
+      ...(w.withdrawalRequested ? [{ seq: 91, at: w.updatedAt, actor: null, role: 'owner', action: 'removal-requested', changedFields: [], reason: w.withdrawalRequested.reason }] : []),
     ];
     return { working: workingView(w), published: entry?.detail, diff: w.copy.state === 'published' ? [] : diff(entry?.detail, w.copy), notes: clone(w.notes), trail, trailIntact: true, locked: false, copilotWarnings: [{ text: 'The PDF had hidden text that tries to direct AI tools, which was left out, so check every answer against the paper.', pages: [2] }],
       can: { ...can, ...(w.copy.state === 'submitted' ? {} : { 'entry.approve': false, 'entry.return': false, 'entry.reject': false }) }, assignedTo: w.assignedTo };
@@ -572,6 +574,15 @@ const routes: [string, RegExp, Handler][] = [
   ['POST', /^\/api\/reviewing\/([^/]+)\/notes$/, (r, [, id]) => {
     const b = body<{ audience: 'reviewers' | 'owner'; text: string }>(r);
     findWorking(id).notes.push({ id: `n${Date.now()}`, at: new Date().toISOString(), from: { id: me()!.id, name: me()!.name }, ...b });
+    return null;
+  }],
+  ['POST', /^\/api\/reviewing\/([^/]+)\/(flag|unflag|remove|restore)$/, (r, [, id, action]) => {
+    const { detail } = findEntry(id);
+    const b = body<{ kind?: Flag['kind']; reason: string }>(r);
+    if (action === 'flag') detail.flag = { kind: b.kind ?? 'other', reason: b.reason, at: new Date().toISOString(), role: me()!.isAdmin ? 'admin' : 'curator', by: { id: me()!.id, name: me()!.name } };
+    if (action === 'unflag') detail.flag = undefined;
+    if (action === 'remove') detail.status = 'removed';
+    if (action === 'restore') detail.status = 'published';
     return null;
   }],
   ['POST', /^\/api\/reviewing\/.+$/, () => null],
@@ -684,7 +695,7 @@ const routes: [string, RegExp, Handler][] = [
           'These facts were checked on 30 November 2026.',
         ],
       },
-      ownModel: { customHosts: true, disclosure: ['The text of your paper is sent to the address you give, under the terms you have with the company that runs it.'], presets: [
+      ownModel: { customHosts: !sessionStorage.getItem('example-known-hosts'), disclosure: ['The text of your paper is sent to the address you give, under the terms you have with the company that runs it.'], presets: [
         { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.example.org/v1', keyUrl: 'https://keys.example.org/openai', modelsUrl: 'https://models.example.org/openai' },
         { id: 'anthropic', label: 'Anthropic', baseUrl: 'https://api.anthropic.example.org/v1', keyUrl: 'https://keys.example.org/anthropic', modelsUrl: 'https://models.example.org/anthropic' },
         { id: 'gemini', label: 'Google Gemini', baseUrl: 'https://gemini.example.org/v1beta/openai', keyUrl: 'https://keys.example.org/gemini', modelsUrl: 'https://models.example.org/gemini' },
@@ -720,7 +731,7 @@ export const mockInterceptor: HttpInterceptorFn = (request): Observable<HttpResp
 /** Sends the answers of a made-up run as real NDJSON, in small pieces, so the reader is tested too. */
 export const mockStream: typeof fetch = async (_input, init) => {
   const form = init?.body as FormData;
-  const run = startRun(String(form.get('entryId')), form.get('task') === 'details' ? 'details' : 'answers');
+  const run = startRun(String(form.get('entryId')), form.get('task') === 'details' ? 'details' : 'answers', String(form.get('model') ?? 'deepseek-flash'));
   const encoder = new TextEncoder();
   const signal = init?.signal;
   const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -733,8 +744,8 @@ export const mockStream: typeof fetch = async (_input, init) => {
         controller.enqueue(bytes.slice(20));
       };
       send({ type: 'stage', stage: 'reading', message: 'Reading the paper' });
-      send({ type: 'started', runId: run.runId, model: 'deepseek-flash', promptVersion: '2026-04', pages: 0, characters: 51_200 });
-      send({ type: 'warning', code: 'ai_instructions', message: 'The paper has text that speaks to AI tools. No answer may rest on it. Check every answer against the paper.', document: 0, page: 4 });
+      send({ type: 'started', runId: run.runId, model: run.model, promptVersion: '2026-04', pages: 0, characters: 51_200 });
+      send({ type: 'warning', code: 'ai_instructions', message: RUN_WARNINGS[0].text, document: 0, page: 4 });
       send({ type: 'stage', stage: 'checking', message: 'Checking that the paper describes a machine learning method' });
       send({ type: 'gate', isMachineLearning: true, reason: 'The paper trains and tests a classifier.' });
       send({ type: 'stage', stage: 'drafting', message: run.task === 'details' ? 'Drafting details' : 'Drafting answers' });
@@ -751,6 +762,10 @@ export const mockStream: typeof fetch = async (_input, init) => {
           send({ type: 'usage', inputTokens: 2_000 + 640 * sent, outputTokens: 180 * sent, costUsd: 0.0002 * sent });
         }
         if (stateOf(now) === 'cancelled') return controller.close();
+        if (stateOf(now) === 'failed') {
+          send({ type: 'error', code: 'provider_down', message: 'The model did not answer, so please try again in a few minutes.', fatal: true });
+          return controller.close();
+        }
         if (stateOf(now) === 'done') {
           if (now.task !== 'details' && !findWorking(now.entryId).copy.publication.doi) {
             send({ type: 'publication', field: 'title', value: 'Counting invented marbles with a small model', page: 1 });
@@ -758,8 +773,7 @@ export const mockStream: typeof fetch = async (_input, init) => {
             send({ type: 'publication', field: 'doi', value: '10.5555/example.nothing', page: 1 });
           }
           if (now.task !== 'details') {
-            send({ type: 'review', kind: 'contradiction', paths: ['dataset/splits', 'evaluation/method'], reason: 'The two answers give different numbers of test points.', changed: false });
-            send({ type: 'review', kind: 'missed', paths: ['optimization/regularization'], reason: 'The methods name a weight penalty.', changed: true });
+            for (const review of RUN_REVIEWS) send({ type: 'review', ...review });
           }
           send({ type: 'done', answers: sent });
           return controller.close();

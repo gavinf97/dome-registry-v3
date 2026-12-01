@@ -5,7 +5,12 @@
       <div class="entry-band-inner">
         <div class="head">
           <div>
-            <p class="kind">DOME Registry entry {{ e.id }}</p>
+            <p class="kind">
+              DOME Registry entry {{ e.id }}
+              @if (notice(); as f) {
+                <span class="mark" [class]="f.tone"><i class="icon icon-common" [class]="'icon-' + f.icon" aria-hidden="true"></i> {{ flagLabel(f.kind) }}</span>
+              }
+            </p>
             <h1>{{ plain(e.publication.title || e.title) }}</h1>
             <p class="authors">
               {{ allAuthors() ? authors() : shortAuthors() }}
@@ -43,7 +48,13 @@
           @if (e.publication.doi) {
             <div>
               <dt>DOI</dt>
-              <dd><a [href]="'https://doi.org/' + doi(e.publication.doi)">{{ doi(e.publication.doi) }}</a></dd>
+              <dd>
+                @if (e.doiUrl) {
+                  <a [href]="e.doiUrl">{{ doi(e.publication.doi) }}</a>
+                } @else {
+                  {{ plain(e.publication.doi) }}
+                }
+              </dd>
             </div>
           }
           @if (e.publication.pmid) {
@@ -79,17 +90,24 @@
       </div>
     </header>
 
+    @if (notice(); as f) {
+      <app-notice-band [heading]="flagLabel(f.kind)" [reason]="f.reason" [icon]="f.icon" [tone]="f.tone">
+        {{ f.by ? f.by.name + ', ' : '' }}{{ role(f.role) }},
+        <time [attr.datetime]="f.at">{{ f.at | date: 'd MMMM y' }}</time>
+      </app-notice-band>
+    }
+
     <div class="page">
-      <app-entry-disclosure [entry]="e" />
-      @if (e.flag; as f) {
-        <div class="notice is-caution">
-          <h2>{{ flagLabel(f.kind) }}, {{ f.at | date: 'd MMMM y' }}</h2>
-          <p>{{ f.reason }}</p>
+      @if (e.status === 'removed') {
+        <div class="notice is-danger">
+          <h2 class="titled"><i class="icon icon-common icon-trash" aria-hidden="true"></i>Removed from public view</h2>
+          <p>Only its author and the reviewers can still read the answers</p>
         </div>
       }
+      <app-entry-disclosure [entry]="e" />
       @if (!isPublic()) {
         <div class="notice is-caution">
-          <h2>This entry is not published</h2>
+          <h2 class="titled"><i class="icon icon-common icon-lock" aria-hidden="true"></i>This entry is not released</h2>
           <p>
             Only its author, DOME admins and, once it is sent, the journal reviewers can see it.
             <app-state-tag [state]="e.status" />
@@ -98,7 +116,7 @@
       }
       @if (isOld()) {
         <div class="notice">
-          <h2>You are viewing version {{ e.version }}</h2>
+          <h2 class="titled"><i class="icon icon-common icon-history" aria-hidden="true"></i>You are viewing version {{ e.version }}</h2>
           <p>
             The current version is {{ latest() }}.
             <a [routerLink]="['/review', e.id]">Open the current version</a> or
@@ -161,7 +179,7 @@
 
           @if (isPublic()) {
           <section class="panel" id="history" aria-labelledby="h-trail">
-            <h2 id="h-trail">History</h2>
+            <h2 class="titled" id="h-trail"><i class="icon icon-common icon-history" aria-hidden="true"></i>History</h2>
             @if (trail.hasValue()) {
               @if (!trail.value().intact) {
                 <div class="notice is-caution">
@@ -180,7 +198,7 @@
           <div class="panels" id="about-entry">
           @if (isPublic()) {
           <section class="panel">
-            <h2>Versions</h2>
+            <h2 class="titled"><i class="icon icon-common icon-list" aria-hidden="true"></i>Versions</h2>
             <ol class="plain-list versions" reversed>
               @for (v of versions(); track v.version) {
                 <li>
@@ -209,7 +227,7 @@
 
           @if (cite(); as c) {
             <section class="panel">
-              <h2>Cite this version</h2>
+              <h2 class="titled"><i class="icon icon-common icon-book" aria-hidden="true"></i>Cite this version</h2>
               <p class="small cite-text">{{ c.text }}</p>
               <p class="button-row">
                 <app-copy-button [text]="c.text" label="Copy text" what="of the citation" />
@@ -219,7 +237,7 @@
           }
 
           <section class="panel">
-            <h2>Data</h2>
+            <h2 class="titled"><i class="icon icon-common icon-database" aria-hidden="true"></i>Data</h2>
             <ul class="plain-list">
               <li><a [href]="'/api/entries/' + e.id + '/schema.json'">DOME schema JSON</a></li>
               <li><a [href]="'/api/entries/' + e.id + '/details.json'">Details JSON</a></li>
@@ -240,6 +258,86 @@
       </div>
     </div>
   </article>
+} @else if (gone()?.tombstone; as t) {
+  <article>
+    <header class="entry-band">
+      <div class="entry-band-inner">
+        <p class="kind">
+          DOME Registry entry {{ t.id }}
+          <span class="mark is-danger"><i class="icon icon-common icon-trash" aria-hidden="true"></i> Removed</span>
+        </p>
+        <h1>{{ plain(t.publication?.title ?? '') || 'Entry ' + t.id }}</h1>
+        @if (t.publication; as p) {
+          <p class="authors">{{ plain(p.authors) }}</p>
+          <dl class="record">
+            @if (p.journal) {
+              <div>
+                <dt>Journal</dt>
+                <dd>{{ p.journal }}</dd>
+              </div>
+            }
+            @if (p.year) {
+              <div>
+                <dt>Year</dt>
+                <dd>{{ p.year }}</dd>
+              </div>
+            }
+            @if (p.doi) {
+              <div>
+                <dt>DOI</dt>
+                <dd>
+                  @if (doiAddress(p.doi); as link) {
+                    <a [href]="link">{{ doi(p.doi) }}</a>
+                  } @else {
+                    {{ plain(p.doi) }}
+                  }
+                </dd>
+              </div>
+            }
+            @if (p.pmid) {
+              <div>
+                <dt>PubMed</dt>
+                <dd><a [href]="'https://pubmed.ncbi.nlm.nih.gov/' + p.pmid">{{ p.pmid }}</a></dd>
+              </div>
+            }
+            @if (p.pmcid) {
+              <div>
+                <dt>PubMed Central</dt>
+                <dd><a [href]="'https://europepmc.org/article/PMC/' + p.pmcid">{{ p.pmcid }}</a></dd>
+              </div>
+            }
+          </dl>
+        }
+      </div>
+    </header>
+    <app-notice-band heading="This entry was removed" [reason]="t.removed.reason" icon="trash" tone="is-danger">
+      Removed by {{ t.removed.by ? t.removed.by.name + ' (' + role(t.removed.role) + ')' : 'a ' + role(t.removed.role) }} on
+      <time [attr.datetime]="t.removed.at">{{ t.removed.at | date: 'd MMMM y' }}</time>
+    </app-notice-band>
+    <div class="page page-narrow">
+      <section class="tint-card" aria-labelledby="h-kept">
+        <div class="tint-card-head">
+          <h2 class="titled" id="h-kept"><i class="icon icon-common icon-archive" aria-hidden="true"></i>What stays here</h2>
+        </div>
+        <div class="tint-card-body">
+          <p>
+            {{ t.publication ? 'The answers are no longer public, and this address keeps the details of the paper for good' : 'This address stays, and nothing else about the entry is kept' }}
+          </p>
+          <dl class="facts kept">
+            <dt>Entry id</dt>
+            <dd>{{ t.id }}</dd>
+            <dt>Address</dt>
+            <dd class="cite-text">{{ address() }}</dd>
+          </dl>
+          <p class="small cite-text">{{ removedCite() }}</p>
+          <p class="button-row">
+            <app-copy-button [text]="removedCite()" label="Copy citation" />
+            <a class="button button-small" routerLink="/browse">Browse entries</a>
+          </p>
+        </div>
+      </section>
+    </div>
+  </article>
 } @else if (gone(); as g) {
   <div class="page">
     <div class="work-head">
@@ -251,9 +349,7 @@
         </p>
       } @else {
         <h1>This entry was removed</h1>
-        <p>
-          Entry {{ id() }} was removed@if (g.at) { on {{ g.at | date: 'd MMMM y' }}}. 
-        </p>
+        <p>Entry {{ id() }} is no longer public</p>
       }
     </div>
     @if (g.reason) {

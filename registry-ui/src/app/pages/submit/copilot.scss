@@ -1,51 +1,10 @@
-h2 {
-  font-size: var(--text-xl);
+.page {
+  padding-top: var(--space-5);
 }
 
-.choose {
-  max-width: 46rem;
+.narrow {
+  max-width: 50rem;
   margin-inline: auto;
-
-  section {
-    margin-bottom: var(--space-6);
-  }
-}
-
-.option {
-  margin-bottom: var(--space-3);
-  padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--dome-border);
-  border-radius: var(--radius-card);
-
-  &.is-chosen {
-    border-color: var(--dome-navy);
-  }
-
-  .choice {
-    margin: 0;
-  }
-}
-
-.own {
-  margin: var(--space-4) 0 0;
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--dome-border);
-}
-
-.agree {
-  padding: var(--space-5);
-  border: 1px solid var(--dome-navy);
-  border-radius: var(--radius-card);
-  background: var(--dome-pale-tint);
-
-  .facts {
-    margin-bottom: var(--space-4);
-  }
-
-  .choice {
-    margin: 0;
-    font-weight: 700;
-  }
 }
 
 .progress-head {
@@ -54,11 +13,9 @@ h2 {
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3) var(--space-5);
-  margin-bottom: var(--space-4);
 
-  h2,
   p {
-    margin-bottom: 0;
+    margin: var(--space-1) 0 0;
   }
 }
 
@@ -86,8 +43,14 @@ h2 {
   }
 
   h3 {
-    padding-bottom: var(--space-1);
-    border-bottom: 1px solid var(--dome-border);
+    padding-bottom: var(--space-2);
+    border-bottom: 2px solid var(--dome-navy);
+  }
+
+  .letter {
+    width: 32px;
+    height: 32px;
+    font-size: var(--text-md);
   }
 
   li {
@@ -135,59 +98,4 @@ h2 {
   display: block;
   color: var(--dome-muted);
   font-size: var(--text-sm);
-}
-
-.begin,
-.drafted {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  text-align: center;
-
-  p,
-  h2 {
-    margin: 0;
-  }
-}
-
-.line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-}
-
-.usage {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 2px var(--space-3);
-  border: 1px solid var(--dome-navy);
-  border-radius: 999px;
-  background: var(--dome-pale-tint);
-  color: var(--dome-navy);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  white-space: nowrap;
-
-  &.is-low {
-    border-color: var(--dome-orange-dark);
-    color: var(--dome-orange-dark);
-  }
-}
-
-.notice-text {
-  margin-bottom: var(--space-4);
-
-  summary {
-    width: fit-content;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    cursor: pointer;
-  }
-
-  &[open] summary {
-    margin-bottom: var(--space-3);
-  }
 }

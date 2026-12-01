@@ -1,66 +1,24 @@
-section {
-  margin-bottom: var(--space-5);
-
-  h2 {
-    font-size: var(--text-xl);
-  }
+.page {
+  padding-top: var(--space-5);
 }
 
-.found {
-  padding: var(--space-5);
-  border: 1px solid var(--dome-navy);
-  border-radius: var(--radius-card);
-
-  dd p {
-    margin: 0;
-  }
-
-  .notice {
-    margin: var(--space-4) 0 0;
-  }
-}
-
-.start {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  margin: var(--space-6) 0 var(--space-5);
-  text-align: center;
-
-  p {
-    margin: 0;
-  }
-}
-
-.optional {
-  color: var(--dome-muted);
-  font-size: var(--text-sm);
-  font-weight: 400;
-}
-
-// The form when signed in.
-.with-aside section {
-  padding: var(--space-5);
-  border: 1px solid var(--dome-border);
-  border-radius: var(--radius-card);
-  background: var(--dome-surface);
-}
-
-.others {
-  text-align: center;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--dome-border);
+.about {
+  display: block;
+  margin-bottom: var(--space-4);
 }
 
 .drafts li {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   margin-bottom: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--dome-border);
 }
 
-.field-error:empty {
-  display: none;
+.returned {
+  white-space: normal;
 }
 
 .aside-block .tip-title {

@@ -4,7 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { errorBody, errorMessage, errorStatus, StaleInfo } from '../../core/api/api-error';
 import { EntriesApi } from '../../core/api/entries.api';
-import { Answer, Problem, WorkingCopy } from '../../core/api/types';
+import { Answer, KeptRun, Problem, WorkingCopy } from '../../core/api/types';
 import { Announcer } from '../../core/announcer';
 import { HasUnsavedWork } from '../../core/auth/guards';
 import { NameAsked } from '../../core/auth/name-asked';
@@ -36,11 +36,14 @@ import { CopilotCard } from '../../shared/copilot-card';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { DraftPatch, asPatch, draftId, draftsToSave, fromKept, keptDrafts, missingDrafts } from '../../core/editor/draft-answers';
+import { filledNames, planFill } from '../../core/editor/fill-publication';
 import { RunMemory } from '../../core/editor/run-memory';
+import { RunResult, RunResults, hasNotes } from '../../core/editor/run-results';
 import { RunWatch } from '../../core/editor/run-watch';
 import { InfoTip } from '../../shared/info-tip';
 import { KeptAnswers } from '../../shared/kept-answers';
 import { RunNotes } from '../../shared/run-notes';
+import { PageBand } from '../../shared/page-band';
 import { NameChoice } from '../../shared/name-choice';
 import { ReasonDialog } from '../../shared/reason-dialog';
 import { ScoreBar } from '../../shared/score-bar';
@@ -60,7 +63,7 @@ const PUBLICATION_ROWS: { key: PublicationKey; label: string; wide: boolean }[] 
   { key: 'pmcid', label: 'PubMed Central ID (optional)', wide: false },
 ];
 
-/** Steps 4 and 5, and every later edit. One form for drafted and hand-written answers. */
+/** Checking, sending, and every later edit. One form for drafted and hand-written answers. */
 @Component({
   selector: 'app-editor',
   imports: [
@@ -74,6 +77,7 @@ const PUBLICATION_ROWS: { key: PublicationKey; label: string; wide: boolean }[] 
     LoadError,
     Loading,
     NameChoice,
+    PageBand,
     ReasonDialog,
     RouterLink,
     RunNotes,
@@ -91,6 +95,7 @@ export class Editor implements HasUnsavedWork {
   private readonly api = inject(EntriesApi);
   private readonly memory = inject(RunMemory);
   private readonly watch = inject(RunWatch);
+  private readonly results = inject(RunResults);
   private readonly nameAsked = inject(NameAsked);
   private readonly announcer = inject(Announcer);
   private readonly document = inject(DOCUMENT);
@@ -143,9 +148,15 @@ export class Editor implements HasUnsavedWork {
     return fromServer;
   });
   protected readonly needsNote = computed(() => (this.copy()?.publishedVersion ?? 0) > 0);
-  protected readonly ownerMessages = computed(() =>
-    (this.copy()?.messages ?? []).filter((m) => m.audience === 'owner'),
-  );
+  /** Sent back by a reviewer, with what to change. */
+  protected readonly returned = computed(() => (this.copy()?.state === 'draft' ? this.copy()?.returned : undefined));
+  /** The message that came with the return is not repeated. */
+  protected readonly ownerMessages = computed(() => {
+    const back = this.returned();
+    return (this.copy()?.messages ?? []).filter(
+      (m) => m.audience === 'owner' && !(back && m.text === back.text && m.from.id === back.from.id),
+    );
+  });
   protected readonly saveText = computed(() => {
     switch (this.saveState()) {
       case 'waiting':
@@ -186,16 +197,10 @@ export class Editor implements HasUnsavedWork {
     const run = this.drafting();
     return run ? keptDrafts(run).length : 0;
   });
-  /** Only on an entry with no answer yet, so that nobody starts a second draft by mistake. */
-  protected readonly canDraft = computed(() => {
-    const run = this.watch.run();
-    const unused = !run || run.state === 'failed' || run.state === 'cancelled';
-    return (
-      this.watched() && unused && !this.locked() && !this.offer().length && DOME_FIELDS.every((f) => !this.value(f.path).trim())
-    );
-  });
-  /** True once the page knows whether DOME Copilot ran on this entry. */
-  private readonly watched = signal(false);
+  /** What a run had to tell. Shown until the page is left. */
+  protected readonly told = signal<RunResult | null>(null);
+  /** True after a run ended early while this page was open. */
+  protected readonly endedEarly = signal(false);
   protected readonly hasDetailDrafts = computed(() =>
     Object.entries(this.copy()?.provenance ?? {}).some(([id, a]) => isDetail(id) && isDrafted(a)),
   );
@@ -220,7 +225,11 @@ export class Editor implements HasUnsavedWork {
       if (!run) return;
       untracked(() => {
         if (run.state === 'running' || this.wasDrafting) void this.addArrived();
-        if (this.wasDrafting && run.state !== 'running') this.announcer.say('DOME Copilot has finished drafting.');
+        if (this.wasDrafting && run.state !== 'running') {
+          this.endedEarly.set(run.state === 'failed');
+          this.announcer.say(run.state === 'failed' ? 'DOME Copilot ended early.' : 'DOME Copilot has finished drafting.');
+          void this.fillFrom(run);
+        }
         this.wasDrafting = run.state === 'running';
       });
     });
@@ -230,8 +239,60 @@ export class Editor implements HasUnsavedWork {
   private async loadAll(id: string): Promise<void> {
     void this.details.load();
     await this.load(id);
+    const result = this.results.take(id);
+    if (result && this.copy()) this.tell(result);
     if (this.canEdit()) await this.watch.start(id);
-    this.watched.set(true);
+  }
+
+  /** The notes of a run that ended on the page before, read out once. */
+  private tell(result: RunResult): void {
+    if (hasNotes(result)) this.told.set(result);
+    const left = this.waiting().length;
+    this.announcer.say(
+      [
+        left ? `${plural(left, result.noun)} to check.` : 'The draft is ready.',
+        result.filled.length ? `Filled in from the paper: ${result.filled.join(', ')}.` : '',
+        result.unsure ? `The identifier ${result.unsure.value} could not be confirmed.` : '',
+        result.notMachineLearning ? 'This may not be a machine learning methods paper.' : '',
+        ...result.problems,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    );
+  }
+
+  /** Empty fields of the paper, from a run that ended while the person was elsewhere. */
+  private async fillFrom(run: { publication?: KeptRun['publication']; task: KeptRun['task'] }): Promise<void> {
+    if (!run.publication?.length) return;
+    try {
+      const copy = this.copy();
+      if (!copy || this.locked()) return;
+      const { fill, unsure } = await planFill(run.publication, copy.publication, (identifier) =>
+        firstValueFrom(this.api.resolve(identifier)).catch(() => null),
+      );
+      for (const [key, value] of Object.entries(fill)) {
+        const path = `publication/${key}`;
+        if (!this.value(path).trim()) this.setEdit(path, { value });
+      }
+      await this.save();
+      const filled = filledNames(fill);
+      if (filled.length || unsure)
+        this.tell({ filled, unsure, notMachineLearning: '', problems: [], kept: 0, noun: run.task === 'details' ? 'detail' : 'answer' });
+    } catch {
+      // Costs nothing: the person can type them.
+    }
+  }
+
+  /** Puts an identifier that could not be confirmed into its field. */
+  protected useUnsure(): void {
+    const told = this.told();
+    if (!told?.unsure) return;
+    const { field, value } = told.unsure;
+    this.told.set({ ...told, unsure: null });
+    this.setEdit(`publication/${field}`, { value });
+    void this.save();
+    this.focus(`field-publication/${field}`);
+    this.announcer.say(`${pathLabel(`publication/${field}`)} added`);
   }
 
   protected async load(id = this.id()): Promise<void> {
@@ -386,6 +447,8 @@ export class Editor implements HasUnsavedWork {
         return run ? missingDrafts(run, copy, this.memory.handled(run.runId)) : [];
       });
       this.announcer.say(`${plural(count, this.offerNoun())} added. Check each one.`);
+      const run = this.watch.run();
+      if (run) await this.fillFrom(run);
     } catch (error) {
       this.addProblem.set(errorMessage(error));
     } finally {

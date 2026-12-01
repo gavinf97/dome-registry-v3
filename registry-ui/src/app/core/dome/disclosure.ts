@@ -1,6 +1,6 @@
 import { EntryDetail } from '../api/types';
 import { DOME_FIELDS, contentValue } from './fields';
-import { isDrafted } from './labels';
+import { isDrafted, modelName } from './labels';
 
 /** How the answers that have text were written. Each answer is counted once. */
 export interface Disclosure {
@@ -39,7 +39,7 @@ export function disclosureOf(entry: Pick<EntryDetail, 'content' | 'provenance'>)
     if (!isDrafted(answer)) continue;
     if (key.includes('#')) d.details++;
     if (answer.source === 'agent_skill') tools.add('the DOME agent skill');
-    else tools.add(answer.model ? `DOME Copilot (${answer.model})` : 'DOME Copilot');
+    else tools.add(answer.model ? `DOME Copilot (${modelName(answer)})` : 'DOME Copilot');
   }
   // A draft without a model adds nothing once a model is named.
   if ([...tools].some((t) => t.startsWith('DOME Copilot ('))) tools.delete('DOME Copilot');

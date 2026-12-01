@@ -1,29 +1,43 @@
+@if (copy(); as c) {
+  <app-page-band icon="pencil-alt" [heading]="value('publication/title') || 'Untitled draft'">
+    <p above class="state-line">
+      <app-state-tag solid [state]="c.state" />
+      @if (c.publishedVersion) {
+        <span class="small">Version {{ c.publishedVersion }} is released and stays online</span>
+      }
+    </p>
+  </app-page-band>
+}
 <div class="page">
   @if (copy(); as c) {
-    <div class="work-head">
-      <p class="state-line">
-        <app-state-tag [state]="c.state" />
-        @if (c.publishedVersion) {
-          <span class="muted small">Version {{ c.publishedVersion }} is published and stays online</span>
-        }
-      </p>
-      <h1>{{ value('publication/title') || 'Untitled draft' }}</h1>
-    </div>
-
     <app-steps [manual]="!hasDrafted()" [current]="c.state === 'submitted' ? 'send' : 'check'" />
 
+    @if (returned(); as back) {
+      <section class="notice is-caution returned" aria-labelledby="returned">
+        <h2 class="titled" id="returned"><i class="icon icon-common icon-comments" aria-hidden="true"></i>Returned to you by a reviewer</h2>
+        <blockquote>{{ back.text }}</blockquote>
+        <p class="small">{{ back.from.name }}, {{ back.at | date: 'd MMMM y' }}</p>
+        <p>Change what is asked for, then send it for review again</p>
+      </section>
+    }
+    @if (c.state === 'rejected') {
+      <section class="notice is-danger" aria-labelledby="declined">
+        <h2 class="titled" id="declined"><i class="icon icon-common icon-times-circle" aria-hidden="true"></i>This submission was declined</h2>
+        <p>You can revise it and send it for review again</p>
+      </section>
+    }
     @if (sent()) {
       <div class="notice is-positive" role="status">
-        <h2>Sent for review</h2>
+        <h2 class="titled"><i class="icon icon-common icon-paper-plane" aria-hidden="true"></i>Sent for review</h2>
         <p>
           {{ c.journalRef ? 'The curators of ' + c.journalRef.name + ' can now see it.' : 'DOME admins can now see it.' }}
-          You will hear when it is approved or needs a change.
+          You will hear when it is released or comes back to you.
         </p>
         <p><a routerLink="/my-entries">Go to My entries</a></p>
       </div>
     } @else if (c.state === 'submitted') {
       <div class="notice">
-        <h2>This entry is waiting for review</h2>
+        <h2 class="titled"><i class="icon icon-common icon-clock" aria-hidden="true"></i>This entry is waiting for review</h2>
         <p>Take it back from review to change something.</p>
       </div>
     }
@@ -41,6 +55,46 @@
           {{ run.task === 'details' ? 'details' : 'of 21 answers' }} so far, and your own text is not changed.
         </p>
         <p><a [routerLink]="['/submit', c.id, 'copilot']">See the progress or stop it</a></p>
+      </app-copilot-card>
+    }
+    @if (endedEarly()) {
+      <div class="notice is-caution">
+        <p>DOME Copilot ended early, so some answers were not drafted. <a [routerLink]="['/submit', c.id, 'copilot']">See what happened or try again</a></p>
+      </div>
+    }
+    @if (told(); as t) {
+      <app-copilot-card label="Notes from DOME Copilot">
+        <ul class="told">
+          @if (t.notMachineLearning) {
+            <li>
+              <i class="icon icon-common icon-exclamation-triangle is-caution" aria-hidden="true"></i>
+              <span><strong>This may not be a machine learning methods paper.</strong> {{ t.notMachineLearning }} Check that you chose the right paper.</span>
+            </li>
+          }
+          @for (text of t.problems; track $index) {
+            <li><i class="icon icon-common icon-exclamation-circle is-caution" aria-hidden="true"></i><span>{{ text }}</span></li>
+          }
+          @if (t.unsure; as id) {
+            <li>
+              <i class="icon icon-common icon-question-circle is-caution" aria-hidden="true"></i>
+              <span>
+                The paper shows the identifier {{ id.value }}, but we could not confirm that it is for this paper.
+                @if (!locked()) {
+                  <button type="button" class="link-button" (click)="useUnsure()">Add it</button>
+                }
+              </span>
+            </li>
+          }
+          @if (t.filled.length) {
+            <li><i class="icon icon-common icon-check-circle is-positive" aria-hidden="true"></i><span><strong>Filled in from the paper:</strong> {{ t.filled.join(', ') }}</span></li>
+          }
+          @if (t.kept) {
+            <li>
+              <i class="icon icon-common icon-pencil-alt" aria-hidden="true"></i>
+              <span>{{ plural(t.kept, t.noun) }} already in your draft {{ t.kept === 1 ? 'was left as you wrote it' : 'were left as you wrote them' }}</span>
+            </li>
+          }
+        </ul>
       </app-copilot-card>
     }
     @if (notesRun(); as run) {
@@ -94,8 +148,11 @@
     <div class="with-aside">
       <div>
         <section aria-labelledby="publication-heading" class="block">
-          <h2 class="section-heading" id="publication-heading">The paper</h2>
-          <div class="publication" id="publication" tabindex="-1">
+          <div class="tint-card">
+          <div class="tint-card-head">
+            <h2 class="titled" id="publication-heading"><i class="icon icon-common icon-publication" aria-hidden="true"></i>The paper</h2>
+          </div>
+          <div class="tint-card-body publication" id="publication" tabindex="-1">
             @for (row of publicationRows; track row.key) {
               @let path = 'publication/' + row.key;
               <div class="field" [class.wide]="row.wide">
@@ -131,6 +188,7 @@
                 <app-journal-request [suggested]="c.publication.journal" [entryId]="c.id" />
               }
             </div>
+          </div>
           </div>
           @if (c.duplicates.length) {
             <div class="notice is-caution">
@@ -238,7 +296,11 @@
 
         @if (!locked()) {
           <section class="block" aria-labelledby="send-heading" id="send">
-            <h2 class="section-heading" id="send-heading">Send for review</h2>
+            <div class="tint-card">
+            <div class="tint-card-head">
+              <h2 class="titled" id="send-heading"><i class="icon icon-common icon-paper-plane" aria-hidden="true"></i>Send for review</h2>
+            </div>
+            <div class="tint-card-body">
             <p class="measure">
               {{ c.journalRef ? 'The entry goes to the curators of ' + c.journalRef.name + '.' : 'The entry goes to DOME admins.' }}
               It becomes public once approved.
@@ -295,6 +357,8 @@
                 <button type="button" class="button button-danger" (click)="discard()">Discard draft</button>
               }
             </div>
+            </div>
+            </div>
           </section>
         }
       </div>
@@ -322,7 +386,7 @@
           }
           @if (hasDrafted()) {
             <div class="aside-block">
-              <h2>Drafts</h2>
+              <h2 class="titled"><i class="icon icon-common icon-list" aria-hidden="true"></i>To check</h2>
               @if (waiting().length) {
                 <p>
                   <strong>{{ waiting().length }}</strong> left to check.
@@ -346,9 +410,6 @@
               }
             </ul>
           </nav>
-          @if (canDraft()) {
-            <p><a [routerLink]="['/submit', c.id, 'copilot']">Draft with DOME Copilot instead</a></p>
-          }
         </div>
       </aside>
     </div>

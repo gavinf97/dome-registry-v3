@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, linkedSignal, numberAttribute, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { catchError, firstValueFrom, of } from 'rxjs';
 import { AdminApi } from '../../core/api/admin.api';
 import { ReviewApi } from '../../core/api/review.api';
 import { AssignResult, QueuePage } from '../../core/api/types';
@@ -13,15 +13,18 @@ import { Dialog } from '../../shared/dialog';
 import { errorMessage } from '../../core/api/api-error';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
+import { PageBand } from '../../shared/page-band';
 import { Pager } from '../../shared/pager';
+import { StateTab, StateTabs, stateTab } from '../../shared/state-tabs';
 import { AccountPicker } from '../admin/account-picker';
 import { QueueList } from './queue-list';
 
 const LIMIT = 20;
+const PUBLIC = ['draft', 'submitted', 'rejected', 'published', 'removed'];
 
 @Component({
   selector: 'app-queue',
-  imports: [AccountPicker, Dialog, LoadError, Loading, Pager, QueueList],
+  imports: [AccountPicker, Dialog, LoadError, Loading, PageBand, Pager, QueueList, StateTabs],
   templateUrl: './queue.html',
   styleUrl: './queue.scss',
 })
@@ -35,7 +38,7 @@ export class Queue {
 
   readonly q = input('');
   readonly journal = input('');
-  readonly state = input('');
+  readonly state = input('', { transform: (v: string | undefined) => v ?? '' });
   readonly ai = input('');
   readonly duplicate = input('');
   readonly assigned = input('');
@@ -66,41 +69,49 @@ export class Queue {
   });
 
   /** Each state with the number of entries in it, for the other filters in use. */
-  protected readonly states = computed(() => {
-    const counts = this.page()?.counts;
-    const n = (id: string): string => (counts?.[id] === undefined ? '' : ` (${counts[id]})`);
+  protected readonly tabs = computed<StateTab[]>(() => {
+    const page = this.page();
+    const of = (id: string): number | null => (page ? (page.counts[id] ?? 0) : null);
     return [
-      { id: '', label: 'Waiting for a decision' },
-      { id: 'submitted', label: `Awaiting review${n('submitted')}` },
-      { id: 'removal_requested', label: `Removal requested${n('removal_requested')}` },
-      { id: 'draft', label: `Drafts${n('draft')}` },
-      { id: 'published', label: `Released${n('published')}` },
-      { id: 'rejected', label: `Declined${n('rejected')}` },
-      { id: 'removed', label: `Removed${n('removed')}` },
-      { id: 'all', label: 'All states' },
+      // An entry that waits and has a request is in both counts, so this one comes from its own list.
+      { id: '', label: 'To decide', icon: 'bell', tone: 'is-navy', count: this.waiting() },
+      stateTab('submitted', of('submitted')),
+      { id: 'removal_requested', label: 'Removal requested', icon: 'flag', tone: 'is-danger', count: of('removal_requested') },
+      stateTab('draft', of('draft')),
+      stateTab('rejected', of('rejected')),
+      stateTab('published', of('published')),
+      ...(of('removed') || this.state() === 'removed' ? [stateTab('removed', of('removed'))] : []),
+      { id: 'all', label: 'All', icon: 'list', tone: 'is-navy', count: page ? PUBLIC.reduce((n, id) => n + (page.counts[id] ?? 0), 0) : null },
     ];
   });
 
+  private readonly filters = computed(() => ({
+    q: this.q(),
+    journal: this.journal(),
+    ai: this.ai(),
+    duplicate: this.duplicate(),
+    assigned: this.assigned(),
+  }));
   protected readonly queue = rxResource({
-    params: () => ({
-      q: this.q(),
-      journal: this.journal(),
-      state: this.state(),
-      ai: this.ai(),
-      duplicate: this.duplicate(),
-      assigned: this.assigned(),
-      sort: this.sort(),
-      skip: this.skip(),
-      limit: LIMIT,
-    }),
+    params: () => ({ ...this.filters(), state: this.state(), sort: this.sort(), skip: this.skip(), limit: LIMIT }),
     stream: ({ params }) => this.api.queue(params),
   });
   protected readonly page = linkedSignal<QueuePage | undefined, QueuePage | undefined>({
     source: () => (this.queue.hasValue() ? this.queue.value() : undefined),
     computation: (value, previous) => value ?? previous?.value,
   });
+  /** How many entries need a decision, with the other filters in use. Asked for when another tab is open. */
+  private readonly toDecide = rxResource({
+    params: () => (this.state() ? this.filters() : undefined),
+    stream: ({ params }) => this.api.queue({ ...params, state: '', limit: 1 }).pipe(catchError(() => of(null))),
+  });
+  private readonly waiting = computed<number | null | undefined>(() => {
+    if (!this.state()) return this.page()?.total ?? null;
+    if (!this.toDecide.hasValue()) return null;
+    return this.toDecide.value()?.total;
+  });
   protected readonly filtered = computed(
-    () => !!(this.q() || this.journal() || this.state() || this.ai() || this.duplicate() || this.assigned()),
+    () => !!(this.q() || this.journal() || this.ai() || this.duplicate() || this.assigned()),
   );
 
   protected set(changes: Record<string, string | number | null>): void {
@@ -116,7 +127,7 @@ export class Queue {
   }
 
   protected clear(): void {
-    void this.router.navigate([], { queryParams: {} });
+    void this.router.navigate([], { queryParams: { state: this.state() || null } });
   }
 
   protected goTo(skip: number): void {

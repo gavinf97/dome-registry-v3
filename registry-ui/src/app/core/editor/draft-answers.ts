@@ -181,3 +181,13 @@ export function missingDrafts(run: KeptRun, copy: WorkingCopy, handled: Readonly
     handled.has(id) || savedValue(copy, id).trim() ? [] : [toPatch(draft, run.runId)],
   );
 }
+
+/** True when the entry holds no answer, so a first draft would not meet anybody's words. */
+export function isUntouched(copy: WorkingCopy): boolean {
+  return DOME_FIELDS.every(({ path }) => !savedValue(copy, path).trim());
+}
+
+/** A copy that is with the reviewers, or that the person may not edit, is not changed. */
+export function isOpen(copy: WorkingCopy): boolean {
+  return copy.state !== 'submitted' && !!copy.can['entry.edit'];
+}

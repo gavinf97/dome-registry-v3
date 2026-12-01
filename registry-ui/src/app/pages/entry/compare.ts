@@ -10,10 +10,11 @@ import { plural } from '../../core/dome/labels';
 import { DiffText } from '../../shared/diff-text';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
+import { PageBand } from '../../shared/page-band';
 
 @Component({
   selector: 'app-compare',
-  imports: [DatePipe, DiffText, LoadError, Loading, RouterLink],
+  imports: [DatePipe, DiffText, LoadError, Loading, PageBand, RouterLink],
   templateUrl: './compare.html',
   styleUrl: './compare.scss',
 })
