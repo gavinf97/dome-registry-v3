@@ -36,11 +36,13 @@ const suspended = new Set<string>();
 
 const writer = {
   publish: jest.fn(),
-  requestChanges: jest.fn(),
+  returnToDraft: jest.fn(),
   reject: jest.fn(),
   correct: jest.fn(),
-  withdraw: jest.fn(),
-  reinstate: jest.fn(),
+  flag: jest.fn(),
+  unflag: jest.fn(),
+  remove: jest.fn(),
+  restore: jest.fn(),
   hideVersion: jest.fn(),
   unhideVersion: jest.fn(),
   restoreVersion: jest.fn(),
@@ -257,7 +259,7 @@ describe('review', () => {
       'state=all&duplicate=false',
       'state=all&ai=true',
       'state=all&ai=false',
-      'state=withdrawal_requested',
+      'state=removal_requested',
       'journal%00=j2',
       'journal=j1%00',
       'journal[$ne]=j1',
@@ -365,35 +367,34 @@ describe('review', () => {
         over: { normalised: { pmcid: 'PMC1' } },
         provenance: { 'model/output': { source: 'copilot' } },
       });
-      const withdrawn = await seed({
+      const removed = await seed({
         state: 'published',
         over: { withdrawn: { by: ADMIN, at: new Date(), reason: 'r' } },
       });
       const get = async (query: string) =>
         ids((await as(ADMIN, 'get', `/queue?${query}`).expect(200)).body);
-      const all = [waiting, draft, published, twin, withdrawn].sort();
+      const all = [waiting, draft, published, twin, removed].sort();
       expect(await get('')).toEqual([waiting, published].sort());
       expect(await get('state=all')).toEqual(all);
-      expect(await get('state=draft')).toEqual([draft]);
+      expect(await get('state=draft')).toEqual([draft, twin].sort());
       expect(await get('state=published')).toEqual([published]);
-      expect(await get('state=withdrawn')).toEqual([withdrawn]);
-      expect(await get('state=withdrawal_requested')).toEqual([published]);
+      expect(await get('state=removed')).toEqual([removed]);
+      expect(await get('state=removal_requested')).toEqual([published]);
       expect(await get('state=all&ai=true')).toEqual([published, twin].sort());
-      expect(await get('state=all&ai=false')).toEqual([waiting, draft, withdrawn].sort());
+      expect(await get('state=all&ai=false')).toEqual([waiting, draft, removed].sort());
       expect(await get('state=all&duplicate=true')).toEqual([published, twin].sort());
-      expect(await get('state=all&duplicate=false')).toEqual([waiting, draft, withdrawn].sort());
+      expect(await get('state=all&duplicate=false')).toEqual([waiting, draft, removed].sort());
       expect(await get('state=all&assigned=me')).toEqual([waiting]);
       expect(await get('state=all&assigned=none')).not.toContain(waiting);
       expect(await get(`state=all&q=${encodeURIComponent('(50%) [X]')}`)).toEqual([waiting]);
       expect(await get(`state=all&q=${draft}`)).toEqual([draft]);
       const { body } = await as(ADMIN, 'get', '/queue?state=draft').expect(200);
       expect(body.counts).toMatchObject({
-        draft: 1,
+        draft: 2,
         submitted: 1,
         published: 1,
-        changes_requested: 1,
-        withdrawn: 1,
-        withdrawal_requested: 1,
+        removed: 1,
+        removal_requested: 1,
       });
     });
 
@@ -448,11 +449,11 @@ describe('review', () => {
 
     it.each([
       ['post', 'approve', { rev: 1 }, 'publish'],
-      ['post', 'request-changes', { rev: 1, message: 'm' }, 'requestChanges'],
+      ['post', 'return', { rev: 1, message: 'm' }, 'returnToDraft'],
       ['post', 'reject', { rev: 1, message: 'm' }, 'reject'],
       ['patch', 'correct', { rev: 1, reason: 'r' }, 'correct'],
-      ['post', 'withdraw', { reason: 'r' }, 'withdraw'],
-      ['post', 'reinstate', { reason: 'r' }, 'reinstate'],
+      ['post', 'flag', { kind: 'concern', reason: 'r' }, 'flag'],
+      ['post', 'unflag', { reason: 'r' }, 'unflag'],
       ['post', 'versions/1/hide', { reason: 'r' }, 'hideVersion'],
       ['post', 'versions/1/unhide', { reason: 'r' }, 'unhideVersion'],
       ['post', 'versions/1/restore', { reason: 'r' }, 'restoreVersion'],
@@ -476,6 +477,18 @@ describe('review', () => {
         expect(shortid).toBe(id);
         expect(input).toEqual(path.startsWith('versions') ? { version: 1, ...body } : body);
       }
+    });
+
+    it.each(['remove', 'restore'] as const)('%s is for admins', async (action) => {
+      const id = await seed({ state: 'published' });
+      const send = (who: Types.ObjectId | null) =>
+        as(who, 'post', `/reviewing/${id}/${action}`).send({ reason: 'r' });
+      await send(null).expect(401);
+      await send(OWNER).expect(404);
+      await send(CURATOR).expect(403);
+      expect(writer[action]).not.toHaveBeenCalled();
+      await send(ADMIN).expect(200);
+      expect(writer[action]).toHaveBeenCalledWith(expect.anything(), id, { reason: 'r' });
     });
 
     it('stops a curator deciding on their own entry, and says why', async () => {
@@ -503,10 +516,13 @@ describe('review', () => {
       ['approve', { rev: '1' }],
       ['approve', { rev: 1, state: 'published' }],
       ['approve', { rev: { $gt: 0 } }],
-      ['request-changes', { rev: 1, message: '   ' }],
-      ['request-changes', { rev: 1 }],
-      ['withdraw', { reason: ' ' }],
-      ['withdraw', { reason: ['x'] }],
+      ['return', { rev: 1, message: '   ' }],
+      ['return', { rev: 1 }],
+      ['flag', { reason: 'r' }],
+      ['flag', { kind: 'spam', reason: 'r' }],
+      ['flag', { kind: 'retracted', reason: ' ' }],
+      ['flag', { kind: 'retracted', reason: 'r', role: 'admin' }],
+      ['unflag', { reason: ['x'] }],
       ['versions/x/hide', { reason: 'r' }],
       ['notes', { audience: 'public', text: 't' }],
       ['notes', { audience: 'owner', text: 'x'.repeat(5001) }],

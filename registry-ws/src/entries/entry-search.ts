@@ -6,13 +6,14 @@ import type { AppConfig } from '../config/configuration';
 import { ENTRY_MODEL } from '../models';
 import type { Entry } from '../models';
 import { DOME_FIELD_PATHS } from '../scoring/fields';
-import { JournalDirectory } from '../seams';
+import { JournalDirectory, People } from '../seams';
 import { AUTHORSHIPS, authorshipAt } from './authorship';
 import type { Authorship } from './authorship';
 import type { ListEntriesDto } from './dto/inputs';
 import type { EntryPageDto, YearRangeDto } from './dto/views';
 import { EntryStore } from './entry-store';
 import { summaryView } from './entry-views';
+import { markedBy } from './marks';
 import { PublicRow, publicEntries } from './public-entries';
 import { PublicIndex } from './public-index';
 import {
@@ -78,22 +79,26 @@ export class EntrySearch {
     private readonly store: EntryStore,
     private readonly index: PublicIndex,
     private readonly journals: JournalDirectory,
+    private readonly people: People,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   async list(query: ListEntriesDto): Promise<EntryPageDto> {
     const rows = await this.index.current();
     const found = rows ? searchRows(rows, query) : await this.fromDatabase(query);
-    const names = await this.journals.names([
-      ...new Set([
-        ...found.items.flatMap((item) => item.journalId ?? []),
-        ...found.journals.map((j) => j.id),
+    const [names, people] = await Promise.all([
+      this.journals.names([
+        ...new Set([
+          ...found.items.flatMap((item) => item.journalId ?? []),
+          ...found.journals.map((j) => j.id),
+        ]),
       ]),
+      this.people.publicNames(found.items.map((item) => markedBy(item.source.entry.flag))),
     ]);
     const ref = (id: string | null): { id: string; name: string } | undefined =>
       id ? { id, name: names.get(id) ?? id } : undefined;
     return {
-      items: found.items.map((item) => summaryView(item.source, ref(item.journalId))),
+      items: found.items.map((item) => summaryView(item.source, people, ref(item.journalId))),
       total: found.total,
       skip: query.skip,
       limit: query.limit,
@@ -201,6 +206,7 @@ const PROJECTION = {
   isAiGenerated: 1,
   authorship: 1,
   publishedVersions: 1,
+  flag: 1,
   titleKey: { $toLower: '$revision.publication.title' },
   'revision._id': 1,
   'revision.publication': 1,

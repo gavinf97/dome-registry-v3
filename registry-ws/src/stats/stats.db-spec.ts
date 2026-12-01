@@ -11,8 +11,8 @@ describe('GET /stats', () => {
   it('counts public entries only and keeps the answer for five minutes', async () => {
     await h.published();
     await h.draft();
-    const withdrawn = await h.published();
-    await h.writer.withdraw(h.actors.admin, withdrawn, { reason: 'x' });
+    const removed = await h.published();
+    await h.writer.remove(h.actors.admin, removed, { reason: 'x' });
     const first = await h.as(null).get('/stats');
     expect(first.status).toBe(200);
     expect(first.body).toMatchObject({
@@ -48,16 +48,16 @@ describe('GET /sitemap', () => {
   });
   afterAll(() => h.stop());
 
-  it('lists published entries and leaves out drafts and withdrawn ones', async () => {
+  it('lists published entries and leaves out drafts and removed ones', async () => {
     const shown = await h.published();
     const draft = await h.draft();
-    const withdrawn = await h.published();
-    await h.writer.withdraw(h.actors.admin, withdrawn, { reason: 'x' });
+    const removed = await h.published();
+    await h.writer.remove(h.actors.admin, removed, { reason: 'x' });
     const res = await h.as(null).get('/sitemap');
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('application/xml');
     expect(res.text).toContain(`/review/${shown}</loc>`);
     expect(res.text).not.toContain(draft.id);
-    expect(res.text).not.toContain(withdrawn);
+    expect(res.text).not.toContain(removed);
   });
 });

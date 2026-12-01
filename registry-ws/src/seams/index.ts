@@ -53,11 +53,15 @@ export type MailTemplate =
   | 'confirm-email'
   | 'submission-received'
   | 'new-submission'
-  | 'changes-requested'
+  | 'changes-requested' // Only in old rows.
+  | 'returned'
+  | 'taken-back'
   | 'approved'
   | 'rejected'
   | 'corrected'
-  | 'withdrawn'
+  | 'withdrawn' // Only in old rows.
+  | 'flagged'
+  | 'removed'
   | 'message'
   | 'grant-given'
   | 'grant-ended'

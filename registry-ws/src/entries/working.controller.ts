@@ -91,15 +91,15 @@ export class WorkingController {
     return this.writer.discard(actor, id, body);
   }
 
-  @Post(':id/withdrawal-request')
+  @Post(':id/removal-request')
   @HttpCode(200)
   @ApiOkResponse({ type: EntryDetailDto })
   @ApiConflictResponse()
-  requestWithdrawal(
+  requestRemoval(
     @RequiredActor() actor: Actor,
     @Param('id') id: string,
     @Body() body: ReasonDto,
   ): Promise<EntryDetailDto> {
-    return this.writer.requestWithdrawal(actor, id, body);
+    return this.writer.requestRemoval(actor, id, body);
   }
 }

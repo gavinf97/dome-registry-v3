@@ -159,7 +159,7 @@ export class JournalRequestService {
   private async editableEntry(actor: Actor, shortid: string): Promise<Entry> {
     const entry = await this.entries
       .findOne({ shortid: { $eq: shortid } })
-      .select('ownerId journalId locked purgedAt sentAt publishedRevisionId')
+      .select('ownerId journalId locked purgedAt withdrawn sentAt publishedRevisionId')
       .maxTimeMS(this.config.mongo.maxTimeMs)
       .lean<Entry>();
     const allowed =
@@ -169,6 +169,7 @@ export class JournalRequestService {
         journalId: entry.journalId,
         locked: entry.locked,
         purged: Boolean(entry.purgedAt),
+        removed: Boolean(entry.withdrawn),
         sent: Boolean(entry.sentAt ?? entry.publishedRevisionId),
       });
     if (!allowed) throw new NotFoundException('There is no such entry.');

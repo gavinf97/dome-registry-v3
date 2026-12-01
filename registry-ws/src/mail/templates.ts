@@ -63,6 +63,20 @@ const COPY: Record<Exclude<MailTemplate, 'confirm-email'>, (data: AlertData) => 
     linkLabel: 'Open your entry',
     path: ownerPath(d),
   }),
+  returned: (d) => ({
+    subject: named('Your entry is a draft again', d),
+    action: 'Open your entry and read the message from the reviewer.',
+    more: [...facts(d), 'You can change the entry and send it for review again.'],
+    linkLabel: 'Open your entry',
+    path: ownerPath(d),
+  }),
+  'taken-back': (d) => ({
+    subject: named('An author took an entry back', d),
+    action: 'You do not need to review this entry now.',
+    more: facts(d),
+    linkLabel: 'Open the entry',
+    path: reviewPath(d),
+  }),
   approved: (d) => ({
     subject: named('Your entry is published', d),
     action: 'Read the published entry and check that it is right.',
@@ -74,7 +88,7 @@ const COPY: Record<Exclude<MailTemplate, 'confirm-email'>, (data: AlertData) => 
     path: publicPath(d),
   }),
   rejected: (d) => ({
-    subject: named('Your entry was not accepted', d),
+    subject: named('Your entry was declined', d),
     action: 'Open your entry to read the reason.',
     more: [...facts(d), 'You can change the entry and send it for review again.'],
     linkLabel: 'Open your entry',
@@ -87,10 +101,25 @@ const COPY: Record<Exclude<MailTemplate, 'confirm-email'>, (data: AlertData) => 
     linkLabel: 'Check the correction',
     path: publicPath(d),
   }),
+  /** Queued by an earlier version only, like changes-requested. */
   withdrawn: (d) => ({
     subject: named('Your entry was withdrawn', d),
     action: 'Open your entry to read the reason.',
     more: facts(d),
+    linkLabel: 'Open your entry',
+    path: publicPath(d),
+  }),
+  flagged: (d) => ({
+    subject: named('Your entry has a notice', d),
+    action: 'Open your entry to read the notice and the reason.',
+    more: [...facts(d), 'The entry and its answers stay public.'],
+    linkLabel: 'Open your entry',
+    path: publicPath(d),
+  }),
+  removed: (d) => ({
+    subject: named('Your entry was removed', d),
+    action: 'Open your entry to read the reason.',
+    more: [...facts(d), 'The answers are no longer public, and nothing was deleted.'],
     linkLabel: 'Open your entry',
     path: publicPath(d),
   }),

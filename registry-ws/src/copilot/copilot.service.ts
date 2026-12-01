@@ -404,6 +404,7 @@ export class CopilotService {
       journalId: entry.journalId,
       locked: entry.locked,
       purged: Boolean(entry.purgedAt),
+      removed: Boolean(entry.withdrawn),
       sent: Boolean(entry.sentAt ?? entry.publishedRevisionId),
     };
     if (!can(actor, 'entry.edit', facts)) {

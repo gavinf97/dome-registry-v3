@@ -23,14 +23,16 @@ import { fullContent, fullPublication } from './text';
 /** The states in which an owner may change or discard a working copy. */
 export const EDITABLE: Revision['state'][] = ['draft', 'changes_requested', 'rejected'];
 
+const DRAFT_TEXT = 'This entry is a draft and is not with the reviewers.';
+
 export const idOf = (actor: Actor): Types.ObjectId => new Types.ObjectId(actor.accountId);
 
 const STATE_TEXT: Record<Revision['state'], string> = {
-  draft: 'This entry is a draft and is not with the reviewers.',
+  draft: DRAFT_TEXT,
   submitted: 'This entry is with the reviewers.',
-  changes_requested: 'This entry went back to its owner for changes.',
+  changes_requested: DRAFT_TEXT,
   published: 'This version is already published.',
-  rejected: 'This entry was rejected.',
+  rejected: 'This entry was declined.',
   superseded: 'This copy was replaced by a newer one.',
 };
 

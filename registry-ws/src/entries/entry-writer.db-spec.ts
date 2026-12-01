@@ -1,7 +1,7 @@
 import { proveAnswer } from '../common/copilot-proof';
 import { HttpException } from '@nestjs/common';
 import { Types } from 'mongoose';
-import { COPILOT_RUN_MODEL, CopilotRun, NOTE_MODEL } from '../models';
+import { COPILOT_RUN_MODEL, CopilotRun, NOTE_MODEL, Revision } from '../models';
 import type { EntryDetailDto, WorkingCopyDto } from './dto/views';
 import { J1, J2 } from './testing/fakes';
 import { DOI, Harness, OTHER_DOI } from './testing/harness';
@@ -428,7 +428,7 @@ describe('EntryWriter', () => {
     });
 
     it.each([
-      ['requestChanges', 'changes_requested', 'changes-requested'],
+      ['returnToDraft', 'draft', 'returned'],
       ['reject', 'rejected', 'rejected'],
     ] as const)('%s returns the copy with a message', async (method, state, template) => {
       const { id, rev } = await h.submitted();
@@ -439,22 +439,58 @@ describe('EntryWriter', () => {
         messages: [{ text: 'See split', audience: 'owner' }],
       });
       expect(h.alerts.sent.map((a) => a.template)).toEqual([template]);
-      const decidedId = (await h.entry(id)).workingRevisionId;
-
+      const kept = await h.entry(id);
       const revised = await h.writer.save(h.actors.owner, id, {
         rev: decided.rev,
         answers: [{ path: 'dataset/splits', value: 'Five folds' }],
       });
       expect(revised.state).toBe('draft');
-      const kept = await h.revisions.findById(decidedId).lean();
-      expect(kept?.content.dataset.splits).toBe('');
+      if (method === 'reject') {
+        const before = await h.revisions.findById(kept.workingRevisionId).lean();
+        expect(before?.content.dataset.splits).toBe('');
+      }
       const sent = await h.writer.submit(h.actors.owner, id, { rev: revised.rev });
       expect(sent.state).toBe('submitted');
     });
 
+    it('shows the author the message until the entry is sent again', async () => {
+      const { curator, owner } = h.actors;
+      const { id, rev } = await h.submitted();
+      const back = await h.writer.returnToDraft(curator, id, { rev, message: 'See split' });
+      const text = { text: 'See split', from: { id: curator.accountId } };
+      expect(back).toMatchObject({ state: 'draft', returned: text });
+      const stored = await h.revisions
+        .findById((await h.entry(id)).workingRevisionId)
+        .lean<Revision>();
+      expect(stored?.submittedAt).toBeUndefined();
+      expect(await h.actions(id)).toContain('returned');
+      const saved = await h.writer.save(owner, id, {
+        rev: back.rev,
+        answers: [{ path: 'dataset/splits', value: 'Five folds' }],
+      });
+      expect(saved.returned).toMatchObject(text);
+      const sent = await h.writer.submit(owner, id, { rev: saved.rev });
+      expect(sent).not.toHaveProperty('returned');
+      const again = await h.writer.unsubmit(owner, id, { rev: sent.rev });
+      expect(again).not.toHaveProperty('returned');
+      const last = await h.revisions
+        .findById((await h.entry(id)).workingRevisionId)
+        .lean<Revision>();
+      expect(last).not.toHaveProperty('decidedBy');
+    });
+
+    it('tells the reviewers when an author takes an entry back', async () => {
+      const { id, rev } = await h.submitted();
+      h.alerts.sent = [];
+      await h.writer.unsubmit(h.actors.owner, id, { rev });
+      expect(h.alerts.sent).toMatchObject([
+        { to: `reviewers:${J1.id}`, template: 'taken-back', data: { shortid: id } },
+      ]);
+    });
+
     it('lets an owner send a returned copy again without a change', async () => {
       const { id, rev } = await h.submitted();
-      const back = await h.writer.requestChanges(h.actors.curator, id, { rev, message: 'Why?' });
+      const back = await h.writer.returnToDraft(h.actors.curator, id, { rev, message: 'Why?' });
       const sent = await h.writer.submit(h.actors.owner, id, { rev: back.rev });
       expect(sent).toMatchObject({ state: 'submitted', rev: back.rev + 1 });
       await h.writer.publish(h.actors.curator, id, { rev: sent.rev });
@@ -466,7 +502,7 @@ describe('EntryWriter', () => {
       const results = await Promise.allSettled([
         h.writer.publish(curator, id, { rev }),
         h.writer.reject(admin, id, { rev, message: 'No' }),
-        h.writer.requestChanges(curator, id, { rev, message: 'Change' }),
+        h.writer.returnToDraft(curator, id, { rev, message: 'Change' }),
         h.writer.publish(admin, id, { rev }),
         h.writer.unsubmit(owner, id, { rev }),
       ]);
@@ -544,23 +580,62 @@ describe('EntryWriter', () => {
   });
 
   describe('status', () => {
-    it('withdraws and reinstates', async () => {
+    it('removes and restores, and answers the request of the owner', async () => {
+      const { owner, admin, curator } = h.actors;
       const id = await h.published();
-      await h.writer.requestWithdrawal(h.actors.owner, id, { reason: 'Please' });
+      await h.writer.requestRemoval(owner, id, { reason: 'Please' });
       expect((await h.entry(id)).withdrawalRequested?.reason).toBe('Please');
-      const gone = await h.writer.withdraw(h.actors.curator, id, { reason: 'Retracted paper' });
-      expect(gone).toMatchObject({ status: 'withdrawn', withdrawn: { reason: 'Retracted paper' } });
+      h.alerts.sent = [];
+      await refused(h.writer.remove(curator, id, { reason: 'Not mine' }), 403);
+      const gone = await h.writer.remove(admin, id, { reason: 'Retracted paper' });
+      expect(gone.status).toBe('removed');
+      expect(h.alerts.sent.map((a) => a.template)).toEqual(['removed']);
+      const stored = await h.entry(id);
+      expect(stored.withdrawalRequested).toBeUndefined();
+      expect(stored.withdrawn).toMatchObject({ reason: 'Retracted paper', role: 'admin' });
+      for (const again of [
+        h.writer.remove(admin, id, { reason: 'x' }),
+        h.writer.flag(admin, id, { kind: 'other', reason: 'x' }),
+        h.writer.requestRemoval(owner, id, { reason: 'x' }),
+      ])
+        await refused(again, 409);
+      expect(await h.revisions.countDocuments({ entryId: stored._id })).toBeGreaterThan(0);
+      const back = await h.writer.restore(admin, id, { reason: 'Mistake' });
+      expect(back).toMatchObject({ status: 'published', content: gone.content });
+      await refused(h.writer.restore(admin, id, { reason: 'x' }), 409);
+      expect((await h.actions(id)).slice(-3)).toEqual(['removal-requested', 'removed', 'restored']);
+    });
+
+    it('flags, replaces the flag and takes it away', async () => {
+      const { admin, curator, owner } = h.actors;
+      const id = await h.published();
+      await h.writer.requestRemoval(owner, id, { reason: 'Please' });
+      h.alerts.sent = [];
+      const flagged = await h.writer.flag(curator, id, { kind: 'concern', reason: 'Check data' });
+      expect(flagged).toMatchObject({
+        status: 'published',
+        flag: {
+          kind: 'concern',
+          role: 'curator',
+          reason: 'Check data',
+          by: { id: curator.accountId },
+        },
+      });
+      expect(h.alerts.sent.map((a) => a.template)).toEqual(['flagged']);
       expect((await h.entry(id)).withdrawalRequested).toBeUndefined();
-      await refused(h.writer.withdraw(h.actors.curator, id, { reason: 'Again' }), 409);
-      const back = await h.writer.reinstate(h.actors.admin, id, { reason: 'Mistake' });
-      expect(back.status).toBe('published');
-      await refused(h.writer.reinstate(h.actors.admin, id, { reason: 'Again' }), 409);
+      const again = await h.writer.flag(admin, id, { kind: 'retracted', reason: 'Retracted' });
+      expect(again.flag).toMatchObject({ kind: 'retracted', role: 'admin' });
+      const clear = await h.writer.unflag(curator, id, { reason: 'Sorted' });
+      expect(clear).not.toHaveProperty('flag');
+      await refused(h.writer.unflag(curator, id, { reason: 'x' }), 409);
+      expect((await h.actions(id)).slice(-3)).toEqual(['flagged', 'flagged', 'unflagged']);
     });
 
     it('needs a published version', async () => {
       const { id } = await h.draft();
-      await refused(h.writer.withdraw(h.actors.admin, id, { reason: 'x' }), 409);
-      await refused(h.writer.requestWithdrawal(h.actors.owner, id, { reason: 'x' }), 409);
+      await refused(h.writer.flag(h.actors.admin, id, { kind: 'other', reason: 'x' }), 409);
+      await refused(h.writer.remove(h.actors.admin, id, { reason: 'x' }), 409);
+      await refused(h.writer.requestRemoval(h.actors.owner, id, { reason: 'x' }), 409);
     });
 
     it('hides, shows and restores a version', async () => {

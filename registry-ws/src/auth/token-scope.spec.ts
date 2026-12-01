@@ -15,7 +15,7 @@ describe('API token scope', () => {
     ['POST', '/api/entries/abc123/submit'],
     ['POST', '/api/entries/abc123/unsubmit'],
     ['DELETE', '/api/entries/abc123/working'],
-    ['POST', '/api/entries/abc123/withdrawal-request'],
+    ['POST', '/api/entries/abc123/removal-request'],
     ['GET', '/api/account/export'],
     ['GET', '/api/account/tokens'],
     ['POST', '/api/account/tokens'],

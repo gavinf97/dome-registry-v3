@@ -93,9 +93,9 @@ describe('Entry routes', () => {
         [204, 404, 404, 204, 404, 403, 404, 401],
       ],
       [
-        'POST withdrawal-request',
+        'POST removal-request',
         published,
-        (as, t) => as.post(`/entries/${t.id}/withdrawal-request`, { reason: 'Please' }),
+        (as, t) => as.post(`/entries/${t.id}/removal-request`, { reason: 'Please' }),
         [200, 403, 404, 200, 404, 403, 404, 401],
       ],
       [
@@ -156,7 +156,7 @@ describe('Entry routes', () => {
       '/api/entries/{id}/trail',
       '/api/entries/{id}/unsubmit',
       '/api/entries/{id}/versions/{n}',
-      '/api/entries/{id}/withdrawal-request',
+      '/api/entries/{id}/removal-request',
       '/api/entries/{id}/working',
       '/api/my/entries',
     ]);
@@ -195,9 +195,9 @@ describe('Entry routes', () => {
       expect(res.status).toBe(400);
     });
 
-    it('needs a reason to ask for withdrawal', async () => {
+    it('needs a reason to ask for removal', async () => {
       const id = await h.published();
-      const res = await h.as('owner').post(`/entries/${id}/withdrawal-request`, { reason: '  ' });
+      const res = await h.as('owner').post(`/entries/${id}/removal-request`, { reason: '  ' });
       expect(res.status).toBe(400);
     });
 
@@ -380,12 +380,12 @@ describe('Entry routes', () => {
       expect(page.items[0]?.score.sections.dataset).toEqual({ done: 1, skip: 3 });
     });
 
-    it('leaves out withdrawn, hidden and purged entries', async () => {
+    it('leaves out removed, hidden and purged entries', async () => {
       const { admin } = h.actors;
       const total = async (): Promise<number> => (await list('')).total;
-      await h.writer.withdraw(admin, alpha, { reason: 'x' });
+      await h.writer.remove(admin, alpha, { reason: 'x' });
       expect(await total()).toBe(1);
-      await h.writer.reinstate(admin, alpha, { reason: 'x' });
+      await h.writer.restore(admin, alpha, { reason: 'x' });
       await h.writer.hideVersion(admin, alpha, { version: 1, reason: 'x' });
       expect(await total()).toBe(1);
       await h.writer.unhideVersion(admin, alpha, { version: 1, reason: 'x' });
@@ -508,16 +508,6 @@ describe('Entry routes', () => {
         await h.writer.unhideVersion(admin, id, { version, reason: 'Cleared' });
     });
 
-    it('keeps a withdrawn entry at its address, marked', async () => {
-      await h.writer.withdraw(h.actors.admin, id, { reason: 'Paper retracted' });
-      expect(await get<EntryDetailDto>('')).toMatchObject({
-        status: 'withdrawn',
-        withdrawn: { reason: 'Paper retracted' },
-      });
-      expect(await get('/schema.json')).toMatchObject({ public: false });
-      await h.writer.reinstate(h.actors.admin, id, { reason: 'Error' });
-    });
-
     it('answers 410 with a tombstone once purged, on every route', async () => {
       await h.writer.purge(h.actors.admin, id, { confirm: id, reason: 'Legal request' });
       for (const path of [
@@ -531,7 +521,9 @@ describe('Entry routes', () => {
       ]) {
         const res = await h.as(null).get(`/entries/${id}${path}`);
         expect(res.status).toBe(410);
-        expect(res.body).toMatchObject({ tombstone: { id } });
+        expect(res.body).toMatchObject({
+          tombstone: { id, publication: { title: 'A model for examples' } },
+        });
         expect(JSON.stringify(res.body)).not.toContain('Legal request');
       }
       expect((await h.as('owner').get(`/entries/${id}/working`)).status).toBe(410);
@@ -574,8 +566,8 @@ describe('Entry routes', () => {
       const shown = await h.published();
       const edited = await h.published();
       await h.writer.save(h.actors.owner, edited, { rev: 1, changeNote: 'x' });
-      const withdrawn = await h.published();
-      await h.writer.withdraw(h.actors.admin, withdrawn, { reason: 'x' });
+      const removed = await h.published();
+      await h.writer.remove(h.actors.admin, removed, { reason: 'x' });
 
       const page = (await h.as('owner').get('/my/entries')).body as MyEntryPageDto;
       expect(page.total).toBe(5);
@@ -585,7 +577,7 @@ describe('Entry routes', () => {
         [sent.id]: ['submitted', sent.rev],
         [shown]: ['published', 1],
         [edited]: ['draft', 2],
-        [withdrawn]: ['withdrawn', 1],
+        [removed]: ['removed', 1],
       });
       const only = (await h.as('owner').get('/my/entries?state=submitted')).body as MyEntryPageDto;
       expect(only.items.map((i) => i.id)).toEqual([sent.id]);

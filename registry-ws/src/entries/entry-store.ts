@@ -158,13 +158,14 @@ export class EntryStore {
     revision: Revision,
     states: RevisionState[],
     set: UpdateQuery<Revision>['$set'],
+    unset: (keyof Revision)[] = [],
   ): Promise<Revision | null> {
+    const update: UpdateQuery<Revision> = { $set: set, $inc: { rev: 1 } };
+    if (unset.length) update.$unset = Object.fromEntries(unset.map((k) => [k, 1]));
     return this.revisions
-      .findOneAndUpdate(
-        { _id: revision._id, rev: revision.rev, state: { $in: states } },
-        { $set: set, $inc: { rev: 1 } },
-        { new: true },
-      )
+      .findOneAndUpdate({ _id: revision._id, rev: revision.rev, state: { $in: states } }, update, {
+        new: true,
+      })
       .maxTimeMS(this.ms)
       .lean<Revision>();
   }
@@ -224,17 +225,24 @@ export class EntryStore {
     await this.notes.deleteMany({ entryId }).maxTimeMS(this.ms);
   }
 
-  async addMessage(entryId: Types.ObjectId, authorId: Types.ObjectId, text: string): Promise<void> {
-    await this.notes.create({ entryId, authorId, audience: 'owner', text, createdAt: new Date() });
+  async addMessage(
+    entryId: Types.ObjectId,
+    authorId: Types.ObjectId,
+    text: string,
+    createdAt = new Date(),
+  ): Promise<void> {
+    await this.notes.create({ entryId, authorId, audience: 'owner', text, createdAt });
   }
 
-  messages(entryId: Types.ObjectId): Promise<Note[]> {
-    return this.notes
+  /** The newest messages to the owner, oldest first. */
+  async messages(entryId: Types.ObjectId): Promise<Note[]> {
+    const notes = await this.notes
       .find({ entryId, audience: 'owner' })
-      .sort({ createdAt: 1 })
+      .sort({ createdAt: -1, _id: -1 })
       .limit(200)
       .maxTimeMS(this.ms)
       .lean<Note[]>();
+    return notes.reverse();
   }
 
   /** Copilot runs of one person, for this entry or not yet tied to one. */

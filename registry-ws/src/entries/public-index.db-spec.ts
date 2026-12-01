@@ -156,10 +156,10 @@ describe('The public entries in memory', () => {
       expect(await held()).toContain(id);
       expect(await ids()).toContain(id);
 
-      await h.writer.withdraw(actor, id, { reason: 'x' });
+      await h.writer.remove(actor, id, { reason: 'x' });
       expect(await held()).not.toContain(id);
       expect(await ids()).not.toContain(id);
-      await h.writer.reinstate(actor, id, { reason: 'x' });
+      await h.writer.restore(actor, id, { reason: 'x' });
       expect(await ids()).toContain(id);
 
       await h.writer.hideVersion(actor, id, { version: 1, reason: 'x' });
@@ -196,7 +196,7 @@ describe('The public entries in memory', () => {
         if (text.includes('"$in":["')) throw new Error('away');
         return real(stages, o);
       }) as never);
-      await h.writer.withdraw(h.actors.admin, id, { reason: 'x' });
+      await h.writer.remove(h.actors.admin, id, { reason: 'x' });
       spy.mockRestore();
       expect(await held()).toBeNull();
       expect(await ids()).not.toContain(id);
@@ -210,11 +210,11 @@ describe('The public entries in memory', () => {
     it('never loses a change made while it loads', async () => {
       const id = await h.published();
       const started = index().start();
-      await h.writer.withdraw(h.actors.admin, id, { reason: 'x' });
+      await h.writer.remove(h.actors.admin, id, { reason: 'x' });
       await started;
       expect(await held()).not.toContain(id);
       const again = index().start();
-      await h.writer.reinstate(h.actors.admin, id, { reason: 'x' });
+      await h.writer.restore(h.actors.admin, id, { reason: 'x' });
       await again;
       expect(await held()).toContain(id);
     });

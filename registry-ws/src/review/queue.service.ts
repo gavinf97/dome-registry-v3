@@ -7,7 +7,11 @@ import { ENTRY_MODEL, Entry, REVISION_MODEL, Revision } from '../models';
 import { Actor } from '../permissions/permissions';
 import { computeScore } from '../scoring/score';
 import { JournalDirectory, People } from '../seams';
-import { QUEUE_STATUSES, QueueItemDto, QueuePageDto, QueueQueryDto, QueueStatus } from './dto';
+import { PUBLIC_STATUSES } from '../entries/dto/views';
+import type { PublicStatus } from '../entries/dto/views';
+import { flagView, markedBy } from '../entries/marks';
+import { publicStateAt } from '../entries/public-state';
+import { QueueItemDto, QueuePageDto, QueueQueryDto } from './dto';
 import { HEAD_FIELDS, scopeFilter } from './scope';
 
 const DAY_MS = 86_400_000;
@@ -17,7 +21,7 @@ const DUPLICATE_LIMIT = 5000;
 
 interface Row {
   _id: Types.ObjectId;
-  status: QueueStatus;
+  status: PublicStatus;
   aiAnswers: number;
 }
 type PageEntry = Pick<
@@ -28,6 +32,7 @@ type PageEntry = Pick<
   | 'journalId'
   | 'assignedTo'
   | 'withdrawalRequested'
+  | 'flag'
   | 'publishedRevisionId'
   | 'workingRevisionId'
   | 'isAiGenerated'
@@ -55,13 +60,13 @@ export class QueueService {
         rows: Row[];
         total: { n: number }[];
         counts: { _id: string; n: number }[];
-        withdrawals: { n: number }[];
+        removals: { n: number }[];
       }>(await this.pipeline(actor, query))
       .option({ maxTimeMS: this.config.mongo.maxTimeMs });
 
-    const counts: Record<string, number> = Object.fromEntries(QUEUE_STATUSES.map((s) => [s, 0]));
+    const counts: Record<string, number> = Object.fromEntries(PUBLIC_STATUSES.map((s) => [s, 0]));
     for (const { _id, n } of result?.counts ?? []) counts[_id] = n;
-    counts.withdrawal_requested = result?.withdrawals[0]?.n ?? 0;
+    counts.removal_requested = result?.removals[0]?.n ?? 0;
     return {
       items: await this.items(actor, result?.rows ?? []),
       total: result?.total[0]?.n ?? 0,
@@ -101,7 +106,7 @@ export class QueueService {
         ? {}
         : query.state === 'waiting'
           ? { $or: [{ status: 'submitted' }, requested] }
-          : query.state === 'withdrawal_requested'
+          : query.state === 'removal_requested'
             ? requested
             : { status: query.state };
     const order: Record<string, 1 | -1> = {
@@ -136,7 +141,7 @@ export class QueueService {
       { $addFields: { shown: { $arrayElemAt: ['$shown', 0] } } },
       {
         $addFields: {
-          status: STATUS,
+          status: publicStateAt('shown'),
           aiAnswers: { $ifNull: ['$shown.aiAnswers', 0] },
           sortTitle: { $toLower: '$shown.title' },
           since: {
@@ -148,7 +153,7 @@ export class QueueService {
       {
         $facet: {
           counts: [{ $group: { _id: '$status', n: { $sum: 1 } } }],
-          withdrawals: [{ $match: requested }, { $count: 'n' }],
+          removals: [{ $match: requested }, { $count: 'n' }],
           total: [{ $match: state }, { $count: 'n' }],
           rows: [
             { $match: state },
@@ -275,7 +280,9 @@ export class QueueService {
       entry.ownerId ?? byId.get(String(entry.workingRevisionId))?.createdBy ?? null;
 
     const [names, journals, duplicates] = await Promise.all([
-      this.people.publicNames(page.flatMap((entry) => [submitterId(entry), entry.assignedTo])),
+      this.people.publicNames(
+        page.flatMap((entry) => [submitterId(entry), entry.assignedTo, markedBy(entry.flag)]),
+      ),
       this.journals.names([
         ...new Set(page.flatMap((entry) => (entry.journalId ? [entry.journalId] : []))),
       ]),
@@ -294,6 +301,7 @@ export class QueueService {
       const journalName = entry.journalId ? journals.get(entry.journalId) : undefined;
       const submittedAt = row.status === 'submitted' ? (shown?.submittedAt ?? null) : null;
       const assignedTo = person(entry.assignedTo);
+      const flag = flagView(entry.flag, names);
       return [
         {
           id: entry.shortid,
@@ -322,8 +330,9 @@ export class QueueService {
           duplicates: duplicates(entry),
           aiAnswers: row.aiAnswers,
           ...(entry.withdrawalRequested
-            ? { withdrawalRequested: { reason: str(entry.withdrawalRequested.reason) } }
+            ? { removalRequested: { reason: str(entry.withdrawalRequested.reason) } }
             : {}),
+          ...(flag ? { flag } : {}),
         },
       ];
     });
@@ -352,24 +361,4 @@ const countDrafted = {
     },
     0,
   ],
-};
-
-/** The working copy decides the status while there is one. */
-const STATUS = {
-  $switch: {
-    branches: [
-      {
-        case: {
-          $and: [
-            { $ne: [{ $ifNull: ['$workingRevisionId', null] }, null] },
-            { $in: ['$shown.state', ['draft', 'submitted', 'changes_requested', 'rejected']] },
-          ],
-        },
-        then: '$shown.state',
-      },
-      { case: { $eq: [{ $type: '$withdrawn' }, 'object'] }, then: 'withdrawn' },
-      { case: { $ne: [{ $ifNull: ['$publishedRevisionId', null] }, null] }, then: 'published' },
-    ],
-    default: 'draft',
-  },
 };
