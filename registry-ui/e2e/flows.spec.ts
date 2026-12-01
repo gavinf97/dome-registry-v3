@@ -247,7 +247,7 @@ test.describe('writing an entry', () => {
   });
 
   test('a key is asked for agreement again and is forgotten when the choice changes', async ({ page }) => {
-    await page.goto(url('/submit/q2draft0aa/copilot', 'author'));
+    await page.goto(url('/submit/q5empty0dd/copilot', 'author'));
     await expect(page.getByText('4 of 5 runs left today')).toBeVisible();
     await page.getByLabel(/I am allowed to share/).check();
     await page.getByLabel(/^Your API key/).check();

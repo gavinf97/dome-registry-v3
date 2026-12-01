@@ -19,7 +19,6 @@ from starlette.responses import JSONResponse, Response
 from starlette.types import Receive, Scope, Send
 
 from . import providers as catalogue
-from .config_file import MODELS
 from .cost import Ledger, now_utc, rate_for
 from .details import schema as details_schema
 from .errors import RunError

@@ -5,7 +5,7 @@ import pytest
 from copilot.config_file import MODELS
 from copilot.cost import Ledger, estimate_tokens, rate_for
 from copilot.errors import RunError
-from copilot.providers import DEFAULT_PROVIDERS, MODEL_ID, OWN_KEY_PROVIDERS
+from copilot.providers import DEFAULT_PROVIDERS, MODEL_ID
 
 OFF = datetime(2026, 11, 30, 15, 0, tzinfo=UTC)  # a Monday
 PEAK = datetime(2026, 11, 30, 7, 0, tzinfo=UTC)

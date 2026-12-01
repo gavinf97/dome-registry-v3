@@ -77,8 +77,7 @@ test.describe('a Copilot run outlives the page', () => {
     await expect(page.getByText('We collected 11,842 chains')).toBeVisible();
     await page.getByRole('button', { name: 'Clear Redundancy' }).click();
     await expect(page.locator('.save')).toContainText('Saved at', { timeout: 5_000 });
-    await page.goto(copilot);
-    await expect(page.getByRole('heading', { name: 'DOME Copilot has drafted this entry' })).toBeVisible();
+    await expect(page.locator('main').getByRole('link', { name: /Draft with DOME Copilot/ })).toHaveCount(0);
     await expect(page.getByText(/not in this entry yet/)).toHaveCount(0);
   });
 

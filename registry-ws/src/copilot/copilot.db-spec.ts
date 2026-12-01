@@ -410,12 +410,11 @@ describe('Copilot routes', () => {
     });
   });
 
-  it.each<[string, Record<string, string>, Buffer[], number, string?]>([
+  it.each<[string, Record<string, string>, Buffer[], number]>([
     ['another notice version', { consentVersion: 'old' }, [PDF], 409],
     ['no notice version', { consentVersion: '' }, [PDF], 400],
     ['an unknown choice', { choice: 'evil' }, [PDF], 400],
     ['an own key choice with no key', { choice: 'openai' }, [PDF], 400],
-    ['an own key with no model', { choice: 'openai' }, [PDF], 400, KEY],
     ['a model for the default', { model: 'other' }, [PDF], 400],
     ['an unknown field', { baseUrl: 'http://x' }, [PDF], 400],
     ['an operator in the id', { entryId: '{"$ne":1}' }, [PDF], 400],
@@ -426,14 +425,22 @@ describe('Copilot routes', () => {
     ['a large file that is not a PDF', {}, [Buffer.alloc(3_000_000, 65)], 415],
     ['a file over the limit', {}, [Buffer.concat([PDF, Buffer.alloc(20 * 1024 * 1024)])], 413],
     ['a long field', { consentVersion: 'x'.repeat(2000) }, [PDF], 413],
-  ])('refuses %s', async (_name, fields, files, status, key) => {
-    const res = await post(fields, files, key);
+  ])('refuses %s', async (_name, fields, files, status) => {
+    const res = await post(fields, files);
     expect([status, status === 413 ? 400 : status]).toContain(res.status);
     expect(text(res)).toContain('message');
     expect(seen).toHaveLength(0);
     expect(await runs.countDocuments()).toBe(0);
     expect(await spent()).toBe(0);
     await until(() => leftovers().length === 0);
+  });
+
+  it('refuses an own key with no model name', async () => {
+    const res = await post({ choice: 'openai' }, [PDF], KEY).expect(400);
+    expect(text(res)).toContain('name of the model');
+    expect(text(res)).not.toContain(KEY);
+    expect(seen).toHaveLength(0);
+    expect(await runs.countDocuments()).toBe(0);
   });
 
   it('refuses a body that is not a form', async () => {
@@ -808,7 +815,11 @@ describe('Copilot routes', () => {
           detail({ path: 'model/output', key: 'target', value: `see ${KEY}` }),
           { type: 'done', answers: 0 },
         ]);
-      const res = await post({ choice: 'openai', model: 'a-model', task: 'details' }, [PDF], KEY).expect(200);
+      const res = await post(
+        { choice: 'openai', model: 'a-model', task: 'details' },
+        [PDF],
+        KEY,
+      ).expect(200);
       expect(events(res).map((e) => e.type)).toEqual(['started', 'done']);
       expect((await latest())!.details).toEqual([]);
       const stored = JSON.stringify([

@@ -486,7 +486,9 @@ def test_keys_and_paper_text_never_appear_anywhere(service, fake):
         fake.script = script
         service_out(key=KEY, provider="mistral", model="m-1", task="details", title=CANARY_SENTENCE)
     fake.script = None
-    service_out(key=KEY, provider="openai", model="m-1", task="details", pdfs=[CANARY_SENTENCE.encode()])
+    service_out(
+        key=KEY, provider="openai", model="m-1", task="details", pdfs=[CANARY_SENTENCE.encode()]
+    )
     service_out(shared=KEY)
     service_out(provider=KEY)
     service_out(pdfs=[CANARY_SENTENCE.encode()])

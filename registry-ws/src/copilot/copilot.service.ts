@@ -134,7 +134,8 @@ export class CopilotService {
     const own = OWN_KEY_PRESETS.find((p) => p.id === dto.choice);
     if (own && !KEY.test(key ?? ''))
       throw new BadRequestException(`Add your ${own.label} key and try again.`);
-    if (own && !dto.model) throw new BadRequestException('Add the name of the model and try again.');
+    if (own && !dto.model)
+      throw new BadRequestException('Add the name of the model and try again.');
     if (!own && dto.model)
       throw new BadRequestException('The model can be chosen only with your own key.');
     const target = await this.target(actor, dto.entryId);
