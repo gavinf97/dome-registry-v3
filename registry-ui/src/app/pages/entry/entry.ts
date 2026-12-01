@@ -23,6 +23,7 @@ import { Loading } from '../../shared/loading';
 import { EntryNav, EntryNavExtra, anchorOf } from '../../shared/entry-nav';
 import { EntryDisclosure } from '../../shared/entry-disclosure';
 import { InfoTip } from '../../shared/info-tip';
+import { NoticeBand } from '../../shared/notice-band';
 import { StateTag } from '../../shared/state-tag';
 import { TrailList } from '../../shared/trail-list';
 
@@ -46,6 +47,7 @@ interface GoneBody {
     InfoTip,
     LoadError,
     Loading,
+    NoticeBand,
     RouterLink,
     SourceLine,
     StateTag,

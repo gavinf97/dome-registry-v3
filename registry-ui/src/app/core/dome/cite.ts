@@ -14,11 +14,12 @@ export function citation(entry: EntryDetail, origin: string): Citation {
   const published = entry.publishedAt ? new Date(entry.publishedAt) : null;
   const year = published ? String(published.getUTCFullYear()) : entry.year;
   const title = entry.publication.title || entry.title;
+  const doi = entry.doiUrl ?? doiAddress(entry.publication.doi);
   const mark = entry.flag?.kind === 'retracted' ? ' [Retracted]' : '';
   const text =
     `DOME Registry entry ${entry.id}, version ${entry.version} (${year}). ` +
     `DOME report for "${title}"${mark}.` +
-    (entry.doiUrl ? ` Paper: ${entry.doiUrl}.` : '') +
+    (doi ? ` Paper: ${doi}.` : '') +
     ` ${url}`;
   const bibtex = [
     `@misc{dome_${entry.id}_v${entry.version},`,
