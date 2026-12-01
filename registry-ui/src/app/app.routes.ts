@@ -50,6 +50,7 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/journals/team').then((m) => m.Team),
   },
   { path: 'statistics', title: 'Statistics', loadComponent: () => import('./pages/statistics/statistics').then((m) => m.Statistics) },
+  { path: 'news', title: 'News & Events', loadComponent: () => import('./pages/news/news').then((m) => m.News) },
 
   // Pages with the links of their group beside them. Some keep short addresses of their own.
   {
@@ -65,12 +66,6 @@ export const routes: Routes = [
       { path: 'privacy', title: 'Privacy', loadComponent: () => import('./pages/about/privacy').then((m) => m.AboutPrivacy) },
       { path: 'support', title: 'Support', loadComponent: () => import('./pages/about/support').then((m) => m.AboutSupport) },
     ],
-  },
-  {
-    path: 'news',
-    data: ABOUT_SECTION,
-    loadComponent: sectionLayout,
-    children: [{ path: '', pathMatch: 'full', title: 'News', loadComponent: () => import('./pages/news/news').then((m) => m.News) }],
   },
   {
     path: 'download',

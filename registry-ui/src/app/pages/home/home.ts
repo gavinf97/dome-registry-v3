@@ -4,7 +4,6 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { EntriesApi } from '../../core/api/entries.api';
 import { HeroArt } from './hero-art';
-import { CopilotMark } from '../../shared/copilot-mark';
 import { EntryList } from '../../shared/entry-list';
 import { FlowStep, FlowStrip } from '../../shared/flow-strip';
 import { InfoTip } from '../../shared/info-tip';
@@ -14,7 +13,7 @@ import { Loading } from '../../shared/loading';
 
 @Component({
   selector: 'app-home',
-  imports: [CopilotMark, DatePipe, DecimalPipe, EntryList, FlowStrip, HeroArt, InfoTip, LoadError, Loading, RouterLink],
+  imports: [DatePipe, DecimalPipe, EntryList, FlowStrip, HeroArt, InfoTip, LoadError, Loading, RouterLink],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })

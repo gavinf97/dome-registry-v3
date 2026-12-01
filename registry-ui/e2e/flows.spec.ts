@@ -442,3 +442,22 @@ test.describe('reviewing', () => {
     await expect(page.getByText('Ends on 30 Jun 2027')).toBeVisible();
   });
 });
+
+test.describe('news and events', () => {
+  test('is in the main menu, and its tabs and pages work by keyboard', async ({ page }) => {
+    await page.goto(url('/about'));
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'News & Events' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'News & Events' })).toBeVisible();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByRole('heading', { name: 'Latest news' })).toBeFocused();
+    await expectAccessible(page);
+
+    await page.getByRole('tab', { name: 'News' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page).toHaveURL(/\/news#events$/);
+    await expect(page.getByRole('heading', { name: 'Upcoming and past events' })).toBeVisible();
+    await expectAccessible(page);
+    await page.reload();
+    await expect(page.getByRole('tab', { name: 'Events' })).toHaveAttribute('aria-selected', 'true');
+  });
+});
