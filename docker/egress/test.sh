@@ -137,21 +137,31 @@ fi
 check "closed .*" "a listener on the Docker host" direct 192.168.238.81 18099
 # With gateway mode "isolated" the first address is not on the host, and Docker may give it to a
 # container, so the host itself is asked.
-if ip -4 addr 2>/dev/null | grep -q '192\.168\.238\.65/'; then
-  failed=$((failed + 1)); echo "FAIL  the Docker host holds an address on the copilot network"
+if ip -4 addr 2>/dev/null | grep -qE '192\.168\.238\.(65|161|177)/'; then
+  failed=$((failed + 1)); echo "FAIL  the Docker host holds an address on an internal network"
 else
-  passed=$((passed + 1)); echo "ok    the Docker host holds no address on the copilot network"
+  passed=$((passed + 1)); echo "ok    the Docker host holds no address on the internal networks"
 fi
 kill "$listener" 2>/dev/null; listener=
 sleep 1
 
 echo "The relay and its proxy: what each container can reach"
+addresses() { compose exec -T "$1" hostname -i | tr -d '\r'; }
 check "closed .*" "copilot to the open proxy" direct egress-open 3128
+for address in $(addresses egress-open); do
+  check "closed .*" "copilot to the open proxy by its address $address" direct "$address" 3128
+done
 check "open" "copilot to the relay" direct model-relay 8001
 check "open" "copilot to the stand-in for the API, so the next check means something" direct registry-ws 3100
 from=model-relay
 check "closed .*" "relay to the API" direct registry-ws 3100
 check "closed .*" "relay to the proxy of Copilot" direct egress 3128
+for address in $(addresses registry-ws); do
+  check "closed .*" "relay to the API by its address $address" direct "$address" 3100
+done
+for address in $(addresses egress); do
+  check "closed .*" "relay to the proxy of Copilot by its address $address" direct "$address" 3128
+done
 check "closed .*" "relay to the internet" direct 1.1.1.1 443
 check "closed .*" "relay to a provider address" direct "$ALLOWED_ADDRESS" 443
 check "closed .*" "relay to a name outside Docker" direct pypi.org 443
