@@ -1,5 +1,11 @@
 // Looks that the About, Help and Download pages share, on top of the blocks in src/styles.
 // Not encapsulated, so every rule starts from .section-content.
+@media (max-width: 991px) {
+  .section-layout > app-side-nav {
+    padding-bottom: var(--space-3);
+  }
+}
+
 .section-content {
   // The page is tinted, so the heads of cards are a step darker than it.
   --head-tint: color-mix(in srgb, var(--dome-pale) 80%, var(--dome-surface));
@@ -61,6 +67,10 @@
       padding-bottom: var(--space-3);
       border-bottom: 3px solid var(--dome-orange);
     }
+  }
+
+  .band .card-grid.is-three {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   }
 
   .card-grid {
@@ -126,7 +136,7 @@
   // Links to other pages, as tiles with an icon beside the words.
   .link-tiles {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
     gap: var(--space-3);
     max-width: none;
     margin: var(--space-4) 0 0;

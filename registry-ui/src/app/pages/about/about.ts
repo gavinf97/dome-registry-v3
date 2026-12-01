@@ -10,6 +10,16 @@ import { PUBLICATIONS } from './publications';
   imports: [FlowStrip, InfoTip, RouterLink],
   templateUrl: './about.html',
   styles: `
+    .band .dome-tiles {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    }
+
+    @media (min-width: 1200px) {
+      .band .dome-tiles {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
     .dome-tiles h3 {
       margin: 0 0 var(--space-2);
     }
