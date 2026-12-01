@@ -193,7 +193,7 @@ export class EntryDisclosure {
           return 'This entry is marked as AI generated, and Registry v1 kept no record of human checks.';
         if (!d.drafted) return 'People wrote the 21 answers, and AI drafted some of the details.';
         return d.unchecked
-          ? `AI drafted ${d.drafted} of the 21 answers, and a person has not checked ${d.unchecked === d.drafted ? 'any of them' : `${d.unchecked} of them`} yet.`
+          ? `AI drafted ${d.drafted} of the 21 answers, and no person has checked ${d.unchecked === d.drafted ? 'any of them' : `${d.unchecked} of them`} yet.`
           : `AI drafted ${d.drafted} of the 21 answers, and a person accepted or edited each of those drafts.`;
     }
   });
@@ -202,7 +202,7 @@ export class EntryDisclosure {
     const d = this.counts();
     if (this.byMark() && !d.human) return [];
     return [
-      { key: 'accepted', n: d.accepted, label: 'AI draft, accepted by a person unchanged' },
+      { key: 'accepted', n: d.accepted, label: 'AI draft, accepted unchanged by a person' },
       { key: 'edited', n: d.edited, label: 'AI draft, edited by a person' },
       { key: 'unchecked', n: d.unchecked, label: 'AI draft, not checked yet' },
       { key: 'human', n: d.human, label: 'written by a person' },

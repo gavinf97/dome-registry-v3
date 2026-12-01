@@ -41,6 +41,8 @@ export function disclosureOf(entry: Pick<EntryDetail, 'content' | 'provenance'>)
     if (answer.source === 'agent_skill') tools.add('the DOME agent skill');
     else tools.add(answer.model ? `DOME Copilot (${answer.model})` : 'DOME Copilot');
   }
+  // A draft without a model adds nothing once a model is named.
+  if ([...tools].some((t) => t.startsWith('DOME Copilot ('))) tools.delete('DOME Copilot');
   d.tools = [...tools];
   return d;
 }
