@@ -86,6 +86,7 @@ test.describe('the archive', () => {
   const card = (page: Page) => page.getByRole('region', { name: 'Latest archive' });
 
   test('links to the newest version as long as no version is recorded', async ({ page }) => {
+    await answer(page, JSON.stringify({ conceptDoi: '10.5281/zenodo.18301460', conceptUrl: CONCEPT, versionDoi: null, versionUrl: null, version: null, date: null, entries: null, files: [] }));
     await page.goto(url('/download'));
     await expect(card(page).getByRole('link', { name: 'Open the latest archive' })).toHaveAttribute('href', CONCEPT);
     await expect(card(page).getByText('Version', { exact: true })).toHaveCount(0);

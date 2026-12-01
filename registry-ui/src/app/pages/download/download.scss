@@ -60,6 +60,12 @@
     gap: var(--space-1) var(--space-4);
     margin: 0;
     padding: var(--space-2) var(--space-4);
+
+    // A file name is one long word.
+    > :first-child {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
   }
 
   li + li {
