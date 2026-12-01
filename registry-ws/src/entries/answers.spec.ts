@@ -154,7 +154,7 @@ describe('answers from an owner', () => {
 
 describe('answers from a curator', () => {
   it('are marked as the curator and accepted', () => {
-    expect(apply('Five', draftOf(runA), { value: 'Ten' }, 'curator').provenance).toEqual({
+    expect(apply('Five', undefined, { value: 'Ten' }, 'curator').provenance).toEqual({
       source: 'curator',
       ...accepted,
     });
@@ -162,6 +162,14 @@ describe('answers from a curator', () => {
       apply('Five', draftOf(runA), { value: 'Five', accepted: true }, 'curator').provenance,
     ).toEqual({ ...draftOf(runA), ...accepted });
     expect(apply('Five', undefined, { value: 'Five' }, 'curator').changed).toBe(false);
+  });
+
+  it('cannot hide that an answer began as a draft', () => {
+    expect(apply('Five', draftOf(runA), { value: 'Ten' }, 'curator').provenance).toEqual({
+      ...draftOf(runA),
+      edited: true,
+      ...accepted,
+    });
   });
 });
 

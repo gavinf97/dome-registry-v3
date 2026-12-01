@@ -80,6 +80,9 @@ function curatorEdit(
   const { origin, isSame } = change;
   if (!isSame && origin.source === 'copilot' && origin.runId)
     return newDraft(change, previous, context);
+  // Reviewers and readers must still see that the text began as a draft.
+  if (!isSame && previous && isDrafted(previous))
+    return { provenance: { ...previous, edited: true, ...accepted(context) } };
   if (!isSame) return { provenance: { source: 'curator', ...accepted(context) } };
   if (origin.accepted && previous && needsAcceptance(previous))
     return { provenance: { ...previous, ...accepted(context) } };

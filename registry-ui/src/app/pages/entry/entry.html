@@ -60,14 +60,6 @@
           }
         </dl>
         <ul class="facts-row">
-          @if (e.isAiGenerated && isPublic()) {
-            <li>
-              <app-copilot-mark [size]="22" /> Drafted by software, checked by a person
-              <app-info-tip about="drafted answers">
-                {{ draftedCount() || 'Some' }} of the 21 answers were first drafted by DOME Copilot or an agent. A person checked each one before it was published.
-              </app-info-tip>
-            </li>
-          }
           @if (e.importedFromV1) {
             <li>
               Imported from Registry v1
@@ -88,6 +80,7 @@
     </header>
 
     <div class="page">
+      <app-entry-disclosure [entry]="e" />
       @if (e.withdrawn; as w) {
         <div class="notice is-caution">
           <h2>This entry was withdrawn on {{ w.at | date: 'd MMMM y' }}</h2>

@@ -21,9 +21,9 @@ import {
 export interface EntryQuery {
   q?: string;
   journal?: string;
-  year?: string;
-  ai?: string;
-  minScore?: number | null;
+  yearFrom?: number | null;
+  yearTo?: number | null;
+  authorship?: string;
   sort?: string;
   skip?: number;
   limit?: number;

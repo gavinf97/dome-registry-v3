@@ -7,8 +7,10 @@ import { ENTRY_MODEL } from '../models';
 import type { Entry } from '../models';
 import { DOME_FIELD_PATHS } from '../scoring/fields';
 import { JournalDirectory } from '../seams';
+import { AUTHORSHIPS, authorshipAt } from './authorship';
+import type { Authorship } from './authorship';
 import type { ListEntriesDto } from './dto/inputs';
-import type { EntryPageDto, FacetsDto } from './dto/views';
+import type { EntryPageDto, FacetsDto, YearRangeDto } from './dto/views';
 import { EntryStore } from './entry-store';
 import { summaryView } from './entry-views';
 import { PublicRow, publicEntries } from './public-entries';
@@ -40,11 +42,29 @@ export function textFilter(q: string | undefined): PipelineStage.Match['$match']
   };
 }
 
+const YEAR = 'revision.publication.year';
+const FOUR_DIGITS = /^\d{4}$/;
+/** The oldest year the submission rules accept. */
+const OLDEST_YEAR = '1950';
+
+/** Years are stored as text, so a range also asks for four digits. */
+function yearFilter({ year, yearFrom, yearTo }: ListEntriesDto): PipelineStage.Match[] {
+  if (!year && !yearFrom && !yearTo) return [];
+  const range = {
+    $regex: FOUR_DIGITS,
+    ...(yearFrom ? { $gte: yearFrom } : {}),
+    ...(yearTo ? { $lte: yearTo } : {}),
+    ...(year ? { $eq: year } : {}),
+  };
+  return [{ $match: { [YEAR]: range } }];
+}
+
 interface SearchResult {
-  items: PublicRow[];
+  items: (PublicRow & { authorship: Authorship })[];
   total: { n: number }[];
   journals: { _id: string; count: number }[];
   years: { _id: string; count: number }[];
+  authorship: { _id: Authorship; count: number }[];
 }
 
 @Injectable()
@@ -57,7 +77,7 @@ export class EntrySearch {
   ) {}
 
   async list(query: ListEntriesDto): Promise<EntryPageDto> {
-    const result = await this.run(query);
+    const [result, yearRange] = await Promise.all([this.run(query), this.yearRange()]);
     const scores = await this.store.scores(result.items.map((row) => row.revision));
     const names = await this.journals.names([
       ...new Set([
@@ -70,18 +90,28 @@ export class EntrySearch {
     return {
       items: result.items.map((row) =>
         summaryView(
-          { entry: row, revision: row.revision, score: scores(row.revision) },
+          {
+            entry: row,
+            revision: row.revision,
+            score: scores(row.revision),
+            authorship: row.authorship,
+          },
           ref(row.journalId),
         ),
       ),
       total: result.total[0]?.n ?? 0,
       skip: query.skip,
       limit: query.limit,
-      facets: this.facets(result, names),
+      facets: this.facets(result, names, yearRange),
     };
   }
 
-  private facets(result: SearchResult, names: Map<string, string>): FacetsDto {
+  private facets(
+    result: SearchResult,
+    names: Map<string, string>,
+    yearRange: YearRangeDto | null,
+  ): FacetsDto {
+    const counts = new Map(result.authorship.map((a) => [a._id, a.count]));
     return {
       journals: result.journals.map((j) => ({
         id: j._id,
@@ -89,16 +119,24 @@ export class EntrySearch {
         count: j.count,
       })),
       years: result.years.map((y) => ({ year: y._id, count: y.count })),
+      authorship: Object.fromEntries(
+        AUTHORSHIPS.map((a) => [a, counts.get(a) ?? 0]),
+      ) as unknown as FacetsDto['authorship'],
+      yearRange,
     };
   }
 
   private async run(query: ListEntriesDto): Promise<SearchResult> {
     const filters: PipelineStage.Match['$match'] = textFilter(query.q);
-    if (query.year) filters['revision.publication.year'] = query.year;
     if (query.minScore) filters['revision.score.total'] = { $gte: query.minScore };
     const entryMatch: PipelineStage.Match['$match'] = {};
     if (query.journal) entryMatch.journalId = query.journal;
-    if (query.ai !== undefined) entryMatch.isAiGenerated = query.ai ? true : { $ne: true };
+    // Each filter is left out of its own counts, so that the other choices still show a number.
+    const byYear: PipelineStage.FacetPipelineStage[] = yearFilter(query);
+    const byAuthorship: PipelineStage.FacetPipelineStage[] = query.authorship
+      ? [{ $match: { authorship: query.authorship } }]
+      : [];
+    const both = [...byYear, ...byAuthorship];
 
     const count = (
       path: string,
@@ -113,18 +151,39 @@ export class EntrySearch {
       .aggregate<SearchResult>([
         ...publicEntries(entryMatch),
         { $match: filters },
+        { $addFields: { authorship: authorshipAt('revision') } },
         { $project: PROJECTION },
         {
           $facet: {
-            items: [{ $sort: SORTS[query.sort] }, { $skip: query.skip }, { $limit: query.limit }],
-            total: [{ $count: 'n' }],
-            journals: count('journalId', { count: -1, _id: 1 }),
-            years: count('revision.publication.year', { _id: -1 }),
+            items: [
+              ...both,
+              { $sort: SORTS[query.sort] },
+              { $skip: query.skip },
+              { $limit: query.limit },
+            ],
+            total: [...both, { $count: 'n' }],
+            journals: [...both, ...count('journalId', { count: -1, _id: 1 })],
+            years: [...byAuthorship, ...count(YEAR, { _id: -1 })],
+            authorship: [...byYear, ...count('authorship', { _id: 1 })],
           },
         },
       ])
       .option({ maxTimeMS: this.config.mongo.maxTimeMs });
-    return result ?? { items: [], total: [], journals: [], years: [] };
+    return result ?? { items: [], total: [], journals: [], years: [], authorship: [] };
+  }
+
+  /** The ends of the year filter. Text such as "Under review" and impossible years are left out. */
+  private async yearRange(): Promise<YearRangeDto | null> {
+    const newest = String(new Date().getUTCFullYear() + 1);
+    const [range] = await this.entries
+      .aggregate<YearRangeDto>([
+        ...publicEntries(),
+        { $match: { [YEAR]: { $regex: FOUR_DIGITS, $gte: OLDEST_YEAR, $lte: newest } } },
+        { $group: { _id: null, from: { $min: `$${YEAR}` }, to: { $max: `$${YEAR}` } } },
+        { $project: { _id: 0, from: 1, to: 1 } },
+      ])
+      .option({ maxTimeMS: this.config.mongo.maxTimeMs });
+    return range ?? null;
   }
 }
 
@@ -132,6 +191,7 @@ const PROJECTION = {
   shortid: 1,
   journalId: 1,
   isAiGenerated: 1,
+  authorship: 1,
   publishedVersions: 1,
   titleKey: { $toLower: '$revision.publication.title' },
   'revision._id': 1,

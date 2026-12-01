@@ -25,10 +25,10 @@ test.describe('finding entries', () => {
     await page.goto(url('/browse'));
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page).toHaveURL(/skip=20/);
-    const radio = page.getByLabel('Drafted with DOME Copilot');
+    const radio = page.getByRole('radio', { name: /AI assisted/ });
     await radio.focus();
     await page.keyboard.press('Space');
-    await expect(page).toHaveURL(/ai=true/);
+    await expect(page).toHaveURL(/authorship=ai/);
     await expect(page).not.toHaveURL(/skip=/);
     await expect(radio).toBeFocused();
   });

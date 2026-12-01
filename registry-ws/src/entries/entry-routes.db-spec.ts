@@ -252,12 +252,15 @@ describe('Entry routes', () => {
           { year: '2024', count: 1 },
           { year: '2020', count: 1 },
         ],
+        authorship: { ai: 0, human: 2, unknown: 0 },
+        yearRange: { from: '2020', to: '2024' },
       });
       expect(page.items.find((i) => i.id === alpha)).toMatchObject({
         title: 'A model for examples',
         journalRef: { id: J1.id, name: J1.name },
         score: { total: 1, max: 21, sections: { dataset: { done: 1, skip: 3 } } },
         isAiGenerated: false,
+        authorship: 'human',
         version: 1,
       });
     });
@@ -269,9 +272,75 @@ describe('Entry routes', () => {
       expect(await ids(`?journal=${J2.id}`)).toEqual([beta]);
       expect(await ids('?year=2024')).toEqual([alpha]);
       expect(await ids('?minScore=2')).toEqual([beta]);
-      expect(await ids('?ai=true')).toEqual([]);
-      expect(await ids('?ai=false')).toHaveLength(2);
+      expect(await ids('?yearFrom=2021')).toEqual([alpha]);
+      expect(await ids('?yearTo=2023')).toEqual([beta]);
+      expect(await ids('?yearFrom=2020&yearTo=2024')).toHaveLength(2);
+      expect(await ids('?yearFrom=2024&yearTo=2020')).toEqual([]);
+      expect(await ids('?authorship=ai')).toEqual([]);
+      expect(await ids('?authorship=human')).toHaveLength(2);
       expect(await ids('?limit=1&skip=1')).toEqual([alpha]);
+    });
+
+    it('counts each filter without itself and keeps the year range whole', async () => {
+      const { facets, total } = await list('?yearFrom=2021&q=uniprot');
+      expect(total).toBe(1);
+      expect(facets.years).toEqual([{ year: '2024', count: 1 }]);
+      expect((await list('?yearFrom=2021')).facets.years).toHaveLength(2);
+      expect((await list('?authorship=ai')).facets.authorship).toEqual({
+        ai: 0,
+        human: 2,
+        unknown: 0,
+      });
+      expect(facets.yearRange).toEqual({ from: '2020', to: '2024' });
+      expect((await list('?q=zzz')).facets.yearRange).toEqual({ from: '2020', to: '2024' });
+    });
+
+    it('never counts a year that is text or cannot be right', async () => {
+      const { publishedRevisionId } = await h.entry(alpha);
+      const setYear = (year: string) =>
+        h.revisions.updateOne({ _id: publishedRevisionId }, { $set: { 'publication.year': year } });
+      for (const year of ['Under review', '0024', '9999', '']) {
+        await setYear(year);
+        expect((await list('')).facets.yearRange).toEqual({ from: '2020', to: '2020' });
+        expect(await ids('?yearFrom=2020&yearTo=2026')).toEqual([beta]);
+      }
+      await setYear('Under review');
+      expect(await ids('?yearFrom=2020')).toEqual([beta]);
+      await setYear('2024');
+    });
+
+    it('never calls an entry human when AI helped or when nothing is recorded', async () => {
+      const { _id, publishedRevisionId } = await h.entry(alpha);
+      const shown = async () => {
+        const item = (await list('')).items.find((i) => i.id === alpha);
+        const { authorship } = (await h.as(null).get(`/entries/${alpha}`)).body as EntryDetailDto;
+        expect(item?.authorship).toBe(authorship);
+        for (const a of ['ai', 'human', 'unknown'])
+          expect((await ids(`?authorship=${a}`)).includes(alpha)).toBe(a === authorship);
+        return authorship;
+      };
+      const provenance = (key: string, source: string) =>
+        h.revisions.updateOne(
+          { _id: publishedRevisionId },
+          { $set: { provenance: { [key]: { source } } } },
+        );
+      const original = (await h.revisions.findById(publishedRevisionId).lean())?.provenance;
+      await provenance('dataset/splits#validationUsed', 'copilot');
+      expect(await shown()).toBe('ai');
+      await provenance('dataset/splits', 'agent_skill');
+      expect(await shown()).toBe('ai');
+      await provenance('dataset/splits', 'v1_import');
+      const legacy = { v1Id: 'example', sourceHash: 'x' };
+      for (const [mark, expected] of [
+        [null, 'unknown'],
+        [true, 'ai'],
+        [false, 'human'],
+      ] as const) {
+        await h.entries.updateOne({ _id }, { $set: { legacy, isAiGenerated: mark } });
+        expect(await shown()).toBe(expected);
+      }
+      await h.entries.updateOne({ _id }, { $unset: { legacy: 1 } });
+      await h.revisions.updateOne({ _id: publishedRevisionId }, { $set: { provenance: original } });
     });
 
     it('searches words in any field and escapes them', async () => {
@@ -290,7 +359,10 @@ describe('Entry routes', () => {
       'skip=-1',
       'sort=owner',
       'year=20',
-      'ai=perhaps',
+      'authorship=perhaps',
+      'ai=true',
+      'yearFrom=20',
+      'yearTo[$ne]=x',
       'minScore=22',
       'q[$ne]=x',
       'journal[$ne]=x',

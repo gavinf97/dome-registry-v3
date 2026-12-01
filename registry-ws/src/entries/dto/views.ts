@@ -3,6 +3,8 @@ import { DETAILS_SCHEMA } from '../../details/dto';
 import type { Details } from '../../details/types';
 import { REVISION_STATES } from '../../models';
 import type { AnswerSource, RevisionState } from '../../models';
+import { AUTHORSHIPS } from '../authorship';
+import type { Authorship } from '../authorship';
 import type { DomeContent, DomeSection } from '../../scoring/fields';
 
 export const PUBLIC_STATUSES = [
@@ -83,6 +85,12 @@ export class EntrySummaryDto {
   @ApiProperty() doi!: string;
   @ApiProperty({ type: ScoreDto }) score!: ScoreDto;
   @ApiProperty({ type: Boolean, nullable: true }) isAiGenerated!: boolean | null;
+  @ApiProperty({
+    enum: AUTHORSHIPS,
+    description:
+      'AI assisted when a tool drafted any answer or detail. Unknown when an import has no record.',
+  })
+  authorship!: Authorship;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) publishedAt!: Date | null;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;
   @ApiProperty({ description: 'The published version number. 0 before the first one.' })
@@ -215,9 +223,27 @@ export class YearFacetDto {
   @ApiProperty() year!: string;
   @ApiProperty() count!: number;
 }
+export class YearRangeDto {
+  @ApiProperty({ example: '2004' }) from!: string;
+  @ApiProperty({ example: '2026' }) to!: string;
+}
+export class AuthorshipFacetDto {
+  @ApiProperty() ai!: number;
+  @ApiProperty() human!: number;
+  @ApiProperty() unknown!: number;
+}
 export class FacetsDto {
   @ApiProperty({ type: [JournalFacetDto] }) journals!: JournalFacetDto[];
-  @ApiProperty({ type: [YearFacetDto] }) years!: YearFacetDto[];
+  @ApiProperty({ type: [YearFacetDto], description: 'Counted without the year filter.' })
+  years!: YearFacetDto[];
+  @ApiProperty({ type: AuthorshipFacetDto, description: 'Counted without its own filter.' })
+  authorship!: AuthorshipFacetDto;
+  @ApiProperty({
+    type: YearRangeDto,
+    nullable: true,
+    description: 'The oldest and newest year of all published entries, whatever the search.',
+  })
+  yearRange!: YearRangeDto | null;
 }
 export class EntryPageDto {
   @ApiProperty({ type: [EntrySummaryDto] }) items!: EntrySummaryDto[];

@@ -6,6 +6,7 @@ export type PublicStatus =
 export type AnswerSource =
   'manual' | 'copilot' | 'agent_skill' | 'curator' | 'v1_import' | 'wizard';
 export type SectionKey = 'dataset' | 'optimization' | 'model' | 'evaluation';
+export type Authorship = 'ai' | 'human' | 'unknown';
 export type Can = Record<string, boolean>;
 
 export interface Person {
@@ -61,6 +62,8 @@ export interface EntrySummary {
   doi: string;
   score: Score;
   isAiGenerated: boolean | null;
+  /** "ai" when a tool drafted any answer or detail. "unknown" when an import has no record. */
+  authorship: Authorship;
   publishedAt: string | null;
   updatedAt: string;
   version: number;
@@ -162,7 +165,12 @@ export interface Page<T> {
 export interface EntryPage extends Page<EntrySummary> {
   facets: {
     journals: { id: string; name: string; count: number }[];
+    /** Counted without the year filter. */
     years: { year: string; count: number }[];
+    /** Counted without its own filter. */
+    authorship: Record<Authorship, number>;
+    /** The ends of the whole record, whatever the search. */
+    yearRange: { from: string; to: string } | null;
   };
 }
 
@@ -317,7 +325,7 @@ export interface MyEntry extends EntrySummary {
   owned: true;
 }
 
-export interface QueueItem extends EntrySummary {
+export interface QueueItem extends Omit<EntrySummary, 'authorship'> {
   status: PublicStatus;
   submittedAt: string | null;
   /** 0 when the entry is not waiting. */

@@ -1,10 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
-  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -18,6 +17,8 @@ import {
 import { DetailInputDto, MAX_DETAIL_INPUTS, OriginDto } from '../../details/dto';
 import { DOME_FIELD_PATHS } from '../../scoring/fields';
 import { LIMITS } from '../../schema-document/limits';
+import { AUTHORSHIPS } from '../authorship';
+import type { Authorship } from '../authorship';
 import { PUBLIC_STATUSES } from './views';
 import type { PublicStatus } from './views';
 
@@ -157,9 +158,6 @@ export class ReasonDto {
   reason!: string;
 }
 
-const toBoolean = ({ value }: { value: unknown }): unknown =>
-  value === 'true' ? true : value === 'false' ? false : value;
-
 export class PageQueryDto {
   @ApiPropertyOptional({ default: 0 })
   @IsOptional()
@@ -199,11 +197,25 @@ export class ListEntriesDto extends PageQueryDto {
   @Matches(/^\d{4}$/, { message: 'The year must have four digits.' })
   year?: string;
 
-  @ApiPropertyOptional({ description: 'True for entries drafted with AI tools.' })
+  @ApiPropertyOptional({ example: '2015', description: 'The first year of a range.' })
   @IsOptional()
-  @Transform(toBoolean)
-  @IsBoolean()
-  ai?: boolean;
+  @IsString()
+  @Matches(/^\d{4}$/, { message: 'The first year must have four digits.' })
+  yearFrom?: string;
+
+  @ApiPropertyOptional({ example: '2024', description: 'The last year of a range.' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}$/, { message: 'The last year must have four digits.' })
+  yearTo?: string;
+
+  @ApiPropertyOptional({
+    enum: AUTHORSHIPS,
+    description: 'AI assisted, written by people, or not recorded in Registry v1.',
+  })
+  @IsOptional()
+  @IsIn(AUTHORSHIPS)
+  authorship?: Authorship;
 
   @ApiPropertyOptional({ minimum: 0, maximum: 21 })
   @IsOptional()

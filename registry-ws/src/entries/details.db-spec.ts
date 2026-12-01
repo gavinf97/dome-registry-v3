@@ -8,7 +8,7 @@ import { COPILOT_RUN_MODEL, CopilotRun } from '../models';
 import { LIMITS } from '../schema-document/limits';
 import { computeScore } from '../scoring/score';
 import { StatsModule } from '../stats/stats.module';
-import type { CompareDto, EntryDetailDto, WorkingCopyDto } from './dto/views';
+import type { CompareDto, EntryDetailDto, EntryPageDto, WorkingCopyDto } from './dto/views';
 import { Harness } from './testing/harness';
 
 const KEY = 'k'.repeat(64);
@@ -477,7 +477,6 @@ describe('Details', () => {
       '/review?isAiGenerated=false',
       '/review/latest',
       '/review/total',
-      `/entries?q=${id}`,
     ];
 
     it('the score, the old routes or the v1.0.0 export, byte for byte', async () => {
@@ -513,6 +512,9 @@ describe('Details', () => {
         currentDetails().slots.length,
       );
       expect(await read()).toEqual(before);
+      // The list must say that a tool drafted something here, though the old mark stays as it was.
+      const list = (await h.as(null).get(`/entries?q=${id}`)).body as EntryPageDto;
+      expect(list.items).toMatchObject([{ id, isAiGenerated: false, authorship: 'ai' }]);
       expect(shown.score).toEqual(computeScore(plain!.content));
     });
 

@@ -38,7 +38,7 @@ export function sourceLabel(answer: Answer | undefined): string {
   const base = SOURCES[answer.source] ?? 'Source not recorded';
   if (!isDrafted(answer)) return base;
   if (!answer.accepted) return `${base}. Not checked yet`;
-  return answer.edited ? `${base}, then edited by the author` : `${base}, accepted by the author`;
+  return answer.edited ? `${base}, then edited by a person` : `${base}, accepted by a person`;
 }
 
 /** Action names from the API's trail. Unknown ones are shown as plain words. */

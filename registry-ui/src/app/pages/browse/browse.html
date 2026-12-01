@@ -38,60 +38,39 @@
       <div id="filters" class="filters" [class.is-open]="filtersOpen()">
         <h2 id="filters-heading">Filters</h2>
 
+        @if (bounds(); as b) {
+          <fieldset class="field">
+            <legend>Year of the paper</legend>
+            <app-year-range [min]="b.from" [max]="b.to" [from]="years().from ?? b.from" [to]="years().to ?? b.to" [counts]="yearCounts()" (changed)="setYears($event)" />
+          </fieldset>
+        }
+
         <fieldset class="field">
-          <legend>Journal</legend>
-          @for (j of journals(); track j.id) {
+          <legend>
+            How it was written
+            <app-info-tip about="how entries were written">
+              AI assisted means that DOME Copilot or the DOME agent skill drafted part of the entry, or that Registry v1 marked it as AI generated.
+            </app-info-tip>
+          </legend>
+          @for (a of authorships(); track a.id) {
             <div class="choice">
-              <input
-                type="radio"
-                name="journal"
-                [id]="'journal-' + j.id"
-                [checked]="journal() === j.id"
-                (change)="set({ journal: j.id })"
-              />
-              <label [for]="'journal-' + j.id">{{ j.name }} <span class="muted">({{ j.count }})</span></label>
+              <input type="radio" name="authorship" [id]="'by-' + (a.id || 'any')" [checked]="kind() === a.id" (change)="set({ authorship: a.id })" />
+              <label [for]="'by-' + (a.id || 'any')">
+                <span>
+                  @if (a.id === 'ai') {
+                    <app-copilot-mark [size]="20" />
+                  }
+                  {{ a.label }}
+                </span>
+                <span class="count">{{ a.count.toLocaleString('en-GB') }}</span>
+              </label>
             </div>
           }
-          @if (moreJournals()) {
-            <button type="button" class="link-button small" (click)="allJournals.set(true)">Show all journals</button>
-          }
         </fieldset>
 
-        <div class="field">
-          <label for="year">Year of the paper</label>
-          <select id="year" class="input" (change)="set({ year: val($event) })">
-            <option value="" [selected]="!year()">Any year</option>
-            @for (y of page()?.facets?.years ?? []; track y.year) {
-              <option [value]="y.year" [selected]="year() === y.year">{{ y.year }} ({{ y.count }})</option>
-            }
-          </select>
-        </div>
-
-        <div class="field">
-          <label for="min-score">Fields reported</label>
-          <select id="min-score" class="input" (change)="set({ minScore: +val($event) })">
-            <option value="0" [selected]="!minScore()">Any number</option>
-            @for (s of scores; track s) {
-              <option [value]="s" [selected]="minScore() === s">At least {{ s }} of 21</option>
-            }
-          </select>
-        </div>
-
-        <fieldset class="field">
-          <legend>First draft</legend>
-          <div class="choice">
-            <input type="radio" name="ai" id="ai-any" [checked]="!ai()" (change)="set({ ai: '' })" />
-            <label for="ai-any">Any</label>
-          </div>
-          <div class="choice">
-            <input type="radio" name="ai" id="ai-no" [checked]="ai() === 'false'" (change)="set({ ai: 'false' })" />
-            <label for="ai-no">Written by people</label>
-          </div>
-          <div class="choice">
-            <input type="radio" name="ai" id="ai-yes" [checked]="ai() === 'true'" (change)="set({ ai: 'true' })" />
-            <label for="ai-yes">Drafted with DOME Copilot</label>
-          </div>
-        </fieldset>
+        @if (filterCount()) {
+          <button type="button" class="button button-small reset" (click)="reset()">Reset filters</button>
+        }
       </div>
     </aside>
 
@@ -110,9 +89,9 @@
 
       @if (chips().length) {
         <ul class="chips" aria-label="Filters in use">
-          @for (chip of chips(); track chip.key) {
+          @for (chip of chips(); track chip.keys[0]) {
             <li>
-              <button type="button" class="chip" (click)="remove(chip.key)">
+              <button type="button" class="chip" (click)="remove(chip.keys)">
                 {{ chip.label }}
                 <i class="icon icon-common icon-times" aria-hidden="true"></i>
                 <span class="visually-hidden">Remove this filter</span>

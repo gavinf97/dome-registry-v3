@@ -7,13 +7,15 @@ import { ENTRY_MODEL, REVISION_MODEL } from '../models';
 import type { Entry, Revision } from '../models';
 import { Actor, can } from '../permissions/permissions';
 import { JournalDirectory } from '../seams';
+import { authorshipAt } from './authorship';
+import type { Authorship } from './authorship';
 import type { MyEntriesDto } from './dto/inputs';
 import type { MyEntryPageDto, PublicStatus } from './dto/views';
 import { EntryStore } from './entry-store';
 import { statusOf, summaryView } from './entry-views';
 import { idOf } from './writer-tools';
 
-type Row = Entry & { current: Revision; working?: Revision };
+type Row = Entry & { current: Revision; working?: Revision; authorship: Authorship };
 
 /** What the list shows for an entry: the open copy when there is one, else the published version. */
 function shownStatus(row: Row): PublicStatus {
@@ -74,6 +76,7 @@ export class MyEntries {
               { $limit: query.limit },
               this.lookup('currentId', 'current'),
               { $unwind: '$current' },
+              { $set: { authorship: authorshipAt('current') } },
               {
                 $project: {
                   'working.content': 0,
@@ -96,7 +99,12 @@ export class MyEntries {
     return {
       items: rows.map((row) => ({
         ...summaryView(
-          { entry: row, revision: row.current, score: scores(row.current) },
+          {
+            entry: row,
+            revision: row.current,
+            score: scores(row.current),
+            authorship: row.authorship,
+          },
           row.journalId
             ? { id: row.journalId, name: names.get(row.journalId) ?? row.journalId }
             : undefined,

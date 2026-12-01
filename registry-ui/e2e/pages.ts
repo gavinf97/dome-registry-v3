@@ -4,7 +4,7 @@ export type Viewer = 'visitor' | 'author' | 'curator' | 'admin';
 export const PAGES: { name: string; path: string; as?: Viewer }[] = [
   { name: 'home', path: '/' },
   { name: 'browse', path: '/browse' },
-  { name: 'browse with filters', path: '/browse?q=protein&minScore=15' },
+  { name: 'browse with filters', path: '/browse?q=protein&yearFrom=2025&authorship=ai' },
   { name: 'browse with no results', path: '/browse?q=zzz' },
   { name: 'entry', path: '/review/kq7m2xd0aa' },
   { name: 'older version', path: '/review/kq7m2xd0aa/versions/2' },

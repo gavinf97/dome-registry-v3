@@ -7,7 +7,6 @@ import { EntriesApi } from '../../core/api/entries.api';
 import { Answer } from '../../core/api/types';
 import { citation } from '../../core/dome/cite';
 import { DOME_FIELDS, DOME_SECTIONS, contentValue } from '../../core/dome/fields';
-import { isDrafted } from '../../core/dome/labels';
 import { plainDoi, plainLine } from '../../core/dome/markdown';
 import { DetailsLoader } from '../../core/dome/details';
 import { RegistryTitle } from '../../core/title.strategy';
@@ -19,7 +18,7 @@ import { DetailList } from '../../shared/detail-list';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { EntryNav, EntryNavExtra, anchorOf } from '../../shared/entry-nav';
-import { CopilotMark } from '../../shared/copilot-mark';
+import { EntryDisclosure } from '../../shared/entry-disclosure';
 import { InfoTip } from '../../shared/info-tip';
 import { StateTag } from '../../shared/state-tag';
 import { TrailList } from '../../shared/trail-list';
@@ -35,10 +34,10 @@ interface GoneBody {
   selector: 'app-entry',
   imports: [
     AnswerText,
-    CopilotMark,
     CopyButton,
     DatePipe,
     DetailList,
+    EntryDisclosure,
     EntryNav,
     Evidence,
     InfoTip,
@@ -109,11 +108,6 @@ export class Entry {
   );
   protected readonly cite = computed(() =>
     this.entry.hasValue() && this.isPublic() ? citation(this.entry.value(), this.document.location.origin) : null,
-  );
-  protected readonly draftedCount = computed(() =>
-    this.entry.hasValue()
-      ? DOME_FIELDS.filter((f) => isDrafted(this.entry.value()?.provenance[f.path])).length
-      : 0,
   );
 
   protected readonly authors = computed(() =>

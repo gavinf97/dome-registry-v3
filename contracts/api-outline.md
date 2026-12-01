@@ -53,7 +53,7 @@ type Details = Record<string /* path */, Record<string /* key */, DetailValue>>;
 
 | Route | Returns |
 |---|---|
-| `GET /entries?q&journal&year&ai=true|false&minScore&sort=newest|score|title&skip&limit` (limit up to 100) | `Page<EntrySummary> & { facets: { journals: {id,name,count}[], years: {year,count}[] } }` |
+| `GET /entries?q&journal&year&yearFrom&yearTo&authorship=ai|human|unknown&minScore&sort=newest|score|title&skip&limit` (limit up to 100) | `Page<EntrySummary> & { facets: { journals: {id,name,count}[], years: {year,count}[], authorship: {ai,human,unknown}, yearRange: {from,to} | null } }`. `years` and `authorship` are counted without their own filter. `yearRange` covers every published entry |
 | `GET /entries/:id` | `EntryDetail`. 410 with tombstone when purged |
 | `GET /entries/:id/versions/:n` | `EntryDetail` for that version. 410 `{ hiddenReason }` when hidden |
 | `GET /entries/:id/compare?from&to` | `{ from: VersionSummary, to: VersionSummary, fields: { path, before, after, changed }[] }` |

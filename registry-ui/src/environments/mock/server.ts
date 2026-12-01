@@ -58,8 +58,8 @@ function page<T>(items: T[], query: URLSearchParams, fallback = 20) {
 }
 
 function summary(e: EntryDetail): EntrySummary {
-  const { id, title, authors, journal, journalRef, year, doi, score, isAiGenerated, publishedAt, updatedAt, version } = e;
-  return { id, title, authors, journal, journalRef, year, doi, score, isAiGenerated, publishedAt, updatedAt, version };
+  const { id, title, authors, journal, journalRef, year, doi, score, isAiGenerated, authorship, publishedAt, updatedAt, version } = e;
+  return { id, title, authors, journal, journalRef, year, doi, score, isAiGenerated, authorship, publishedAt, updatedAt, version };
 }
 
 function canFor(ownerId: string | null, journalId: string | undefined): Can {
@@ -246,18 +246,21 @@ const routes: [string, RegExp, Handler][] = [
     let list = entries.map((e) => e.detail).filter((d) => d.status === 'published');
     const matches = (d: EntryDetail) =>
       !text || text.split(/\s+/).every((word) => `${d.title} ${d.authors} ${d.journal} ${d.doi}`.toLowerCase().includes(word));
+    const allYears = list.map((d) => d.year).sort();
+    const inYears = (d: EntryDetail) => d.year >= (q.get('yearFrom') ?? '') && d.year <= (q.get('yearTo') ?? '9999');
+    const inKind = (d: EntryDetail) => !q.get('authorship') || d.authorship === q.get('authorship');
     list = list.filter(matches);
     const facets = {
       journals: journals
         .map((j) => ({ id: j.id, name: j.name, count: list.filter((d) => d.journalRef?.id === j.id).length }))
         .filter((j) => j.count)
         .sort((a, b) => b.count - a.count),
-      years: [...new Set(list.map((d) => d.year))].sort().reverse().map((year) => ({ year, count: list.filter((d) => d.year === year).length })),
+      years: [...new Set(list.map((d) => d.year))].sort().reverse().map((year) => ({ year, count: list.filter((d) => d.year === year && inKind(d)).length })).filter((y) => y.count),
+      authorship: Object.fromEntries(['ai', 'human', 'unknown'].map((a) => [a, list.filter((d) => d.authorship === a && inYears(d)).length])),
+      yearRange: { from: allYears[0], to: allYears[allYears.length - 1] },
     };
     if (q.get('journal')) list = list.filter((d) => d.journalRef?.id === q.get('journal'));
-    if (q.get('year')) list = list.filter((d) => d.year === q.get('year'));
-    if (q.get('ai')) list = list.filter((d) => String(!!d.isAiGenerated) === q.get('ai'));
-    if (q.get('minScore')) list = list.filter((d) => d.score.total >= Number(q.get('minScore')));
+    list = list.filter((d) => inYears(d) && inKind(d));
     const sort = q.get('sort') ?? 'newest';
     list.sort((a, b) =>
       sort === 'score' ? b.score.total - a.score.total : sort === 'title' ? a.title.localeCompare(b.title) : (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''),
@@ -272,7 +275,7 @@ const routes: [string, RegExp, Handler][] = [
       const { publication, content, provenance, score, journalRef } = clone(w.copy);
       const { title, authors, journal, year, doi } = publication;
       return {
-        id, title, authors, journal, journalRef, year, doi, score, isAiGenerated: true, publishedAt: null, updatedAt: w.updatedAt, version: 0,
+        id, title, authors, journal, journalRef, year, doi, score, isAiGenerated: true, authorship: 'ai', publishedAt: null, updatedAt: w.updatedAt, version: 0,
         status: w.copy.state, publication, content, details: w.copy.details, detailsVersion: w.copy.detailsVersion, provenance, versions: [], schemaVersion: '1.0.0', importedFromV1: false,
         owner: w.submitter ?? undefined, can: canFor(w.ownerId, journalRef?.id),
       } as EntryDetail;
@@ -401,7 +404,7 @@ const routes: [string, RegExp, Handler][] = [
     const mine = workings.filter((w) => w.ownerId === me()!.id);
     const open = mine.map((w) => ({
       id: w.copy.id, title: w.copy.publication.title, authors: w.copy.publication.authors, journal: w.copy.publication.journal, journalRef: w.copy.journalRef,
-      year: w.copy.publication.year, doi: w.copy.publication.doi, score: w.copy.score, isAiGenerated: true, publishedAt: null, updatedAt: w.updatedAt,
+      year: w.copy.publication.year, doi: w.copy.publication.doi, score: w.copy.score, isAiGenerated: true, authorship: 'ai', publishedAt: null, updatedAt: w.updatedAt,
       version: w.copy.publishedVersion ?? 0, status: w.copy.state, rev: w.copy.rev, owned: true,
     }));
     const done = entries

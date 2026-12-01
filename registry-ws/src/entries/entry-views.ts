@@ -8,6 +8,8 @@ import { needsAcceptance, Problem, submissionProblems } from '../schema-document
 import { toSchemaDocument } from '../schema-document/to-schema-document';
 import { computeScore } from '../scoring/score';
 import { JournalDirectory, People } from '../seams';
+import { authorshipOf } from './authorship';
+import type { Authorship } from './authorship';
 import { factsOf, permissionsOn } from './entry-access';
 import { EntryStore, VersionRow } from './entry-store';
 import type {
@@ -60,10 +62,11 @@ export interface SummarySource {
   entry: Entry;
   revision: Pick<Revision, 'publication' | 'publishedAt' | 'versionNumber' | 'updatedAt'>;
   score: ScoreDto;
+  authorship: Authorship;
 }
 
 export function summaryView(source: SummarySource, journalRef?: JournalRefDto): EntrySummaryDto {
-  const { entry, revision, score } = source;
+  const { entry, revision, score, authorship } = source;
   const { title, authors, journal, year, doi } = fullPublication(revision.publication);
   return {
     id: entry.shortid,
@@ -75,6 +78,7 @@ export function summaryView(source: SummarySource, journalRef?: JournalRefDto): 
     doi,
     score,
     isAiGenerated: entry.isAiGenerated ?? null,
+    authorship,
     publishedAt: revision.publishedAt ?? null,
     updatedAt: revision.updatedAt,
     version: revision.versionNumber ?? entry.publishedVersions,
@@ -103,7 +107,12 @@ export class EntryViews {
     const scoreOf = await this.store.scores(rows);
     const content = fullContent(revision.content);
     const summary = summaryView(
-      { entry, revision, score: computeScore(content) },
+      {
+        entry,
+        revision,
+        score: computeScore(content),
+        authorship: authorshipOf(entry, revision),
+      },
       await this.journalRef(entry),
     );
     return {

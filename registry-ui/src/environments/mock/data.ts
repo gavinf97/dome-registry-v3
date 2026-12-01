@@ -54,6 +54,8 @@ interface Seed {
   missing: string[];
   ai?: boolean;
   v1?: boolean;
+  /** Imported with no record of whether AI was used. */
+  unrecorded?: boolean;
   versions?: number;
   hidden?: number;
   withdrawn?: string;
@@ -73,13 +75,13 @@ const seeds: Seed[] = [
   { id: 'z1w3dq9hxc', title: 'Cell type annotation from sparse single cell profiles by contrastive learning', authors: 'Oyelaran F, Harada Y, Iwu C', journal: 0, year: '2024', published: '2026-08-15', missing: ['optimization/parameters', 'optimization/meta'], versions: 1 },
   { id: 'e7a5lv0jrm', title: 'Forecasting phage host range from tail fibre sequences', authors: 'Vantongeren P, Calderari I', journal: 5, year: '2023', published: '2026-07-03', missing: ['dataset/redundancy', 'optimization/config', 'optimization/regularization', 'model/duration', 'evaluation/confidence', 'evaluation/availability'], withdrawn: 'The authors found an error in the test set and are preparing a corrected paper.', versions: 1, owner: people.mara },
   { id: 'g0k8yn5ucp', title: 'Deep mutational scanning data improve stability prediction for membrane proteins', authors: 'Lindqvist M, Deschamps N', journal: 2, year: '2025', published: '2026-06-18', missing: ['model/duration', 'evaluation/confidence'], versions: 1, owner: people.mara },
-  { id: 'w4b6xz2dfi', title: 'Classifying bat calls in field recordings with temporal convolution', authors: 'Stenmark J, Osafo K', journal: 4, year: '2022', published: '2024-03-12', missing: ['dataset/availability', 'optimization/features', 'optimization/fitting', 'optimization/parameters', 'model/interpretability', 'model/duration', 'evaluation/comparison'], v1: true, versions: 1 },
+  { id: 'w4b6xz2dfi', title: 'Classifying bat calls in field recordings with temporal convolution', authors: 'Stenmark J, Osafo K', journal: 4, year: '2022', published: '2024-03-12', missing: ['dataset/availability', 'optimization/features', 'optimization/fitting', 'optimization/parameters', 'model/interpretability', 'model/duration', 'evaluation/comparison'], v1: true, ai: true, versions: 1 },
   { id: 'p3m1rc7qob', title: 'Antibody paratope prediction with equivariant message passing', authors: 'Harada Y, Petrov-Hale A, Lindqvist M', journal: 1, year: '2026', published: '2026-05-29', missing: ['dataset/redundancy'], ai: true, versions: 1 },
   { id: 'y8j5tg4nes', title: 'Detecting batch effects in metabolomics with variational autoencoders', authors: 'Iwu C, Stenmark J', journal: 7, year: '2023', published: '2026-05-06', missing: ['optimization/regularization', 'optimization/fitting', 'evaluation/confidence', 'model/availability'], versions: 1 },
   { id: 'd9l2vk6wuz', title: 'A linear model of drought response from hyperspectral leaf images', authors: 'Oyelaran F, Vantongeren P, Brennholt T', journal: 6, year: '2022', published: '2026-04-22', missing: ['optimization/encoding', 'optimization/meta', 'model/duration'], versions: 1 },
   { id: 'a6n0hx3fyt', title: 'Enzyme commission numbers from structure with a nearest neighbour search', authors: 'Calderari I, Osafo K', journal: 2, year: '2024', published: '2026-04-02', missing: ['optimization/parameters', 'optimization/regularization', 'optimization/fitting'], versions: 1 },
   { id: 't5q7wb1gjl', title: 'Triage of chest radiographs in small hospitals: a retrospective study', authors: 'Petrov-Hale A, Iwu C, Harada Y', journal: 3, year: '2025', published: '2026-03-17', missing: ['dataset/availability', 'model/availability', 'evaluation/availability', 'optimization/parameters', 'optimization/config'], ai: true, versions: 1 },
-  { id: 'f2x4ce8mrv', title: 'Operon boundaries from expression and distance with logistic regression', authors: 'Deschamps N', journal: 5, year: '2018', published: '2024-03-12', missing: ['dataset/splits', 'optimization/encoding', 'optimization/fitting', 'optimization/parameters', 'model/availability', 'model/duration', 'evaluation/availability', 'evaluation/confidence', 'evaluation/comparison', 'optimization/meta', 'optimization/regularization', 'dataset/redundancy', 'model/interpretability'], v1: true, versions: 1 },
+  { id: 'f2x4ce8mrv', title: 'Operon boundaries from expression and distance with logistic regression', authors: 'Deschamps N', journal: 5, year: '2018', published: '2024-03-12', missing: ['dataset/splits', 'optimization/encoding', 'optimization/fitting', 'optimization/parameters', 'model/availability', 'model/duration', 'evaluation/availability', 'evaluation/confidence', 'evaluation/comparison', 'optimization/meta', 'optimization/regularization', 'dataset/redundancy', 'model/interpretability'], v1: true, unrecorded: true, versions: 1 },
   { id: 's1y9ka5pqd', title: 'Learning protein interaction sites from evolutionary couplings', authors: 'Brennholt T, Lindqvist M, Calderari I', journal: 0, year: '2023', published: '2026-02-09', missing: ['optimization/meta', 'evaluation/confidence'], versions: 1, owner: people.tomas },
   { id: 'v7u3oz0chn', title: 'Predicting peptide retention time with recurrent networks', authors: 'Vantongeren P, Stenmark J', journal: 7, year: '2020', published: '2024-03-12', missing: ['dataset/redundancy', 'optimization/config', 'optimization/fitting', 'model/interpretability', 'evaluation/confidence', 'optimization/parameters'], v1: true, versions: 1 },
   { id: 'j4r8lm6tbe', title: 'Microbiome signatures of early kidney disease: a machine learning analysis', authors: 'Iwu C, Oyelaran F', journal: 3, year: '2026', published: '2026-01-28', missing: ['dataset/redundancy', 'optimization/parameters', 'model/duration', 'model/availability'], ai: true, versions: 1 },
@@ -193,7 +195,7 @@ function provenanceFor(seed: Seed): Record<string, Answer> {
       return [
         f.path,
         {
-          source: i === 8 ? 'curator' : 'copilot',
+          source: i === 8 ? 'manual' : i === 12 ? 'curator' : 'copilot',
           accepted: true,
           model: 'deepseek-flash',
           promptVersion: '2026-04',
@@ -289,7 +291,8 @@ export const entries: MockEntry[] = seeds.map((seed, i) => {
       year: seed.year,
       doi: publication.doi,
       score: scoreOf(content),
-      isAiGenerated: seed.ai ?? false,
+      isAiGenerated: seed.unrecorded ? null : (seed.ai ?? false),
+      authorship: seed.unrecorded ? 'unknown' : seed.ai ? 'ai' : 'human',
       publishedAt: published.toISOString(),
       updatedAt: published.toISOString(),
       version: last,

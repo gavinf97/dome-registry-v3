@@ -2,13 +2,16 @@ import { Component, computed, inject, input, linkedSignal, numberAttribute, sign
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { EntriesApi } from '../../core/api/entries.api';
-import { EntryPage } from '../../core/api/types';
+import { Authorship, EntryPage } from '../../core/api/types';
 import { val } from '../../core/dom';
 import { plural } from '../../core/dome/labels';
+import { CopilotMark } from '../../shared/copilot-mark';
 import { EntryList } from '../../shared/entry-list';
+import { InfoTip } from '../../shared/info-tip';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { Pager } from '../../shared/pager';
+import { YearRange, Years } from '../../shared/year-range';
 
 const LIMIT = 20;
 const SORTS = [
@@ -16,13 +19,21 @@ const SORTS = [
   { id: 'score', label: 'Most fields reported' },
   { id: 'title', label: 'Title' },
 ];
-/** Journals shown before the "all journals" list. */
-const TOP = 6;
+const AUTHORSHIPS: Record<Authorship, string> = {
+  ai: 'AI assisted (DOME Copilot)',
+  human: 'Manually written (Human)',
+  unknown: 'Not recorded',
+};
+
+/** A year from the address, or null when it is anything else. */
+function toYear(value: unknown): number | null {
+  return typeof value === 'string' && /^\d{4}$/.test(value) ? Number(value) : null;
+}
 
 /** The address holds every filter, so a search can be shared, bookmarked and gone back to. */
 @Component({
   selector: 'app-browse',
-  imports: [EntryList, LoadError, Loading, Pager],
+  imports: [CopilotMark, EntryList, InfoTip, LoadError, Loading, Pager, YearRange],
   templateUrl: './browse.html',
   styleUrl: './browse.scss',
 })
@@ -31,27 +42,33 @@ export class Browse {
   private readonly router = inject(Router);
 
   readonly q = input('');
-  readonly journal = input('');
-  readonly year = input('');
-  readonly ai = input('');
-  readonly minScore = input(0, { transform: (v: unknown) => numberAttribute(v, 0) });
+  readonly yearFrom = input(null, { transform: toYear });
+  readonly yearTo = input(null, { transform: toYear });
+  readonly authorship = input('');
   readonly sort = input('');
   readonly skip = input(0, { transform: (v: unknown) => numberAttribute(v, 0) });
 
   protected readonly limit = LIMIT;
   protected readonly sorts = SORTS;
-  protected readonly scores = [5, 10, 15, 18];
   protected readonly filtersOpen = signal(false);
-  protected readonly allJournals = signal(false);
   protected readonly val = val;
-  protected readonly plural = plural;
+
+  /** The order is put right, so an address with the ends swapped still works. */
+  protected readonly years = computed(() => {
+    const from = this.yearFrom();
+    const to = this.yearTo();
+    return from !== null && to !== null && from > to ? { from: to, to: from } : { from, to };
+  });
+  protected readonly kind = computed<Authorship | ''>(() => {
+    const value = this.authorship();
+    return value === 'ai' || value === 'human' || value === 'unknown' ? value : '';
+  });
 
   private readonly query = computed(() => ({
     q: this.q() ?? '',
-    journal: this.journal() ?? '',
-    year: this.year() ?? '',
-    ai: this.ai() ?? '',
-    minScore: this.minScore() || null,
+    yearFrom: this.years().from,
+    yearTo: this.years().to,
+    authorship: this.kind(),
     sort: this.sort() || 'newest',
     skip: this.skip(),
     limit: LIMIT,
@@ -68,30 +85,40 @@ export class Browse {
     computation: (value, previous) => value ?? previous?.value,
   });
 
-  protected readonly journals = computed(() => {
-    const all = this.page()?.facets.journals ?? [];
-    if (this.allJournals()) return all;
-    return all.filter((j, i) => i < TOP || j.id === this.journal());
+  protected readonly bounds = computed<Years | null>(() => {
+    const range = this.page()?.facets.yearRange;
+    return range ? { from: Number(range.from), to: Number(range.to) } : null;
   });
-  protected readonly moreJournals = computed(
-    () => (this.page()?.facets.journals.length ?? 0) > this.journals().length,
+  /** Years that are text, such as "Under review", have no place on the slider. */
+  protected readonly yearCounts = computed(() =>
+    (this.page()?.facets.years ?? []).map((y) => ({ year: Number(y.year), count: y.count })).filter((y) => Number.isInteger(y.year)),
   );
+  protected readonly authorships = computed(() => {
+    const counts = this.page()?.facets.authorship ?? { ai: 0, human: 0, unknown: 0 };
+    const rows: { id: Authorship | ''; label: string; count: number }[] = [
+      { id: '', label: 'All', count: counts.ai + counts.human + counts.unknown },
+      { id: 'ai', label: AUTHORSHIPS.ai, count: counts.ai },
+      { id: 'human', label: AUTHORSHIPS.human, count: counts.human },
+    ];
+    // Shown while any entry lacks a record, so that none is passed off as written by a person.
+    if (counts.unknown || this.kind() === 'unknown')
+      rows.push({ id: 'unknown', label: AUTHORSHIPS.unknown, count: counts.unknown });
+    return rows;
+  });
 
   protected readonly chips = computed(() => {
-    const chips: { key: string; label: string }[] = [];
-    if (this.q()) chips.push({ key: 'q', label: `Words: ${this.q()}` });
-    if (this.journal()) {
-      const name = this.page()?.facets.journals.find((j) => j.id === this.journal())?.name;
-      chips.push({ key: 'journal', label: `Journal: ${name ?? this.journal()}` });
-    }
-    if (this.year()) chips.push({ key: 'year', label: `Year: ${this.year()}` });
-    if (this.ai() === 'true') chips.push({ key: 'ai', label: 'Drafted with DOME Copilot' });
-    if (this.ai() === 'false') chips.push({ key: 'ai', label: 'Written by people' });
-    if (this.minScore()) chips.push({ key: 'minScore', label: `At least ${this.minScore()} fields` });
+    const chips: { keys: string[]; label: string }[] = [];
+    if (this.q()) chips.push({ keys: ['q'], label: `Words: ${this.q()}` });
+    const { from, to } = this.years();
+    const years =
+      from !== null && to !== null ? (from === to ? `Year: ${from}` : `Years: ${from} to ${to}`) : from !== null ? `From ${from}` : to !== null ? `Up to ${to}` : '';
+    if (years) chips.push({ keys: ['yearFrom', 'yearTo'], label: years });
+    const kind = this.kind();
+    if (kind) chips.push({ keys: ['authorship'], label: kind === 'unknown' ? 'AI use not recorded' : AUTHORSHIPS[kind] });
     return chips;
   });
 
-  protected readonly filterCount = computed(() => this.chips().filter((c) => c.key !== 'q').length);
+  protected readonly filterCount = computed(() => this.chips().filter((c) => c.keys[0] !== 'q').length);
 
   protected readonly range = computed(() => {
     const page = this.page();
@@ -114,8 +141,19 @@ export class Browse {
     });
   }
 
-  protected remove(key: string): void {
-    this.set({ [key]: null });
+  /** An end that stands at the edge of the record is no filter. */
+  protected setYears({ from, to }: Years): void {
+    const bounds = this.bounds();
+    if (!bounds) return;
+    this.set({ yearFrom: from > bounds.from ? from : null, yearTo: to < bounds.to ? to : null });
+  }
+
+  protected remove(keys: string[]): void {
+    this.set(Object.fromEntries(keys.map((key) => [key, null])));
+  }
+
+  protected reset(): void {
+    this.remove(['yearFrom', 'yearTo', 'authorship']);
   }
 
   protected search(event: Event, q: string): void {

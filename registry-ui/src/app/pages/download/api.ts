@@ -16,7 +16,7 @@ interface Route {
 export class ApiHelp {
   protected readonly origin = window.location.origin;
   protected readonly reading: Route[] = [
-    { method: 'GET', path: '/api/entries', text: 'Published entries. Takes q, journal, year, ai, minScore, sort, skip and limit (up to 100).' },
+    { method: 'GET', path: '/api/entries', text: 'Published entries. Takes q, journal, year, yearFrom, yearTo, authorship (ai, human or unknown), minScore, sort, skip and limit (up to 100).' },
     { method: 'GET', path: '/api/entries/{id}', text: 'One entry with its answers and details, where each one came from, and its versions.' },
     { method: 'GET', path: '/api/entries/{id}/versions/{n}', text: 'One published version.' },
     { method: 'GET', path: '/api/entries/{id}/compare?from=1&to=2', text: 'Two versions, field by field.' },

@@ -3,12 +3,13 @@ import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { EntrySummary } from '../core/api/types';
 import { plainLine } from '../core/dome/markdown';
+import { CopilotMark } from './copilot-mark';
 import { ScoreBar } from './score-bar';
 
 /** Published entries as a list of cards. The whole card is one link. */
 @Component({
   selector: 'app-entry-list',
-  imports: [DatePipe, RouterLink, ScoreBar],
+  imports: [CopilotMark, DatePipe, RouterLink, ScoreBar],
   template: `
     <ul class="plain-list entries">
       @for (entry of entries(); track entry.id) {
@@ -19,8 +20,10 @@ import { ScoreBar } from './score-bar';
             <p class="meta">
               <span>{{ entry.journalRef?.name ?? entry.journal }}</span>
               <span>{{ entry.year }}</span>
-              @if (entry.isAiGenerated) {
-                <span>Drafted with DOME Copilot</span>
+              @if (entry.authorship === 'ai') {
+                <span class="ai"><app-copilot-mark [size]="18" /> AI assisted</span>
+              } @else if (entry.authorship === 'unknown') {
+                <span>AI use not recorded</span>
               }
               @if (showDate() && entry.publishedAt) {
                 <span>Added <time [attr.datetime]="entry.publishedAt">{{ entry.publishedAt | date: 'd MMM y' }}</time></span>
@@ -88,9 +91,21 @@ import { ScoreBar } from './score-bar';
     .meta {
       display: flex;
       flex-wrap: wrap;
-      gap: 0 var(--space-4);
+      align-items: center;
+      gap: var(--space-1) var(--space-4);
       color: var(--dome-muted);
       font-size: var(--text-sm);
+    }
+    .ai {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      padding: 0 var(--space-2);
+      border: 1px solid var(--dome-navy);
+      border-radius: var(--radius-control);
+      background: var(--dome-pale-tint);
+      color: var(--dome-navy);
+      font-weight: 700;
     }
   `,
 })
