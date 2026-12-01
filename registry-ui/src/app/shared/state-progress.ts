@@ -56,8 +56,8 @@ interface Stage {
     li + li::before {
       position: absolute;
       top: 12px;
-      right: 50%;
-      width: 100%;
+      right: calc(50% + 13px);
+      left: calc(-50% + 13px);
       height: 2px;
       background: var(--dome-border);
       content: '';

@@ -89,6 +89,11 @@
     }
   }
 
+  input {
+    position: relative;
+    z-index: 1;
+  }
+
   label::after {
     position: absolute;
     inset: 0;

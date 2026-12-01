@@ -11,7 +11,7 @@
                 <span class="mark" [class]="f.tone"><i class="icon icon-common" [class]="'icon-' + f.icon" aria-hidden="true"></i> {{ flagLabel(f.kind) }}</span>
               }
             </p>
-            <h1 [class.is-retracted]="notice()?.kind === 'retracted'">{{ plain(e.publication.title || e.title) }}</h1>
+            <h1>{{ plain(e.publication.title || e.title) }}</h1>
             <p class="authors">
               {{ allAuthors() ? authors() : shortAuthors() }}
               @if (authors() !== shortAuthors()) {

@@ -79,7 +79,7 @@
   }
 
   @media (min-width: 768px) {
-    flex-direction: column;
+    flex-flow: column nowrap;
     align-items: stretch;
   }
 }

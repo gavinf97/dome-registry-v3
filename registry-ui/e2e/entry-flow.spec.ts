@@ -146,7 +146,8 @@ test.describe('a draft', () => {
     await expectAccessible(page);
     await expect(page.getByText('21 left to check')).toBeVisible({ timeout: 20_000 });
     await expect(page).toHaveURL(/\/submit\/new\w+$/);
-    await expect(page.getByText(/Filled in from the paper:.*Title, Year/)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Notes from DOME Copilot' })).toContainText('Filled in from the paper: Title, Year');
+    await expect(page.getByRole('button', { name: 'Add it' })).toBeVisible();
     await expect(page.locator('[aria-live=polite]').filter({ hasText: '21 answers to check.' })).toContainText('Filled in from the paper');
     await expectAccessible(page);
     await page.getByRole('button', { name: 'Add it' }).click();
@@ -157,7 +158,7 @@ test.describe('a draft', () => {
     await expect(page.getByRole('heading', { name: 'Submit with DOME Copilot' })).toBeVisible();
     await page.getByRole('link', { name: /Counting invented marbles/ }).click();
     await expect(page.getByText('21 left to check')).toBeVisible();
-    await expect(page.getByText(/Filled in from the paper/)).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Notes from DOME Copilot' })).toHaveCount(0);
   });
 
   test('that fails can be tried again with the files still there', async ({ page }) => {
@@ -180,7 +181,7 @@ test.describe('a draft', () => {
     await start(page).click();
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
     await page.reload();
-    await expect(page.getByText('you can add them when you check them')).toBeVisible();
+    await expect(page.getByText('Drafting ended early.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Check what was drafted' })).toBeVisible();
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.locator('#pdf')).toBeVisible();
@@ -210,14 +211,14 @@ test.describe('states', () => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(url('/my-entries', 'author'));
       const tabs = page.getByRole('navigation', { name: 'Entries by state' });
-      await expect(tabs.getByRole('link')).toHaveText([/5\s+All/, /3\s+Draft/, /0\s+Awaiting review/, /0\s+Declined/, /2\s+Released/]);
+      await expect(tabs.getByRole('link')).toHaveText([/7\s+All/, /3\s+Draft/, /0\s+Awaiting review/, /0\s+Declined/, /3\s+Released/, /1\s+Removed/]);
       await expect(tabs.getByRole('link', { name: 'All' })).toHaveAttribute('aria-current', 'page');
       await tabs.getByRole('link', { name: 'Released' }).focus();
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/state=published/);
       await expect(tabs.getByRole('link', { name: 'Released' })).toHaveAttribute('aria-current', 'page');
       await expect(tabs.locator('[aria-current]')).toHaveCount(1);
-      await expect(page.locator('.row')).toHaveCount(2);
+      await expect(page.locator('.row')).toHaveCount(3);
       await expect(page.locator('.row').first().getByRole('list', { name: 'Progress' }).locator('[aria-current=step]')).toHaveText('Released');
       await expectAccessible(page);
       await expectFits(page);

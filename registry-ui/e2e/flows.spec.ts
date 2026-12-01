@@ -186,8 +186,9 @@ test.describe('writing an entry', () => {
     await page.getByLabel(/I am allowed to share this paper/).check();
     await page.getByRole('button', { name: 'Draft with DOME Copilot' }).click();
     await expect(page.getByText('21 left to check')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(/Filled in from the paper:.*Title, Year/)).toBeVisible();
-    await expect(page.getByText(/we could not confirm that it is for this paper/)).toBeVisible();
+    const notes = page.getByRole('region', { name: 'Notes from DOME Copilot' });
+    await expect(notes).toContainText('Filled in from the paper: Title, Year');
+    await expect(notes).toContainText('we could not confirm that it is for this paper');
     await expectAccessible(page);
   });
 
