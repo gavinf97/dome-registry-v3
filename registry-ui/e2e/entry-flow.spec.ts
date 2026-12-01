@@ -384,3 +384,19 @@ test.describe('a paper without machine learning', () => {
     await expect(page.locator('#identifier')).toHaveValue('');
   });
 });
+
+for (const width of [320, 1440]) {
+  test(`the info mark says which model was benchmarked at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(url('/submit', 'author'));
+    await page.getByRole('button', { name: 'About the models' }).hover();
+    const tip = page.getByRole('tooltip');
+    await expect(tip).toContainText('We benchmarked the default model');
+    const box = (await tip.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    await expectFits(page);
+    await expectAccessible(page);
+    await page.screenshot({ path: `test-results/tip-${width}.png` });
+  });
+}

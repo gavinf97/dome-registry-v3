@@ -113,7 +113,11 @@
 
 <section class="tint-card" aria-labelledby="h-model">
   <div class="tint-card-head">
-    <h2 class="titled" id="h-model"><i class="icon icon-common icon-cogs" aria-hidden="true"></i>The model</h2>
+    <h2 class="titled">
+      <i class="icon icon-common icon-cogs" aria-hidden="true"></i>
+      <span id="h-model">The model</span>
+      <app-info-tip about="the models">We benchmarked the default model, and results with your own may vary with its intelligence and settings.</app-info-tip>
+    </h2>
   </div>
   <div class="tint-card-body">
     @if (options.hasValue()) {
