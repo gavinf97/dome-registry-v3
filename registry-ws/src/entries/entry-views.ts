@@ -12,6 +12,7 @@ import { authorshipOf } from './authorship';
 import type { Authorship } from './authorship';
 import { factsOf, permissionsOn } from './entry-access';
 import { EntryStore, VersionRow } from './entry-store';
+import { doiUrl } from './doi';
 import { flagView, markedBy } from './marks';
 import { publicState, wireState } from './public-state';
 import type {
@@ -68,6 +69,7 @@ export function summaryView(
   const { entry, revision, score, authorship } = source;
   const flag = flagView(entry.flag, names);
   const { title, authors, journal, year, doi } = fullPublication(revision.publication);
+  const link = doiUrl(doi);
   return {
     id: entry.shortid,
     title,
@@ -76,6 +78,7 @@ export function summaryView(
     journalRef,
     year,
     doi,
+    ...(link ? { doiUrl: link } : {}),
     score,
     isAiGenerated: entry.isAiGenerated ?? null,
     authorship,

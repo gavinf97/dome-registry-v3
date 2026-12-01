@@ -27,3 +27,6 @@ export function normaliseIssn(value: unknown): string | null {
   for (let i = 0; i < 8; i++) total += (8 - i) * (digits[i] === 'X' ? 10 : Number(digits[i]));
   return total % 11 === 0 ? `${digits.slice(0, 4)}-${digits.slice(4)}` : null;
 }
+
+/** The form of a journal id in an address. */
+export const JOURNAL_ID = /^[A-Za-z0-9:-]{1,80}$/;

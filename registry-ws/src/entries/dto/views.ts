@@ -100,12 +100,14 @@ export class EntrySummaryDto {
   @ApiPropertyOptional({ type: JournalRefDto }) journalRef?: JournalRefDto;
   @ApiProperty() year!: string;
   @ApiProperty() doi!: string;
+  @ApiPropertyOptional({ description: 'Only for a DOI that can be followed.' })
+  doiUrl?: string;
   @ApiProperty({ type: ScoreDto }) score!: ScoreDto;
   @ApiProperty({ type: Boolean, nullable: true }) isAiGenerated!: boolean | null;
   @ApiProperty({
     enum: AUTHORSHIPS,
     description:
-      'AI assisted when a tool drafted any answer or detail. Unknown when an import has no record.',
+      'AI assisted when a tool drafted any answer or detail. An import with no record counts as human for GigaScience and GigaByte, and as AI assisted otherwise.',
   })
   authorship!: Authorship;
   @ApiPropertyOptional({ type: FlagDto, description: 'A notice. The answers stay public.' })
@@ -251,7 +253,6 @@ export class YearRangeDto {
 export class AuthorshipFacetDto {
   @ApiProperty() ai!: number;
   @ApiProperty() human!: number;
-  @ApiProperty() unknown!: number;
 }
 export class FacetsDto {
   @ApiProperty({ type: [JournalFacetDto] }) journals!: JournalFacetDto[];

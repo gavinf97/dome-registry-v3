@@ -9,6 +9,8 @@ import { computeScore } from '../scoring/score';
 import { JournalDirectory, People } from '../seams';
 import { PUBLIC_STATUSES } from '../entries/dto/views';
 import type { PublicStatus } from '../entries/dto/views';
+import { authorshipOf } from '../entries/authorship';
+import { doiUrl } from '../entries/doi';
 import { flagView, markedBy } from '../entries/marks';
 import { publicStateAt } from '../entries/public-state';
 import { QueueItemDto, QueuePageDto, QueueQueryDto } from './dto';
@@ -36,6 +38,7 @@ type PageEntry = Pick<
   | 'publishedRevisionId'
   | 'workingRevisionId'
   | 'isAiGenerated'
+  | 'legacy'
   | 'normalised'
   | 'updatedAt'
 >;
@@ -251,7 +254,7 @@ export class QueueService {
     const page = await this.entries
       .find(
         { $and: [{ _id: { $in: rows.map((row) => row._id) } }, scopeFilter(actor)] },
-        { ...HEAD_FIELDS, isAiGenerated: 1, normalised: 1, updatedAt: 1 },
+        { ...HEAD_FIELDS, isAiGenerated: 1, 'legacy.journalText': 1, normalised: 1, updatedAt: 1 },
       )
       .limit(rows.length)
       .maxTimeMS(maxTimeMs)
@@ -265,6 +268,7 @@ export class QueueService {
         {
           publication: 1,
           content: 1,
+          provenance: 1,
           createdBy: 1,
           submittedAt: 1,
           publishedAt: 1,
@@ -302,6 +306,7 @@ export class QueueService {
       const submittedAt = row.status === 'submitted' ? (shown?.submittedAt ?? null) : null;
       const assignedTo = person(entry.assignedTo);
       const flag = flagView(entry.flag, names);
+      const link = doiUrl(str(publication?.doi));
       return [
         {
           id: entry.shortid,
@@ -315,8 +320,10 @@ export class QueueService {
             : {}),
           year: str(publication?.year),
           doi: str(publication?.doi),
+          ...(link ? { doiUrl: link } : {}),
           score: computeScore(shown?.content),
           isAiGenerated: entry.isAiGenerated ?? null,
+          authorship: authorshipOf(entry, shown ?? { provenance: {} }),
           publishedAt: published?.publishedAt ?? null,
           updatedAt: shown?.updatedAt ?? entry.updatedAt,
           version: published?.versionNumber ?? 0,

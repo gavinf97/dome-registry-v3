@@ -1,6 +1,7 @@
 import { getModelToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import { ENTRY_MODEL } from '../models';
+import { ENTRY_SORTS } from './dto/inputs';
 import type { ListEntriesDto } from './dto/inputs';
 import type { EntryPageDto } from './dto/views';
 import { EntrySearch } from './entry-search';
@@ -38,7 +39,7 @@ describe('The public entries in memory', () => {
   describe('against the database', () => {
     beforeAll(async () => {
       const made: string[] = [];
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 9; i++) {
         if (i % 3) made.push(await h.published());
         else {
           const { id, rev } = await h.submitted(OTHER_DOI);
@@ -76,6 +77,27 @@ describe('The public entries in memory', () => {
         { _id: bare.publishedRevisionId! },
         { $set: { score: { version: 1, total: 1, max: 21 } }, $unset: { publishedAt: 1 } },
       );
+      // No date and no score at all, and names that MongoDB could fail to trim.
+      const odd = await h.entry(made[7]!);
+      await h.revisions.collection.updateOne(
+        { _id: odd.publishedRevisionId! },
+        {
+          $set: {
+            'publication.journal': { a: 1 },
+            'publication.doi': '[x](https://doi.org/10.1000/x)',
+          },
+          $unset: { score: 1, publishedAt: 1 },
+        },
+      );
+      const unmarked = (journalText: unknown) => ({
+        $set: {
+          legacy: { v1Id: String(journalText), sourceHash: 'x', journalText },
+          isAiGenerated: null,
+        },
+      });
+      await h.entries.collection.updateOne({ _id: odd._id }, unmarked(7));
+      const byHand = await h.entry(made[8]!);
+      await h.entries.collection.updateOne({ _id: byHand._id }, unmarked(' *GigaScience* '));
       await index().start();
     });
 
@@ -97,18 +119,18 @@ describe('The public entries in memory', () => {
     for (const q of words)
       for (const over of [
         {},
-        { sort: 'score' },
+        { sort: 'score_low' },
         { sort: 'title' },
         { authorship: 'ai' },
         { authorship: 'human', sort: 'title' },
       ] as Partial<ListEntriesDto>[])
         queries.push({ q, ...over });
-    for (const sort of ['newest', 'score', 'title'] as const)
+    for (const sort of ENTRY_SORTS)
       queries.push(
         { sort, skip: 2, limit: 3 },
         { sort, yearFrom: '2019', yearTo: '2022' },
         { sort, yearFrom: '2020' },
-        { sort, yearTo: '2021', authorship: 'unknown' },
+        { sort, yearTo: '2021', authorship: 'ai' },
         { sort, year: '2024' },
         { sort, yearFrom: '2024', yearTo: '2019' },
         { sort, minScore: 2 },
@@ -122,7 +144,7 @@ describe('The public entries in memory', () => {
       async (_, over) => {
         const query: ListEntriesDto = { skip: 0, limit: 20, sort: 'newest', ...over };
         const rows = await index().current();
-        expect(rows).toHaveLength(7);
+        expect(rows).toHaveLength(9);
         const plain = (found: Awaited<ReturnType<EntrySearch['fromDatabase']>>) => ({
           ...found,
           items: found.items.map(({ source, journalId }) => ({

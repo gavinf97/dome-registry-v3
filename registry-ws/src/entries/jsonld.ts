@@ -1,3 +1,4 @@
+import { doiUrl } from './doi';
 import type { EntryDetailDto, FlagDto, PublicationDto, TombstoneDto } from './dto/views';
 
 const LICENCE = 'https://creativecommons.org/licenses/by/4.0/';
@@ -25,7 +26,7 @@ function paper(p: PublicationDto, flag?: FlagDto): Record<string, unknown> | und
   if (!p.title) return undefined;
   return {
     '@type': 'ScholarlyArticle',
-    '@id': p.doi ? `https://doi.org/${encodeURI(p.doi)}` : undefined,
+    '@id': doiUrl(p.doi),
     name: p.title,
     identifier: present(p.doi),
     author: present(p.authors),

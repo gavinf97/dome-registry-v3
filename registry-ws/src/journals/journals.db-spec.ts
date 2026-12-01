@@ -296,6 +296,8 @@ describe('journals on MongoDB 4.2', () => {
           kind: 'journal',
           active: false,
           entries: 1,
+          usesRegistry: false,
+          observatoryName: 'PloS one',
         },
       ]);
     });
@@ -306,8 +308,43 @@ describe('journals on MongoDB 4.2', () => {
       expect((res.body as { id: string }[]).map((j) => j.id)).toEqual(['101215604']);
     });
 
+    it('puts journals that use the Registry first, and pages', async () => {
+      await load(
+        list('v3', [
+          ...ROWS,
+          listRow('101596872', 'GigaScience', { issns: ['2047-217X'] }),
+          listRow('101775049', 'GigaByte (Hong Kong, China)'),
+          listRow('9000001', 'Giga studies'),
+        ]),
+      );
+      await journalAdmin.setActive(admin, '101215604', true);
+      journals.invalidate();
+      const get = async (query: string) =>
+        (await request(app.getHttpServer()).get(`/api/journals${query}`)).body as {
+          id: string;
+          usesRegistry: boolean;
+          observatoryName?: string;
+        }[];
+      const all = await get('');
+      expect(all.map((j) => [j.id, j.usesRegistry])).toEqual([
+        ['101775049', true],
+        ['101596872', true],
+        ['101215604', false],
+      ]);
+      expect((await get('?skip=1&limit=1')).map((j) => j.id)).toEqual(['101596872']);
+      expect(await get('?skip=9')).toEqual([]);
+      const found = await get('?q=giga');
+      expect(found[2]).toMatchObject({ id: '9000001' });
+      expect(found[2]).not.toHaveProperty('observatoryName');
+      expect((await get('?q=giga&skip=2')).map((j) => j.id)).toEqual(['9000001']);
+      expect(
+        (await request(app.getHttpServer()).get('/api/journals/101596872')).body,
+      ).toMatchObject({ usesRegistry: true, observatoryName: 'GigaScience' });
+    });
+
     it.each([
       '/api/journals?limit=0',
+      '/api/journals?skip=-1',
       '/api/journals?limit=101',
       '/api/journals?q[$ne]=x',
       `/api/journals?q=${'x'.repeat(201)}`,

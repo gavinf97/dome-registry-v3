@@ -154,9 +154,15 @@ const before = <T extends string | number>(a: T, b: T): number => (a < b ? -1 : 
 const newestFirst = (a: PublicEntryRow, b: PublicEntryRow): number =>
   before(b.publishedAt, a.publishedAt) || before(b.id, a.id);
 
+const highestFirst = (a: PublicEntryRow, b: PublicEntryRow): number =>
+  before(b.scoreTotal, a.scoreTotal) || newestFirst(a, b);
+
 const SORTS: Record<ListEntriesDto['sort'], (a: PublicEntryRow, b: PublicEntryRow) => number> = {
   newest: newestFirst,
-  score: (a, b) => before(b.scoreTotal, a.scoreTotal) || newestFirst(a, b),
+  oldest: (a, b) => newestFirst(b, a),
+  score_high: highestFirst,
+  score_low: (a, b) => before(a.scoreTotal, b.scoreTotal) || newestFirst(a, b),
+  score: highestFirst,
   title: (a, b) => before(a.titleKey, b.titleKey) || before(a.id, b.id),
 };
 

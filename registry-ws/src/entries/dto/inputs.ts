@@ -176,7 +176,15 @@ export class PageQueryDto {
   limit: number = 20;
 }
 
-export const ENTRY_SORTS = ['newest', 'score', 'title'] as const;
+/** `score` is the old name of `score_high`. */
+export const ENTRY_SORTS = [
+  'newest',
+  'oldest',
+  'score_high',
+  'score_low',
+  'score',
+  'title',
+] as const;
 
 export class ListEntriesDto extends PageQueryDto {
   @ApiPropertyOptional({ maxLength: 200 })
@@ -211,7 +219,7 @@ export class ListEntriesDto extends PageQueryDto {
 
   @ApiPropertyOptional({
     enum: AUTHORSHIPS,
-    description: 'AI assisted, written by people, or not recorded in Registry v1.',
+    description: 'AI assisted, or written by people.',
   })
   @IsOptional()
   @IsIn(AUTHORSHIPS)

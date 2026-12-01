@@ -1,6 +1,7 @@
 import type { Journal } from '../models';
 import { journalKey, normaliseIssn, searchText } from './journal-key';
 import { SERVER_BY_NLM_ID } from './preprint-servers';
+import { usesRegistry } from './registry-journals';
 
 /** One journal as held in memory. The alert mailbox is never loaded here. */
 export type ListedJournal = Pick<
@@ -67,7 +68,7 @@ export class JournalIndex {
     return this.single(keys.map((k) => this.byKey.get(k))) ?? null;
   }
 
-  /** Best match first. `entries` breaks ties between equal matches. */
+  /** Best match first. Use of the Registry, then `entries`, break ties. */
   search(query: string, limit: number, entries: ReadonlyMap<string, number>): ListedJournal[] {
     const raw = query.trim().slice(0, 200);
     const text = searchText(raw);
@@ -89,6 +90,7 @@ export class JournalIndex {
     found.sort(
       (a, b) =>
         a.rank - b.rank ||
+        Number(usesRegistry(b.row.journal._id)) - Number(usesRegistry(a.row.journal._id)) ||
         Number(b.row.journal.active) - Number(a.row.journal.active) ||
         count(b.row) - count(a.row) ||
         a.row.journal.name.length - b.row.journal.name.length ||

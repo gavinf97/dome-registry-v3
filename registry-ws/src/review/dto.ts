@@ -17,6 +17,8 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { DetailInputDto, MAX_DETAIL_INPUTS } from '../details/dto';
+import { AUTHORSHIPS } from '../entries/authorship';
+import type { Authorship } from '../entries/authorship';
 import { PUBLIC_STATUSES } from '../entries/dto/views';
 import type { PublicStatus } from '../entries/dto/views';
 import { FLAG_KINDS } from '../models';
@@ -272,6 +274,8 @@ export class QueueItemDto {
   @ApiProperty() doi!: string;
   @ApiProperty({ allOf: [ref('ScoreDto')] }) score!: object;
   @ApiProperty({ type: Boolean, nullable: true }) isAiGenerated!: boolean | null;
+  @ApiProperty({ enum: AUTHORSHIPS }) authorship!: Authorship;
+  @ApiPropertyOptional({ description: 'Only for a DOI that can be followed.' }) doiUrl?: string;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) publishedAt!: Date | null;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;
   @ApiProperty() version!: number;

@@ -252,7 +252,7 @@ describe('Entry routes', () => {
           { year: '2024', count: 1 },
           { year: '2020', count: 1 },
         ],
-        authorship: { ai: 0, human: 2, unknown: 0 },
+        authorship: { ai: 0, human: 2 },
         yearRange: { from: '2020', to: '2024' },
       });
       expect(page.items.find((i) => i.id === alpha)).toMatchObject({
@@ -267,7 +267,10 @@ describe('Entry routes', () => {
 
     it('filters and sorts', async () => {
       expect(await ids('?sort=newest')).toEqual([beta, alpha]);
+      expect(await ids('?sort=oldest')).toEqual([alpha, beta]);
       expect(await ids('?sort=score')).toEqual([beta, alpha]);
+      expect(await ids('?sort=score_high')).toEqual([beta, alpha]);
+      expect(await ids('?sort=score_low')).toEqual([alpha, beta]);
       expect(await ids('?sort=title')).toEqual([alpha, beta]);
       expect(await ids(`?journal=${J2.id}`)).toEqual([beta]);
       expect(await ids('?year=2024')).toEqual([alpha]);
@@ -289,7 +292,6 @@ describe('Entry routes', () => {
       expect((await list('?authorship=ai')).facets.authorship).toEqual({
         ai: 0,
         human: 2,
-        unknown: 0,
       });
       expect(facets.yearRange).toEqual({ from: '2020', to: '2024' });
       expect((await list('?q=zzz')).facets.yearRange).toEqual({ from: '2020', to: '2024' });
@@ -309,13 +311,13 @@ describe('Entry routes', () => {
       await setYear('2024');
     });
 
-    it('never calls an entry human when AI helped or when nothing is recorded', async () => {
+    it('calls an entry human only when no tool drafted it and the record or the journal says so', async () => {
       const { _id, publishedRevisionId } = await h.entry(alpha);
       const shown = async () => {
         const item = (await list('')).items.find((i) => i.id === alpha);
         const { authorship } = (await h.as(null).get(`/entries/${alpha}`)).body as EntryDetailDto;
         expect(item?.authorship).toBe(authorship);
-        for (const a of ['ai', 'human', 'unknown'])
+        for (const a of ['ai', 'human'])
           expect((await ids(`?authorship=${a}`)).includes(alpha)).toBe(a === authorship);
         return authorship;
       };
@@ -332,12 +334,24 @@ describe('Entry routes', () => {
       await provenance('dataset/splits', 'v1_import');
       const legacy = { v1Id: 'example', sourceHash: 'x' };
       for (const [mark, expected] of [
-        [null, 'unknown'],
+        [null, 'ai'],
         [true, 'ai'],
         [false, 'human'],
       ] as const) {
         await h.entries.updateOne({ _id }, { $set: { legacy, isAiGenerated: mark } });
         expect(await shown()).toBe(expected);
+      }
+      for (const [journalText, expected] of [
+        ['*GigaByte ', 'human'],
+        ['Other', 'ai'],
+      ] as const) {
+        const set = { legacy: { ...legacy, journalText }, isAiGenerated: null };
+        await h.entries.updateOne({ _id }, { $set: set });
+        expect(await shown()).toBe(expected);
+        expect((await h.as(null).get(`/entries/${alpha}`)).body).toMatchObject({
+          isAiGenerated: null,
+          doiUrl: 'https://doi.org/10.1000/example.1',
+        });
       }
       await h.entries.updateOne({ _id }, { $unset: { legacy: 1 } });
       await h.revisions.updateOne({ _id: publishedRevisionId }, { $set: { provenance: original } });
@@ -359,7 +373,7 @@ describe('Entry routes', () => {
       'skip=-1',
       'sort=owner',
       'year=20',
-      'authorship=perhaps',
+      'authorship=unknown',
       'ai=true',
       'yearFrom=20',
       'yearTo[$ne]=x',

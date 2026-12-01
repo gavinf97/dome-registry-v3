@@ -33,9 +33,14 @@ const SEARCHED = [
   ...DOME_FIELD_PATHS.map((p) => `revision.content.${p.replace('/', '.')}`),
 ];
 
+const HIGHEST = { 'revision.score.total': -1, 'revision.publishedAt': -1, _id: -1 } as const;
+/** A missing date or score comes before every other, as it does in public-rows.ts. */
 const SORTS: Record<ListEntriesDto['sort'], Record<string, 1 | -1>> = {
   newest: { 'revision.publishedAt': -1, _id: -1 },
-  score: { 'revision.score.total': -1, 'revision.publishedAt': -1, _id: -1 },
+  oldest: { 'revision.publishedAt': 1, _id: 1 },
+  score_high: HIGHEST,
+  score_low: { 'revision.score.total': 1, 'revision.publishedAt': -1, _id: -1 },
+  score: HIGHEST,
   title: { titleKey: 1, _id: 1 },
 };
 
