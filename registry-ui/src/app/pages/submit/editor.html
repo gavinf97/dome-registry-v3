@@ -24,7 +24,7 @@
     } @else if (c.state === 'submitted') {
       <div class="notice">
         <h2>This entry is waiting for review</h2>
-        <p>The text is fixed while a reviewer reads it. To change something, take it back.</p>
+        <p>Take it back from review to change something.</p>
       </div>
     }
     @if (c.state === 'submitted' && c.can['entry.submit']) {
@@ -38,8 +38,7 @@
       <app-copilot-card>
         <p>
           <strong>DOME Copilot is still drafting.</strong> {{ draftedSoFar() }}
-          {{ run.task === 'details' ? 'details' : 'of 21 answers' }} so far. They appear
-          below as they arrive, and your own text is not changed.
+          {{ run.task === 'details' ? 'details' : 'of 21 answers' }} so far, and your own text is not changed.
         </p>
         <p><a [routerLink]="['/submit', c.id, 'copilot']">See the progress or stop it</a></p>
       </app-copilot-card>
@@ -266,7 +265,7 @@
             <div class="field measure">
               <label for="note">{{ needsNote() ? 'What changed (required)' : 'Note for the reviewers (optional)' }}</label>
               <p class="field-help" id="note-help">
-                {{ needsNote() ? 'One or two sentences. They appear in the public list of versions.' : 'It also appears in the public list of versions.' }}
+                {{ needsNote() ? 'Shown in the public list of versions.' : 'Also shown in the public list of versions.' }}
               </p>
               <textarea
                 id="note"
@@ -355,9 +354,7 @@
             </p>
             @if (hasCopilotAnswers() && !drafting()) {
               <p class="small">
-                The answers are drafted. DOME Copilot can also
-                <a [routerLink]="['/submit', c.id, 'copilot']" [queryParams]="{ task: 'details' }">draft the details</a>.
-                This is optional.
+                DOME Copilot can also <a [routerLink]="['/submit', c.id, 'copilot']" [queryParams]="{ task: 'details' }">draft the optional details</a>.
               </p>
             }
           }

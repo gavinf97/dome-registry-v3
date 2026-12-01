@@ -19,92 +19,52 @@
     </form>
     <p class="also">
       <a routerLink="/browse">Browse all entries</a>
-      <a routerLink="/submit">Submit an entry</a>
+      <a class="chip" routerLink="/about">About the Registry</a>
     </p>
   </div>
 </section>
 
 <section class="figures" aria-label="The Registry in figures">
-  <div class="figures-inner">
-    @if (stats.hasValue()) {
-      <dl>
-        <div>
-          <dt>published entries</dt>
-          <dd>{{ stats.value().entries | number }}</dd>
-        </div>
-        <div>
-          <dt>journals</dt>
-          <dd>{{ stats.value().journals | number }}</dd>
-        </div>
-        @if (meanReported(); as mean) {
-          <div>
-            <dt>of 21 fields reported on average</dt>
-            <dd>{{ mean | number: '1.1-1' }}</dd>
-          </div>
-        }
-      </dl>
-      <p>
-        Counted by the Registry on {{ stats.value().generated | date: 'd MMMM y' }}.
-        <a routerLink="/statistics">See the statistics</a>
-      </p>
-    } @else if (stats.error()) {
-      <p>The figures could not be loaded just now. <button type="button" class="link-button" (click)="stats.reload()">Try again</button></p>
-    } @else {
-      <p role="status">Loading the figures</p>
-    }
-  </div>
+  @if (stats.error()) {
+    <p>The figures did not load. <button type="button" class="link-button" (click)="stats.reload()">Try again</button></p>
+  } @else {
+    <dl [attr.aria-busy]="figures() ? null : true">
+      <div>
+        <dt>published entries</dt>
+        <dd>{{ figures()?.entries | number }}</dd>
+      </div>
+      <div>
+        <dt>journals</dt>
+        <dd>{{ figures()?.journals | number }}</dd>
+      </div>
+      <div>
+        <dt>of 21 fields reported on average</dt>
+        <dd>{{ figures()?.mean | number: '1.1-1' }}</dd>
+      </div>
+    </dl>
+  }
 </section>
 
-<div class="page">
-  <section aria-labelledby="latest-heading">
-    <h2 id="latest-heading" class="section-heading centred">Latest entries</h2>
-    @if (latest.hasValue()) {
-      @if (latest.value().items.length) {
-        <app-entry-list [entries]="latest.value().items" [showDate]="true" />
-        <p class="more"><a class="button button-accent" routerLink="/browse">Browse all entries</a></p>
-      } @else {
-        <div class="empty">
-          <h3>No entries yet</h3>
-          <p>The first entry will appear here once a curator approves it. <a routerLink="/submit">Submit an entry</a></p>
-        </div>
-      }
-    } @else if (latest.error()) {
-      <app-load-error [error]="latest.error()" (retry)="latest.reload()" />
-    } @else {
-      <app-loading label="Loading the latest entries" />
-    }
-  </section>
-
-  <hr class="section-divider" />
-
-  <section aria-labelledby="flow-heading">
-    <h2 id="flow-heading" class="section-heading centred">How an entry is made</h2>
-    <app-flow-strip [steps]="steps" />
-  </section>
-
-  <hr class="section-divider" />
-
-  <section aria-labelledby="about-heading">
-    <h2 id="about-heading" class="section-heading centred">What an entry tells you</h2>
-    <ul class="tiles">
-      @for (part of parts; track part.key) {
+@if (news.length) {
+  <section class="news" aria-labelledby="news-heading">
+    <h2 id="news-heading" class="section-heading centred">News &amp; Events</h2>
+    <ul>
+      @for (item of news; track item.title) {
         <li>
-          <span class="letter" aria-hidden="true">{{ part.letter }}</span>
-          <div>
-            <h3>{{ part.label }}</h3>
-            <p>{{ part.intro }}</p>
-          </div>
+          <p class="when">
+            <time [attr.datetime]="item.date">{{ item.date | date: 'd MMMM y' }}</time>
+            <span>{{ item.kind }}</span>
+          </p>
+          <h3>
+            @if (item.link; as link) {
+              <a [href]="link.href">{{ item.title }}</a>
+            } @else {
+              <a routerLink="/news">{{ item.title }}</a>
+            }
+          </h3>
         </li>
       }
     </ul>
-    <p class="more">
-      Each entry answers 21 questions about one method from one paper.
-      <app-info-tip about="entries"
-        >The score counts how many of the questions the paper answers. It measures reporting, so a low score does not
-        mean that the method is poor. Every answer shows where it came from, and drafted answers are published only
-        after a person has accepted them.</app-info-tip
-      >
-      <a routerLink="/about">Read about the Registry</a>
-    </p>
+    <p class="more"><a class="button button-accent" routerLink="/news">All news</a></p>
   </section>
-</div>
+}

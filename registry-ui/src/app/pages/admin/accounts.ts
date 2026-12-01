@@ -17,7 +17,7 @@ import { ReasonDialog } from '../../shared/reason-dialog';
   template: `
     <div class="work-head">
       <h1>Accounts</h1>
-      <p>Journal access is given on the page of each journal. Admins are set in the server's configuration. Only admins see email addresses.</p>
+      <p>Find a person and see their access, which is set on each journal page.</p>
     </div>
     <form role="search" class="field measure" (submit)="search($event, text.value)">
       <label for="account-q">Name, email or ORCID iD</label>

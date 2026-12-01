@@ -1,6 +1,6 @@
 <app-copilot-banner
   [heading]="isDetails() ? 'Draft the details with DOME Copilot' : 'Draft with DOME Copilot'"
-  [text]="isDetails() ? 'DOME Copilot reads the paper again and drafts the optional details. You check them before anything is sent.' : ''"
+  [text]="isDetails() ? 'DOME Copilot drafts the optional details for you to check.' : ''"
   [paper]="working.hasValue() ? working.value().publication.title || 'Untitled draft' : ''"
 />
 <div class="page">
@@ -41,7 +41,7 @@
             <div class="choice">
               <input type="checkbox" id="fulltext" [checked]="useFullText()" (change)="useFullText.set(checked($event))" />
               <label for="fulltext">Use the open full text</label>
-              <p class="field-help">The full text of this paper is open. If you also add a PDF, DOME Copilot reads the PDF.</p>
+              <p class="field-help">If you also add a PDF, DOME Copilot reads the PDF.</p>
             </div>
           }
           <app-pdf-picker inputId="copilot-pdf" [maxMb]="o.maxPdfMb" [(files)]="pdfs" />

@@ -1,17 +1,14 @@
 <section class="band">
   <div>
     <h1>Team</h1>
-    <p class="lead">
-      The people behind the DOME Registry. Researchers and developers from several institutions work
-      on it together.
-    </p>
+    <p class="lead">The people who build and run the DOME Registry.</p>
   </div>
 </section>
 
 <section class="band" aria-labelledby="leads">
   <div>
     <h2 id="leads">Principal investigators</h2>
-    <p>They set the direction of the DOME project and represent it, for example within ELIXIR.</p>
+    <p>They set the direction of the DOME project.</p>
     <app-people [people]="leads" />
   </div>
 </section>
@@ -19,7 +16,7 @@
 <section class="band" aria-labelledby="developers">
   <div>
     <h2 id="developers">Development team</h2>
-    <p>They design, build and run the Registry and the services around it.</p>
+    <p>They design, build and run the Registry.</p>
     <app-people [people]="developers" />
   </div>
 </section>
@@ -28,7 +25,7 @@
   <details>
     <summary><h2 id="past">Past members and contributors</h2></summary>
     <div>
-    <p>Our thanks to the people who helped to build DOME in its earlier phases.</p>
+    <p>With thanks to everyone who helped to build DOME.</p>
     <ul class="past">
       @for (p of past; track p.name) {
         <li>
@@ -49,8 +46,7 @@
     <summary><h2 id="run">How the project is run</h2></summary>
     <div>
     <p>
-      The <a routerLink="/about/governance">Governance</a> page names the Scientific Advisory Board and
-      the ELIXIR groups that advise the project.
+      See <a routerLink="/about/governance">Governance</a> for the Scientific Advisory Board and ELIXIR groups.
     </p>
     </div>
   </details>

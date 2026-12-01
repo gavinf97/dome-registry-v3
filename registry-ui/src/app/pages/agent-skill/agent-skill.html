@@ -5,8 +5,7 @@
     <div class="notice is-caution narrow">
     <h2>This is a prototype</h2>
     <p>
-      It has not been benchmarked. The current version writes answers for a different DOME schema, so
-      its output does not fit this Registry until it is updated. Check every answer against the paper.
+      It has not been benchmarked, and its output does not fit this Registry until it is updated to the current DOME schema.
     </p>
     </div>
   </div>
@@ -16,7 +15,7 @@
   <div>
     <h2 id="install">Install</h2>
     <p>
-      You need Python 3.10 or later, and an agent that can read files and run commands.
+      You need Python 3.10 or later and a coding agent.
     </p>
     <app-tabs label="Choose your agent" [tabs]="agents" [(active)]="active" />
     @for (agent of agents; track agent.id) {
@@ -67,21 +66,20 @@
     <dl class="know">
       <div>
         <dt>Cost</dt>
-        <dd>It uses your own subscription or API account. Reading a long paper with its supplements can use a lot of your allowance.</dd>
+        <dd>It uses your own subscription or API account.</dd>
       </div>
       <div>
         <dt>Privacy</dt>
-        <dd>The paper goes to the company behind your agent, under your agreement with them. The Registry does not see it.</dd>
+        <dd>The paper goes to the company behind your agent and not to the Registry.</dd>
       </div>
       <div>
         <dt>Saving</dt>
-        <dd>Once it is updated for this Registry, it saves drafts only. You send the entry for review on this site, after you check the answers.</dd>
+        <dd>Once updated, it will save drafts for you to check and send.</dd>
       </div>
       <div>
         <dt>Access</dt>
         <dd>
-          Saving a draft needs a personal token from your <a routerLink="/account">account page</a>. The token ends on the date
-          you choose.
+          Saving a draft needs a personal token from your <a routerLink="/account">account page</a>.
         </dd>
       </div>
     </dl>
@@ -106,14 +104,14 @@
         <tbody>
           <tr>
             <th scope="row">Your time</th>
-            <td>The longest. You read the paper for each question.</td>
-            <td>Drafting takes minutes. Checking takes longer.</td>
-            <td>Depends on the agent. Checking takes longer.</td>
+            <td>The longest</td>
+            <td>Minutes to draft, longer to check</td>
+            <td>Depends on the agent</td>
           </tr>
           <tr>
             <th scope="row">Cost</th>
             <td>None</td>
-            <td>None with the default model, up to a daily limit. Your own key is charged to you.</td>
+            <td>Free up to a daily limit, or your own key</td>
             <td>Your own subscription or API account</td>
           </tr>
           <tr>
@@ -125,13 +123,13 @@
           <tr>
             <th scope="row">Confidential papers</th>
             <td>Suitable</td>
-            <td>Use your own key if your agreement allows it</td>
+            <td>With your own key, if your agreement allows it</td>
             <td>If your agreement allows it</td>
           </tr>
           <tr>
             <th scope="row">Same result twice</th>
             <td>Depends on the reader</td>
-            <td>The model and prompt are recorded. Answers can still vary.</td>
+            <td>Answers can vary</td>
             <td>Varies with the agent and its version</td>
           </tr>
           <tr>

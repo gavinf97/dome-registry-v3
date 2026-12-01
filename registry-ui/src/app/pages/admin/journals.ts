@@ -15,7 +15,7 @@ import { Loading } from '../../shared/loading';
   template: `
     <div class="work-head">
       <h1>Journals</h1>
-      <p>A journal with an active team reviews its own entries. All others come to DOME admins.</p>
+      <p>Journals without an active team are reviewed by DOME admins.</p>
     </div>
     <form role="search" class="field measure" (submit)="search($event, text.value)">
       <label for="journal-q">Name or ISSN</label>

@@ -1,7 +1,7 @@
 <section class="band">
   <div>
     <h1>API</h1>
-    <p class="lead">Read every published entry as JSON. No key is needed.</p>
+    <p class="lead">Read published entries as JSON, with no key needed.</p>
   </div>
 </section>
 
@@ -14,7 +14,7 @@
       <app-copy-button [text]="example" what="the command to list entries" />
     </div>
     <p>
-      An entry's web address also gives JSON-LD when a client asks for it:
+      One entry as JSON-LD:
     </p>
     <div class="command">
       <pre tabindex="0" aria-label="Command to fetch JSON-LD"><code>{{ jsonld }}</code></pre>
@@ -38,11 +38,10 @@
       </table>
     </div>
     <p>
-      The full list of routes, with every field, is in the <a href="/api/docs">API reference</a>.
+      See every route and field in the <a href="/api/docs">API reference</a>.
     </p>
     <p>
-      Errors come as JSON with a <code>message</code> written as a sentence. A page of results carries
-      <code>total</code>, <code>skip</code> and <code>limit</code>.
+      Errors carry a <code>message</code>, and result pages carry <code>total</code>, <code>skip</code> and <code>limit</code>.
     </p>
     </div>
   </details>
@@ -53,9 +52,7 @@
     <summary><h2 id="drafts">Save a draft with a token</h2></summary>
     <div>
     <p>
-      A personal token can read and edit your own drafts. It cannot send an entry for review or act
-      as a curator. Make one on your account page. It is shown once, and it ends on the date you
-      choose, after 90 days at most.
+      A personal token from your <a routerLink="/account">account page</a> can read and edit your drafts for up to 90 days.
     </p>
     <div class="command">
       <pre tabindex="0" aria-label="Command that uses a token"><code>{{ token }}</code></pre>
@@ -69,7 +66,7 @@
   <details>
     <summary><h2 id="old">Addresses from Registry v1</h2></summary>
     <div>
-    <p>These still answer, for reading only, so that existing clients keep working.</p>
+    <p>These read-only addresses still work for existing clients.</p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Table of older requests">
       <table class="table">
         <thead><tr><th scope="col">Request</th><th scope="col">Returns</th></tr></thead>

@@ -1,13 +1,14 @@
 <div class="page">
   <div class="page-head">
     <h1>Statistics</h1>
+    <p>See what machine learning papers report and what they leave out.</p>
   </div>
 
   @if (stats.hasValue()) {
     @let s = stats.value();
     <p class="centre muted">
-      {{ s.entries | number }} published entries from {{ s.journals | number }} journals, counted on
-      <time [attr.datetime]="s.generated">{{ s.generated | date: 'd MMMM y, HH:mm' }}</time>.
+      {{ s.entries | number }} entries from {{ s.journals | number }} journals, updated
+      <time [attr.datetime]="s.generated">{{ s.generated | date: 'd MMMM y' }}</time>
     </p>
 
     <hr class="section-divider" />
@@ -15,7 +16,7 @@
     <section aria-labelledby="fields-heading">
       <h2 id="fields-heading" class="section-heading centre">
         Which fields are reported
-        <app-info-tip about="these charts">Each bar shows the share of entries that answer the field.</app-info-tip>
+        <app-info-tip about="these charts">The share of entries that answer each field.</app-info-tip>
       </h2>
       <div class="section-grid">
         @for (section of sections(); track section.key) {
@@ -50,7 +51,7 @@
     <section aria-labelledby="scores-heading">
       <h2 id="scores-heading" class="section-heading centre">
         Fields reported in each entry
-        <app-info-tip about="this chart">It counts fields with an answer, out of 21. It does not rank methods.</app-info-tip>
+        <app-info-tip about="this chart">How many of the 21 fields each entry answers.</app-info-tip>
       </h2>
       <app-column-chart [data]="scores()" axis="Fields reported" [summary]="scoreSummary()" />
       <details>
@@ -89,8 +90,7 @@
     </section>
 
     <p class="muted small source">
-      The same figures are available as JSON from <a href="/api/stats">/api/stats</a>. See the
-      <a routerLink="/download/api">API page</a>.
+      These figures are also available through the <a routerLink="/download/api">API</a>.
     </p>
   } @else if (stats.error()) {
     <app-load-error [error]="stats.error()" (retry)="stats.reload()" />

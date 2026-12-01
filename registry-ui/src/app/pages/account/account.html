@@ -26,7 +26,7 @@
               <a [href]="'https://orcid.org/' + a.orcid">{{ a.orcid }}</a>
               <br /><span class="muted small">Confirmed by your login</span>
             } @else {
-              <span class="muted">Not linked. Add an ORCID login below.</span>
+              <span class="muted">Not linked yet</span>
             }
           </p>
           <button type="submit" class="button button-primary">Save profile</button>
@@ -43,7 +43,7 @@
             <label for="email">Email address</label>
             <p class="field-help" id="email-help">
               @if (a.email && !a.emailConfirmed) {
-                Not confirmed yet. Open the link we sent to {{ a.email }}. No alerts are sent until then.
+                Open the link we sent to {{ a.email }} to start getting alerts.
               } @else if (a.email) {
                 Confirmed.
               } @else {
@@ -110,7 +110,7 @@
         <h2 id="claims" class="section-heading">Entries from the earlier Registry</h2>
         @if (claims.hasValue()) {
           @if (claims.value().length) {
-            <p>These entries list your ORCID iD as their owner. Tick the ones that are yours.</p>
+            <p>These entries list your ORCID iD, so tick the ones that are yours.</p>
             @for (entry of claims.value(); track entry.id) {
               <div class="choice">
                 <input
@@ -157,7 +157,7 @@
         @if (newToken()) {
           <div class="notice is-positive" role="status">
             <h3>Copy this token now</h3>
-            <p>It is shown once. If you lose it, make a new one.</p>
+            <p>It is shown only once.</p>
             <p class="token"><code>{{ newToken() }}</code></p>
             <p class="button-row">
               <app-copy-button [text]="newToken()" label="Copy token" />
@@ -226,7 +226,7 @@
           </a>
         </p>
         <h3>Delete your account</h3>
-        <p>Your personal data is removed. Entries you wrote stay, without your name.</p>
+        <p>Your personal data is removed, and your entries stay without your name.</p>
         <button type="button" class="button button-danger" (click)="remove()">Delete my account</button>
       </section>
     </div>

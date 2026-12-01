@@ -18,7 +18,7 @@ import { Loading } from '../../shared/loading';
   template: `
     <div class="work-head">
       <h1>Journal requests</h1>
-      <p>Journals and conferences that authors asked for because they are not in the list.</p>
+      <p>Journals and conferences that authors have asked for.</p>
     </div>
     @if (requests.hasValue()) {
       @for (r of open(); track r.id) {

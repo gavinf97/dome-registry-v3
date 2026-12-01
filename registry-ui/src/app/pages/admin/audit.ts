@@ -17,7 +17,7 @@ import { AccountPicker } from './account-picker';
   template: `
     <div class="work-head">
       <h1>Audit</h1>
-      <p>Every recorded action. Each event is chained to the one before it, so a changed row shows.</p>
+      <p>The full record of actions on the Registry.</p>
     </div>
     <form role="search" class="filters" (submit)="search($event, streamBox.value, actionBox.value)">
       <div class="field">

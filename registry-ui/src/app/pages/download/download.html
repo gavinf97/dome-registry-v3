@@ -1,29 +1,19 @@
 <section class="band">
   <div>
     <h1>Download</h1>
-    <p class="lead">
-      Every published entry can be downloaded, one by one, through the API or as a copy of the whole
-      Registry.
-    </p>
-    @if (stats.hasValue()) {
-      <p>
-        The Registry holds {{ stats.value().entries | number }} published entries from
-        {{ stats.value().journals | number }} journals, counted on
-        {{ stats.value().generated | date: 'd MMMM y' }}.
-      </p>
-    }
+    <p class="lead">Download one entry or the whole Registry.</p>
   </div>
 </section>
 
 <section class="band" aria-labelledby="ways">
   <div>
-    <h2 id="ways">Choose a way</h2>
+    <h2 id="ways">Ways to download</h2>
     <ul class="card-grid">
       <li>
         <div class="card">
           <h3>One entry</h3>
           <p>
-            Open the entry and use the links under Data. They give the latest published version.
+            Open an entry and use the links under Data.
           </p>
           <p><a routerLink="/browse">Find an entry</a></p>
         </div>
@@ -31,7 +21,7 @@
       <li>
         <div class="card">
           <h3>The API</h3>
-          <p>For a search, a lookup in a tool, or entries as they are today. It answers in JSON and needs no key.</p>
+          <p>Search and read entries as JSON from your own tools.</p>
           <p><a routerLink="/download/api">API page</a></p>
         </div>
       </li>
@@ -39,7 +29,7 @@
         <div class="card">
           <h3>The whole Registry</h3>
           <p>
-            For a fixed copy you can cite. Copies are archived on Zenodo, each with its own DOI.
+            Download a copy from Zenodo with its own DOI to cite.
           </p>
           <p><a href="https://doi.org/10.5281/zenodo.18301460">The Registry on Zenodo</a></p>
         </div>
@@ -82,8 +72,7 @@
       </table>
     </div>
     <p>
-      The DOME schema document holds the 21 answers only. Details have their own file, and they never change
-      the score.
+      The DOME schema document holds only the 21 answers.
     </p>
     </div>
   </details>
@@ -94,9 +83,7 @@
     <summary><h2 id="copies">Copies on Zenodo</h2></summary>
     <div>
     <p>
-      The copies on Zenodo so far come from the first Registry, so they hold its entries in its format. Each
-      copy has a DOI of its own and does not change, which makes it the right source for work that others
-      should be able to repeat.
+      The copies so far come from the first Registry and use its format.
     </p>
     </div>
   </details>
@@ -107,10 +94,8 @@
     <summary><h2 id="terms">Licence and citation</h2></summary>
     <div>
     <p>
-      The data are available under
-      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Please say which version of an
-      entry, or which copy, you used. The <a routerLink="/about/policies">Policies</a> page has the licence
-      and the references to cite.
+      The data are available under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, and
+      <a routerLink="/about/policies">Policies</a> has the references to cite.
     </p>
     </div>
   </details>

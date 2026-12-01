@@ -20,7 +20,7 @@
             <p class="number"><strong>{{ e.score.total }}</strong> of {{ e.score.max }}</p>
             <p>
               fields reported
-              <app-info-tip about="the score">The score counts what the paper reports. It does not judge the method.</app-info-tip>
+              <app-info-tip about="the score">The score counts the fields a paper reports and does not judge the method.</app-info-tip>
             </p>
             <div class="track" aria-hidden="true"><div [style.width.%]="(100 * e.score.total) / e.score.max"></div></div>
           </div>
@@ -63,7 +63,7 @@
           @if (e.importedFromV1) {
             <li>
               Imported from Registry v1
-              <app-info-tip about="the import">Earlier edits were not recorded, so the history starts with the import.</app-info-tip>
+              <app-info-tip about="the import">The history starts here because earlier edits were not recorded.</app-info-tip>
             </li>
           }
           @if (cite(); as c) {
@@ -85,15 +85,14 @@
         <div class="notice is-caution">
           <h2>This entry was withdrawn on {{ w.at | date: 'd MMMM y' }}</h2>
           <p>Reason: {{ w.reason }}</p>
-          <p>The answers below are kept so that earlier citations still work.</p>
+          <p>The answers stay online so that citations still work.</p>
         </div>
       }
       @if (!isPublic()) {
         <div class="notice is-caution">
           <h2>This entry is not published</h2>
           <p>
-            Its author and DOME admins can see this page. Reviewers of the journal can see it from the first time it
-            is sent.
+            Only its author, DOME admins and, once it is sent, the journal reviewers can see it.
             <app-state-tag [state]="e.status" />
           </p>
         </div>
@@ -167,7 +166,7 @@
             @if (trail.hasValue()) {
               @if (!trail.value().intact) {
                 <div class="notice is-caution">
-                  <p>The history does not match its checks. The Registry team has been told. Treat this list with care.</p>
+                  <p>Treat this history with care, because it does not match its checks and the Registry team has been told.</p>
                 </div>
               }
               <app-trail-list [events]="trail.value().events" />
@@ -254,7 +253,7 @@
       } @else {
         <h1>This entry was removed</h1>
         <p>
-          Entry {{ id() }} was removed@if (g.at) { on {{ g.at | date: 'd MMMM y' }}}. Its address is kept so that links to it do not lead somewhere else.
+          Entry {{ id() }} was removed@if (g.at) { on {{ g.at | date: 'd MMMM y' }}}. 
         </p>
       }
     </div>
@@ -272,7 +271,7 @@
   <div class="page">
     <div class="work-head">
       <h1>Entry not found</h1>
-      <p>No published entry has the id {{ id() }}. It may not be published yet, or the link may have a typing error.</p>
+      <p>No published entry has the id {{ id() }}.</p>
     </div>
     <p><a class="button button-primary" routerLink="/browse">Browse entries</a></p>
   </div>

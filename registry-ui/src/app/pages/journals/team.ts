@@ -19,7 +19,7 @@ import { QueueList } from '../queue/queue-list';
         @let j = journal.value();
         <div class="work-head">
           <h1>{{ j.name }}</h1>
-          <p>Work for the journal team. Only entries of this journal are shown.</p>
+          <p>Entries for the journal team to review.</p>
         </div>
         <div class="with-aside">
           <div>

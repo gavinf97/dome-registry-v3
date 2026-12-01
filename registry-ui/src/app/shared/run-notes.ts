@@ -28,7 +28,7 @@ const KINDS: Record<CopilotReview['kind'], string> = {
     @if (toCheck().length) {
       <div class="notice is-caution">
         <p class="title" role="heading" [attr.aria-level]="level()">Please look at these answers</p>
-        <p>DOME Copilot compared all its answers with the paper and could not settle these. The answers are unchanged.</p>
+        <p>DOME Copilot could not settle these against the paper, so check them yourself.</p>
         <ul>
           @for (r of toCheck(); track $index) {
             <li><strong>{{ names(r) }}.</strong> {{ kind(r) }}.{{ r.reason ? ' ' + r.reason : '' }}</li>

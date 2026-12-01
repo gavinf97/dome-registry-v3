@@ -6,17 +6,15 @@ import { Fold } from './fold';
   selector: 'app-about-copilot',
   imports: [Fold],
   template: `
-    <app-fold title="About DOME Copilot" hint="Where it comes from and which model it uses">
+    <app-fold title="About DOME Copilot" hint="Its origin and model">
       <p>
-        This is the DOME Copilot of the DOME family. It is built on the prompts and questionnaire of the open
-        dome-copilot project by IFCA, under the Apache 2.0 licence.
+        DOME Copilot builds on the open dome-copilot project by IFCA, under the Apache 2.0 licence.
       </p>
       <p>
-        The Registry runs its own integration with another default model, so results can differ from the
-        standalone service.
+        Results can differ from the standalone service, which uses another model.
         @if (options(); as o) {
           @if (o.default.model) {
-            The default model here is {{ o.default.model }}, run by {{ o.default.provider }} in {{ o.default.country }}.
+            The default here is {{ o.default.model }}, run by {{ o.default.provider }} in {{ o.default.country }}.
           } @else {
             The default model here is run by {{ o.default.provider }} in {{ o.default.country }}.
           }

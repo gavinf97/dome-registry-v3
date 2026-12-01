@@ -10,7 +10,7 @@ import { CopilotCard } from './copilot-card';
     <app-copilot-card label="Answers from DOME Copilot">
       <p>
         <strong>DOME Copilot drafted {{ plural(count(), noun()) }} that {{ count() === 1 ? 'is' : 'are' }} not in this entry yet.</strong>
-        They fill empty fields only, and you check each one before it counts.
+        They fill empty fields only, for you to check.
       </p>
       @if (problem()) {
         <p class="field-error" role="alert">{{ problem() }}</p>
