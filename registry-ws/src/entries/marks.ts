@@ -1,7 +1,7 @@
 import { GoneException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { FLAG_KINDS } from '../models';
-import type { Entry, PublicMark, Publication } from '../models';
+import type { AuditEvent, Entry, PublicMark, Publication } from '../models';
 import type { FlagDto, PersonDto, RemovalDto, TombstoneDto } from './dto/views';
 import { fullPublication } from './text';
 
@@ -14,25 +14,50 @@ const idOf = (value: unknown): Types.ObjectId | null =>
 /** The account that set a mark. Null when a row holds something else. */
 export const markedBy = (mark: PublicMark | undefined): Types.ObjectId | null => idOf(mark?.by);
 
-/** A mark as the public sees it. `role` is the one found in the trail when an old row has none. */
-export function removalView(
-  mark: PublicMark,
-  names: Map<string, PersonDto>,
-  role?: string,
-): RemovalDto {
-  const by = names.get(String(markedBy(mark)));
+/** Who set a mark, as the signed trail has it. */
+export interface Voucher {
+  by?: PersonDto;
+  role: string;
+}
+
+/**
+ * A mark as the public sees it. The row is not signed and anyone with the database could write one,
+ * so a person and a role are named only when the trail vouches for them.
+ */
+export function removalView(mark: PublicMark, voucher?: Voucher): RemovalDto {
   return {
-    at: mark.at,
-    reason: typeof mark.reason === 'string' ? mark.reason : '',
-    role: (typeof mark.role === 'string' && mark.role) || role || 'admin',
-    ...(by ? { by } : {}),
+    at: mark.at instanceof Date && !Number.isNaN(mark.at.getTime()) ? mark.at : new Date(0),
+    reason: reasonOf(mark),
+    role: voucher?.role ?? '',
+    ...(voucher?.by ? { by: voucher.by } : {}),
   };
 }
 
-export function flagView(flag: Entry['flag'], names: Map<string, PersonDto>): FlagDto | undefined {
+const reasonOf = (mark: PublicMark): string => (typeof mark.reason === 'string' ? mark.reason : '');
+
+/** The last of these events, when it is in a trail that verifies and says the same as the mark. */
+export function voucherFor(
+  mark: PublicMark,
+  actions: readonly string[],
+  undone: readonly string[],
+  trail: { events: AuditEvent[]; intact: boolean },
+  names: Map<string, PersonDto>,
+): Voucher | undefined {
+  if (!trail.intact) return undefined;
+  const last = trail.events.findLast(
+    (e) => actions.includes(e.action) || undone.includes(e.action),
+  );
+  if (!last || undone.includes(last.action) || (last.reason ?? '') !== reasonOf(mark))
+    return undefined;
+  if (String(last.actorId) !== String(markedBy(mark))) return undefined;
+  const by = names.get(String(last.actorId));
+  return { role: last.actorRole, ...(by ? { by } : {}) };
+}
+
+export function flagView(flag: Entry['flag'], voucher?: Voucher): FlagDto | undefined {
   if (!flag) return undefined;
   const kind = FLAG_KINDS.includes(flag.kind) ? flag.kind : 'other';
-  return { kind, ...removalView(flag, names) };
+  return { kind, ...removalView(flag, voucher) };
 }
 
 export const tombstoneOf = (

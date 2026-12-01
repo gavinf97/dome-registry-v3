@@ -526,7 +526,7 @@ describe('admin', () => {
         doiUrl: 'https://doi.org/10.1000/x',
       });
       const [flagged] = (await as(ADMIN, 'get', '/entries?flagged=true')).body.items;
-      expect(flagged.flag).toMatchObject({ kind: 'concern', role: 'admin' });
+      expect(flagged.flag).toMatchObject({ kind: 'concern' });
     });
   });
 

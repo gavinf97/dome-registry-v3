@@ -97,7 +97,12 @@ export class WriterTools {
   }
 
   async tellReviewers(entry: Entry, template: MailTemplate, revision: Revision): Promise<void> {
-    const key = `${template}:reviewers:${String(revision._id)}:${revision.rev}`;
+    // Sending and taking back over and over tells reviewers once an hour about each entry.
+    const hourly = template === 'new-submission' || template === 'taken-back';
+    const what = hourly
+      ? `${String(entry._id)}:${new Date().toISOString().slice(0, 13)}`
+      : `${String(revision._id)}:${revision.rev}`;
+    const key = `${template}:reviewers:${what}`;
     const data = await this.mailData(entry, revision);
     await this.alerts.toReviewers(entry.journalId, template, data, key);
   }

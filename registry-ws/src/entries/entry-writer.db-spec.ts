@@ -619,17 +619,13 @@ describe('EntryWriter', () => {
       const flagged = await h.writer.flag(curator, id, { kind: 'concern', reason: 'Check data' });
       expect(flagged).toMatchObject({
         status: 'published',
-        flag: {
-          kind: 'concern',
-          role: 'curator',
-          reason: 'Check data',
-          by: { id: curator.accountId },
-        },
+        flag: { kind: 'concern', reason: 'Check data' },
       });
       expect(h.alerts.sent.map((a) => a.template)).toEqual(['flagged']);
       expect((await h.entry(id)).withdrawalRequested).toBeUndefined();
       const again = await h.writer.flag(admin, id, { kind: 'retracted', reason: 'Retracted' });
-      expect(again.flag).toMatchObject({ kind: 'retracted', role: 'admin' });
+      expect(again.flag).toMatchObject({ kind: 'retracted' });
+      expect((await h.entry(id)).flag).toMatchObject({ role: 'admin' });
       const clear = await h.writer.unflag(curator, id, { reason: 'Sorted' });
       expect(clear).not.toHaveProperty('flag');
       await refused(h.writer.unflag(curator, id, { reason: 'x' }), 409);

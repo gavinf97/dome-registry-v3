@@ -68,7 +68,7 @@ export function summaryView(
   journalRef?: JournalRefDto,
 ): EntrySummaryDto {
   const { entry, revision, score, authorship } = source;
-  const flag = flagView(entry.flag, names);
+  const flag = flagView(entry.flag);
   const { title, authors, journal, year, doi } = fullPublication(revision.publication);
   const link = doiUrl(doi);
   return {

@@ -92,7 +92,7 @@
 
     @if (notice(); as f) {
       <app-notice-band [heading]="flagLabel(f.kind)" [reason]="f.reason" [icon]="f.icon" [tone]="f.tone">
-        {{ f.by ? f.by.name + ', ' : '' }}{{ role(f.role) }},
+        {{ f.by ? f.by.name + ', ' : '' }}{{ f.role ? role(f.role) + ', ' : '' }}
         <time [attr.datetime]="f.at">{{ f.at | date: 'd MMMM y' }}</time>
       </app-notice-band>
     }
@@ -311,7 +311,7 @@
       </div>
     </header>
     <app-notice-band heading="This entry was removed" [reason]="t.removed.reason" icon="trash" tone="is-danger">
-      Removed by {{ t.removed.by ? t.removed.by.name + ' (' + role(t.removed.role) + ')' : 'a ' + role(t.removed.role) }} on
+      Removed{{ t.removed.by ? ' by ' + t.removed.by.name + ' (' + role(t.removed.role) + ')' : t.removed.role ? ' by a ' + role(t.removed.role) : '' }} on
       <time [attr.datetime]="t.removed.at">{{ t.removed.at | date: 'd MMMM y' }}</time>
     </app-notice-band>
     <div class="page page-narrow">

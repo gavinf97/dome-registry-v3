@@ -317,7 +317,7 @@ export class QueueService {
       const journalName = entry.journalId ? journals.get(entry.journalId) : undefined;
       const submittedAt = row.status === 'submitted' ? (shown?.submittedAt ?? null) : null;
       const assignedTo = person(entry.assignedTo);
-      const flag = flagView(entry.flag, names);
+      const flag = flagView(entry.flag);
       const link = doiUrl(str(publication?.doi));
       return [
         {

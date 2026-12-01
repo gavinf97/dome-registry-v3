@@ -1,4 +1,6 @@
+import contextlib
 import json
+import time
 
 import pytest
 
@@ -172,3 +174,23 @@ def test_a_partly_filled_answer_stays_as_it_is(value):
     text = answers(output={"value": value, "quote": "a quote that stays here", "page": 2})
     answer = next(a for a in parse.section(text, "model") if a.path == "model/output")
     assert (answer.value, answer.quote, answer.page) == (value, "a quote that stays here", 2)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"a": 1}' + " " * 190_000 + "x",
+        "<think></think>" * 12_000 + '{"a": 1}',
+        "```json\n" + "\n" * 190_000 + '{"a": 1}\n```',
+    ],
+)
+def test_an_odd_answer_is_read_quickly(text):
+    began = time.monotonic()
+    with contextlib.suppress(parse.BadOutput):
+        parse.load_object(text)
+    assert time.monotonic() - began < 1
+
+
+def test_a_very_long_answer_is_refused():
+    with pytest.raises(parse.BadOutput):
+        parse.load_object('{"a": "' + "x" * parse.MAX_ANSWER + '"}')

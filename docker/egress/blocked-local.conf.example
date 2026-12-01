@@ -1,6 +1,6 @@
-# Copy to blocked-local.conf, which git ignores, and put your own ranges in place of these.
+# Copy to blocked-local.conf, which git ignores, and put your own ranges in place of these. Squid does not start while every line is a comment.
 # List every range that Squid could reach and the public could not: the laboratory, the
 # university, the VPN, and the public addresses of this server. One or more lines like these.
 # Other people must be able to read the file: chmod 644 docker/egress/blocked-local.conf
-acl blocked_local dst 203.0.113.0/24
-acl blocked_local dst 2001:db8::/32
+# acl blocked_local dst 203.0.113.0/24
+# acl blocked_local dst 2001:db8::/32

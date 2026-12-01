@@ -9,7 +9,7 @@ Date: 2026-11-30. Status: accepted. The code is `registry-ws/src/permissions/per
 | Approve, reject, correct | No | Yes, except their own entries | Yes |
 | Return to draft with a message, write notes | No | Yes | Yes |
 | Hide or restore a version | No | Yes | Yes |
-| Flag a released entry | May ask | Yes | Yes |
+| Flag a released entry | May ask | Yes, except their own entries | Yes |
 | Remove or restore an entry | May ask | No | Yes |
 | Lock, transfer, change journal, assign | No | No | Yes |
 | Manage journals, grants and accounts | No | No | Yes |

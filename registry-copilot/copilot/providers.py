@@ -387,6 +387,10 @@ class Caller:
         self._sleep = sleep
         self.model = model
 
+    @property
+    def relayed(self) -> bool:
+        return self._relay is not None
+
     async def ask(self, call: Call) -> Completion:
         down = RunError("provider_down", "The provider is not answering, please try again later.")
         attempt = 1

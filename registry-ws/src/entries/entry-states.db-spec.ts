@@ -65,9 +65,11 @@ describe('Entry states', () => {
           tombstone: {
             id,
             publication: { title: 'A model for examples' },
-            removed: { reason, role: 'admin', by: { id: h.actors.admin.accountId } },
+            removed: { reason, role: '' },
           },
         });
+        // The row was written straight into the database, so it names nobody.
+        expect(res.body.tombstone.removed).not.toHaveProperty('by');
         expect(res.text).not.toContain(SECRET);
         expect(res.text).not.toContain('Five folds');
       }
@@ -145,7 +147,7 @@ describe('Entry states', () => {
     });
   });
 
-  it('takes the role of an old withdrawal from the trail', async () => {
+  it('names nobody when an event was put straight into the trail', async () => {
     const id = await h.published();
     const { _id } = await h.entry(id);
     const by = new Types.ObjectId(h.actors.curator.accountId);
@@ -163,7 +165,19 @@ describe('Entry states', () => {
       isPublic: true,
     });
     const { body } = await get(`/entries/${id}`);
-    expect(body.tombstone.removed.role).toBe('curator');
+    expect(body.tombstone.removed.role).toBe('');
+    expect(body.tombstone.removed).not.toHaveProperty('by');
+  });
+
+  it('names who removed an entry on the site, from the trail', async () => {
+    const id = await h.published();
+    await h.as('admin').post(`/reviewing/${id}/remove`, { reason: 'Asked for by the authors' });
+    const { body } = await get(`/entries/${id}`);
+    expect(body.tombstone.removed).toMatchObject({
+      role: 'admin',
+      reason: 'Asked for by the authors',
+      by: { id: h.actors.admin.accountId },
+    });
   });
 
   it('shows a removed entry no publication when its last version is hidden', async () => {
@@ -295,12 +309,13 @@ describe('Entry states', () => {
         .as('curator')
         .post(`/reviewing/${id}/flag`, { kind: 'retracted', reason: 'The paper was retracted' });
     });
-    const flag = { kind: 'retracted', role: 'curator', reason: 'The paper was retracted' };
+    const flag = { kind: 'retracted', reason: 'The paper was retracted' };
+    const named = { ...flag, role: 'curator' };
 
     it('is shown with the entry, in lists from memory and from the database', async () => {
       const detail = await get(`/entries/${id}`);
       expect(detail.status).toBe(200);
-      expect(detail.body).toMatchObject({ status: 'published', flag });
+      expect(detail.body).toMatchObject({ status: 'published', flag: named });
       expect(detail.text).toContain(SECRET);
       for (const start of [false, true]) {
         if (start) await h.app.get(PublicIndex).start();
@@ -308,7 +323,7 @@ describe('Entry states', () => {
       }
       expect((await get('/my/entries', 'owner')).body.items[0]).toMatchObject({ id, flag });
       expect((await get('/queue?state=all', 'curator')).body.items[0]).toMatchObject({ id, flag });
-      expect((await get(`/entries/${id}/versions/1`)).body).toMatchObject({ flag });
+      expect((await get(`/entries/${id}/versions/1`)).body).toMatchObject({ flag: named });
     });
 
     it('is marked in JSON-LD and leaves the schema document and the old routes as they were', async () => {

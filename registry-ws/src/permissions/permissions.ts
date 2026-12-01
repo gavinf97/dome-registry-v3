@@ -80,7 +80,12 @@ const CURATOR: ReadonlySet<Action> = new Set([
   'entry.note',
 ]);
 /** A curator may not decide on their own entry. An admin may, and the trail shows it. */
-const NOT_OWN: ReadonlySet<Action> = new Set(['entry.approve', 'entry.reject', 'entry.correct']);
+const NOT_OWN: ReadonlySet<Action> = new Set([
+  'entry.approve',
+  'entry.reject',
+  'entry.correct',
+  'entry.flag',
+]);
 /** A locked entry can only be read, unlocked, or handled by an admin. */
 const BLOCKED_BY_LOCK: ReadonlySet<Action> = new Set([
   'entry.edit',

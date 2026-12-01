@@ -9,7 +9,7 @@ max="${HEAVY_MAX:-3G}"
 need="${HEAVY_FREE_MB:-3000}"
 lock="${XDG_RUNTIME_DIR:-/tmp}/dome-heavy.lock"
 
-exec 9>"$lock"
+exec 9>>"$lock"
 flock -w 1500 9 || { echo "heavy: another heavy command is still running" >&2; exit 75; }
 
 free_mb() { awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo; }

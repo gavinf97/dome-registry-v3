@@ -53,7 +53,7 @@ describe('permission table', () => {
     expect(can({ ...admin, suspended: true }, action, entry)).toBe(false);
   });
 
-  it.each(['entry.approve', 'entry.reject', 'entry.correct'] as Action[])(
+  it.each(['entry.approve', 'entry.reject', 'entry.correct', 'entry.flag'] as Action[])(
     'a curator cannot use %s on their own entry and an admin can',
     (action) => {
       expect(can(person({ accountId: 'owner', curatorOf: ['J1'] }), action, entry)).toBe(false);

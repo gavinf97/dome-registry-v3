@@ -1,7 +1,7 @@
 import { GoneException, Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG } from '../config/configuration';
 import type { AppConfig } from '../config/configuration';
-import type { AuditEvent, Entry, Revision } from '../models';
+import type { AuditEvent, Entry, PublicMark, Revision } from '../models';
 import { Actor, can } from '../permissions/permissions';
 import { SchemaDocument, toSchemaDocument } from '../schema-document/to-schema-document';
 import { AuditLog, People } from '../seams';
@@ -21,7 +21,8 @@ import { EntryAccess, factsOf, notFound } from './entry-access';
 import { EntryStore } from './entry-store';
 import { detailsView, EntryViews } from './entry-views';
 import { removedJsonLd, toJsonLd } from './jsonld';
-import { markedBy, removalView, removed, tombstoneOf } from './marks';
+import { flagView, markedBy, removalView, removed, tombstoneOf, voucherFor } from './marks';
+import type { Voucher } from './marks';
 
 const hiddenVersion = (reason: string): GoneException =>
   new GoneException({
@@ -45,13 +46,13 @@ export class EntryReader {
   /** The published version. People who may see unpublished work also get an entry that has none. */
   async get(shortid: string, actor: Actor | null): Promise<EntryDetailDto> {
     const { entry, revision } = await this.visible(shortid, actor);
-    return this.views.detail(entry, revision, actor);
+    return this.detail(entry, revision, actor);
   }
 
   async version(shortid: string, version: number, actor: Actor | null): Promise<EntryDetailDto> {
     const entry = await this.publicEntry(shortid, actor);
     const revision = await this.visibleVersion(entry, version, actor);
-    return this.views.detail(entry, revision, actor);
+    return this.detail(entry, revision, actor);
   }
 
   async compare(
@@ -103,7 +104,7 @@ export class EntryReader {
       return removedJsonLd(tombstone, this.config.publicOrigin);
     }
     const { entry, revision } = await this.show(shown, null);
-    return toJsonLd(await this.views.detail(entry, revision, null), this.config.publicOrigin);
+    return toJsonLd(await this.detail(entry, revision, null), this.config.publicOrigin);
   }
 
   /** The editable state. Reading never opens a working copy. */
@@ -144,16 +145,37 @@ export class EntryReader {
   /** What stays public of a removed entry. */
   private async tombstone(entry: Entry, revision: Revision | null): Promise<TombstoneDto> {
     const mark = entry.withdrawn!;
-    const names = await this.people.publicNames([markedBy(mark)]);
+    const voucher = await this.vouch(
+      entry,
+      mark,
+      ['removed', 'withdrawn'],
+      ['restored', 'reinstated'],
+    );
     const shown = revision && !revision.hidden ? revision.publication : undefined;
-    return tombstoneOf(entry, shown, removalView(mark, names, await this.roleInTrail(entry)));
+    return tombstoneOf(entry, shown, removalView(mark, voucher));
   }
 
-  /** Old rows do not hold the role, and the trail does. */
-  private async roleInTrail(entry: Entry): Promise<string | undefined> {
-    if (entry.withdrawn?.role) return undefined;
-    const { events } = await this.audit.read(String(entry._id), { publicOnly: true });
-    return events.findLast((e) => e.action === 'withdrawn' || e.action === 'removed')?.actorRole;
+  /** Names who set a notice, which the row alone cannot prove. */
+  private async detail(
+    entry: Entry,
+    revision: Revision,
+    actor: Actor | null,
+  ): Promise<EntryDetailDto> {
+    const view = await this.views.detail(entry, revision, actor);
+    if (!entry.flag) return view;
+    const voucher = await this.vouch(entry, entry.flag, ['flagged'], ['unflagged']);
+    return { ...view, flag: flagView(entry.flag, voucher) };
+  }
+
+  private async vouch(
+    entry: Entry,
+    mark: PublicMark,
+    actions: readonly string[],
+    undone: readonly string[],
+  ): Promise<Voucher | undefined> {
+    const trail = await this.audit.read(String(entry._id), { publicOnly: true });
+    const names = await this.people.publicNames([markedBy(mark)]);
+    return voucherFor(mark, actions, undone, trail, names);
   }
 
   private async visible(

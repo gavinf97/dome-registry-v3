@@ -153,6 +153,7 @@ def create_app(
     relay = RelayWatch(relay_client, relay_url)
     pdf_gate = asyncio.Semaphore(1)
     running = 0
+    relaying = 0
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
     def default_available() -> bool:
@@ -206,7 +207,7 @@ def create_app(
 
     @app.post("/extract")
     async def extract(request: Request) -> Response:
-        nonlocal running
+        nonlocal running, relaying
         given = request.headers.get("x-copilot-key", "").encode("latin-1", "replace")
         if not hmac.compare_digest(given, settings.shared_key.encode()):
             return JSONResponse({"detail": "Not allowed."}, 401)
@@ -218,21 +219,29 @@ def create_app(
                 {"detail": "Copilot is busy, please try again in a few minutes."}, 503
             )
         running += 1
+        relayed = False
         folder = Path(tempfile.mkdtemp(prefix="copilot-"))
         cleaned = False
 
         def cleanup() -> None:
-            nonlocal running, cleaned
+            nonlocal running, relaying, cleaned
             if cleaned:
                 return
             cleaned = True
             running -= 1
+            relaying -= relayed
             shutil.rmtree(folder, ignore_errors=True)
 
         try:
             content_type = request.headers.get("content-type", "")
             upload = await receive(request.stream(), content_type, folder)
             caller = caller_for(request, upload.request)
+            # A slow host that a person typed must leave room for the other models.
+            if caller.relayed:
+                if relaying >= max(1, settings.max_runs - 1):
+                    raise BadUpload(503, "Copilot is busy, please try again in a few minutes.")
+                relaying += 1
+                relayed = True
         except BadUpload as bad:
             cleanup()
             return JSONResponse({"detail": bad.message}, bad.status)
