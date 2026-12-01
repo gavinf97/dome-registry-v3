@@ -60,6 +60,11 @@ import { CopilotMark } from '../../shared/copilot-mark';
       background: var(--dome-surface);
       color: var(--dome-muted);
     }
+    @media (max-width: 991px) {
+      .who app-copilot-mark {
+        display: none;
+      }
+    }
     @media (max-width: 575px) {
       ol {
         grid-template-columns: repeat(2, minmax(0, 1fr));

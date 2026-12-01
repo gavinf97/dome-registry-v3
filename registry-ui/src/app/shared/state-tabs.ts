@@ -54,7 +54,7 @@ export const stateTab = (id: string, count?: number | null): StateTab => {
     }
     ul {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.6rem), 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.8rem), 1fr));
       gap: var(--space-3);
       margin: 0;
       padding: 0;

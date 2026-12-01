@@ -39,6 +39,7 @@ export class Evidence {
   readonly answer = input<Answer | undefined>();
   /** True where the reader is about to accept the answer. */
   readonly accepting = input(false, { transform: booleanAttribute });
-  protected readonly model = modelName;
+  /** Only for a model the person chose. The model of the Registry is named once for the entry. */
+  protected readonly model = (a: Answer): string => (a.host ? modelName(a) : '');
   protected readonly drafted = computed(() => isDrafted(this.answer()));
 }

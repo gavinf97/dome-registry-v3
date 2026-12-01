@@ -37,6 +37,10 @@
 }
 
 .kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
   margin-bottom: var(--space-1);
   color: var(--dome-pale);
   font-size: var(--text-sm);
@@ -47,7 +51,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  margin-left: var(--space-2);
   padding: 1px var(--space-3);
   border-radius: var(--radius-control);
   background: var(--dome-surface);
@@ -164,7 +167,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-5);
-  margin: 0;
+  margin: var(--space-3) 0 0;
   padding-top: var(--space-3);
   border-top: 1px solid var(--dome-on-navy-line);
 

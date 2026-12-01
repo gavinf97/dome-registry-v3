@@ -40,7 +40,7 @@ import { StateTag } from '../../shared/state-tag';
               <p class="small request">Reason given: {{ request.reason }}</p>
             }
             <p class="muted small">
-              {{ item.journalRef?.name || item.journal || 'No journal' }}{{ item.year ? ', ' + item.year : '' }}. {{ item.submitter ? 'Sent by ' + item.submitter.name + '.' : 'No owner.' }}
+              {{ item.journalRef?.name || item.journal || 'No journal' }}{{ item.year ? ', ' + item.year : '' }}. {{ item.submitter ? (item.status === 'draft' ? 'By ' : 'Sent by ') + item.submitter.name + '.' : 'No owner.' }}
             </p>
           </div>
           <dl>
