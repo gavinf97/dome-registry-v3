@@ -15,7 +15,7 @@ import type { AppConfig } from '../config/configuration';
 import { ENTRY_MODEL, JOURNAL_REQUEST_MODEL } from '../models';
 import type { Entry, JournalRequest } from '../models';
 import { Actor, can } from '../permissions/permissions';
-import { AuditLog, People } from '../seams';
+import { Alerts, AuditLog, People } from '../seams';
 import { journalStream } from './grant-reader.service';
 import { normaliseIssn } from './journal-key';
 import { JournalsService } from './journals.service';
@@ -46,6 +46,7 @@ export class JournalRequestService {
     private readonly directory: JournalsService,
     private readonly audit: AuditLog,
     private readonly people: People,
+    private readonly alerts: Alerts,
   ) {}
 
   async create(
@@ -89,6 +90,11 @@ export class JournalRequestService {
       action: 'journal-request.made',
       isPublic: false,
     });
+    await this.alerts.toAdmins(
+      'journal-requested',
+      { journal: name },
+      `journal-requested:${String(row._id)}`,
+    );
     return { id: String(row._id), state: 'open' };
   }
 
@@ -159,7 +165,7 @@ export class JournalRequestService {
   private async editableEntry(actor: Actor, shortid: string): Promise<Entry> {
     const entry = await this.entries
       .findOne({ shortid: { $eq: shortid } })
-      .select('ownerId journalId locked purgedAt sentAt publishedRevisionId')
+      .select('ownerId journalId locked purgedAt withdrawn sentAt publishedRevisionId')
       .maxTimeMS(this.config.mongo.maxTimeMs)
       .lean<Entry>();
     const allowed =
@@ -169,6 +175,7 @@ export class JournalRequestService {
         journalId: entry.journalId,
         locked: entry.locked,
         purged: Boolean(entry.purgedAt),
+        removed: Boolean(entry.withdrawn),
         sent: Boolean(entry.sentAt ?? entry.publishedRevisionId),
       });
     if (!allowed) throw new NotFoundException('There is no such entry.');

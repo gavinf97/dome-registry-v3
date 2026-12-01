@@ -9,7 +9,7 @@ import { Model, Types } from 'mongoose';
 import { APP_CONFIG } from '../config/configuration';
 import type { AppConfig } from '../config/configuration';
 import { ACCOUNT_MODEL } from '../models';
-import type { Account, Entry } from '../models';
+import type { Account, Entry, Publication } from '../models';
 import { Action, Actor, can } from '../permissions/permissions';
 import { JournalDirectory, People } from '../seams';
 import type { EntryDetailDto, TombstoneDto } from './dto/views';
@@ -21,7 +21,8 @@ import type {
   SetJournalInput,
   TransferInput,
 } from './entry-writer';
-import { clean } from './text';
+import { purgedTombstone } from './marks';
+import { clean, fullPublication } from './text';
 import { WriterTools } from './writer-tools';
 
 const refused = (path: string, message: string): UnprocessableEntityException =>
@@ -95,8 +96,10 @@ export class AdminWriter {
     if (!entry) throw notFound();
     if (input.confirm !== entry.shortid)
       throw refused('confirm', 'Type the id of the entry to confirm.');
-    const purgedAt = entry.purgedAt ?? new Date();
+    let gone: Entry = entry;
     if (!entry.purgedAt) {
+      const purgedAt = new Date();
+      const publication = await this.publicPublication(entry);
       const purged = await this.tools.store.casEntry(
         entry,
         {
@@ -109,14 +112,16 @@ export class AdminWriter {
           workingRevisionId: null,
           isAiGenerated: null,
           normalised: {},
+          ...(publication && { tombstone: { publication } }),
           // Kept so that a repeated import does not bring the entry back.
           ...(entry.legacy && {
             legacy: { v1Id: entry.legacy.v1Id, sourceHash: entry.legacy.sourceHash },
           }),
         },
-        ['withdrawn', 'withdrawalRequested', 'assignedTo'],
+        ['withdrawn', 'flag', 'withdrawalRequested', 'assignedTo'],
       );
       if (!purged) throw await this.tools.conflict(shortid);
+      gone = purged;
     }
     await this.tools.store.deleteContent(entry._id);
     await this.tools.store.forgetDrafts(entry._id);
@@ -124,7 +129,13 @@ export class AdminWriter {
       reason: clean(input.reason),
       isPublic: true,
     });
-    return { id: entry.shortid, purgedAt };
+    return purgedTombstone(gone);
+  }
+
+  /** What was public of the paper. Hide the last version first when the law asks for that to go too. */
+  private async publicPublication(entry: Entry): Promise<Publication | undefined> {
+    const revision = await this.tools.store.findRevision(entry.publishedRevisionId);
+    return revision && !revision.hidden ? fullPublication(revision.publication) : undefined;
   }
 
   private async change(

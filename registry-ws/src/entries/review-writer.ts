@@ -42,12 +42,12 @@ export class ReviewWriter {
     return this.tools.detailView(done.entry, actor);
   }
 
-  requestChanges(actor: Actor, shortid: string, input: MessageInput): Promise<WorkingCopyDto> {
+  returnToDraft(actor: Actor, shortid: string, input: MessageInput): Promise<WorkingCopyDto> {
     return this.decide(actor, shortid, input, {
-      permission: 'entry.requestChanges',
-      state: 'changes_requested',
-      action: 'changes-requested',
-      template: 'changes-requested',
+      permission: 'entry.return',
+      state: 'draft',
+      action: 'returned',
+      template: 'returned',
     });
   }
 
@@ -206,22 +206,25 @@ export class ReviewWriter {
     input: MessageInput,
     decision: {
       permission: Action;
-      state: 'changes_requested' | 'rejected';
+      state: 'draft' | 'rejected';
       action: string;
-      template: 'changes-requested' | 'rejected';
+      template: 'returned' | 'rejected';
     },
   ): Promise<WorkingCopyDto> {
     const entry = await this.tools.access.require(actor, shortid, decision.permission);
     const submitted = await this.tools.workingAt(entry, input.rev, ['submitted']);
     const message = clean(input.message);
+    const decidedAt = new Date();
     const decided = this.tools.copy(submitted, {
       state: decision.state,
       decidedBy: idOf(actor),
-      decidedAt: new Date(),
+      decidedAt,
     });
+    if (decision.state === 'draft') delete decided.submittedAt;
     const switched = await this.tools.switchWorking(entry, decided);
     await this.tools.store.supersede(submitted._id);
-    await this.tools.store.addMessage(entry._id, idOf(actor), message);
+    // The same time as the decision, which is how the author's page finds the message.
+    await this.tools.store.addMessage(entry._id, idOf(actor), message, decidedAt);
     await this.tools.record(actor, decision.permission, switched, decision.action, {
       revisionId: decided._id,
       reason: message,

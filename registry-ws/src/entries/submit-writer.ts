@@ -53,6 +53,7 @@ export class SubmitWriter {
     await this.tools.record(actor, 'entry.submit', switched, 'unsubmitted', {
       revisionId: draft._id,
     });
+    await this.tools.tellReviewers(switched, 'taken-back', draft);
     return this.tools.workingView(switched, draft, actor);
   }
 
@@ -91,7 +92,10 @@ export class SubmitWriter {
       if (previous) await this.tools.store.supersede(previous);
       return { entry: switched, revision: next };
     }
-    const submitted = await this.tools.store.casRevision(revision, ['draft'], submission);
+    const submitted = await this.tools.store.casRevision(revision, ['draft'], submission, [
+      'decidedBy',
+      'decidedAt',
+    ]);
     if (!submitted) throw await this.tools.conflict(entry.shortid);
     await this.tools.store.touch(entry, now);
     return { entry, revision: submitted };

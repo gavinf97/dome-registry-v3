@@ -13,7 +13,7 @@ import { sha256 } from '../common/signing';
 import { MAIL_MODEL, MailJob } from '../models';
 import { JournalDirectory, People } from '../seams';
 import { mayReceive } from './mail-settings';
-import { DIGEST, MailAlerts, verifyJob } from './outbox';
+import { ADMIN_MAILBOX, DIGEST, MailAlerts, verifyJob } from './outbox';
 import { WaitingReminders } from './reminders';
 import {
   AlertData,
@@ -173,9 +173,10 @@ export class MailWorker implements OnApplicationBootstrap, OnApplicationShutdown
     return { state: 'sent' };
   }
 
-  /** The only three sources of an address. */
+  /** The only four sources of an address. */
   private async address(job: Job): Promise<string | null> {
     if (job.template === 'confirm-email') return job.to;
+    if (job.to === ADMIN_MAILBOX) return this.config.mail.adminMailbox ?? null;
     const [kind, ...rest] = job.to.split(':');
     const id = rest.join(':');
     if (kind === 'journal')

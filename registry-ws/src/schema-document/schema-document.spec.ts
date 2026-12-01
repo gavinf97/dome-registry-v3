@@ -58,7 +58,7 @@ describe('toSchemaDocument', () => {
     expect(doc).not.toHaveProperty('user');
   });
 
-  it('marks a withdrawn entry as not public and keeps the original date of an import', () => {
+  it('marks a removed entry as not public and keeps the original date of an import', () => {
     const created = new Date('2022-01-01T00:00:00Z');
     const withdrawn = toSchemaDocument(
       {
@@ -68,9 +68,12 @@ describe('toSchemaDocument', () => {
       },
       revision,
     );
-    expect(withdrawn).toMatchObject({ public: false, reviewState: 'withdrawn' });
+    expect(withdrawn).toMatchObject({ public: false, reviewState: 'removed' });
     expect(withdrawn.created.$date).toBe(created.toISOString());
     expect(validator.problems(withdrawn)).toEqual([]);
+    expect(toSchemaDocument(entry, { ...revision, state: 'changes_requested' })).toMatchObject({
+      reviewState: 'draft',
+    });
   });
 
   it('survives an import with missing parts', () => {

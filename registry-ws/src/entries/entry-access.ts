@@ -1,8 +1,9 @@
-import { ForbiddenException, GoneException, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Entry, Revision } from '../models';
 import { Action, Actor, can, EntryFacts } from '../permissions/permissions';
 import type { AuditInput } from '../seams';
 import { EntryStore } from './entry-store';
+import { purged } from './marks';
 
 export const ENTRY_ACTIONS: readonly Action[] = [
   'entry.readUnpublished',
@@ -10,11 +11,12 @@ export const ENTRY_ACTIONS: readonly Action[] = [
   'entry.submit',
   'entry.deleteDraft',
   'entry.approve',
-  'entry.requestChanges',
+  'entry.return',
   'entry.reject',
   'entry.correct',
-  'entry.withdraw',
-  'entry.requestWithdrawal',
+  'entry.flag',
+  'entry.remove',
+  'entry.requestRemoval',
   'version.hide',
   'version.restore',
   'entry.lock',
@@ -30,6 +32,7 @@ export const factsOf = (entry: Entry): EntryFacts => ({
   journalId: entry.journalId,
   locked: entry.locked,
   purged: Boolean(entry.purgedAt),
+  removed: Boolean(entry.withdrawn),
   sent: Boolean(entry.sentAt ?? entry.publishedRevisionId),
 });
 
@@ -45,19 +48,12 @@ export function roleFor(actor: Actor, action: Action, entry: Entry): AuditInput[
   return can({ ...actor, isAdmin: false }, action, facts) ? 'curator' : 'admin';
 }
 
-export const gone = (entry: Entry): GoneException =>
-  new GoneException({
-    statusCode: 410,
-    message: 'This entry was permanently removed.',
-    tombstone: { id: entry.shortid, purgedAt: entry.purgedAt },
-  });
-
 export const notFound = (): NotFoundException =>
   new NotFoundException('There is no entry with this id.');
 
 function existing(entry: Entry | null): Entry {
   if (!entry) throw notFound();
-  if (entry.purgedAt) throw gone(entry);
+  if (entry.purgedAt) throw purged(entry);
   if (!entry.publishedRevisionId && !entry.workingRevisionId) throw notFound();
   return entry;
 }
@@ -85,9 +81,11 @@ export class EntryAccess {
     if (!can(actor, 'entry.readUnpublished', facts)) throw notFound();
     if (!can(actor, action, facts))
       throw new ForbiddenException(
-        entry.locked
-          ? 'An administrator has locked this entry.'
-          : 'You do not have permission to do this.',
+        can(actor, action, { ...facts, removed: false })
+          ? 'This entry was removed, so an admin must restore it first.'
+          : entry.locked
+            ? 'An administrator has locked this entry.'
+            : 'You do not have permission to do this.',
       );
     return entry;
   }

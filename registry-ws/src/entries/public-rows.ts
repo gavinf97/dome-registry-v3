@@ -1,5 +1,5 @@
 import type { Types } from 'mongoose';
-import type { Publication, Revision } from '../models';
+import type { Entry, Publication, Revision } from '../models';
 import { DOME_FIELD_PATHS, DomeContent } from '../scoring/fields';
 import { computeScore, isReported } from '../scoring/score';
 import { AUTHORSHIPS } from './authorship';
@@ -34,6 +34,7 @@ export interface LoadedRow {
   isAiGenerated?: boolean | null;
   publishedVersions: number;
   publishedRevisionId: Types.ObjectId;
+  flag?: Entry['flag'];
   rev: number;
   updatedAt: Date;
   authorship: Authorship;
@@ -65,7 +66,7 @@ const time = (value: unknown): string => (value instanceof Date ? String(value.g
 
 export type Stamped = Pick<
   LoadedRow,
-  'rev' | 'updatedAt' | 'publishedRevisionId' | 'journalId' | 'isAiGenerated'
+  'rev' | 'updatedAt' | 'publishedRevisionId' | 'journalId' | 'isAiGenerated' | 'flag'
 > & { revision?: { updatedAt?: Date } };
 
 export const stampOf = (row: Stamped): string =>
@@ -75,6 +76,7 @@ export const stampOf = (row: Stamped): string =>
     String(row.publishedRevisionId),
     row.journalId ?? '',
     String(row.isAiGenerated ?? null),
+    row.flag ? `${row.flag.kind} ${time(row.flag.at)} ${row.flag.reason}` : '',
     time(row.revision?.updatedAt),
   ].join('|');
 
@@ -110,6 +112,7 @@ export function toPublicRow(row: LoadedRow): PublicEntryRow {
         shortid: row.shortid,
         isAiGenerated: row.isAiGenerated ?? null,
         publishedVersions: row.publishedVersions,
+        ...(row.flag ? { flag: row.flag } : {}),
       },
       revision: {
         publication: { title, authors, journal, year, doi } as Publication,
@@ -151,9 +154,15 @@ const before = <T extends string | number>(a: T, b: T): number => (a < b ? -1 : 
 const newestFirst = (a: PublicEntryRow, b: PublicEntryRow): number =>
   before(b.publishedAt, a.publishedAt) || before(b.id, a.id);
 
+const highestFirst = (a: PublicEntryRow, b: PublicEntryRow): number =>
+  before(b.scoreTotal, a.scoreTotal) || newestFirst(a, b);
+
 const SORTS: Record<ListEntriesDto['sort'], (a: PublicEntryRow, b: PublicEntryRow) => number> = {
   newest: newestFirst,
-  score: (a, b) => before(b.scoreTotal, a.scoreTotal) || newestFirst(a, b),
+  oldest: (a, b) => newestFirst(b, a),
+  score_high: highestFirst,
+  score_low: (a, b) => before(a.scoreTotal, b.scoreTotal) || newestFirst(a, b),
+  score: highestFirst,
   title: (a, b) => before(a.titleKey, b.titleKey) || before(a.id, b.id),
 };
 

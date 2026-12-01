@@ -23,14 +23,16 @@ import { fullContent, fullPublication } from './text';
 /** The states in which an owner may change or discard a working copy. */
 export const EDITABLE: Revision['state'][] = ['draft', 'changes_requested', 'rejected'];
 
+const DRAFT_TEXT = 'This entry is a draft and is not with the reviewers.';
+
 export const idOf = (actor: Actor): Types.ObjectId => new Types.ObjectId(actor.accountId);
 
 const STATE_TEXT: Record<Revision['state'], string> = {
-  draft: 'This entry is a draft and is not with the reviewers.',
+  draft: DRAFT_TEXT,
   submitted: 'This entry is with the reviewers.',
-  changes_requested: 'This entry went back to its owner for changes.',
+  changes_requested: DRAFT_TEXT,
   published: 'This version is already published.',
-  rejected: 'This entry was rejected.',
+  rejected: 'This entry was declined.',
   superseded: 'This copy was replaced by a newer one.',
 };
 
@@ -83,18 +85,21 @@ export class WriterTools {
   ): Promise<void> {
     if (!entry.ownerId || String(entry.ownerId) === actor.accountId) return;
     const key = `${template}:${String(entry._id)}:${String(revision._id)}:${entry.rev}`;
-    await this.alerts.toAccount(entry.ownerId, template, this.mailData(entry, revision), key);
+    const data = await this.mailData(entry, revision);
+    await this.alerts.toAccount(entry.ownerId, template, data, key);
   }
 
   async confirmToOwner(entry: Entry, template: MailTemplate, revision: Revision): Promise<void> {
     if (!entry.ownerId) return;
     const key = `${template}:${String(revision._id)}:${revision.rev}`;
-    await this.alerts.toAccount(entry.ownerId, template, this.mailData(entry, revision), key);
+    const data = await this.mailData(entry, revision);
+    await this.alerts.toAccount(entry.ownerId, template, data, key);
   }
 
   async tellReviewers(entry: Entry, template: MailTemplate, revision: Revision): Promise<void> {
     const key = `${template}:reviewers:${String(revision._id)}:${revision.rev}`;
-    await this.alerts.toReviewers(entry.journalId, template, this.mailData(entry, revision), key);
+    const data = await this.mailData(entry, revision);
+    await this.alerts.toReviewers(entry.journalId, template, data, key);
   }
 
   /** The working revision, which must still be at `rev` and in one of the states. */
@@ -196,9 +201,12 @@ export class WriterTools {
     return (id && names.get(String(id))?.name) || 'A registered user';
   }
 
-  private mailData(entry: Entry, revision: Revision): Record<string, string> {
+  /** The change is already made, so a journal that cannot be read is left out of the alert. */
+  private async mailData(entry: Entry, revision: Revision): Promise<Record<string, string>> {
+    const journal = await this.views.journalRef(entry).catch(() => undefined);
     return {
       shortid: entry.shortid,
+      ...(journal ? { journal: journal.name } : {}),
       title: fullPublication(revision.publication).title,
       url: `${this.config.publicOrigin}/review/${entry.shortid}`,
     };

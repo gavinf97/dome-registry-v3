@@ -24,10 +24,11 @@ import { TrailView } from './trail';
 /** Shown to the page as a map from action to yes or no, with the same names as elsewhere. */
 const ACTIONS: readonly Action[] = [
   'entry.approve',
-  'entry.requestChanges',
+  'entry.return',
   'entry.reject',
   'entry.correct',
-  'entry.withdraw',
+  'entry.flag',
+  'entry.remove',
   'version.hide',
   'version.restore',
   'entry.note',
@@ -41,9 +42,12 @@ const ACTIONS: readonly Action[] = [
 /** Actions that need a submitted copy. */
 const NEEDS_SUBMITTED: ReadonlySet<Action> = new Set([
   'entry.approve',
-  'entry.requestChanges',
+  'entry.return',
   'entry.reject',
 ]);
+
+/** Actions that need a released version. A removed entry can only be restored. */
+const NEEDS_RELEASED: ReadonlySet<Action> = new Set(['entry.flag', 'entry.remove']);
 
 @Injectable()
 export class ReviewingService {
@@ -92,7 +96,9 @@ export class ReviewingService {
         ACTIONS.map((action) => [
           action,
           can(actor, action, factsOf(head)) &&
-            (!NEEDS_SUBMITTED.has(action) || working?.state === 'submitted'),
+            (!NEEDS_SUBMITTED.has(action) || working?.state === 'submitted') &&
+            (!NEEDS_RELEASED.has(action) || published !== undefined) &&
+            (action !== 'entry.flag' || !head.withdrawn),
         ]),
       ),
     };

@@ -69,6 +69,7 @@ export class WaitingReminders {
           _id: { $in: due.map((revision) => revision.entryId) },
           workingRevisionId: { $in: due.map((revision) => revision._id) },
           purgedAt: { $exists: false },
+          withdrawn: { $exists: false },
         },
         { shortid: 1, journalId: 1, workingRevisionId: 1 },
       )

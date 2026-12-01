@@ -1,9 +1,21 @@
-import { BadRequestException, Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiCookieAuth, ApiForbiddenResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { Actor } from '../permissions/permissions';
+import { QueuePageDto } from '../review/dto';
+import { QueueService } from '../review/queue.service';
 import { RequiredActor } from '../seams';
 import { AssignmentService } from './assignment.service';
 import {
+  AdminEntriesQueryDto,
   AssignDto,
   BulkAssignDto,
   BulkAssignResultsDto,
@@ -26,7 +38,16 @@ export class AdminEntriesController {
   constructor(
     private readonly writer: AdminEntryWriter,
     private readonly assignments: AssignmentService,
+    private readonly queue: QueueService,
   ) {}
+
+  /** Every entry, also drafts that were never sent, with the counts of each state. */
+  @Get()
+  @ApiOkResponse({ type: QueuePageDto })
+  list(@RequiredActor() actor: Actor, @Query() query: AdminEntriesQueryDto): Promise<QueuePageDto> {
+    requireAdmin(actor, 'account.manage');
+    return this.queue.list(actor, query);
+  }
 
   /** Assigns several entries to one reviewer, or to nobody. */
   @Post('assign')

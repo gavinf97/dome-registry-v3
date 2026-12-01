@@ -2,6 +2,7 @@
  * What the admin routes need from the entries, accounts and journals folders. The method names and
  * shapes match EntryWriter, AccountsAdminService and the journals services. The lead binds them.
  */
+import type { Types } from 'mongoose';
 import type { Actor } from '../permissions/permissions';
 import type { TrailEvent } from '../review/trail';
 
@@ -45,13 +46,30 @@ export abstract class AdminEntryWriter {
 
 /** AccountsAdminService in src/accounts. */
 export abstract class AccountsAdmin {
-  abstract search(q: string | undefined, skip: number, limit: number): Promise<PageOf<View>>;
+  abstract search(query: {
+    q?: string;
+    role?: 'admin' | 'curator';
+    provider?: string;
+    suspended?: boolean;
+    sort?: 'name' | 'newest' | 'last_login';
+    skip?: number;
+    limit?: number;
+  }): Promise<PageOf<View>>;
+  abstract detail(id: string): Promise<{ account: View; logins: View[] }>;
   abstract setSuspended(
     actor: Actor,
     id: string,
     suspended: boolean,
     reason: string,
   ): Promise<View>;
+}
+
+/** MyEntries in src/entries. The caller has checked that the reader may see every entry. */
+export abstract class AccountEntries {
+  abstract ownedBy(
+    accountId: Types.ObjectId,
+    query: { skip: number; limit: number },
+  ): Promise<PageOf<View>>;
 }
 
 /** JournalAdminService in src/journals. */
@@ -74,6 +92,7 @@ export abstract class JournalAdmin {
 /** GrantsService in src/journals. */
 export abstract class GrantsAdmin {
   abstract list(actor: Actor, journalId: string): Promise<View[]>;
+  abstract listFor(actor: Actor, accountId: string): Promise<View[]>;
   abstract grant(
     actor: Actor,
     journalId: string,

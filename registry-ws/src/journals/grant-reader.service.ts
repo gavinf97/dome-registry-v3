@@ -14,8 +14,18 @@ export const REVOCATION_STREAM = 'journal-grants';
 export const journalStream = (journalId: string): string => `journal:${journalId}`;
 
 const MAX_GRANTS = 500;
+const MAX_ALL_GRANTS = 5000;
 const TRAIL_CACHE_MS = 30_000;
 const MAX_CACHED = 2_000;
+
+export interface DescribedGrant {
+  grant: JournalGrant;
+  state: GrantState;
+}
+interface GrantFilter {
+  accountId?: Types.ObjectId;
+  journalId?: string;
+}
 
 /**
  * Reads grants and decides which ones count. It depends on the database, the config and the audit
@@ -58,6 +68,22 @@ export class GrantReader {
     return counted.sort();
   }
 
+  /** Account id to the open journals where that account holds a grant that counts. */
+  async curators(): Promise<Map<string, string[]>> {
+    const live = this.live(await this.find({}, MAX_ALL_GRANTS));
+    const ids = [...new Set(live.map((g) => g.journalId))].sort();
+    const open = ids.length ? await this.openJournals(ids) : new Set<string>();
+    const found = new Map<string, string[]>();
+    for (const id of ids) {
+      const revoked = open.has(id) ? await this.revokedInTrail(id) : null;
+      if (!revoked) continue;
+      const people = live.filter((g) => g.journalId === id && !revoked.has(String(g._id)));
+      for (const account of new Set(people.map((g) => String(g.accountId))))
+        found.set(account, [...(found.get(account) ?? []), id]);
+    }
+    return found;
+  }
+
   async curatorsOf(journalId: string): Promise<Types.ObjectId[]> {
     const live = this.live(await this.find({ journalId }));
     if (live.length === 0 || !(await this.openJournals([journalId])).has(journalId)) return [];
@@ -70,15 +96,25 @@ export class GrantReader {
   }
 
   /** Every stored grant of a journal with the state it has in practice, for admins. */
-  async describe(journalId: string): Promise<{ grant: JournalGrant; state: GrantState }[]> {
-    const rows = await this.find({ journalId });
-    const revoked = await this.revokedInTrail(journalId);
-    return rows.map((grant) => {
+  describe(journalId: string): Promise<DescribedGrant[]> {
+    return this.described({ journalId });
+  }
+
+  /** The same for every stored grant of an account. */
+  describeAccount(accountId: Types.ObjectId): Promise<DescribedGrant[]> {
+    return this.described({ accountId });
+  }
+
+  private async described(filter: GrantFilter): Promise<DescribedGrant[]> {
+    const described: DescribedGrant[] = [];
+    for (const grant of await this.find(filter)) {
       const state = this.stateOf(grant);
-      if (state !== 'live') return { grant, state };
+      const revoked = state === 'live' ? await this.revokedInTrail(grant.journalId) : null;
       // A live row the trail shows as revoked was put back, so it is not a valid grant.
-      return { grant, state: revoked && !revoked.has(String(grant._id)) ? 'live' : 'invalid' };
-    });
+      const isPutBack = state === 'live' && !(revoked && !revoked.has(String(grant._id)));
+      described.push({ grant, state: isPutBack ? 'invalid' : state });
+    }
+    return described;
   }
 
   stateOf(grant: JournalGrant): GrantState {
@@ -101,19 +137,19 @@ export class GrantReader {
     return rows.filter((row) => this.stateOf(row) === 'live');
   }
 
-  private async find(filter: {
-    accountId?: Types.ObjectId;
-    journalId?: string;
-  }): Promise<JournalGrant[]> {
-    const query =
-      filter.accountId === undefined
-        ? { journalId: { $eq: filter.journalId } }
-        : { accountId: { $eq: new Types.ObjectId(String(filter.accountId)) } };
+  private async find(
+    { accountId, journalId }: GrantFilter,
+    limit = MAX_GRANTS,
+  ): Promise<JournalGrant[]> {
+    const query = {
+      ...(accountId ? { accountId: { $eq: new Types.ObjectId(String(accountId)) } } : {}),
+      ...(journalId === undefined ? {} : { journalId: { $eq: journalId } }),
+    };
     return this.grants
       .find(query)
       .select('accountId journalId grantedBy grantedAt endsAt revokedAt revokedBy signature')
       .sort({ grantedAt: -1 })
-      .limit(MAX_GRANTS)
+      .limit(limit)
       .maxTimeMS(this.config.mongo.maxTimeMs)
       .lean<JournalGrant[]>();
   }

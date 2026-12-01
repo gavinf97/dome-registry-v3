@@ -255,6 +255,11 @@ export class DraftWriter {
       state: 'draft',
       createdBy: idOf(actor),
       rev: isFirst ? entry.publishedVersions + 1 : base.rev + 1,
+      // An old row that came back to its owner keeps its message until it is sent again.
+      ...(base.state === 'changes_requested' && {
+        decidedBy: base.decidedBy,
+        decidedAt: base.decidedAt,
+      }),
     });
     delete draft.submittedAt;
     const assigned = await this.sync.assign(entry, draft);

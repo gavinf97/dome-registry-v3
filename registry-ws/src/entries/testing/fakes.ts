@@ -65,6 +65,9 @@ export class FakeJournals extends JournalDirectory {
   curatorsOf(): Promise<Types.ObjectId[]> {
     return Promise.resolve([]);
   }
+  curators(): Promise<Map<string, string[]>> {
+    return Promise.resolve(this.grants);
+  }
   alertMailbox(): Promise<string | null> {
     return Promise.resolve(null);
   }
@@ -116,6 +119,10 @@ export class FakeAlerts extends Alerts {
     key: string,
   ): Promise<void> {
     this.sent.push({ to: `reviewers:${journalId ?? 'none'}`, template, data, key });
+    return Promise.resolve();
+  }
+  toAdmins(template: MailTemplate, data: Record<string, string>, key: string): Promise<void> {
+    this.sent.push({ to: 'admins', template, data, key });
     return Promise.resolve();
   }
   confirmation(): Promise<void> {

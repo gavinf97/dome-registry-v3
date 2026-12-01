@@ -15,6 +15,7 @@ import {
   ApproveDto,
   CorrectionDto,
   CorrectionPublicationDto,
+  FlagInputDto,
   NewNoteDto,
   ReviewingDto,
   ReviewMessageDto,
@@ -64,17 +65,17 @@ export class ReviewingController {
     );
   }
 
-  @Post(':id/request-changes')
+  @Post(':id/return')
   @HttpCode(200)
   @ApiOkResponse({ type: ReviewingDto })
   @ApiConflictResponse({ description: 'The copy changed after you read it.' })
-  requestChanges(
+  returnToDraft(
     @RequiredActor() actor: Actor,
     @Param('id') id: string,
     @Body() { rev, message }: ReviewMessageDto,
   ) {
-    return this.act(actor, 'entry.requestChanges', id, (entry) =>
-      this.writer.requestChanges(actor, entry.shortid, { rev, message }),
+    return this.act(actor, 'entry.return', id, (entry) =>
+      this.writer.returnToDraft(actor, entry.shortid, { rev, message }),
     );
   }
 
@@ -113,29 +114,63 @@ export class ReviewingController {
     );
   }
 
-  @Post(':id/withdraw')
+  /** Puts a notice on the entry. Its answers stay public. */
+  @Post(':id/flag')
   @HttpCode(200)
   @ApiOkResponse({ type: ReviewingDto })
-  withdraw(
+  @ApiConflictResponse({ description: 'Not released, or already in this state.' })
+  flag(
     @RequiredActor() actor: Actor,
     @Param('id') id: string,
-    @Body() { reason }: ReviewReasonDto,
+    @Body() { kind, reason }: FlagInputDto,
   ) {
-    return this.act(actor, 'entry.withdraw', id, (entry) =>
-      this.writer.withdraw(actor, entry.shortid, { reason }),
+    return this.act(actor, 'entry.flag', id, (entry) =>
+      this.writer.flag(actor, entry.shortid, { kind, reason }),
     );
   }
 
-  @Post(':id/reinstate')
+  /** Takes the notice away. */
+  @Post(':id/unflag')
   @HttpCode(200)
   @ApiOkResponse({ type: ReviewingDto })
-  reinstate(
+  @ApiConflictResponse({ description: 'Not released, or already in this state.' })
+  unflag(
     @RequiredActor() actor: Actor,
     @Param('id') id: string,
     @Body() { reason }: ReviewReasonDto,
   ) {
-    return this.act(actor, 'entry.withdraw', id, (entry) =>
-      this.writer.reinstate(actor, entry.shortid, { reason }),
+    return this.act(actor, 'entry.flag', id, (entry) =>
+      this.writer.unflag(actor, entry.shortid, { reason }),
+    );
+  }
+
+  /** Takes the answers out of public view. Nothing is deleted. */
+  @Post(':id/remove')
+  @HttpCode(200)
+  @ApiOkResponse({ type: ReviewingDto })
+  @ApiConflictResponse({ description: 'Not released, or already in this state.' })
+  remove(
+    @RequiredActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() { reason }: ReviewReasonDto,
+  ) {
+    return this.act(actor, 'entry.remove', id, (entry) =>
+      this.writer.remove(actor, entry.shortid, { reason }),
+    );
+  }
+
+  /** Shows a removed entry again. */
+  @Post(':id/restore')
+  @HttpCode(200)
+  @ApiOkResponse({ type: ReviewingDto })
+  @ApiConflictResponse({ description: 'Not released, or already in this state.' })
+  restore(
+    @RequiredActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() { reason }: ReviewReasonDto,
+  ) {
+    return this.act(actor, 'entry.remove', id, (entry) =>
+      this.writer.restore(actor, entry.shortid, { reason }),
     );
   }
 
@@ -170,7 +205,7 @@ export class ReviewingController {
   @Post(':id/versions/:n/restore')
   @HttpCode(200)
   @ApiOkResponse({ type: ReviewingDto })
-  restore(
+  restoreVersion(
     @RequiredActor() actor: Actor,
     @Param('id') id: string,
     @Param('n', ParseIntPipe) version: number,

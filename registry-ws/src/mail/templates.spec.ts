@@ -7,14 +7,20 @@ const ALERTS = [
   'submission-received',
   'new-submission',
   'changes-requested',
+  'returned',
+  'taken-back',
   'approved',
   'rejected',
   'corrected',
   'withdrawn',
+  'flagged',
+  'removed',
   'message',
   'grant-given',
   'grant-ended',
   'waiting-reminder',
+  'journal-requested',
+  'account-created',
 ] as const;
 
 const data = alertData(

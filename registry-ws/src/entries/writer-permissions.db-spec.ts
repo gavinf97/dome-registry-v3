@@ -24,9 +24,14 @@ describe('EntryWriter permissions', () => {
   type Call = (actor: Harness['actors'][ActorName], t: Target) => Promise<unknown>;
   const submitted = (): Promise<Target> => h.submitted();
   const published = async (): Promise<Target> => ({ id: await h.published(), rev: 1 });
-  const withdrawn = async (): Promise<Target> => {
+  const removed = async (): Promise<Target> => {
     const target = await published();
-    await h.writer.withdraw(h.actors.admin, target.id, { reason: 'x' });
+    await h.writer.remove(h.actors.admin, target.id, { reason: 'x' });
+    return target;
+  };
+  const flagged = async (): Promise<Target> => {
+    const target = await published();
+    await h.writer.flag(h.actors.admin, target.id, { kind: 'concern', reason: 'x' });
     return target;
   };
   const hidden = async (): Promise<Target> => {
@@ -38,14 +43,15 @@ describe('EntryWriter permissions', () => {
   const title = { publication: { title: 'Corrected' } };
 
   const REVIEW = [403, 200, 404, 200, 404, 403, 404];
+  const CLOSED = [403, 403, 404, 403, 404, 403, 404];
   const ADMIN = [403, 403, 404, 200, 404, 403, 404];
   // The order of the results is the order of CALLERS.
   const table: [string, () => Promise<Target>, Call, number[]][] = [
     ['publish', submitted, (a, t) => h.writer.publish(a, t.id, { rev: t.rev }), REVIEW],
     [
-      'requestChanges',
+      'returnToDraft',
       submitted,
-      (a, t) => h.writer.requestChanges(a, t.id, { rev: t.rev, message: 'x' }),
+      (a, t) => h.writer.returnToDraft(a, t.id, { rev: t.rev, message: 'x' }),
       REVIEW,
     ],
     ['reject', submitted, (a, t) => h.writer.reject(a, t.id, { rev: t.rev, message: 'x' }), REVIEW],
@@ -61,8 +67,24 @@ describe('EntryWriter permissions', () => {
       (a, t) => h.writer.correct(a, t.id, { rev: t.rev, ...title, ...why }),
       REVIEW,
     ],
-    ['withdraw', published, (a, t) => h.writer.withdraw(a, t.id, why), REVIEW],
-    ['reinstate', withdrawn, (a, t) => h.writer.reinstate(a, t.id, why), REVIEW],
+    ['flag', published, (a, t) => h.writer.flag(a, t.id, { kind: 'retracted', ...why }), REVIEW],
+    ['unflag', flagged, (a, t) => h.writer.unflag(a, t.id, why), REVIEW],
+    ['remove', published, (a, t) => h.writer.remove(a, t.id, why), ADMIN],
+    ['restore', removed, (a, t) => h.writer.restore(a, t.id, why), ADMIN],
+    ['save a removed entry', removed, (a, t) => h.writer.save(a, t.id, { rev: t.rev }), CLOSED],
+    ['open a removed entry', removed, (a, t) => h.writer.openWorking(a, t.id, t), CLOSED],
+    [
+      'correct a removed entry',
+      removed,
+      (a, t) => h.writer.correct(a, t.id, { rev: t.rev, ...title, ...why }),
+      CLOSED,
+    ],
+    [
+      'restore a version of a removed entry',
+      removed,
+      (a, t) => h.writer.restoreVersion(a, t.id, { version: 1, ...why }),
+      CLOSED,
+    ],
     [
       'hideVersion',
       published,

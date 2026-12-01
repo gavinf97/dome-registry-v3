@@ -16,10 +16,9 @@ import {
   JournalSearchDto,
   NewJournalRequestDto,
 } from './dto';
+import { JOURNAL_ID } from './journal-key';
 import { JournalRequestService } from './journal-request.service';
 import { JournalsService } from './journals.service';
-
-const JOURNAL_ID = /^[A-Za-z0-9:-]{1,80}$/;
 
 @ApiTags('journals')
 @Controller('journals')
@@ -29,11 +28,11 @@ export class JournalsController {
     private readonly people: People,
   ) {}
 
-  /** Best match first. */
+  /** Best match first. With no text, journals that use the Registry come first. */
   @Get()
   @ApiOkResponse({ type: [JournalDto] })
-  search(@Query() { q, limit }: JournalSearchDto): Promise<JournalDto[]> {
-    return this.journals.search(q ?? '', limit ?? 20);
+  search(@Query() { q, limit, skip }: JournalSearchDto): Promise<JournalDto[]> {
+    return this.journals.search(q ?? '', limit ?? 20, skip ?? 0);
   }
 
   @Get(':id')

@@ -17,18 +17,15 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { DetailInputDto, MAX_DETAIL_INPUTS } from '../details/dto';
+import { AUTHORSHIPS } from '../entries/authorship';
+import type { Authorship } from '../entries/authorship';
+import { PUBLIC_STATUSES } from '../entries/dto/views';
+import type { PublicStatus } from '../entries/dto/views';
+import { FLAG_KINDS } from '../models';
+import type { FlagKind } from '../models';
 import { DOME_FIELD_PATHS } from '../scoring/fields';
 
-export const QUEUE_STATUSES = [
-  'draft',
-  'submitted',
-  'changes_requested',
-  'published',
-  'rejected',
-  'withdrawn',
-] as const;
-export type QueueStatus = (typeof QUEUE_STATUSES)[number];
-export const QUEUE_STATES = ['waiting', 'all', 'withdrawal_requested', ...QUEUE_STATUSES] as const;
+export const QUEUE_STATES = ['waiting', 'all', 'removal_requested', ...PUBLIC_STATUSES] as const;
 export const QUEUE_SORTS = ['waiting', 'newest', 'score', 'title'] as const;
 
 const trim = ({ value }: { value: unknown }): unknown =>
@@ -46,7 +43,7 @@ export class QueueQueryDto {
   @ApiPropertyOptional({
     enum: QUEUE_STATES,
     default: 'waiting',
-    description: '"waiting" is submitted entries and requests to withdraw.',
+    description: '"waiting" is submitted entries and requests to flag or remove.',
   })
   @IsOptional()
   @IsIn(QUEUE_STATES)
@@ -135,6 +132,12 @@ export class ReviewReasonDto {
   @IsNotEmpty({ message: 'Please give a reason.' })
   @MaxLength(2000)
   reason!: string;
+}
+
+export class FlagInputDto extends ReviewReasonDto {
+  @ApiProperty({ enum: FLAG_KINDS })
+  @IsIn(FLAG_KINDS)
+  kind!: FlagKind;
 }
 
 export class CorrectionPublicationDto {
@@ -257,7 +260,7 @@ export class NewNoteDto {
 /** Shapes owned by the entries folder. */
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
 
-export class WithdrawalRequestDto {
+export class RemovalRequestDto {
   @ApiProperty() reason!: string;
 }
 
@@ -271,10 +274,12 @@ export class QueueItemDto {
   @ApiProperty() doi!: string;
   @ApiProperty({ allOf: [ref('ScoreDto')] }) score!: object;
   @ApiProperty({ type: Boolean, nullable: true }) isAiGenerated!: boolean | null;
+  @ApiProperty({ enum: AUTHORSHIPS }) authorship!: Authorship;
+  @ApiPropertyOptional({ description: 'Only for a DOI that can be followed.' }) doiUrl?: string;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) publishedAt!: Date | null;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;
   @ApiProperty() version!: number;
-  @ApiProperty({ enum: QUEUE_STATUSES }) status!: QueueStatus;
+  @ApiProperty({ enum: PUBLIC_STATUSES }) status!: PublicStatus;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) submittedAt!: Date | null;
   @ApiProperty({ description: 'Whole days since it was submitted. 0 when it is not waiting.' })
   waitingDays!: number;
@@ -282,7 +287,8 @@ export class QueueItemDto {
   @ApiPropertyOptional({ allOf: [ref('PersonDto')] }) assignedTo?: object;
   @ApiProperty() duplicates!: number;
   @ApiProperty() aiAnswers!: number;
-  @ApiPropertyOptional({ type: WithdrawalRequestDto }) withdrawalRequested?: WithdrawalRequestDto;
+  @ApiPropertyOptional({ type: RemovalRequestDto }) removalRequested?: RemovalRequestDto;
+  @ApiPropertyOptional({ allOf: [ref('FlagDto')] }) flag?: object;
 }
 
 export class QueuePageDto {

@@ -1,21 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DETAILS_SCHEMA } from '../../details/dto';
 import type { Details } from '../../details/types';
-import { REVISION_STATES } from '../../models';
-import type { AnswerSource, RevisionState } from '../../models';
+import { FLAG_KINDS, REVISION_STATES } from '../../models';
+import type { AnswerSource, FlagKind, RevisionState } from '../../models';
 import { AUTHORSHIPS } from '../authorship';
 import type { Authorship } from '../authorship';
 import type { DomeContent, DomeSection } from '../../scoring/fields';
 
-export const PUBLIC_STATUSES = [
-  'draft',
-  'submitted',
-  'changes_requested',
-  'published',
-  'rejected',
-  'withdrawn',
-] as const;
+export const PUBLIC_STATUSES = ['draft', 'submitted', 'published', 'rejected', 'removed'] as const;
 export type PublicStatus = (typeof PUBLIC_STATUSES)[number];
+/** A revision as the interface shows it. An old row that says otherwise is a draft. */
+export type WireState = Exclude<RevisionState, 'changes_requested'>;
+export const WIRE_STATES = REVISION_STATES.filter((s): s is WireState => s !== 'changes_requested');
 
 export const ANSWER_SOURCES: readonly AnswerSource[] = [
   'manual',
@@ -75,6 +71,27 @@ export class AnswerDto {
   @ApiPropertyOptional() edited?: boolean;
 }
 
+export class RemovalDto {
+  @ApiProperty({ type: String, format: 'date-time' }) at!: Date;
+  @ApiProperty() reason!: string;
+  @ApiProperty({ example: 'admin' }) role!: string;
+  @ApiPropertyOptional({ type: PersonDto }) by?: PersonDto;
+}
+
+export class FlagDto extends RemovalDto {
+  @ApiProperty({ enum: FLAG_KINDS }) kind!: FlagKind;
+}
+
+export class TombstoneDto {
+  @ApiProperty() id!: string;
+  @ApiPropertyOptional({
+    type: PublicationDto,
+    description: 'Missing when a purged entry kept none, or its last version is hidden.',
+  })
+  publication?: PublicationDto;
+  @ApiProperty({ type: RemovalDto }) removed!: RemovalDto;
+}
+
 export class EntrySummaryDto {
   @ApiProperty({ description: 'The short id used in addresses and citations.' }) id!: string;
   @ApiProperty() title!: string;
@@ -83,14 +100,18 @@ export class EntrySummaryDto {
   @ApiPropertyOptional({ type: JournalRefDto }) journalRef?: JournalRefDto;
   @ApiProperty() year!: string;
   @ApiProperty() doi!: string;
+  @ApiPropertyOptional({ description: 'Only for a DOI that can be followed.' })
+  doiUrl?: string;
   @ApiProperty({ type: ScoreDto }) score!: ScoreDto;
   @ApiProperty({ type: Boolean, nullable: true }) isAiGenerated!: boolean | null;
   @ApiProperty({
     enum: AUTHORSHIPS,
     description:
-      'AI assisted when a tool drafted any answer or detail. Unknown when an import has no record.',
+      'AI assisted when a tool drafted any answer or detail. An import with no record counts as human for GigaScience and GigaByte, and as AI assisted otherwise.',
   })
   authorship!: Authorship;
+  @ApiPropertyOptional({ type: FlagDto, description: 'A notice. The answers stay public.' })
+  flag?: FlagDto;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) publishedAt!: Date | null;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;
   @ApiProperty({ description: 'The published version number. 0 before the first one.' })
@@ -106,11 +127,6 @@ export class VersionSummaryDto {
   @ApiProperty() schemaVersion!: string;
   @ApiProperty() hidden!: boolean;
   @ApiPropertyOptional() hiddenReason?: string;
-}
-
-export class WithdrawnDto {
-  @ApiProperty({ type: String, format: 'date-time' }) at!: Date;
-  @ApiProperty() reason!: string;
 }
 
 const CONTENT_SCHEMA = {
@@ -138,7 +154,6 @@ export class EntryDetailDto extends EntrySummaryDto {
   @ApiProperty({ example: '0.1.0' }) detailsVersion!: string;
   @ApiProperty(PROVENANCE_SCHEMA) provenance!: Record<string, AnswerDto>;
   @ApiProperty({ type: [VersionSummaryDto] }) versions!: VersionSummaryDto[];
-  @ApiPropertyOptional({ type: WithdrawnDto }) withdrawn?: WithdrawnDto;
   @ApiProperty() schemaVersion!: string;
   @ApiPropertyOptional({ type: PersonDto }) owner?: PersonDto;
   @ApiProperty() importedFromV1!: boolean;
@@ -163,10 +178,16 @@ export class MessageDto {
   @ApiProperty() text!: string;
 }
 
+export class ReturnedDto {
+  @ApiProperty({ type: String, format: 'date-time' }) at!: Date;
+  @ApiProperty({ type: PersonDto }) from!: PersonDto;
+  @ApiProperty() text!: string;
+}
+
 export class WorkingCopyDto {
   @ApiProperty() id!: string;
   @ApiProperty({ description: 'Send this back with the next change.' }) rev!: number;
-  @ApiProperty({ enum: REVISION_STATES }) state!: RevisionState;
+  @ApiProperty({ enum: WIRE_STATES }) state!: WireState;
   @ApiProperty({ type: PublicationDto }) publication!: PublicationDto;
   @ApiProperty(CONTENT_SCHEMA) content!: DomeContent;
   @ApiProperty(DETAILS_SCHEMA) details!: Details;
@@ -181,6 +202,8 @@ export class WorkingCopyDto {
   @ApiProperty({ type: [ProblemDto] }) problems!: ProblemDto[];
   @ApiProperty(CAN_SCHEMA) can!: Record<string, boolean>;
   @ApiProperty({ type: [MessageDto] }) messages!: MessageDto[];
+  @ApiPropertyOptional({ type: ReturnedDto, description: 'A reviewer sent it back to draft.' })
+  returned?: ReturnedDto;
 }
 
 export class TrailEventDto {
@@ -230,7 +253,6 @@ export class YearRangeDto {
 export class AuthorshipFacetDto {
   @ApiProperty() ai!: number;
   @ApiProperty() human!: number;
-  @ApiProperty() unknown!: number;
 }
 export class FacetsDto {
   @ApiProperty({ type: [JournalFacetDto] }) journals!: JournalFacetDto[];
@@ -263,11 +285,6 @@ export class MyEntryPageDto {
   @ApiProperty() total!: number;
   @ApiProperty() skip!: number;
   @ApiProperty() limit!: number;
-}
-
-export class TombstoneDto {
-  @ApiProperty() id!: string;
-  @ApiProperty({ type: String, format: 'date-time' }) purgedAt!: Date;
 }
 
 export class EntryDetailsDto {

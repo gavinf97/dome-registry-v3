@@ -53,15 +53,21 @@ export type MailTemplate =
   | 'confirm-email'
   | 'submission-received'
   | 'new-submission'
-  | 'changes-requested'
+  | 'changes-requested' // Only in old rows.
+  | 'returned'
+  | 'taken-back'
   | 'approved'
   | 'rejected'
   | 'corrected'
-  | 'withdrawn'
+  | 'withdrawn' // Only in old rows.
+  | 'flagged'
+  | 'removed'
   | 'message'
   | 'grant-given'
   | 'grant-ended'
-  | 'waiting-reminder';
+  | 'waiting-reminder'
+  | 'journal-requested'
+  | 'account-created';
 
 /** Provided by src/mail. Queues an alert. Never throws for a mail fault. */
 export abstract class Alerts {
@@ -72,9 +78,15 @@ export abstract class Alerts {
     data: Record<string, string>,
     key: string,
   ): Promise<void>;
-  /** Sends to the curators and mailbox of a journal, and to admins with a confirmed address. */
+  /** Sends to the curators and mailbox of a journal, and to the admins. */
   abstract toReviewers(
     journalId: string | null,
+    template: MailTemplate,
+    data: Record<string, string>,
+    key: string,
+  ): Promise<void>;
+  /** Sends to admins with a confirmed address, and to the mailbox set in config. */
+  abstract toAdmins(
     template: MailTemplate,
     data: Record<string, string>,
     key: string,
@@ -108,6 +120,8 @@ export abstract class JournalDirectory {
   /** Journals where this account holds a live grant with a valid signature. */
   abstract grantsFor(accountId: Types.ObjectId): Promise<string[]>;
   abstract curatorsOf(journalId: string): Promise<Types.ObjectId[]>;
+  /** Everyone who can review now, with their journals. Only grants that count are in it. */
+  abstract curators(): Promise<Map<string, string[]>>;
   abstract alertMailbox(journalId: string): Promise<string | null>;
 }
 

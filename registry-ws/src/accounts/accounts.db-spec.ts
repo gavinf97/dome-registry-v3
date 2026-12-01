@@ -390,6 +390,20 @@ describe('accounts', () => {
     });
   });
 
+  it('tells the admins of a new account, with the same key for an hour and nothing about it', async () => {
+    const browser = await signedIn('p1', { email: 'ada@example.org' });
+    const { id } = await browser.account();
+    await signedIn('p1');
+    await signedIn('p2');
+    expect(seams.toAdmins).toHaveLength(2);
+    const [first, second] = seams.toAdmins;
+    expect(first).toMatchObject({ template: 'account-created', data: {} });
+    expect(first!.key).toMatch(/^account-created:\d{4}-\d\d-\d\dT\d\d$/);
+    expect(second!.key.slice(0, 16)).toBe(first!.key.slice(0, 16));
+    for (const word of [id, 'p1', 'ada@', 'Person'])
+      expect(JSON.stringify(seams.toAdmins)).not.toContain(word);
+  });
+
   describe('AccountsAdminService', () => {
     const admin: Actor = { accountId: String(new Types.ObjectId()), isAdmin: true, curatorOf: [] };
 
@@ -397,15 +411,97 @@ describe('accounts', () => {
       const service = app.get(AccountsAdminService);
       await signedIn('p1', { email: 'ada@example.org' });
       await viaOrcid();
-      expect((await service.search('person P1', 0, 10)).items).toMatchObject([
+      expect((await service.search({ q: 'person P1' })).items).toMatchObject([
         { name: 'Person p1', email: 'ada@example.org', emailConfirmed: false },
       ]);
-      expect((await service.search(ORCID, 0, 10)).total).toBe(1);
-      expect((await service.search('.*', 0, 10)).total).toBe(0);
-      expect((await service.search('(a+)+$', 0, 10)).total).toBe(0);
-      const page = await service.search(undefined, 1, 1);
+      expect((await service.search({ q: ORCID })).total).toBe(1);
+      expect((await service.search({ q: '.*' })).total).toBe(0);
+      expect((await service.search({ q: '(a+)+$' })).total).toBe(0);
+      const page = await service.search({ skip: 1, limit: 1 });
       expect(page).toMatchObject({ total: 2, skip: 1, limit: 1 });
       expect(JSON.stringify(page)).not.toMatch(/hash|subject/i);
+    });
+
+    it('filters and sorts, and takes roles from config and from grants that count', async () => {
+      const service = app.get(AccountsAdminService);
+      const admin = (await (await signedIn('the-admin')).account()).id;
+      const curator = (await (await signedIn('p2')).account()).id;
+      const orcidOnly = (await (await viaOrcid()).account()).id;
+      seams.grants.set(curator, ['J1']);
+      seams.grants.set(String(new Types.ObjectId()), ['J1']);
+      await accounts().updateOne({ _id: orcidOnly }, { $set: { suspended: true } });
+      await accounts().updateOne({ _id: curator }, { $set: { createdAt: new Date(0) } });
+      await accounts().updateOne({ _id: admin }, { $set: { lastLoginAt: new Date(0) } });
+      await db.model(m.ENTRY_MODEL).create([
+        {
+          shortid: 'mine',
+          uuid: 'mine',
+          ownerId: curator,
+          workingRevisionId: new Types.ObjectId(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        {
+          shortid: 'discarded',
+          uuid: 'discarded',
+          ownerId: curator,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ]);
+      const ids = async (query: object) => (await service.search(query)).items.map((i) => i.id);
+      expect(await ids({ role: 'admin' })).toEqual([admin]);
+      expect(await ids({ role: 'curator' })).toEqual([curator]);
+      expect(await ids({ provider: 'orcid' })).toEqual([orcidOnly]);
+      expect(await ids({ suspended: true })).toEqual([orcidOnly]);
+      expect(await ids({ suspended: false })).toHaveLength(2);
+      expect((await ids({ sort: 'newest' }))[2]).toBe(curator);
+      expect((await ids({ sort: 'last_login' }))[2]).toBe(admin);
+      const { items } = await service.search({ role: 'curator' });
+      expect(items[0]).toMatchObject({
+        isAdmin: false,
+        curatorOf: [{ id: 'J1', name: 'Journal J1' }],
+        entries: 1,
+        providers: ['keycloak'],
+      });
+      expect((await service.search({ role: 'admin' })).items[0]).toMatchObject({
+        isAdmin: true,
+        curatorOf: [],
+        entries: 0,
+      });
+    });
+
+    it('never shows a forged login as an admin, or as the login of the person', async () => {
+      const service = app.get(AccountsAdminService);
+      const browser = await signedIn('p2');
+      const { id, identities } = await browser.account();
+      expect(identities).toEqual([
+        {
+          provider: 'keycloak',
+          linkedAt: expect.any(String) as string,
+          issuer: issuer.issuer,
+          subject: 'p2',
+        },
+      ]);
+      const forged = {
+        issuer: issuer.issuer,
+        subject: 'the-admin',
+        provider: 'orcid',
+        linkedAt: new Date(),
+        signature: '0'.repeat(64),
+      };
+      await accounts().updateOne({ _id: id }, { $push: { identities: forged } });
+      expect((await service.search({ role: 'admin' })).total).toBe(0);
+      const { account, logins } = await service.detail(id);
+      expect(account).toMatchObject({ isAdmin: false, providers: ['keycloak'] });
+      expect(logins.map((l) => [l.subject, l.valid])).toEqual([
+        ['p2', true],
+        ['the-admin', false],
+      ]);
+      expect((await browser.account()).identities).toEqual(identities);
+      expect(await browser.actor()).toMatchObject({ isAdmin: false, curatorOf: [] });
+      for (const other of ['x', String(new Types.ObjectId())])
+        await expect(service.detail(other)).rejects.toThrow('not found');
     });
 
     it('suspends with a reason, ends sessions and records it', async () => {

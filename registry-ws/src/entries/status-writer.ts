@@ -2,8 +2,8 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import type { Entry, Revision } from '../models';
 import type { Action, Actor } from '../permissions/permissions';
 import type { EntryDetailDto } from './dto/views';
-import { notFound } from './entry-access';
-import type { ReasonInput, VersionInput } from './entry-writer';
+import { notFound, roleFor } from './entry-access';
+import type { FlagInput, ReasonInput, VersionInput } from './entry-writer';
 import { clean } from './text';
 import { idOf, WriterTools } from './writer-tools';
 
@@ -12,40 +12,57 @@ import { idOf, WriterTools } from './writer-tools';
 export class StatusWriter {
   constructor(private readonly tools: WriterTools) {}
 
-  async withdraw(actor: Actor, shortid: string, input: ReasonInput): Promise<EntryDetailDto> {
-    const { entry, revision } = await this.publishedFor(actor, shortid, 'entry.withdraw');
-    if (entry.withdrawn) throw new ConflictException('This entry is already withdrawn.');
-    const reason = clean(input.reason);
+  async flag(actor: Actor, shortid: string, input: FlagInput): Promise<EntryDetailDto> {
+    const { entry, revision } = await this.releasedFor(actor, shortid, 'entry.flag');
     const at = new Date();
-    const withdrawn = { by: idOf(actor), at, reason };
-    const changed = await this.change(entry, { withdrawn, updatedAt: at }, ['withdrawalRequested']);
-    await this.recordPublic(actor, 'entry.withdraw', entry, 'withdrawn', revision, reason);
-    await this.tools.tellOwner(changed, 'withdrawn', revision, actor);
+    const reason = clean(input.reason);
+    const role = roleFor(actor, 'entry.flag', entry);
+    const flag = { kind: input.kind, by: idOf(actor), role, at, reason };
+    const changed = await this.change(entry, { flag, updatedAt: at }, ['withdrawalRequested']);
+    await this.recordPublic(actor, 'entry.flag', entry, 'flagged', revision, reason, {
+      kind: input.kind,
+    });
+    await this.tools.tellOwner(changed, 'flagged', revision, actor);
     return this.tools.detailView(changed, actor);
   }
 
-  async reinstate(actor: Actor, shortid: string, input: ReasonInput): Promise<EntryDetailDto> {
-    const { entry, revision } = await this.publishedFor(actor, shortid, 'entry.withdraw');
-    if (!entry.withdrawn) throw new ConflictException('This entry is not withdrawn.');
+  async unflag(actor: Actor, shortid: string, input: ReasonInput): Promise<EntryDetailDto> {
+    const { entry, revision } = await this.releasedFor(actor, shortid, 'entry.flag');
+    if (!entry.flag) throw new ConflictException('This entry has no flag.');
+    const changed = await this.change(entry, { updatedAt: new Date() }, ['flag']);
+    const reason = clean(input.reason);
+    await this.recordPublic(actor, 'entry.flag', entry, 'unflagged', revision, reason);
+    return this.tools.detailView(changed, actor);
+  }
+
+  /** The stored field is still `withdrawn`, so entries that were withdrawn before stay removed. */
+  async remove(actor: Actor, shortid: string, input: ReasonInput): Promise<EntryDetailDto> {
+    const { entry, revision } = await this.releasedFor(actor, shortid, 'entry.remove');
+    const at = new Date();
+    const reason = clean(input.reason);
+    const role = roleFor(actor, 'entry.remove', entry);
+    const withdrawn = { by: idOf(actor), role, at, reason };
+    const changed = await this.change(entry, { withdrawn, updatedAt: at }, ['withdrawalRequested']);
+    await this.recordPublic(actor, 'entry.remove', entry, 'removed', revision, reason);
+    await this.tools.tellOwner(changed, 'removed', revision, actor);
+    return this.tools.detailView(changed, actor);
+  }
+
+  async restore(actor: Actor, shortid: string, input: ReasonInput): Promise<EntryDetailDto> {
+    const { entry, revision } = await this.publishedFor(actor, shortid, 'entry.remove');
+    if (!entry.withdrawn) throw new ConflictException('This entry is not removed.');
     const changed = await this.change(entry, { updatedAt: new Date() }, ['withdrawn']);
     const reason = clean(input.reason);
-    await this.recordPublic(actor, 'entry.withdraw', entry, 'reinstated', revision, reason);
+    await this.recordPublic(actor, 'entry.remove', entry, 'restored', revision, reason);
     return this.tools.detailView(changed, actor);
   }
 
-  async requestWithdrawal(
-    actor: Actor,
-    shortid: string,
-    input: ReasonInput,
-  ): Promise<EntryDetailDto> {
-    const { entry, revision } = await this.publishedFor(actor, shortid, 'entry.requestWithdrawal');
-    if (entry.withdrawn) throw new ConflictException('This entry is already withdrawn.');
+  async requestRemoval(actor: Actor, shortid: string, input: ReasonInput): Promise<EntryDetailDto> {
+    const { entry, revision } = await this.releasedFor(actor, shortid, 'entry.requestRemoval');
     const reason = clean(input.reason);
     const withdrawalRequested = { by: idOf(actor), at: new Date(), reason };
     const changed = await this.change(entry, { withdrawalRequested });
-    await this.tools.record(actor, 'entry.requestWithdrawal', entry, 'withdrawal-requested', {
-      reason,
-    });
+    await this.tools.record(actor, 'entry.requestRemoval', entry, 'removal-requested', { reason });
     await this.tools.tellReviewers(changed, 'message', { ...revision, rev: changed.rev });
     return this.tools.detailView(changed, actor);
   }
@@ -88,6 +105,17 @@ export class StatusWriter {
     return { entry, revision: await this.tools.published(entry) };
   }
 
+  /** The same, for something that a removed entry cannot have. */
+  private async releasedFor(
+    actor: Actor,
+    shortid: string,
+    permission: Action,
+  ): Promise<{ entry: Entry; revision: Revision }> {
+    const found = await this.publishedFor(actor, shortid, permission);
+    if (found.entry.withdrawn) throw new ConflictException('This entry was removed.');
+    return found;
+  }
+
   private async change(
     entry: Entry,
     set: Partial<Entry>,
@@ -105,11 +133,12 @@ export class StatusWriter {
     action: string,
     revision: Revision,
     reason: string,
+    detail: Record<string, unknown> = {},
   ): Promise<void> {
     return this.tools.record(actor, permission, entry, action, {
       revisionId: revision._id,
       reason,
-      detail: { version: revision.versionNumber },
+      detail: { version: revision.versionNumber, ...detail },
       isPublic: true,
     });
   }

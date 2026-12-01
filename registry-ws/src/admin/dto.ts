@@ -9,6 +9,7 @@ import {
   IsEmail,
   IsIn,
   IsInt,
+  IsISO8601,
   IsMongoId,
   IsNotEmpty,
   IsOptional,
@@ -19,13 +20,14 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { ReviewReasonDto } from '../review/dto';
+import { QUEUE_SORTS, QUEUE_STATES, QueueQueryDto, ReviewReasonDto } from '../review/dto';
 import { SHORTID } from '../review/scope';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
 const bool = ({ value }: { value: unknown }): unknown =>
   value === 'true' ? true : value === 'false' ? false : value;
+const DAY_OR_TIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z)?$/;
 const ISSN = /^\d{4}-\d{3}[\dX]$/;
 
 export class AdminPageQueryDto {
@@ -53,6 +55,57 @@ export class AdminSearchDto extends AdminPageQueryDto {
   @IsString()
   @MaxLength(100)
   q?: string;
+}
+
+export const ACCOUNT_SORTS = ['name', 'newest', 'last_login'] as const;
+
+export class AdminAccountsQueryDto extends AdminSearchDto {
+  @ApiPropertyOptional({ enum: ['admin', 'curator'] })
+  @IsOptional()
+  @IsIn(['admin', 'curator'])
+  role?: 'admin' | 'curator';
+
+  @ApiPropertyOptional({ maxLength: 40, example: 'orcid' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[a-z]{1,40}$/, { message: 'provider must be the name of a provider.' })
+  provider?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(bool)
+  @IsBoolean()
+  suspended?: boolean;
+
+  @ApiPropertyOptional({ enum: ACCOUNT_SORTS, default: 'name' })
+  @IsOptional()
+  @IsIn(ACCOUNT_SORTS)
+  sort: (typeof ACCOUNT_SORTS)[number] = 'name';
+}
+
+/** Every entry, also drafts that were never sent. */
+export class AdminEntriesQueryDto extends QueueQueryDto {
+  @ApiPropertyOptional({ enum: QUEUE_STATES, default: 'all' })
+  @IsOptional()
+  @IsIn(QUEUE_STATES)
+  override state: (typeof QUEUE_STATES)[number] = 'all';
+
+  @ApiPropertyOptional({ enum: QUEUE_SORTS, default: 'newest' })
+  @IsOptional()
+  @IsIn(QUEUE_SORTS)
+  override sort: (typeof QUEUE_SORTS)[number] = 'newest';
+
+  @ApiPropertyOptional({ description: 'An account id.' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9a-f]{24}$/, { message: 'owner must be an account id.' })
+  owner?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(bool)
+  @IsBoolean()
+  flagged?: boolean;
 }
 
 export class AdminJournalsQueryDto extends AdminSearchDto {
@@ -84,6 +137,18 @@ export class AdminAuditQueryDto extends AdminPageQueryDto {
   @IsString()
   @MaxLength(60)
   action?: string;
+
+  @ApiPropertyOptional({ description: 'The first day or time, in UTC.', example: '2026-11-01' })
+  @IsOptional()
+  @Matches(DAY_OR_TIME, { message: 'from must be an ISO date.' })
+  @IsISO8601({ strict: true }, { message: 'from must be an ISO date.' })
+  from?: string;
+
+  @ApiPropertyOptional({ description: 'The last day, which is included, or the time.' })
+  @IsOptional()
+  @Matches(DAY_OR_TIME, { message: 'to must be an ISO date.' })
+  @IsISO8601({ strict: true }, { message: 'to must be an ISO date.' })
+  to?: string;
 }
 
 export class LockDto extends ReviewReasonDto {
@@ -249,4 +314,58 @@ export class AuditPageDto {
   @ApiProperty() total!: number;
   @ApiProperty() skip!: number;
   @ApiProperty() limit!: number;
+}
+
+const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+
+export class AdminAccountDetailDto {
+  @ApiProperty({ allOf: [ref('AdminAccountDto')] }) account!: object;
+  @ApiProperty({ type: 'array', items: ref('AdminLoginDto') }) logins!: object[];
+  @ApiProperty({
+    type: 'array',
+    items: { type: 'object' },
+    description: 'Every grant, with the state it has in practice and its journal.',
+  })
+  grants!: object[];
+  @ApiProperty({ type: 'array', items: ref('MyEntryDto') }) entries!: object[];
+  @ApiProperty({ type: 'array', items: ref('TrailEventDto') }) activity!: object[];
+}
+
+export class OverviewEntriesDto {
+  @ApiProperty() draft!: number;
+  @ApiProperty() submitted!: number;
+  @ApiProperty() rejected!: number;
+  @ApiProperty() published!: number;
+  @ApiProperty() removed!: number;
+  @ApiProperty() flagged!: number;
+}
+export class OverviewCopilotDto {
+  @ApiProperty() runsToday!: number;
+  @ApiProperty() runs30d!: number;
+  @ApiProperty() failed30d!: number;
+  @ApiProperty() spentTodayUsd!: number;
+  @ApiProperty() capUsd!: number;
+}
+export class OverviewMailDto {
+  @ApiProperty() waiting!: number;
+  @ApiProperty() failed!: number;
+  @ApiProperty() blocked!: number;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) lastSentAt!: Date | null;
+  @ApiProperty({ enum: ['off', 'allowlist', 'live'] }) mode!: string;
+}
+/** Counts and the latest events. Holds no address. */
+export class OverviewDto {
+  @ApiProperty({ type: OverviewEntriesDto }) entries!: OverviewEntriesDto;
+  @ApiProperty({ type: Number, nullable: true }) oldestWaitingDays!: number | null;
+  @ApiProperty() removalRequests!: number;
+  @ApiProperty() openJournalRequests!: number;
+  @ApiProperty() accounts!: number;
+  @ApiProperty() newAccounts30d!: number;
+  @ApiProperty() suspended!: number;
+  @ApiProperty() admins!: number;
+  @ApiProperty() curators!: number;
+  @ApiProperty({ type: 'array', items: ref('TrailEventDto') }) activity!: object[];
+  @ApiProperty({ type: OverviewCopilotDto }) copilot!: OverviewCopilotDto;
+  @ApiProperty({ type: OverviewMailDto }) mail!: OverviewMailDto;
+  @ApiProperty({ type: String, format: 'date-time' }) generated!: Date;
 }

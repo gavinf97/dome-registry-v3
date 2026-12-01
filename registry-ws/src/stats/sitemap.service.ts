@@ -10,7 +10,7 @@ import type { Entry } from '../models';
 const KEEP_MS = 10 * 60_000;
 /** The most a sitemap file may hold. */
 const MAX_URLS = 50_000;
-const PAGES = ['/', '/browse', '/journals', '/statistics', '/about', '/help', '/agent-skill'];
+const PAGES = ['/', '/browse', '/journals', '/trends', '/about', '/help', '/agent-skill'];
 
 type Row = Pick<Entry, 'shortid' | 'updatedAt'>;
 

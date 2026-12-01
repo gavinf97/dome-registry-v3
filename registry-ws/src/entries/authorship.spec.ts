@@ -8,8 +8,9 @@ const from = (source: AnswerSource): { provenance: Record<string, AnswerProvenan
 const entry = (
   isAiGenerated: boolean | null,
   imported = false,
-): Pick<Entry, 'legacy' | 'isAiGenerated'> => ({
+): Pick<Entry, 'legacy' | 'isAiGenerated' | 'journalId'> => ({
   isAiGenerated,
+  journalId: null,
   ...(imported ? { legacy } : {}),
 });
 
@@ -35,9 +36,37 @@ describe('authorship', () => {
     expect(authorshipOf(entry(false), from('curator'))).toBe('human');
   });
 
-  it('follows the v1 record of an import and does not guess when there is none', () => {
+  it('follows the v1 record of an import, and counts one without as AI assisted', () => {
     expect(authorshipOf(entry(true, true), from('v1_import'))).toBe('ai');
     expect(authorshipOf(entry(false, true), from('v1_import'))).toBe('human');
-    expect(authorshipOf(entry(null, true), from('v1_import'))).toBe('unknown');
+    expect(authorshipOf(entry(null, true), from('v1_import'))).toBe('ai');
+  });
+
+  describe('of an import with no record, for a journal that wrote its entries by hand', () => {
+    const none = entry(null, true);
+    it.each(['101596872', '101775049'])('is human for the journal %s', (journalId) => {
+      expect(authorshipOf({ ...none, journalId }, from('v1_import'))).toBe('human');
+      expect(authorshipOf({ ...none, journalId }, from('copilot'))).toBe('ai');
+      expect(authorshipOf({ ...none, journalId, isAiGenerated: true }, from('v1_import'))).toBe(
+        'ai',
+      );
+    });
+
+    it.each([
+      ['GigaScience', 'human'],
+      [' *GIGASCIENCE Database* ', 'human'],
+      ['Gigabyte\n', 'human'],
+      ['GigaByte (Hong Kong, China)', 'human'],
+      ['GigaScience Press', 'ai'],
+      ['Giga Science', 'ai'],
+      ['', 'ai'],
+      [7, 'ai'],
+      [null, 'ai'],
+    ])('reads the journal name %j as %s', (journal, expected) => {
+      const revision = { ...from('v1_import'), publication: { journal: journal as string } };
+      expect(authorshipOf(none, revision)).toBe(expected);
+      const imported = { ...none, legacy: { ...legacy, journalText: journal as string } };
+      expect(authorshipOf(imported, from('v1_import'))).toBe(expected);
+    });
   });
 });

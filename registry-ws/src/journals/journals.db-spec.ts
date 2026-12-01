@@ -47,7 +47,12 @@ const audit: Pick<AuditLog, 'append' | 'read'> = {
       intact: state.intact,
     }),
 };
-const alerts = { toAccount: jest.fn(), toReviewers: jest.fn(), confirmation: jest.fn() };
+const alerts = {
+  toAccount: jest.fn(),
+  toReviewers: jest.fn(),
+  toAdmins: jest.fn(),
+  confirmation: jest.fn(),
+};
 const people = {
   publicNames: (ids: (Types.ObjectId | null | undefined)[]) =>
     Promise.resolve(new Map(ids.map((id) => [String(id), { id: String(id), name: 'A Person' }]))),
@@ -152,6 +157,7 @@ describe('journals on MongoDB 4.2', () => {
     state.intact = true;
     current = null;
     alerts.toAccount.mockReset();
+    alerts.toAdmins.mockReset();
     resolver.resolve.mockReset();
     journals.invalidate();
     (journals as unknown as { counts?: unknown }).counts = undefined;
@@ -272,6 +278,53 @@ describe('journals on MongoDB 4.2', () => {
     });
   });
 
+  describe('everyone who can review', () => {
+    it('counts only grants that count', async () => {
+      for (const id of [PLOS, '101215604']) await journalAdmin.setActive(admin, id, true);
+      const [curator, ended, forged, back] = [
+        await account(),
+        await account(),
+        await account(),
+        await account(),
+      ];
+      await grants.grant(admin, PLOS, { accountId: String(curator) });
+      await grants.grant(admin, '101215604', { accountId: String(curator) });
+      const old = await grants.grant(admin, PLOS, { accountId: String(ended) });
+      await grants.revoke(admin, old.id, 'Left');
+      const given = await grants.grant(admin, PLOS, { accountId: String(back) });
+      const copy = await raw(m.JOURNAL_GRANT_MODEL).findOne({ _id: new Types.ObjectId(given.id) });
+      await grants.revoke(admin, given.id, 'Left');
+      // The row as it was before it was revoked, put back by hand.
+      await raw(m.JOURNAL_GRANT_MODEL).replaceOne({ _id: copy!._id }, copy!);
+      await raw(m.JOURNAL_GRANT_MODEL).insertOne({
+        accountId: forged,
+        journalId: PLOS,
+        grantedBy: new Types.ObjectId(admin.accountId),
+        grantedAt: new Date(),
+        signature: '0'.repeat(64),
+      });
+      expect(await directory.curators()).toEqual(
+        new Map([[String(curator), [PLOS, '101215604'].sort()]]),
+      );
+      const mine = await grants.listFor(admin, String(curator));
+      expect(mine.map((g) => [g.journal.name, g.state]).sort()).toEqual([
+        ['Nature methods', 'live'],
+        ['PloS one', 'live'],
+      ]);
+      expect((await grants.listFor(admin, String(forged)))[0]).toMatchObject({
+        state: 'invalid',
+        valid: false,
+      });
+      expect((await grants.listFor(admin, String(back)))[0]).toMatchObject({ valid: false });
+      await expect(grants.listFor(person(), String(curator))).rejects.toThrow('admin');
+      await journalAdmin.setActive(admin, PLOS, false);
+      expect(await directory.curators()).toEqual(new Map([[String(curator), ['101215604']]]));
+      state.intact = false;
+      (journals as unknown as { grants: { forget(id: string): void } }).grants.forget('101215604');
+      expect(await directory.curators()).toEqual(new Map());
+    });
+  });
+
   describe('public routes', () => {
     it('searches without signing in and hides the mailbox', async () => {
       await raw(m.JOURNAL_MODEL).updateOne(
@@ -296,6 +349,8 @@ describe('journals on MongoDB 4.2', () => {
           kind: 'journal',
           active: false,
           entries: 1,
+          usesRegistry: false,
+          observatoryName: 'PloS one',
         },
       ]);
     });
@@ -306,8 +361,43 @@ describe('journals on MongoDB 4.2', () => {
       expect((res.body as { id: string }[]).map((j) => j.id)).toEqual(['101215604']);
     });
 
+    it('puts journals that use the Registry first, and pages', async () => {
+      await load(
+        list('v3', [
+          ...ROWS,
+          listRow('101596872', 'GigaScience', { issns: ['2047-217X'] }),
+          listRow('101775049', 'GigaByte (Hong Kong, China)'),
+          listRow('9000001', 'Giga studies'),
+        ]),
+      );
+      await journalAdmin.setActive(admin, '101215604', true);
+      journals.invalidate();
+      const get = async (query: string) =>
+        (await request(app.getHttpServer()).get(`/api/journals${query}`)).body as {
+          id: string;
+          usesRegistry: boolean;
+          observatoryName?: string;
+        }[];
+      const all = await get('');
+      expect(all.map((j) => [j.id, j.usesRegistry])).toEqual([
+        ['101775049', true],
+        ['101596872', true],
+        ['101215604', false],
+      ]);
+      expect((await get('?skip=1&limit=1')).map((j) => j.id)).toEqual(['101596872']);
+      expect(await get('?skip=9')).toEqual([]);
+      const found = await get('?q=giga');
+      expect(found[2]).toMatchObject({ id: '9000001' });
+      expect(found[2]).not.toHaveProperty('observatoryName');
+      expect((await get('?q=giga&skip=2')).map((j) => j.id)).toEqual(['9000001']);
+      expect(
+        (await request(app.getHttpServer()).get('/api/journals/101596872')).body,
+      ).toMatchObject({ usesRegistry: true, observatoryName: 'GigaScience' });
+    });
+
     it.each([
       '/api/journals?limit=0',
+      '/api/journals?skip=-1',
       '/api/journals?limit=101',
       '/api/journals?q[$ne]=x',
       `/api/journals?q=${'x'.repeat(201)}`,
@@ -626,6 +716,13 @@ describe('journals on MongoDB 4.2', () => {
       });
       expect(res.status).toBe(201);
       expect(res.body).toEqual({ id: expect.any(String) as string, state: 'open' });
+      expect(alerts.toAdmins.mock.calls).toEqual([
+        [
+          'journal-requested',
+          { journal: 'New journal' },
+          `journal-requested:${(res.body as { id: string }).id}`,
+        ],
+      ]);
       const [row] = await requests.list(admin, { state: 'open', skip: 0, limit: 10 });
       expect(row).toMatchObject({
         name: 'New journal',

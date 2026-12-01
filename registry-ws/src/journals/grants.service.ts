@@ -58,6 +58,27 @@ export class GrantsService {
     return this.views(rows);
   }
 
+  /** Every grant of one account, with the name of its journal. */
+  async listFor(
+    actor: Actor,
+    accountId: string,
+  ): Promise<(GrantView & { journal: { id: string; name: string } })[]> {
+    this.check(actor);
+    const rows = await this.reader.describeAccount(new Types.ObjectId(accountId));
+    const ids = [...new Set(rows.map(({ grant }) => String(grant.journalId)))];
+    const journals = await this.journals
+      .find({ _id: { $in: ids } })
+      .select('name')
+      .limit(Math.max(ids.length, 1))
+      .maxTimeMS(this.config.mongo.maxTimeMs)
+      .lean<Journal[]>();
+    const names = new Map(journals.map((j) => [j._id, j.name]));
+    return (await this.views(rows)).map((view) => ({
+      ...view,
+      journal: { id: view.journalId, name: names.get(view.journalId) ?? view.journalId },
+    }));
+  }
+
   async grant(
     actor: Actor,
     journalId: string,

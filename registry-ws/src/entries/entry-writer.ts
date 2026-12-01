@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { FlagKind } from '../models';
 import type { Actor } from '../permissions/permissions';
 import type { AnswerInputDto, PublicationInputDto } from './dto/inputs';
 import { AdminWriter } from './admin-writer';
@@ -40,6 +41,9 @@ export interface CorrectInput extends RevInput {
 }
 export interface ReasonInput {
   reason: string;
+}
+export interface FlagInput extends ReasonInput {
+  kind: FlagKind;
 }
 export interface VersionInput extends ReasonInput {
   version: number;
@@ -117,29 +121,39 @@ export class EntryWriter {
     return this.reviews.publish(actor, shortid, input);
   }
 
-  /** Returns the submitted copy to its owner with a message. */
-  requestChanges(actor: Actor, shortid: string, input: MessageInput): Promise<WorkingCopyDto> {
-    return this.reviews.requestChanges(actor, shortid, input);
+  /** Returns the submitted copy to draft, with a message for its owner. */
+  returnToDraft(actor: Actor, shortid: string, input: MessageInput): Promise<WorkingCopyDto> {
+    return this.reviews.returnToDraft(actor, shortid, input);
   }
 
-  /** Rejects the submitted copy. The owner may revise it and submit again. */
+  /** Declines the submitted copy. The owner may revise it and submit again. */
   reject(actor: Actor, shortid: string, input: MessageInput): Promise<WorkingCopyDto> {
     return this.reviews.reject(actor, shortid, input);
   }
 
-  /** Marks a published entry as withdrawn. It leaves the lists and keeps its address. */
-  withdraw(actor: Actor, shortid: string, input: ReasonInput): Promise<EntryDetailDto> {
-    return this.status.withdraw(actor, shortid, input);
+  /** Puts a notice on a published entry, or replaces the one it has. Its answers stay public. */
+  flag(actor: Actor, shortid: string, input: FlagInput): Promise<EntryDetailDto> {
+    return this.status.flag(actor, shortid, input);
   }
 
-  /** Undoes a withdrawal. */
-  reinstate(actor: Actor, shortid: string, input: ReasonInput): Promise<EntryDetailDto> {
-    return this.status.reinstate(actor, shortid, input);
+  /** Takes the notice away. */
+  unflag(actor: Actor, shortid: string, input: ReasonInput): Promise<EntryDetailDto> {
+    return this.status.unflag(actor, shortid, input);
   }
 
-  /** The owner asks the reviewers to withdraw a published entry. */
-  requestWithdrawal(actor: Actor, shortid: string, input: ReasonInput): Promise<EntryDetailDto> {
-    return this.status.requestWithdrawal(actor, shortid, input);
+  /** Takes the answers of a published entry out of public view. Nothing is deleted. */
+  remove(actor: Actor, shortid: string, input: ReasonInput): Promise<EntryDetailDto> {
+    return this.status.remove(actor, shortid, input);
+  }
+
+  /** Shows a removed entry again. */
+  restore(actor: Actor, shortid: string, input: ReasonInput): Promise<EntryDetailDto> {
+    return this.status.restore(actor, shortid, input);
+  }
+
+  /** The owner asks for a published entry to be flagged or removed. */
+  requestRemoval(actor: Actor, shortid: string, input: ReasonInput): Promise<EntryDetailDto> {
+    return this.status.requestRemoval(actor, shortid, input);
   }
 
   /** Hides one published version from the public. The list still shows that it existed. */

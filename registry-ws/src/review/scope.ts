@@ -19,6 +19,7 @@ export type EntryHead = Pick<
   | 'workingRevisionId'
   | 'assignedTo'
   | 'withdrawn'
+  | 'flag'
   | 'withdrawalRequested'
 >;
 
@@ -33,6 +34,7 @@ export const HEAD_FIELDS = {
   workingRevisionId: 1,
   assignedTo: 1,
   withdrawn: 1,
+  flag: 1,
   withdrawalRequested: 1,
 } as const;
 
@@ -43,6 +45,7 @@ export const factsOf = (entry: EntryHead): EntryFacts => ({
   journalId: entry.journalId,
   locked: entry.locked,
   purged: Boolean(entry.purgedAt),
+  removed: Boolean(entry.withdrawn),
   sent: Boolean(entry.sentAt ?? entry.publishedRevisionId),
 });
 
@@ -71,12 +74,15 @@ const REFUSED: Partial<Record<Action, string>> = {
   'entry.reject': 'You cannot reject this entry.',
   'entry.correct': 'You cannot correct this entry.',
   'version.restore': 'You cannot restore a version of this entry.',
+  'entry.remove': 'You cannot remove or restore this entry. Only an admin can.',
 };
 
 /** Says why a reviewer was refused, when the reason is one they can act on. */
 export function refusal(actor: Actor, action: Action, entry: EntryHead): string {
   const base = REFUSED[action] ?? 'You cannot do this.';
   const facts = factsOf(entry);
+  if (facts.removed && can(actor, action, { ...facts, removed: false }))
+    return `${base} It was removed, so an admin must restore it first.`;
   if (facts.locked && can(actor, action, { ...facts, locked: false }))
     return `${base} It is locked, so ask an admin to unlock it.`;
   if (facts.ownerId !== null && can(actor, action, { ...facts, ownerId: null }))
