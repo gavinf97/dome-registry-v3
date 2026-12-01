@@ -3,6 +3,10 @@ import { Injectable, inject } from '@angular/core';
 import { QueryValue, toParams } from './query';
 import { AdminAccount, AdminAccountDetail, AdminJournal, AdminOverview, AssignResult, AuditEvent, EntryDetail, Grant, JournalKind, JournalRequest, Page, QueuePage, Tombstone } from './types';
 
+export type AdminEvent = AdminOverview['activity'][number];
+/** The activity of one person is sent with the stream of each event, as in the overview. */
+export type AccountRecord = Omit<AdminAccountDetail, 'activity'> & { activity: AdminEvent[] };
+
 @Injectable({ providedIn: 'root' })
 export class AdminApi {
   private readonly http = inject(HttpClient);
@@ -14,7 +18,7 @@ export class AdminApi {
     return this.http.get<QueuePage>('/api/admin/entries', { params: toParams(query) });
   }
   account(id: string) {
-    return this.http.get<AdminAccountDetail>(`/api/admin/accounts/${id}`);
+    return this.http.get<AccountRecord>(`/api/admin/accounts/${id}`);
   }
   accounts(query: Record<string, QueryValue>) {
     return this.http.get<Page<AdminAccount>>('/api/admin/accounts', { params: toParams(query) });

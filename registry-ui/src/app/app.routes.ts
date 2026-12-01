@@ -154,8 +154,11 @@ export const routes: Routes = [
     canActivate: signedIn,
     loadComponent: () => import('./pages/admin/admin').then((m) => m.Admin),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'accounts' },
+      { path: '', pathMatch: 'full', redirectTo: 'overview' },
+      { path: 'overview', title: 'Administration', loadComponent: () => import('./pages/admin/overview').then((m) => m.Overview) },
+      { path: 'entries', title: 'All entries', loadComponent: () => import('./pages/admin/entries').then((m) => m.AdminEntries) },
       { path: 'accounts', title: 'Accounts', loadComponent: () => import('./pages/admin/accounts').then((m) => m.Accounts) },
+      { path: 'accounts/:id', title: 'Manage account', loadComponent: () => import('./pages/admin/account').then((m) => m.AdminAccountPage) },
       { path: 'journals', title: 'Manage journals', loadComponent: () => import('./pages/admin/journals').then((m) => m.AdminJournals) },
       { path: 'journals/:id', title: 'Manage journal', loadComponent: () => import('./pages/admin/journal').then((m) => m.AdminJournalPage) },
       { path: 'requests', title: 'Journal requests', loadComponent: () => import('./pages/admin/requests').then((m) => m.Requests) },

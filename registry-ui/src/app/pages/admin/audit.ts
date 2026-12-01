@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, linkedSignal, numberAttribute, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
 import { AdminApi } from '../../core/api/admin.api';
 import { AuditEvent, Page } from '../../core/api/types';
 import { KNOWN_ACTIONS, actionLabel, detailLine, roleLabel } from '../../core/dome/labels';
@@ -10,16 +11,17 @@ import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { Pager } from '../../shared/pager';
 import { AccountPicker } from './account-picker';
+import { streamLink } from './activity-list';
 
 @Component({
   selector: 'app-audit',
   imports: [AccountPicker, DatePipe, LoadError, Loading, Pager, RouterLink],
   template: `
     <div class="work-head">
-      <h1>Audit</h1>
+      <h1 class="titled"><i class="icon icon-common icon-history" aria-hidden="true"></i>Audit</h1>
       <p>The full record of actions on the Registry.</p>
     </div>
-    <form role="search" class="filters" (submit)="search($event, streamBox.value, actionBox.value)">
+    <form role="search" aria-label="Audit events" class="filter-row" (submit)="search($event, streamBox.value, actionBox.value, fromBox.value, toBox.value)">
       <div class="field">
         <label for="a-stream">Entry id or stream</label>
         <input #streamBox id="a-stream" class="input" [value]="stream() ?? ''" />
@@ -37,14 +39,31 @@ import { AccountPicker } from './account-picker';
           }
         </select>
       </div>
-      <button type="submit" class="button">Show</button>
+      <div class="field">
+        <label for="a-from">From</label>
+        <input #fromBox id="a-from" type="date" class="input" [value]="from() ?? ''" />
+      </div>
+      <div class="field">
+        <label for="a-to">To</label>
+        <input #toBox id="a-to" type="date" class="input" [value]="to() ?? ''" />
+      </div>
+      <button type="submit" class="button button-search">Show</button>
     </form>
-    @if (stream() || actor() || action()) {
-      <p>
-        <button type="button" class="link-button" (click)="set({ stream: null, actor: null, action: null, skip: null })">
+    @if (filtered()) {
+      <div class="count-line">
+        @if (actor()) {
+          <ul class="chips">
+            <li>
+              <button type="button" class="chip" (click)="set({ actor: null, skip: null })">
+                Person: {{ personName() }} <i class="icon icon-common icon-times" aria-hidden="true"></i><span class="visually-hidden">, remove this filter</span>
+              </button>
+            </li>
+          </ul>
+        }
+        <button type="button" class="link-button" (click)="set({ stream: null, actor: null, action: null, from: null, to: null, skip: null })">
           Clear the filters
         </button>
-      </p>
+      </div>
     }
 
     @if (audit.error()) {
@@ -68,7 +87,7 @@ import { AccountPicker } from './account-picker';
                 <th scope="col">Time</th>
                 <th scope="col">Action</th>
                 <th scope="col">By</th>
-                <th scope="col">Stream</th>
+                <th scope="col">About</th>
                 <th scope="col">Details</th>
                 <th scope="col">Chain</th>
               </tr>
@@ -78,12 +97,19 @@ import { AccountPicker } from './account-picker';
                 <tr>
                   <td class="nowrap">{{ e.at | date: 'd MMM y, HH:mm' }}</td>
                   <td>{{ label(e.action) }}</td>
-                  <td>{{ e.actor?.name ?? 'The Registry' }}<br /><span class="muted">{{ role(e.role) }}</span></td>
                   <td>
-                    @if (e.entry) {
-                      <a [routerLink]="['/reviewing', e.entry]"><code>{{ e.entry }}</code></a>
+                    @if (e.actor; as person) {
+                      <a [routerLink]="['/admin/accounts', person.id]">{{ person.name }}</a>
                     } @else {
-                      <code>{{ e.stream }}</code>
+                      The Registry
+                    }
+                    <br /><span class="muted">{{ role(e.role) }}</span></td>
+                  <td>
+                    @let place = about(e);
+                    @if (place.link; as link) {
+                      <a [routerLink]="link">{{ place.text }}</a>
+                    } @else {
+                      <code>{{ place.text }}</code>
                     }
                   </td>
                   <td class="details">
@@ -110,19 +136,12 @@ import { AccountPicker } from './account-picker';
       <app-loading label="Loading events" />
     }
   `,
+  styleUrl: './rows.scss',
   styles: `
-    .filters {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: 0 var(--space-4);
-      margin-bottom: var(--space-4);
-    }
-    .filters .field {
-      flex: 1 1 11rem;
-    }
-    .filters .button {
-      margin-bottom: var(--space-5);
+    thead th {
+      border-bottom: 3px solid var(--dome-orange);
+      background: var(--dome-navy);
+      color: var(--dome-surface);
     }
     .details {
       min-width: 14rem;
@@ -135,6 +154,8 @@ export class Audit {
   readonly stream = input('');
   readonly actor = input('');
   readonly action = input('');
+  readonly from = input('');
+  readonly to = input('');
   readonly skip = input(0, { transform: (v: unknown) => numberAttribute(v, 0) });
 
   protected readonly label = actionLabel;
@@ -143,12 +164,15 @@ export class Audit {
   /** The API takes an account id here, so the person is chosen from a list. */
   protected readonly person = signal<{ id: string; name: string } | null>(null);
   protected readonly role = roleLabel;
+  protected readonly about = streamLink;
 
   protected readonly audit = rxResource({
     params: () => ({
       stream: this.stream(),
       actor: this.actor(),
       action: this.action(),
+      from: this.from(),
+      to: this.to(),
       skip: this.skip(),
       limit: 50,
     }),
@@ -162,6 +186,16 @@ export class Audit {
     ...new Set((this.page()?.items ?? []).filter((e) => !e.intact).map((e) => e.entry ?? e.stream)),
   ]);
 
+  protected readonly filtered = computed(
+    () => !!(this.stream() || this.actor() || this.action() || this.from() || this.to()),
+  );
+  /** The address holds an id, so the name is looked up for the filter. */
+  private readonly named = rxResource({
+    params: () => this.actor() || undefined,
+    stream: ({ params }) => this.api.account(params).pipe(map((r) => r.account.name)),
+  });
+  protected readonly personName = computed(() => (this.named.hasValue() ? this.named.value() : this.actor()));
+
   protected fields(event: AuditEvent): string {
     return event.changedFields.map(pathLabel).join(', ');
   }
@@ -170,12 +204,14 @@ export class Audit {
     void this.router.navigate([], { queryParams, queryParamsHandling: 'merge' });
   }
 
-  protected search(event: Event, stream: string, action: string): void {
+  protected search(event: Event, stream: string, action: string, from: string, to: string): void {
     event.preventDefault();
     this.set({
       stream: stream.trim() || null,
-      actor: this.person()?.id ?? null,
+      actor: this.person()?.id ?? (this.actor() || null),
       action: action || null,
+      from: from || null,
+      to: to || null,
       skip: null,
     });
   }

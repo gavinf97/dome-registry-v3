@@ -7,11 +7,17 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  // An info mark opens over the edge of its card.
   > section {
-    padding: var(--space-5);
-    border: 1px solid var(--dome-border);
-    border-radius: var(--radius-card);
-    background: var(--dome-surface);
+    overflow: visible;
+  }
+
+  .tint-card-head {
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+  }
+
+  h3 {
+    margin: var(--space-5) 0 var(--space-2);
   }
 }
 
@@ -39,4 +45,12 @@
 
 .after {
   margin: var(--space-3) 0 0;
+}
+
+.roles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
 }

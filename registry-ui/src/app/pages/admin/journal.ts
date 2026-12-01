@@ -9,6 +9,7 @@ import { EntriesApi } from '../../core/api/entries.api';
 import { AdminJournal, Grant } from '../../core/api/types';
 import { Announcer } from '../../core/announcer';
 import { val } from '../../core/dom';
+import { plural } from '../../core/dome/labels';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { ReasonDialog } from '../../shared/reason-dialog';
@@ -22,95 +23,114 @@ import { AccountPicker } from './account-picker';
     @if (journal.hasValue()) {
       @let j = journal.value();
       <div class="work-head">
-        <p><a routerLink="/admin/journals">Journals</a></p>
-        <h1>{{ j.name }}</h1>
-        <p>{{ j.active ? 'Reviewed by the journal team' : 'Reviewed by DOME admins' }}</p>
+        <p class="small"><a routerLink="/admin/journals">Journals</a></p>
+        <h1 class="titled"><i class="icon icon-common icon-book" aria-hidden="true"></i>{{ j.name }}</h1>
+        <p>
+          @if (j.active) {
+            <span class="state is-positive"><i class="icon icon-common icon-check-circle" aria-hidden="true"></i> Team started</span> Reviewed by the journal team
+          } @else {
+            <span class="state is-caution"><i class="icon icon-common icon-clock" aria-hidden="true"></i> No team</span> Reviewed by DOME admins
+          }
+        </p>
       </div>
+      @if (!j.active && liveGrants()) {
+        <div class="notice is-caution">
+          <p>{{ plural(liveGrants(), 'person holds', 'people hold') }} a curator role here that works only once the team is started.</p>
+        </div>
+      }
       @if (message()) {
         <div class="notice is-positive" role="status"><p>{{ message() }}</p></div>
       }
 
       <div class="with-aside">
         <div>
-          <section aria-labelledby="team">
-            <h2 id="team" class="section-heading">Curators</h2>
-            @if (grants.hasValue()) {
-              @if (grants.value().length) {
-                <ul class="plain-list team">
-                  @for (g of sortedGrants(); track g.id) {
-                    <li>
-                      <span>
-                        <strong>{{ g.account.name }}</strong><br />
-                        <span class="muted small">
-                          Since {{ g.grantedAt | date: 'd MMM y' }},
-                          @switch (g.state) {
-                            @case ('live') {
-                              {{ g.endsAt ? 'ends on ' + (g.endsAt | date: 'd MMM y') : 'no end date' }}
+          <section class="tint-card" aria-labelledby="team">
+            <div class="tint-card-head">
+              <h2 id="team" class="titled"><i class="icon icon-common icon-users" aria-hidden="true"></i>Curators</h2>
+            </div>
+            <div class="tint-card-body">
+              @if (grants.hasValue()) {
+                @if (grants.value().length) {
+                  <ul class="plain-list team">
+                    @for (g of sortedGrants(); track g.id) {
+                      <li>
+                        <span>
+                          <strong><a [routerLink]="['/admin/accounts', g.account.id]">{{ g.account.name }}</a></strong><br />
+                          <span class="muted small">
+                            Since {{ g.grantedAt | date: 'd MMM y' }},
+                            @switch (g.state) {
+                              @case ('live') {
+                                {{ g.endsAt ? 'ends on ' + (g.endsAt | date: 'd MMM y') : 'no end date' }}
+                              }
+                              @case ('ended') { ended on {{ g.endsAt | date: 'd MMM y' }} }
+                              @case ('revoked') { removed{{ g.revokedAt ? ' on ' + (g.revokedAt | date: 'd MMM y') : '' }} }
+                              @default { but the grant fails its check and gives no access, so tell the maintainer }
                             }
-                            @case ('ended') { ended on {{ g.endsAt | date: 'd MMM y' }} }
-                            @case ('revoked') { removed{{ g.revokedAt ? ' on ' + (g.revokedAt | date: 'd MMM y') : '' }} }
-                            @default { but the grant fails its check and gives no access, so tell the maintainer }
-                          }
+                          </span>
                         </span>
-                      </span>
-                      @if (g.state === 'live') {
-                        <button type="button" class="button button-small button-danger" (click)="remove(g)">
-                          Remove<span class="visually-hidden"> {{ g.account.name }}</span>
-                        </button>
-                      }
-                    </li>
-                  }
-                </ul>
+                        @if (g.state === 'live') {
+                          <button type="button" class="button button-small button-danger" (click)="remove(g)">
+                            Remove<span class="visually-hidden"> {{ g.account.name }}</span>
+                          </button>
+                        }
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <div class="empty"><p>This journal has no curators yet.</p></div>
+                }
+              } @else if (grants.error()) {
+                <app-load-error [error]="grants.error()" (retry)="grants.reload()" />
               } @else {
-                <div class="empty"><p>This journal has no curators yet.</p></div>
+                <app-loading label="Loading the team" [count]="1" />
               }
-            } @else if (grants.error()) {
-              <app-load-error [error]="grants.error()" (retry)="grants.reload()" />
-            } @else {
-              <app-loading label="Loading the team" [count]="1" />
-            }
+            </div>
           </section>
 
-          <section aria-labelledby="add-heading" class="add">
-            <h2 id="add-heading">Add a curator</h2>
-            <p class="measure">
-              The person can see and decide on entries of this journal only.
-            </p>
-            <form class="measure" (submit)="add($event)">
-              <div class="field">
-                <label for="curator">Person</label>
-                <p class="field-help" id="curator-help">Type part of the name of someone who has signed in before</p>
-                <app-account-picker inputId="curator" describedBy="curator-help" (picked)="person.set($event)" />
-              </div>
-              <div class="field">
-                <label for="ends">Last day (optional)</label>
-                <input id="ends" type="date" class="input input-narrow" [min]="today" [value]="endsAt()" (input)="endsAt.set(val($event))" />
-              </div>
-              @if (problem()) {
-                <p class="field-error" role="alert">{{ problem() }}</p>
-              }
-              <button type="submit" class="button button-primary">Add curator</button>
-            </form>
+          <section class="tint-card add" aria-labelledby="add-heading">
+            <div class="tint-card-head">
+              <h2 id="add-heading" class="titled is-orange"><i class="icon icon-common icon-plus" aria-hidden="true"></i>Add a curator</h2>
+            </div>
+            <div class="tint-card-body">
+              <p class="measure">
+                The person can see and decide on entries of this journal only.
+              </p>
+              <form class="measure" (submit)="add($event)">
+                <div class="field">
+                  <label for="curator">Person</label>
+                  <p class="field-help" id="curator-help">Type part of the name of someone who has signed in before</p>
+                  <app-account-picker inputId="curator" describedBy="curator-help" (picked)="person.set($event)" />
+                </div>
+                <div class="field">
+                  <label for="ends">Last day (optional)</label>
+                  <input id="ends" type="date" class="input input-narrow" [min]="today" [value]="endsAt()" (input)="endsAt.set(val($event))" />
+                </div>
+                @if (problem()) {
+                  <p class="field-error" role="alert">{{ problem() }}</p>
+                }
+                <button type="submit" class="button button-primary">Add curator</button>
+              </form>
+            </div>
           </section>
         </div>
 
         <aside aria-label="Journal settings">
           <div class="aside-block">
-            <h2>Team</h2>
+            <h2 class="titled"><i class="icon icon-common icon-file-signature" aria-hidden="true"></i>Team</h2>
             <button type="button" class="button button-small" (click)="setActive(j, !j.active)">
               {{ j.active ? 'Stop the team' : 'Start the team' }}
             </button>
           </div>
           <div class="aside-block">
             <form (submit)="saveMailbox($event)">
-              <label for="mailbox"><strong>Shared alert mailbox</strong></label>
+              <h2 class="titled"><i class="icon icon-common icon-envelope" aria-hidden="true"></i><label for="mailbox">Shared alert mailbox</label></h2>
               <p class="field-help" id="mailbox-help">Gets a copy of this journal's alerts, but is not a login</p>
               <input id="mailbox" type="email" class="input" aria-describedby="mailbox-help" [value]="mailbox()" (input)="mailbox.set(val($event))" />
               <p class="after"><button type="submit" class="button button-small">Save mailbox</button></p>
             </form>
           </div>
           <div class="aside-block">
-            <h2>Details</h2>
+            <h2 class="titled"><i class="icon icon-common icon-info" aria-hidden="true"></i>Details</h2>
             <dl class="facts">
               <dt>ISSN</dt>
               <dd>{{ j.issns.join(', ') || 'None' }}</dd>
@@ -135,9 +155,6 @@ import { AccountPicker } from './account-picker';
     <app-reason-dialog />
   `,
   styles: `
-    .team {
-      margin-bottom: var(--space-6);
-    }
     .team li {
       display: flex;
       flex-wrap: wrap;
@@ -147,8 +164,11 @@ import { AccountPicker } from './account-picker';
       padding: var(--space-3) 0;
       border-bottom: 1px solid var(--dome-border);
     }
-    .add h2 {
-      font-size: var(--text-xl);
+    .team li:last-child {
+      border-bottom: 0;
+    }
+    .add {
+      margin-top: var(--space-5);
     }
     .after {
       margin: var(--space-3) 0 0;
@@ -163,6 +183,7 @@ export class AdminJournalPage {
   readonly id = input.required<string>();
 
   protected readonly val = val;
+  protected readonly plural = plural;
   protected readonly today = new Date().toISOString().slice(0, 10);
   protected readonly person = signal<{ id: string; name: string } | null>(null);
   protected readonly endsAt = signal('');
@@ -194,6 +215,7 @@ export class AdminJournalPage {
         )
       : [],
   );
+  protected readonly liveGrants = computed(() => this.sortedGrants().filter((g) => g.state === 'live').length);
   private readonly name = computed(() => (this.journal.hasValue() ? this.journal.value().name : ''));
   protected readonly mailbox = linkedSignal(() =>
     this.journal.hasValue() ? (this.journal.value().alertMailbox ?? '') : '',

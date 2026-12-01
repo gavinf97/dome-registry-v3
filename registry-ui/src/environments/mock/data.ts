@@ -535,8 +535,8 @@ const account = (person: Person, email: string | undefined, lastLoginAt: string 
 export const adminAccounts: AdminAccount[] = [
   account({ id: 'acc-admin', name: 'Rowan Ellery' }, 'rowan@example.org', '2026-11-30T08:00:00Z', { providers: ['keycloak'], emailConfirmed: false }),
   account(people.ines, 'ines@example.org', '2026-11-29T17:40:00Z', { providers: ['orcid', 'lslogin'], curatorOf: [{ id: journals[0].id, name: journals[0].name }], entries: 1 }),
-  account(people.kwame, undefined, '2026-11-30T07:15:00Z', { providers: ['lslogin'] }),
-  account(people.yuki, 'yuki@example.org', '2026-11-26T08:40:00Z'),
+  account(people.kwame, undefined, '2026-11-30T07:15:00Z', { providers: ['orcid', 'lslogin'], curatorOf: [{ id: journals[0].id, name: journals[0].name }] }),
+  account(people.yuki, 'yuki@example.org', '2026-11-26T08:40:00Z', { curatorOf: [{ id: journals[1].id, name: journals[1].name }] }),
   account(people.mara, 'mara@example.org', '2026-11-29T16:20:00Z'),
   account(people.tomas, 'tomas@example.org', '2026-11-18T11:00:00Z'),
   account({ id: 'acc-piet', name: 'Piet Vantongeren' }, undefined, '2026-08-02T12:00:00Z', { suspended: true }),
@@ -551,6 +551,9 @@ export const grants: Record<string, Grant[]> = {
   ],
   [journals[1].id]: [
     { id: 'g3', journalId: journals[1].id, account: people.yuki, grantedBy: admin, grantedAt: '2026-06-15T09:00:00Z', state: 'live', valid: true },
+  ],
+  [journals[2].id]: [
+    { id: 'g5', journalId: journals[2].id, account: people.kwame, grantedBy: admin, grantedAt: '2026-10-02T09:00:00Z', state: 'live', valid: true },
   ],
 };
 

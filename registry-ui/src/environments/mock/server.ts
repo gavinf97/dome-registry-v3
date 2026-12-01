@@ -596,12 +596,13 @@ const routes: [string, RegExp, Handler][] = [
     let items: QueueItem[] = [
       ...queueItems(),
       ...entries.filter((e) => !workings.some((w) => w.copy.id === e.detail.id)).map((e) => ({ ...summary(e.detail), status: e.detail.status, submittedAt: null, waitingDays: 0, submitter: e.detail.owner ?? null, duplicates: 0, aiAnswers: 0 })),
-    ].filter((i) => i.title.toLowerCase().includes(text));
-    const counts: Record<string, number> = { flagged: items.filter((i) => i.flag).length };
+    ].filter((i) => i.title.toLowerCase().includes(text) && (!q.get('owner') || i.submitter?.id === q.get('owner')) && (!q.get('journal') || (i.journalRef?.id ?? 'none') === q.get('journal')));
+    const counts: Record<string, number> = { flagged: items.filter((i) => i.flag).length, removal_requested: items.filter((i) => i.removalRequested).length };
     for (const i of items) counts[i.status] = (counts[i.status] ?? 0) + 1;
-    if (q.get('flagged') === 'true') items = items.filter((i) => i.flag);
+    if (q.get('flagged')) items = items.filter((i) => !!i.flag === (q.get('flagged') === 'true'));
     const state = q.get('state') ?? 'all';
-    if (state !== 'all') items = items.filter((i) => i.status === state);
+    if (state === 'removal_requested') items = items.filter((i) => i.removalRequested);
+    else if (state !== 'all') items = items.filter((i) => i.status === state);
     return { ...page(items, q), counts };
   }],
   ['GET', /^\/api\/admin\/accounts\/([^/]+)$/, (_r, [, id]) => {
@@ -610,22 +611,27 @@ const routes: [string, RegExp, Handler][] = [
     if (!a) throw new Fail(404, 'There is no account with this id.');
     return clone({
       account: a,
-      logins: a.providers.map((provider) => ({ provider, issuer: `https://${provider}.example.org`, subject: `subject-of-${a.id}`, linkedAt: a.createdAt, valid: true })),
+      logins: a.providers.map((provider) => ({ provider, issuer: `https://${provider}.example.org`, subject: `subject-of-${a.id}`, linkedAt: a.createdAt, valid: provider !== 'lslogin' || a.id !== people.kwame.id })),
       grants: Object.values(grants).flat().filter((g) => g.account.id === id).map((g) => ({ ...g, journal: { id: g.journalId, name: journals.find((j) => j.id === g.journalId)?.name ?? '' } })),
       entries: entries.filter((e) => e.ownerId === id).map((e) => ({ ...summary(e.detail), status: e.detail.status, rev: 1, owned: true })),
-      activity: entries.flatMap((e) => e.trail).filter((t) => t.actor?.id === id).slice(0, 20),
+      activity: entries.flatMap((e) => e.trail.map((t) => ({ ...t, stream: `stream-of-${e.detail.id}`, entry: e.detail.id }))).filter((t) => t.actor?.id === id).slice(0, 20),
     });
   }],
   ['GET', /^\/api\/admin\/accounts$/, (_r, _m, q) => {
     needAdmin();
     const text = (q.get('q') ?? '').toLowerCase();
-    return page(adminAccounts.filter((a) => `${a.name} ${a.orcid ?? ''} ${a.email ?? ''}`.toLowerCase().includes(text)), q, 25);
+    const found = adminAccounts
+      .filter((a) => `${a.name} ${a.orcid ?? ''} ${a.email ?? ''}`.toLowerCase().includes(text))
+      .filter((a) => !q.get('role') || (q.get('role') === 'admin' ? a.isAdmin : a.curatorOf.length > 0))
+      .filter((a) => !q.get('provider') || a.providers.includes(q.get('provider')!))
+      .filter((a) => !q.get('suspended') || a.suspended === (q.get('suspended') === 'true'));
+    return page(found, q, 25);
   }],
   ['PATCH', /^\/api\/admin\/accounts\/(.+)$/, (r, [, id]) => { const a = adminAccounts.find((x) => x.id === id); if (a) a.suspended = body<{ suspended: boolean }>(r).suspended; return null; }],
   ['GET', /^\/api\/admin\/journals$/, (_r, _m, q) => {
     needAdmin();
     const text = (q.get('q') ?? '').toLowerCase();
-    return clone(journals.filter((j) => `${j.name} ${j.issns.join(' ')}`.toLowerCase().includes(text) && (q.get('active') !== 'true' || j.active)));
+    return clone(journals.filter((j) => `${j.name} ${j.issns.join(' ')}`.toLowerCase().includes(text) && (!q.get('active') || j.active === (q.get('active') === 'true'))));
   }],
   ['PATCH', /^\/api\/admin\/journals\/(.+)$/, (r, [, id]) => { Object.assign(journals.find((j) => j.id === id)!, r.body); return null; }],
   ['POST', /^\/api\/admin\/journals$/, (r) => { const j = { id: `91000${journals.length + 1}0`, active: false, entries: 0, usesRegistry: false, ...body<{ name: string; issns: string[]; kind: 'journal' }>(r) }; journals.push(j); return j; }],
@@ -635,9 +641,11 @@ const routes: [string, RegExp, Handler][] = [
     const a = adminAccounts.find((x) => x.id === b.accountId)!;
     const grant = { id: `g${Date.now()}`, journalId: id, account: { id: a.id, name: a.name }, grantedBy: people.lena, grantedAt: new Date().toISOString(), endsAt: b.endsAt, state: 'live' as const, valid: true };
     (grants[id] ??= []).push(grant);
+    const j = journals.find((x) => x.id === id);
+    if (j?.active) a.curatorOf.push({ id: j.id, name: j.name });
     return clone(grant);
   }],
-  ['DELETE', /^\/api\/admin\/grants\/(.+)$/, (_r, [, id]) => { for (const list of Object.values(grants)) for (const g of list) if (g.id === id) Object.assign(g, { state: 'revoked', valid: false, revokedAt: new Date().toISOString() }); return null; }],
+  ['DELETE', /^\/api\/admin\/grants\/(.+)$/, (_r, [, id]) => { for (const list of Object.values(grants)) for (const g of list) if (g.id === id) { Object.assign(g, { state: 'revoked', valid: false, revokedAt: new Date().toISOString() }); const a = adminAccounts.find((x) => x.id === g.account.id); if (a) a.curatorOf = a.curatorOf.filter((c) => c.id !== g.journalId); } return null; }],
   ['GET', /^\/api\/admin\/journal-requests$/, () => { needAdmin(); return clone(journalRequests.filter((x) => x.state === 'open')); }],
   ['PATCH', /^\/api\/admin\/journal-requests\/(.+)$/, (r, [, id]) => { journalRequests.find((x) => x.id === id)!.state = body<{ state: 'added' }>(r).state; return null; }],
   ['POST', /^\/api\/admin\/entries\/([^/]+)\/assign$/, (r, [, id]) => { const a = adminAccounts.find((x) => x.id === body<{ accountId: string }>(r).accountId); findWorking(id).assignedTo = a ? { id: a.id, name: a.name } : undefined; return null; }],
@@ -660,6 +668,7 @@ const routes: [string, RegExp, Handler][] = [
       .filter((t) => !q.get('stream') || q.get('stream') === 'broken' || t.stream.includes(q.get('stream')!))
       .filter((t) => !q.get('actor') || t.actor?.id === q.get('actor'))
       .filter((t) => !q.get('action') || t.action === q.get('action'))
+      .filter((t) => (!q.get('from') || t.at.slice(0, 10) >= q.get('from')!) && (!q.get('to') || t.at.slice(0, 10) <= q.get('to')!))
       .sort((a, b) => b.at.localeCompare(a.at));
     return page(all, q, 50);
   }],
