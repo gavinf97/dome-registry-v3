@@ -37,7 +37,8 @@ export class Header {
     { path: '/journals', label: 'Journals' },
     { path: '/statistics', label: 'Statistics' },
     { path: '/download', label: 'Download' },
-    { path: '/about', label: 'About', also: ['/news'] },
+    { path: '/news', label: 'News & Events' },
+    { path: '/about', label: 'About' },
     { path: '/help', label: 'Help', also: ['/guidelines', '/training', '/agent-skill'] },
   ];
 

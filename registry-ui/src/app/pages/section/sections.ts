@@ -14,7 +14,6 @@ export const ABOUT_SECTION: SectionData = {
     { label: 'Integrations', icon: 'sitemap', route: '/about/integrations' },
     { label: 'Policies and licence', icon: 'copy', route: '/about/policies' },
     { label: 'Privacy', icon: 'lock', route: '/about/privacy' },
-    { label: 'News', icon: 'newspaper', route: '/news' },
     { label: 'Support', icon: 'support', route: '/about/support' },
   ],
 };

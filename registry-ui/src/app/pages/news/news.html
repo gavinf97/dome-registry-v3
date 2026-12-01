@@ -1,43 +1,65 @@
-<section class="band">
-  <div>
-    <h1>News</h1>
-    <p class="lead">
-      News and events about the Registry. <a href="https://dome-ml.org/news">dome-ml.org</a> has news from
-      the whole DOME family.
-    </p>
+<div class="page">
+  <div class="page-head">
+    <h1>News &amp; Events</h1>
+    <p>Developments, announcements and events from the Registry.</p>
   </div>
-</section>
 
-@for (group of years(); track group.year) {
-  <section class="band" [attr.aria-labelledby]="'year-' + group.year">
-    <div>
-      <h2 [id]="'year-' + group.year">{{ group.year }}</h2>
-      <ul class="items">
-        @for (item of group.items; track item.title) {
-          <li>
-            <p class="when">
-              <time [attr.datetime]="item.date">{{ item.date | date: 'd MMMM y' }}</time>
-              <span class="muted">{{ item.kind }}</span>
-            </p>
-            <div>
-              <h3>{{ item.title }}</h3>
-              <p>{{ item.text }}</p>
-              @if (item.link; as link) {
-                <p><a [href]="link.href" [attr.aria-label]="link.label + ': ' + item.title">{{ link.label }}</a></p>
-              }
-            </div>
-          </li>
+  <app-tabs label="News and events" [bar]="true" [tabs]="tabs" [active]="active()" (activeChange)="choose($event)" />
+
+  @for (tab of tabs; track tab.id) {
+    <div
+      role="tabpanel"
+      [id]="'panel-' + tab.id"
+      [attr.aria-labelledby]="'tab-' + tab.id"
+      tabindex="0"
+      [hidden]="tab.id !== active()"
+    >
+      @if (tab.id === active()) {
+        <h2 #heading class="section-heading" tabindex="-1">{{ tab.heading }}</h2>
+        @if (shown().length) {
+          <ul class="items">
+            @for (item of shown(); track item.title) {
+              <li>
+                <article>
+                  <p class="when">
+                    <time [attr.datetime]="item.date">{{ item.date | date: 'd MMMM y' }}</time>
+                  </p>
+                  <div class="body">
+                    <h3>{{ item.title }}</h3>
+                    <p>{{ item.text }}</p>
+                    @if (item.link; as link) {
+                      <p class="link">
+                        <a [href]="link.href" [attr.aria-label]="link.label + ': ' + item.title"
+                          >{{ link.label
+                          }}<i class="icon icon-common icon-{{ link.icon ?? 'external-link-alt' }}" aria-hidden="true"></i
+                        ></a>
+                      </p>
+                    }
+                    <ul class="tags" [attr.aria-label]="'Topics: ' + item.title">
+                      @for (tag of item.tags; track tag) {
+                        <li>{{ tag }}</li>
+                      }
+                    </ul>
+                  </div>
+                </article>
+              </li>
+            }
+          </ul>
+          <app-pager
+            [label]="'Pages of ' + tab.id"
+            [total]="found().length"
+            [skip]="skip()"
+            [limit]="limit"
+            (skipChange)="turn($event)"
+          />
+        } @else {
+          <div class="empty"><h3>{{ tab.none }}</h3></div>
         }
-      </ul>
+      }
     </div>
-  </section>
-} @empty {
-  <section class="band">
-    <div>
-      <div class="empty">
-        <h2>No news yet</h2>
-        <p>News from the whole DOME family is on <a href="https://dome-ml.org/news">dome-ml.org</a>.</p>
-      </div>
-    </div>
-  </section>
-}
+  }
+
+  <p class="more">
+    News from the whole DOME family is on <a href="https://dome-ml.org/news">dome-ml.org</a>.
+  </p>
+</div>
