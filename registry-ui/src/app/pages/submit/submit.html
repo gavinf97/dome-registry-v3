@@ -1,151 +1,47 @@
 <app-copilot-banner heading="Submit with DOME Copilot" />
 <div class="page">
-    <app-steps current="paper" />
-    <div class="with-aside">
-      <div>
-        <section aria-labelledby="file">
-          <h2 id="file">Your paper</h2>
-          <app-pdf-picker inputId="pdf" label="PDF of the paper and any supplements" [(files)]="pdfs" />
-        </section>
+  <app-steps current="setup" />
+  <div class="with-aside">
+    <app-setup (started)="open($event)" />
 
-        <section aria-labelledby="which">
-          <h2 id="which">
-            DOI <span class="optional">optional</span>
-            <app-info-tip about="the DOI"
-              >A DOI fills in the paper details and sends the entry to curators of its journal.</app-info-tip
-            >
-          </h2>
-          <form (submit)="lookup($event)" novalidate>
-            <div class="field">
-              <label for="identifier" class="visually-hidden">DOI</label>
-              <div class="input-row">
-                <input
-                  id="identifier"
-                  class="input"
-                  autocomplete="off"
-                  spellcheck="false"
-                  aria-describedby="identifier-problem"
-                  [attr.aria-invalid]="lookupProblem() ? true : null"
-                  [value]="identifier()"
-                  (input)="change(val($event))"
-                />
-                <button type="submit" class="button" [disabled]="busy() === 'lookup'">
-                  {{ busy() === 'lookup' ? 'Looking' : 'Find paper' }}
-                </button>
-              </div>
-              <p class="field-error" id="identifier-problem" role="alert">{{ lookupProblem() }}</p>
-            </div>
-          </form>
-          @if (resolved(); as r) {
-            <div class="found">
-              <h3>{{ r.publication.title }}</h3>
-              <p>{{ r.publication.authors }}</p>
-              <dl class="facts">
-                <dt>Year</dt>
-                <dd>{{ r.publication.year || 'Not given' }}</dd>
-                @if (r.publication.doi) {
-                  <dt>DOI</dt>
-                  <dd>{{ r.publication.doi }}</dd>
+    <aside aria-label="Help and drafts">
+      <app-about-copilot class="about" [options]="options.hasValue() ? options.value() : undefined" />
+      <div class="aside-block">
+        <h2 class="titled"><i class="icon icon-common icon-history" aria-hidden="true"></i>Continue a draft</h2>
+        @if (drafts.hasValue() && drafts.value().length) {
+          <ul class="plain-list drafts">
+            @for (d of drafts.value(); track d.entry.id) {
+              <li>
+                <a [routerLink]="d.link">{{ d.entry.title || 'Untitled draft' }}</a>
+                @if (d.returned) {
+                  <span class="state is-caution returned">
+                    <i class="icon icon-common icon-comments" aria-hidden="true"></i> Returned by a reviewer
+                  </span>
                 }
-                <dt>Journal</dt>
-                <dd>
-                  @switch (r.journalStatus) {
-                    @case ('resolved') {
-                      <strong>{{ r.journalRef?.name }}</strong>
-                      <p class="muted small">Set from the identifier, and reviews the entry.</p>
-                    }
-                    @case ('preprint') {
-                      <strong>{{ r.publication.journal || 'Preprint' }}</strong>
-                      <p class="muted small">DOME admins review preprints.</p>
-                    }
-                    @case ('unlisted') {
-                      <strong>{{ r.publication.journal }}</strong>
-                      <p class="muted small">
-                        This journal is not in our list, so DOME admins will review the entry.
-                      </p>
-                      <app-journal-request [suggested]="r.publication.journal" />
-                    }
-                    @default {
-                      No journal found
-                      <p class="muted small">DOME admins review the entry</p>
-                      <app-journal-request />
-                    }
-                  }
-                </dd>
-                <dt>Full text</dt>
-                <dd>
-                  @if (r.fullText) {
-                    Open full text is available{{ r.licence ? ' (' + r.licence + ')' : '' }}, so you do not need a PDF.
-                  } @else {
-                    No open full text was found, so DOME Copilot needs a PDF.
-                  }
-                </dd>
-              </dl>
-              @if (r.duplicates.length) {
-                <div class="notice is-caution">
-                  <h3>This paper may already have an entry</h3>
-                  <ul>
-                    @for (d of r.duplicates; track d.id) {
-                      <li><a [routerLink]="['/review', d.id]">{{ d.title }}</a></li>
-                    }
-                  </ul>
-                  <p>Continue if yours describes a different method from the same paper.</p>
-                </div>
-              }
-            </div>
-          }
-        </section>
-
-        @if (startProblem()) {
-          <div class="notice is-danger" role="alert"><p>{{ startProblem() }}</p></div>
+                <span class="muted small">Saved {{ d.entry.updatedAt | date: 'd MMM, HH:mm' }}</span>
+              </li>
+            }
+          </ul>
+          <p><a routerLink="/my-entries">All my entries</a></p>
+        } @else if (drafts.isLoading()) {
+          <p class="muted" role="status">Loading your drafts</p>
+        } @else if (drafts.error()) {
+          <p>Your drafts could not be loaded, but they are in <a routerLink="/my-entries">My entries</a></p>
+        } @else {
+          <p class="muted">You have no drafts</p>
         }
-        <div class="start">
-          <button
-            type="button"
-            class="button button-draft"
-            [disabled]="busy() === 'start'"
-            [attr.aria-describedby]="ready() ? 'start-help' : null"
-            (click)="start('copilot')"
-          >
-            <app-copilot-mark [size]="28" /> {{ busy() === 'start' ? 'Starting the draft' : 'Draft with DOME Copilot' }}
-          </button>
-          @if (ready()) {
-            <p id="start-help">Nothing is sent before you agree</p>
-          }
-          <app-about-copilot [options]="options.hasValue() ? options.value() ?? undefined : undefined" />
-        </div>
-        <p class="others">
-          Without DOME Copilot:
-          <button type="button" class="link-button" [disabled]="busy() === 'start'" (click)="start('manual')">Answer by hand</button>
-          or use the <a routerLink="/agent-skill">agent skill</a>.
-        </p>
       </div>
-
-      <aside aria-label="Your drafts">
-        <div class="aside-block">
-          <h2>Continue a draft</h2>
-          @if (drafts.hasValue() && drafts.value()?.items?.length) {
-            <ul class="plain-list drafts">
-              @for (d of drafts.value()!.items; track d.id) {
-                <li>
-                  <a [routerLink]="['/submit', d.id]">{{ d.title || 'Untitled draft' }}</a>
-                  <span class="muted small">Saved {{ d.updatedAt | date: 'd MMM, HH:mm' }}</span>
-                </li>
-              }
-            </ul>
-            <p><a routerLink="/my-entries">All my entries</a></p>
-          } @else {
-            <p class="muted">You have no drafts.</p>
-          }
-        </div>
-        <div class="aside-block">
-          <h2 class="tip-title">
+      <div class="aside-block">
+        <h2 class="tip-title titled">
+          <i class="icon icon-common icon-lock" aria-hidden="true"></i>
+          <span>
             Confidential paper?
             <app-info-tip about="confidential papers"
-              >The default model sends the text to an outside company, so use your own API key, the agent skill or answer by hand</app-info-tip
+              >The default model sends the text to an outside company, so use your own model, the agent skill or answer by hand</app-info-tip
             >
-          </h2>
-        </div>
-      </aside>
-    </div>
+          </span>
+        </h2>
+      </div>
+    </aside>
+  </div>
 </div>

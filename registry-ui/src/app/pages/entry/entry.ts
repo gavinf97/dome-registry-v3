@@ -6,9 +6,10 @@ import { errorBody, errorMessage, errorStatus } from '../../core/api/api-error';
 import { EntriesApi } from '../../core/api/entries.api';
 import { Answer, Tombstone } from '../../core/api/types';
 import { AuthStore } from '../../core/auth/auth.store';
-import { citation } from '../../core/dome/cite';
+import { citation, removedCitation } from '../../core/dome/cite';
 import { DOME_FIELDS, DOME_SECTIONS, contentValue } from '../../core/dome/fields';
-import { flagLabel } from '../../core/dome/labels';
+import { doiAddress } from '../../core/dome/doi';
+import { flagLabel, roleLabel } from '../../core/dome/labels';
 import { plainDoi, plainLine } from '../../core/dome/markdown';
 import { DetailsLoader } from '../../core/dome/details';
 import { RegistryTitle } from '../../core/title.strategy';
@@ -22,6 +23,7 @@ import { Loading } from '../../shared/loading';
 import { EntryNav, EntryNavExtra, anchorOf } from '../../shared/entry-nav';
 import { EntryDisclosure } from '../../shared/entry-disclosure';
 import { InfoTip } from '../../shared/info-tip';
+import { NoticeBand } from '../../shared/notice-band';
 import { StateTag } from '../../shared/state-tag';
 import { TrailList } from '../../shared/trail-list';
 
@@ -45,6 +47,7 @@ interface GoneBody {
     InfoTip,
     LoadError,
     Loading,
+    NoticeBand,
     RouterLink,
     SourceLine,
     StateTag,
@@ -68,7 +71,9 @@ export class Entry {
   protected readonly anchor = anchorOf;
   protected readonly plain = plainLine;
   protected readonly doi = plainDoi;
+  protected readonly doiAddress = doiAddress;
   protected readonly flagLabel = flagLabel;
+  protected readonly role = roleLabel;
   protected readonly allAuthors = signal(false);
 
   protected readonly entry = rxResource({
@@ -100,7 +105,7 @@ export class Entry {
       hidden,
       version: this.n(),
       reason: body.hiddenReason ?? '',
-      at: body.tombstone?.removed.at ?? '',
+      tombstone: hidden ? undefined : body.tombstone,
       message: errorMessage(error),
     };
   });
@@ -117,6 +122,20 @@ export class Entry {
   protected readonly cite = computed(() =>
     this.entry.hasValue() && this.isPublic() ? citation(this.entry.value(), this.document.location.origin) : null,
   );
+
+  /** The notice on the entry, in words and colour. */
+  protected readonly notice = computed(() => {
+    const flag = this.entry.hasValue() ? this.entry.value().flag : undefined;
+    if (!flag) return null;
+    const look = { retracted: ['is-danger', 'times-circle'], concern: ['is-caution', 'exclamation-triangle'], other: ['', 'info'] }[flag.kind];
+    return { ...flag, tone: look[0], icon: look[1] };
+  });
+  /** The address of the entry, which never changes. */
+  protected readonly address = computed(() => `${this.document.location.origin}/review/${this.id()}`);
+  protected readonly removedCite = computed(() => {
+    const tombstone = this.gone()?.tombstone;
+    return tombstone ? removedCitation(tombstone, this.document.location.origin) : '';
+  });
 
   protected readonly authors = computed(() =>
     this.entry.hasValue() ? plainLine(this.entry.value().publication.authors ?? '') : '',
@@ -156,9 +175,11 @@ export class Entry {
     effect(() => {
       if (this.entry.hasValue()) {
         const entry = this.entry.value();
-        this.title.set(this.n() ? `${entry.title}, version ${entry.version}` : entry.title);
+        const mark = entry.flag?.kind === 'retracted' ? 'Retracted: ' : '';
+        this.title.set(mark + (this.n() ? `${entry.title}, version ${entry.version}` : entry.title));
       } else if (this.entry.error()) {
-        this.title.set(this.gone() ? 'No longer available' : 'Entry not found');
+        const removed = this.gone()?.tombstone?.publication?.title;
+        this.title.set(removed ? `Removed: ${plainLine(removed)}` : this.gone() ? 'No longer available' : 'Entry not found');
       }
     });
   }

@@ -86,6 +86,8 @@ export interface CopilotRun {
   task?: 'answers' | 'details';
   provider: string;
   model: string;
+  /** The host that was called, for an own model. Never the whole address. */
+  host?: string;
   ownKey: boolean;
   promptVersion: string;
   state: 'running' | 'done' | 'failed' | 'cancelled';
@@ -224,6 +226,7 @@ export const copilotRunSchema = new Schema<CopilotRun>(
     task: { type: String, enum: ['answers', 'details'] },
     provider: { type: String, required: true },
     model: { type: String, required: true },
+    host: String,
     ownKey: { type: Boolean, required: true },
     promptVersion: { type: String, required: true },
     state: { type: String, enum: ['running', 'done', 'failed', 'cancelled'], required: true },

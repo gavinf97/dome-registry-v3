@@ -1,25 +1,8 @@
-"""Starts the service. No access log: request lines and headers are never written."""
+"""Starts the service that reads papers. `python -m copilot.relay` starts the other one."""
 
-import uvicorn
-from fastapi import FastAPI
-
-from . import logs, settings
+from . import settings
 from .app import create_app
-
-
-def serve(app: FastAPI, host: str, port: int) -> None:
-    logs.configure()
-    uvicorn.run(
-        app,
-        host=host,
-        port=port,
-        log_config=None,
-        access_log=False,
-        server_header=False,
-        limit_concurrency=32,
-        timeout_keep_alive=5,
-        timeout_graceful_shutdown=5,
-    )
+from .server import serve
 
 
 def main() -> None:

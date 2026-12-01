@@ -61,6 +61,8 @@ export interface Answer {
   source: AnswerSource;
   accepted: boolean;
   model?: string;
+  /** Where the model was called, for a model that the person chose. */
+  host?: string;
   promptVersion?: string;
   runId?: string;
   quote?: string | null;

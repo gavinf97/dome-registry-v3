@@ -1,10 +1,13 @@
-"""Runs inside the copilot container. Prints one line for each attempt: NAME RESULT."""
+"""Runs inside the copilot and relay containers. Prints one line for each attempt: NAME RESULT."""
 
+import http.client
+import json
+import os
 import socket
 import ssl
 import sys
 
-PROXY = ("egress", 3128)
+PROXY = (os.environ.get("PROBE_PROXY", "egress"), 3128)
 
 
 def direct(host: str, port: str) -> str:
@@ -43,6 +46,28 @@ def tunnel(target: str, name: str) -> str:
     with ssl.create_default_context().wrap_socket(s, server_hostname=name) as t:
         t.sendall(f"HEAD /simple/pip/ HTTP/1.1\r\nHost: {name}\r\nConnection: close\r\n\r\n".encode())
         return "tunnel " + t.recv(200).split(b" ")[1].decode()
+
+
+def again(target: str, name: str) -> str:
+    """Two requests for a name that has another address when it is asked for again."""
+    return f"{tunnel(target, name)} {tunnel(target, name)}"
+
+
+def relay(ticket: str) -> str:
+    """One call through the relay: its status, its word and the status of the provider."""
+    body = json.dumps({"model": "m", "messages": []})
+    headers = {"X-Relay-Ticket": ticket, "X-Model-Key": "test-key-0000", "Connection": "close"}
+    c = http.client.HTTPConnection("model-relay", 8001, timeout=60)
+    c.request("POST", "/call", body, headers)
+    r = c.getresponse()
+    r.read()
+    return f"{r.status} {r.headers.get('X-Relay')} {r.headers.get('X-Relay-Status')}"
+
+
+def ready() -> str:
+    c = http.client.HTTPConnection("model-relay", 8001, timeout=10)
+    c.request("GET", "/health")
+    return json.dumps(json.loads(c.getresponse().read()).get("ready"))
 
 
 print(globals()[sys.argv[1]](*sys.argv[2:]))

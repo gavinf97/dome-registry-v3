@@ -17,7 +17,7 @@ const KINDS: Record<CopilotReview['kind'], string> = {
   template: `
     @if (warnings().length) {
       <div class="notice is-caution">
-        <p class="title" role="heading" [attr.aria-level]="level()">{{ heading() }}</p>
+        <p class="title titled" role="heading" [attr.aria-level]="level()"><i class="icon icon-common icon-exclamation-triangle" aria-hidden="true"></i>{{ heading() }}</p>
         <ul>
           @for (w of warnings(); track w.text) {
             <li>{{ w.text }}{{ pages(w) }}</li>
@@ -27,7 +27,7 @@ const KINDS: Record<CopilotReview['kind'], string> = {
     }
     @if (toCheck().length) {
       <div class="notice is-caution">
-        <p class="title" role="heading" [attr.aria-level]="level()">Please look at these answers</p>
+        <p class="title titled" role="heading" [attr.aria-level]="level()"><i class="icon icon-common icon-list" aria-hidden="true"></i>Please look at these answers</p>
         <p>DOME Copilot could not settle these against the paper, so check them yourself.</p>
         <ul>
           @for (r of toCheck(); track $index) {
@@ -51,6 +51,10 @@ const KINDS: Record<CopilotReview['kind'], string> = {
     ul {
       margin: 0;
       padding-left: 1.2em;
+    }
+
+    .title {
+      margin-bottom: var(--space-2);
     }
 
     .title,

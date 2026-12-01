@@ -21,7 +21,7 @@ interface Publication { title; authors; journal; year; doi; pmid; pmcid: string;
 type Content = { dataset: Record<string,string>; optimization: ...; model: ...; evaluation: ... } // 21 fields
 interface Score { version: number; total: number; max: 21; sections: Record<string,{done:number;skip:number}> }
 interface Answer { source: 'manual'|'copilot'|'agent_skill'|'curator'|'v1_import'|'wizard'; accepted: boolean;
-                   model?; promptVersion?; quote?; page?: number; quoteVerified?: boolean; edited?: boolean }
+                   model?; host? /* of an own model */; promptVersion?; quote?; page?: number; quoteVerified?: boolean; edited?: boolean }
 interface EntrySummary { id: string /* shortid */; title; authors; journal: string; journalRef?: JournalRef; year; doi;
                          score: Score; isAiGenerated: boolean|null; authorship: Authorship; flag?: Flag;
                          publishedAt; updatedAt; version: number; doiUrl?: string /* only for a DOI that can be followed */ }
@@ -136,7 +136,7 @@ type Details = Record<string /* path */, Record<string /* key */, DetailValue>>;
 | `GET /copilot/options` | `{ default: { provider, model, company, country, disclosure: string[], consentVersion, runsLeftToday, runsPerDay, available, reason? }, ownModel: { presets: { id, label, baseUrl, keyUrl, modelsUrl }[], customHosts: boolean, disclosure: string[] }, maxPdfMb }` |
 | `POST /copilot/runs` | multipart: `entryId`, `choice` = `default|own`, `baseUrl?` and `model?` (both needed with `own`), `consentVersion`, `pdf` (one or more), `useOpenFullText?`. Header `X-Model-Key` for an own key. Responds `application/x-ndjson`. See `copilot-events.md` |
 
-| `GET /copilot/runs/latest?entryId` | `{ run: null }` or `{ run: { runId, state, model, startedAt, finishedAt?, expiresAt?, answers: [{ path, value, quote, page, document, quoteVerified, proof }] } }`. Own runs only |
+| `GET /copilot/runs/latest?entryId` | `{ run: null }` or `{ run: { runId, state, model, host?, startedAt, finishedAt?, expiresAt?, answers: [{ path, value, quote, page, document, quoteVerified, proof }] } }`. Own runs only |
 | `POST /copilot/runs/cancel` | 204. Stops the person's run. Closing the page does not stop it |
 
 `customHosts` is false when the relay is not running. Then only the hosts of the presets can be used.

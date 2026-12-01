@@ -1,51 +1,41 @@
+<app-page-band icon="documentation" heading="My entries" text="Your drafts, what is with the reviewers and what is released">
+  <a action class="button new" routerLink="/submit">
+    <i class="icon icon-common icon-plus" aria-hidden="true"></i> New entry
+  </a>
+</app-page-band>
 <div class="page">
-  <div class="head">
-    <div class="work-head">
-      <h1>My entries</h1>
-    </div>
-    <a class="button button-primary" routerLink="/submit">
-      <i class="icon icon-common icon-plus" aria-hidden="true"></i> New entry
-    </a>
-  </div>
+  <app-state-tabs label="Entries by state" [tabs]="tabs()" [active]="state()" />
 
   @if (message()) {
     <div class="notice is-positive" role="status"><p>{{ message() }}</p></div>
   }
 
-  <div class="filter">
-    <label for="state">Show</label>
-    <select id="state" class="input" (change)="set({ state: val($event) || null, skip: null })">
-      <option value="" [selected]="!state()">All states</option>
-      @for (s of states; track s.id) {
-        <option [value]="s.id" [selected]="state() === s.id">{{ s.label }}</option>
-      }
-    </select>
-  </div>
-
   @if (entries.hasValue()) {
     @if (entries.value().items.length) {
       <ul class="plain-list">
         @for (entry of entries.value().items; track entry.id) {
-          <li class="row">
+          <li class="row" [class]="tone(entry)">
             <div class="main">
               <p class="state-line">
                 <app-state-tag [state]="entry.status" />
-                <span class="muted small">
-                  {{ publicNote(entry) }}
-                </span>
+                @if (entry.flag; as f) {
+                  <span class="state is-danger"><i class="icon icon-common icon-flag" aria-hidden="true"></i> {{ flagLabel(f.kind) }}</span>
+                }
+                <span class="muted small">{{ publicNote(entry) }}</span>
               </p>
               <h2>{{ entry.title || 'Untitled draft' }}</h2>
               <p class="muted small">
                 {{ entry.journalRef?.name ?? entry.journal }}{{ entry.year ? ', ' + entry.year : '' }}. Last saved
                 {{ entry.updatedAt | date: 'd MMM y, HH:mm' }}
               </p>
-              <app-score-bar class="score" [score]="entry.score" />
+              <app-state-progress class="progress" [state]="entry.status" />
             </div>
             <div class="actions">
+              <app-score-bar [score]="entry.score" />
               <a
                 class="button button-small"
                 [class.button-primary]="entry.status === 'draft'"
-                [routerLink]="['/submit', entry.id]"
+                [routerLink]="link(entry)"
               >
                 {{ openLabel(entry) }}<span class="visually-hidden"> {{ entry.title }}</span>
               </a>
@@ -70,9 +60,14 @@
       <app-pager [total]="entries.value().total" [skip]="skip()" [limit]="limit" (skipChange)="set({ skip: $event || null })" />
     } @else {
       <div class="empty">
-        <h2>{{ state() ? 'No entry is in this state' : 'You have no entries yet' }}</h2>
-        <p>Start with the DOI or the PDF of your paper.</p>
-        <p><a class="button" routerLink="/submit">Submit an entry</a></p>
+        @if (state()) {
+          <h2>No entry is in this state</h2>
+          <p><a [routerLink]="[]">Show all</a></p>
+        } @else {
+          <h2>You have no entries yet</h2>
+          <p>Start with the PDF of your paper</p>
+          <p><a class="button" routerLink="/submit">Submit an entry</a></p>
+        }
       </div>
     }
   } @else if (entries.error()) {

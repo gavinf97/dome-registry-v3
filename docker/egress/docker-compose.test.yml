@@ -1,6 +1,6 @@
-# Used by test.sh only. It copies the copilot and egress parts of the main stack on its own subnets.
-# inside  stands for the copilot network. outside stands for the internet network, and also holds
-# a database, so the proxy has something private to refuse.
+# Used by test.sh only. It copies the copilot, relay and proxy parts of the main stack on its own
+# subnets. inside stands for the copilot network. outside and internet_open stand for the internet
+# networks, and also hold a database, so the proxies have something private to refuse.
 name: dome-registry-v3-egress-test
 
 services:
@@ -16,13 +16,15 @@ services:
     mem_limit: 1g
     environment: { HTTPS_PROXY: "http://egress:3128" }
     volumes: ["./probe.py:/probe.py:ro"]
-    networks: [inside]
+    networks: [inside, relay]
 
   egress:
     image: ubuntu/squid@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029
     cap_drop: [ALL]
     cap_add: [SETUID, SETGID]
-    volumes: ["./squid.conf:/etc/squid/squid.conf:ro"]
+    volumes:
+      - "./squid.conf:/etc/squid/squid.conf:ro"
+      - "./blocked-ranges.conf:/etc/squid/blocked-ranges.conf:ro"
     networks: [inside, outside]
     # No provider is contacted. One allowed name points at a public package server, so the tunnel
     # can be shown to work, and the others point at addresses that must be refused.
@@ -34,10 +36,65 @@ services:
       - "vllm.cloud.ai4eosc.eu=fd12:3456::1" # blocked range
       - "api.openai.com=::1" # blocked range
 
+  # Stands for the API, which Copilot may reach and the relay may not.
+  registry-ws:
+    image: dome-registry-v3-egress-test-copilot
+    command: ["python", "-m", "http.server", "3100", "--directory", "/tmp"]
+    healthcheck: { disable: true }
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [inside]
+
+  model-relay:
+    image: dome-registry-v3-egress-test-copilot
+    command: ["python", "-m", "copilot.relay"]
+    healthcheck: { disable: true }
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    mem_limit: 384m
+    environment: { PROBE_PROXY: egress-open }
+    volumes: ["./probe.py:/probe.py:ro", "./.test/relay_key:/run/secrets/relay_key:ro"]
+    networks: [relay, openout]
+
+  egress-open: &open
+    image: ubuntu/squid@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    volumes:
+      - "./squid-open.conf:/etc/squid/squid.conf:ro"
+      - "./blocked-ranges.conf:/etc/squid/blocked-ranges.conf:ro"
+      - "./.test/registry:/etc/squid/registry:ro"
+    networks: [openout, internet_open]
+    dns: [192.168.238.203]
+    depends_on: [dns]
+
+  # The same proxy without the local ranges. It must not start.
+  egress-closed:
+    <<: *open
+    volumes:
+      - "./squid-open.conf:/etc/squid/squid.conf:ro"
+      - "./blocked-ranges.conf:/etc/squid/blocked-ranges.conf:ro"
+      - "./.test/empty:/etc/squid/registry:ro"
+
+  dns:
+    image: dome-registry-v3-egress-test-copilot
+    command: ["python", "/dns.py"]
+    healthcheck: { disable: true }
+    init: true
+    read_only: true
+    environment: { ALLOWED_ADDRESS: "${ALLOWED_ADDRESS:?set by test.sh}" }
+    volumes: ["./dns.py:/dns.py:ro"]
+    networks: { internet_open: { ipv4_address: 192.168.238.203 } }
+
   mongo:
     image: mongo:4.2
     tmpfs: [/data/db, /data/configdb]
-    networks: { outside: { ipv4_address: 192.168.238.90 } }
+    networks:
+      outside: { ipv4_address: 192.168.238.90 }
+      internet_open: { ipv4_address: 192.168.238.202 }
 
 networks:
   inside:
@@ -45,3 +102,12 @@ networks:
     driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: "${GATEWAY_MODE:-isolated}" }
     ipam: { config: [{ subnet: 192.168.238.64/28 }] }
   outside: { ipam: { config: [{ subnet: 192.168.238.80/28 }] } }
+  relay:
+    internal: true
+    driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: "${GATEWAY_MODE:-isolated}" }
+    ipam: { config: [{ subnet: 192.168.238.160/28 }] }
+  openout:
+    internal: true
+    driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: "${GATEWAY_MODE:-isolated}" }
+    ipam: { config: [{ subnet: 192.168.238.176/28 }] }
+  internet_open: { ipam: { config: [{ subnet: 192.168.238.192/28 }] } }

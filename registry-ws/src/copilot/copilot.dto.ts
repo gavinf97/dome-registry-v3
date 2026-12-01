@@ -1,10 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsOptional, Matches, MaxLength } from 'class-validator';
+import { MAX_ADDRESS } from './address';
 import type { Task } from './events';
-import { MODEL_ID, OWN_KEY_PRESETS } from './presets';
+import { MODEL_ID } from './presets';
 
 export const TASKS: readonly Task[] = ['answers', 'details'];
-export const CHOICES = ['default', ...OWN_KEY_PRESETS.map((p) => p.id)];
+export const CHOICES = ['default', 'own'];
 
 /** The text fields of the form. The files are checked by the upload interceptor. */
 export class RunCopilotDto {
@@ -16,9 +17,19 @@ export class RunCopilotDto {
   @IsIn(CHOICES)
   choice!: string;
 
-  @ApiPropertyOptional({ description: 'Needed with an own key, as the provider writes it.' })
+  @ApiPropertyOptional({
+    description: 'Needed with an own model: the https address of an OpenAI-compatible API.',
+    example: 'https://api.example.org/v1',
+  })
   @IsOptional()
-  @MaxLength(100)
+  @MaxLength(MAX_ADDRESS, {
+    message: `Use an address of up to ${MAX_ADDRESS} characters.`,
+  })
+  baseUrl?: string;
+
+  @ApiPropertyOptional({ description: 'Needed with an own model, as the provider writes it.' })
+  @IsOptional()
+  @MaxLength(200)
   @Matches(MODEL_ID, { message: 'model is not a valid model id' })
   model?: string;
 
@@ -58,17 +69,25 @@ class DefaultModelDto {
   @ApiPropertyOptional() reason?: string;
 }
 
-class OwnKeyDto {
+class OwnPresetDto {
   @ApiProperty() id!: string;
   @ApiProperty() label!: string;
+  @ApiProperty() baseUrl!: string;
   @ApiProperty() keyUrl!: string;
   @ApiProperty({ description: 'Where the provider lists the names of its models.' })
   modelsUrl!: string;
 }
 
+class OwnModelDto {
+  @ApiProperty({ type: [OwnPresetDto] }) presets!: readonly OwnPresetDto[];
+  @ApiProperty({ description: 'False when only the hosts of the presets can be used.' })
+  customHosts!: boolean;
+  @ApiProperty({ type: [String] }) disclosure!: readonly string[];
+}
+
 export class CopilotOptionsDto {
   @ApiProperty({ type: DefaultModelDto }) default!: DefaultModelDto;
-  @ApiProperty({ type: [OwnKeyDto] }) ownKey!: readonly OwnKeyDto[];
+  @ApiProperty({ type: OwnModelDto }) ownModel!: OwnModelDto;
   @ApiProperty() maxPdfMb!: number;
 }
 
@@ -89,6 +108,7 @@ export class KeptRunDto {
   @ApiProperty({ enum: ['running', 'done', 'failed', 'cancelled'] })
   state!: 'running' | 'done' | 'failed' | 'cancelled';
   @ApiProperty() model!: string;
+  @ApiPropertyOptional({ description: 'Where an own model was called.' }) host?: string;
   @ApiProperty() startedAt!: Date;
   @ApiProperty({ type: [CopilotWarningDto], description: 'Anything odd in the paper.' })
   warnings!: CopilotWarningDto[];

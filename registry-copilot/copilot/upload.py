@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -9,8 +10,9 @@ from typing import Any
 
 from python_multipart.multipart import MultipartParser, parse_options_header
 
+from . import address
 from .pdf import has_magic
-from .providers import MODEL_ID, OWN_KEY_PROVIDERS
+from .providers import MODEL_ID
 
 MAX_FILE = 20 * 1024 * 1024
 MAX_TEXT = 4 * 1024 * 1024
@@ -23,6 +25,8 @@ UPLOAD_SECONDS = 120
 TASKS = ("answers", "details")
 PIPELINES = ("1", "2")
 _FIELDS = {"runId", "task", "provider", "model", "title", "maxCostUsd", "pipeline", "publication"}
+_FIELDS |= {"baseUrl", "ticket"}
+_TICKET = re.compile(r"[A-Za-z0-9_-]{1,1000}\.[A-Za-z0-9_-]{43}")
 
 
 class BadUpload(Exception):
@@ -143,14 +147,19 @@ def _check_request(raw: bytes | None) -> dict[str, Any]:
     if not isinstance(data, dict) or set(data) - _FIELDS:
         raise bad
     cost = data.get("maxCostUsd")
-    title, model = data.get("title"), data.get("model")
+    title, model, own = data.get("title"), data.get("model"), data.get("provider") == "own"
+    base, ticket = data.get("baseUrl"), data.get("ticket")
     if (
         not isinstance(data.get("runId"), str)
         or not 1 <= len(data["runId"]) <= 64
         or data.get("task", "answers") not in TASKS
         or not isinstance(data.get("publication", False), bool)
         or data.get("pipeline") not in (None, *PIPELINES)
-        or data.get("provider") not in ("default", *OWN_KEY_PROVIDERS)
+        or data.get("provider") not in ("default", "own")
+        or (base is None) == own
+        or (own and (not isinstance(base, str) or address.parse(base) is None))
+        or (ticket is not None and not (own and isinstance(ticket, str)))
+        or (ticket is not None and not _TICKET.fullmatch(ticket))
         or isinstance(cost, bool)
         or not isinstance(cost, int | float)
         or not 0 <= cost <= 10

@@ -272,7 +272,8 @@ export const entries: MockEntry[] = seeds.map((seed, i) => {
     authors: seed.authors,
     journal: journal.name,
     year: seed.year,
-    doi: `10.5555/example.${2031 + i * 7}`,
+    // Several imports hold words in place of a DOI.
+    doi: seed.id === 'n6f4sy7bku' ? 'DOI pending' : `10.5555/example.${2031 + i * 7}`,
     pmid: i % 3 === 2 ? '' : `9000${1204 + i}`,
     pmcid: i % 4 === 0 ? `PMC900${1204 + i}` : '',
     tags: [],
@@ -291,6 +292,7 @@ export const entries: MockEntry[] = seeds.map((seed, i) => {
       journalRef: { id: journal.id, name: journal.name },
       year: seed.year,
       doi: publication.doi,
+      doiUrl: publication.doi.startsWith('10.') ? `https://doi.org/${publication.doi}` : undefined,
       score: scoreOf(content),
       isAiGenerated: seed.unrecorded ? null : (seed.ai ?? false),
       authorship: seed.unrecorded || seed.ai ? 'ai' : 'human',

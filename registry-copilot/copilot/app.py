@@ -8,6 +8,7 @@ import logging
 import re
 import shutil
 import tempfile
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,8 @@ from .settings import Settings
 from .upload import MAX_BODY, BadUpload, Upload, receive
 
 log = logging.getLogger("copilot.app")
+RELAY_SECONDS = 10
+RELAY_WAIT = 1.5
 _KEY = re.compile(r"[\x21-\x7e]{8,512}")
 
 
@@ -104,18 +107,50 @@ class EventStream(Response):
                         await task
 
 
+class RelayWatch:
+    """Whether model-relay and its proxy answer. Asked at most every ten seconds."""
+
+    def __init__(self, http: httpx.AsyncClient, url: str) -> None:
+        self._http, self._url = http, url
+        self._asked = float("-inf")
+        self._ready = False
+        self._task: asyncio.Task | None = None
+
+    async def ready(self) -> bool:
+        if self._task is None and time.monotonic() - self._asked >= RELAY_SECONDS:
+            self._task = asyncio.create_task(self._ask())
+        if self._task is not None:
+            # A relay that is away must not hold up the health answer.
+            await asyncio.wait({self._task}, timeout=RELAY_WAIT)
+        return self._ready
+
+    async def _ask(self) -> None:
+        try:
+            response = await self._http.get(f"{self._url}/health", timeout=3)
+            body = response.json() if response.status_code == 200 else None
+            self._ready = isinstance(body, dict) and body.get("ready") is True
+        except (httpx.HTTPError, ValueError):
+            self._ready = False
+        finally:
+            self._asked = time.monotonic()
+            self._task = None
+
+
 def create_app(
     settings: Settings,
     *,
     http: httpx.AsyncClient | None = None,
     own: dict[str, catalogue.Provider] | None = None,
     default: catalogue.Provider | None = None,
+    relay_url: str = catalogue.RELAY_URL,
 ) -> FastAPI:
-    """`own` and `default` exist for tests, which point them at a local fake provider."""
+    """`own`, `default` and `relay_url` exist for tests, which point them at local fakes."""
     details_schema()  # A changed schema file stops the start.
-    own_providers = own or catalogue.OWN_KEY_PROVIDERS
+    known = own or catalogue.KNOWN_PROVIDERS
     default_provider = default or catalogue.DEFAULT_PROVIDERS[settings.default_provider]
     client = http or catalogue.new_http_client()
+    relay_client = catalogue.new_relay_client()
+    relay = RelayWatch(relay_client, relay_url)
     pdf_gate = asyncio.Semaphore(1)
     running = 0
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -137,6 +172,7 @@ def create_app(
             "defaultModel": settings.default_model,
             "defaultAvailable": default_available(),
             "promptVersion": prompt_version(settings.pipeline),
+            "relayAvailable": await relay.ready(),
         }
 
     def caller_for(request: Request, data: dict[str, Any]) -> catalogue.Caller:
@@ -156,11 +192,17 @@ def create_app(
         key = request.headers.get("x-model-key", "")
         if not _KEY.fullmatch(key):
             raise BadUpload(400, "Add your key for this provider.")
-        provider = own_providers[data["provider"]]
         model = data.get("model")
         if not model:
             raise BadUpload(400, "Add the name of the model.")
-        return catalogue.Caller(client, provider, key, model, own_key=True)
+        provider = catalogue.provider_for(data["baseUrl"], known)
+        if provider is not None:
+            return catalogue.Caller(client, provider, key, model, own_key=True)
+        ticket = data.get("ticket")
+        if ticket is None:
+            raise BadUpload(400, "This address cannot be used.")
+        way = catalogue.Relay(relay_client, relay_url, ticket)
+        return catalogue.Caller(client, catalogue.CUSTOM, key, model, own_key=True, relay=way)
 
     @app.post("/extract")
     async def extract(request: Request) -> Response:

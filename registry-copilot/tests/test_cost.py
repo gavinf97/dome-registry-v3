@@ -87,7 +87,15 @@ def test_model_list():
 
 
 @pytest.mark.parametrize(
-    "bad", ["", "-x", "a b", "a/b", "../x", "a\n", "x" * 101, "a;b", "\u00e9", "a."]
+    "bad",
+    ["", "-x", "a b", "a//b", "../x", "a..b", "/a", "a/", "a\n", "x" * 201, "a;b", "\u00e9", "a."],
 )
 def test_unsafe_model_ids(bad):
     assert not MODEL_ID.fullmatch(bad)
+
+
+@pytest.mark.parametrize(
+    "good", ["a", "org/model-1", "@cf/meta/llama-3.1-8b", "a+b:latest", "x" * 200]
+)
+def test_model_ids(good):
+    assert MODEL_ID.fullmatch(good)

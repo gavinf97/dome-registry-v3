@@ -38,6 +38,12 @@ export function isDrafted(answer: Answer | undefined): boolean {
   return answer?.source === 'copilot' || answer?.source === 'agent_skill';
 }
 
+/** The model behind a draft. One that the person chose is named with the host it was called at. */
+export function modelName(answer: Answer | undefined): string {
+  if (!answer?.model) return '';
+  return answer.host ? `${answer.model} at ${answer.host}` : answer.model;
+}
+
 /** Who wrote an answer, and whether a person has checked a drafted one. */
 export function sourceLabel(answer: Answer | undefined): string {
   if (!answer) return '';
