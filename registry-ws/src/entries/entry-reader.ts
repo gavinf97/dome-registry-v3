@@ -127,12 +127,9 @@ export class EntryReader {
     shortid: string,
     actor: Actor | null,
   ): Promise<{ entry: Entry; revision: Revision }> {
-    const entry = await this.access.load(shortid);
+    const { entry, revision } = await this.access.loadShown(shortid);
     const mayReadAll = can(actor, 'entry.readUnpublished', factsOf(entry));
     if (!entry.publishedRevisionId && !mayReadAll) throw notFound();
-    const revision = await this.store.findRevision(
-      entry.publishedRevisionId ?? entry.workingRevisionId,
-    );
     if (!revision) throw notFound();
     if (revision.hidden && !mayReadAll) throw hiddenVersion(revision.hidden.reason);
     return { entry, revision };

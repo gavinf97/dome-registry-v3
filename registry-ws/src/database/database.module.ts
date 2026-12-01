@@ -27,6 +27,9 @@ export const CONNECTION_OPTIONS = {
   directConnection: true,
   serverSelectionTimeoutMS: 5_000,
   maxPoolSize: 10,
+  // A new connection costs several round trips, and answers travel far over the lab network.
+  minPoolSize: 2,
+  compressors: ['zlib'],
   retryWrites: false,
   autoIndex: false,
   autoCreate: false,

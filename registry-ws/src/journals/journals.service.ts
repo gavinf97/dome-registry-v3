@@ -70,15 +70,21 @@ export class JournalsService extends JournalDirectory implements OnApplicationBo
   }
 
   async names(ids: string[]): Promise<Map<string, string>> {
-    const wanted = [...new Set(ids)].slice(0, 5000);
-    if (wanted.length === 0) return new Map();
+    const names = new Map<string, string>();
+    const wanted = [...new Set(ids)].slice(0, 5000).filter((id) => {
+      const held = this.index?.value.get(id);
+      if (held) names.set(id, held.name);
+      return !held;
+    });
+    if (wanted.length === 0) return names;
     const rows = await this.journals
       .find({ _id: { $in: wanted } })
       .select('name')
       .limit(wanted.length)
       .maxTimeMS(this.config.mongo.maxTimeMs)
       .lean<Journal[]>();
-    return new Map(rows.map((r) => [r._id, r.name]));
+    for (const row of rows) names.set(row._id, row.name);
+    return names;
   }
 
   grantsFor(accountId: Types.ObjectId): Promise<string[]> {

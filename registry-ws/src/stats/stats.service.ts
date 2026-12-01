@@ -4,9 +4,13 @@ import { Model } from 'mongoose';
 import { APP_CONFIG } from '../config/configuration';
 import type { AppConfig } from '../config/configuration';
 import { publicEntries } from '../entries/public-entries';
+import { PublicIndex } from '../entries/public-index';
 import type { PublicRow } from '../entries/public-entries';
 import { ENTRY_MODEL } from '../models';
 import type { Entry } from '../models';
+import { DOME_FIELD_PATHS } from '../scoring/fields';
+import type { DomeContent } from '../scoring/fields';
+import { isReported } from '../scoring/score';
 import { countStats, StatsRow } from './count';
 import type { StatsDto } from './stats.dto';
 
@@ -14,8 +18,9 @@ const KEEP_MS = 5 * 60_000;
 const MAX_ENTRIES = 50_000;
 
 /**
- * Public figures. A count reads every published entry, which takes many seconds over a slow link,
- * so only the first caller ever waits for one. Later counts run behind the last answer.
+ * Public figures. They are counted from the entries in memory. Without those, a count reads every
+ * published entry, which takes many seconds over a slow link, so only the first caller ever waits
+ * for one. Later counts run behind the last answer.
  */
 @Injectable()
 export class StatsService {
@@ -26,6 +31,7 @@ export class StatsService {
   constructor(
     @InjectModel(ENTRY_MODEL) private readonly entries: Model<Entry>,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly index: PublicIndex,
   ) {}
 
   async get(): Promise<StatsDto> {
@@ -54,6 +60,19 @@ export class StatsService {
   }
 
   private async count(): Promise<StatsDto> {
+    const held = await this.index.loaded();
+    if (held)
+      return countStats(
+        held.map(({ journalId, year, reported }) => ({
+          journalId,
+          year: typeof year === 'string' ? year : '',
+          reported,
+        })),
+      );
+    return countStats(await this.read());
+  }
+
+  private async read(): Promise<StatsRow[]> {
     const rows: StatsRow[] = [];
     const cursor = this.entries
       .aggregate<PublicRow>([
@@ -68,9 +87,14 @@ export class StatsService {
       rows.push({
         journalId: journalId ?? null,
         year: typeof year === 'string' ? year : '',
-        content: revision.content ?? {},
+        reported: DOME_FIELD_PATHS.map((path) => {
+          const [section, field] = path.split('/') as [keyof DomeContent, string];
+          return isReported(
+            (revision.content as Partial<DomeContent> | undefined)?.[section]?.[field],
+          );
+        }),
       });
     }
-    return countStats(rows);
+    return rows;
   }
 }
