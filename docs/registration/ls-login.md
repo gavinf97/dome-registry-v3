@@ -77,7 +77,7 @@ We do not ask for `eduperson_orcid`. A verified ORCID iD comes only from signing
 | Our code can start a login from that document | Verified, 2026-11-30 |
 | The registration form and its field names | Unverified. Field names above are our best match |
 | Who approves, how long it takes, which documents they ask for | Unverified |
-| The issuer used for the test environment | Unverified. Ask, and set `REGISTRY_LSLOGIN_ISSUER` if it differs |
+| The issuer used for the test environment | The same as above, verified 2026-12-01 |
 | Whether the subject stays the same if the client is registered again | Unverified. Discovery lists public subjects only, which suggests it does |
-| Whether a localhost redirect URI is accepted | Unverified |
-| A login with real credentials | Unverified |
+| Whether a localhost redirect URI is accepted | Accepted for a test service, 2026-12-01 |
+| A login with real credentials | Verified in the test environment, 2026-12-01 |
