@@ -58,9 +58,11 @@ function page<T>(items: T[], query: URLSearchParams, fallback = 20) {
 }
 
 function summary(e: EntryDetail): EntrySummary {
-  const { id, title, authors, journal, journalRef, year, doi, score, isAiGenerated, authorship, publishedAt, updatedAt, version } = e;
-  return { id, title, authors, journal, journalRef, year, doi, score, isAiGenerated, authorship, publishedAt, updatedAt, version };
+  const { id, title, authors, journal, journalRef, year, doi, score, isAiGenerated, authorship, flag, publishedAt, updatedAt, version } = e;
+  return { id, title, authors, journal, journalRef, year, doi, score, isAiGenerated, authorship, ...(flag ? { flag } : {}), doiUrl: `https://doi.org/${doi}`, publishedAt, updatedAt, version };
 }
+
+const split = (list: EntryDetail[]) => ({ ai: list.filter((d) => d.authorship === 'ai').length, human: list.filter((d) => d.authorship === 'human').length });
 
 function canFor(ownerId: string | null, journalId: string | undefined): Can {
   const account = me();
@@ -75,9 +77,11 @@ function canFor(ownerId: string | null, journalId: string | undefined): Can {
     'entry.approve': review,
     'entry.reject': review,
     'entry.correct': review,
-    'entry.requestChanges': admin || curates,
+    'entry.return': admin || curates,
     'entry.note': admin || curates,
-    'entry.withdraw': admin || curates,
+    'entry.flag': admin || curates,
+    'entry.remove': admin,
+    'entry.requestRemoval': owns,
     'version.hide': admin || curates,
     'version.restore': admin || curates,
     'entry.lock': admin,
@@ -219,7 +223,7 @@ function queueItems(): QueueItem[] {
       assignedTo: w.assignedTo,
       duplicates: w.copy.duplicates.length,
       aiAnswers: Object.values(w.copy.provenance).filter((a) => a.source === 'copilot').length,
-      withdrawalRequested: w.withdrawalRequested,
+      removalRequested: w.withdrawalRequested,
     }));
 }
 
@@ -256,19 +260,22 @@ const routes: [string, RegExp, Handler][] = [
         .filter((j) => j.count)
         .sort((a, b) => b.count - a.count),
       years: [...new Set(list.map((d) => d.year))].sort().reverse().map((year) => ({ year, count: list.filter((d) => d.year === year && inKind(d)).length })).filter((y) => y.count),
-      authorship: Object.fromEntries(['ai', 'human', 'unknown'].map((a) => [a, list.filter((d) => d.authorship === a && inYears(d)).length])),
+      authorship: Object.fromEntries(['ai', 'human'].map((a) => [a, list.filter((d) => d.authorship === a && inYears(d)).length])),
       yearRange: { from: allYears[0], to: allYears[allYears.length - 1] },
     };
     if (q.get('journal')) list = list.filter((d) => d.journalRef?.id === q.get('journal'));
     list = list.filter((d) => inYears(d) && inKind(d));
     const sort = q.get('sort') ?? 'newest';
     list.sort((a, b) =>
-      sort === 'score' ? b.score.total - a.score.total : sort === 'title' ? a.title.localeCompare(b.title) : (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''),
+      sort === 'score_high' ? b.score.total - a.score.total : sort === 'score_low' ? a.score.total - b.score.total : sort === 'title' ? a.title.localeCompare(b.title) : sort === 'oldest' ? (a.publishedAt ?? '').localeCompare(b.publishedAt ?? '') : (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''),
     );
     return { ...page(list.map(summary), q), facets };
   }],
   ['GET', /^\/api\/entries\/([^/]+)$/, (_r, [, id]) => {
-    if (id === 'removed000') throw new Fail(410, 'This entry was permanently removed.', { tombstone: { id, purgedAt: '2026-08-19T00:00:00Z' } });
+    if (id === 'removed000') throw new Fail(410, 'This entry was removed.', { tombstone: { id, removed: { at: '2026-08-19T00:00:00Z', reason: 'Removed at the request of a person named in it.', role: 'admin' } } });
+    const gone = entries.find((e) => e.detail.id === id && e.detail.status === 'removed');
+    if (gone && !canFor(gone.ownerId, gone.detail.journalRef?.id)['entry.edit'])
+      throw new Fail(410, 'This entry was removed.', { tombstone: { id, publication: gone.detail.publication, removed: { at: '2026-09-02T08:00:00Z', reason: 'The authors found an error in the test set and are preparing a corrected paper.', role: 'admin', by: people.lena } } });
     // The author and the reviewers may also open an entry that has no published version.
     const w = workings.find((x) => x.copy.id === id && !x.copy.publishedVersion);
     if (w && canFor(w.ownerId, w.copy.journalRef?.id)['entry.edit']) {
@@ -316,6 +323,36 @@ const routes: [string, RegExp, Handler][] = [
           reportedShare: list.filter((d) => scoreOf({ ...emptyContent(), [s.key]: { ...emptyContent()[s.key], [f.key]: d.content[s.key][f.key] } }).total === 1).length / list.length,
         })),
       })),
+      meanScore: list.reduce((n, d) => n + d.score.total, 0) / list.length,
+      authorship: split(list),
+      authorshipByYear: [...new Set(list.map((d) => d.year))].sort().map((year) => ({ year, ...split(list.filter((d) => d.year === year)) })),
+      meanByYear: [...new Set(list.map((d) => d.year))].sort().map((year) => {
+        const of = list.filter((d) => d.year === year);
+        return { year, entries: of.length, mean: of.reduce((n, d) => n + d.score.total, 0) / of.length };
+      }),
+      topJournals: journals.map((j) => {
+        const of = list.filter((d) => d.journalRef?.id === j.id);
+        return { id: j.id, name: j.name, entries: of.length, meanScore: of.reduce((n, d) => n + d.score.total, 0) / Math.max(1, of.length), usesRegistry: j.usesRegistry };
+      }).filter((j) => j.entries).sort((a, b) => b.entries - a.entries),
+      generated: '2026-11-30T06:00:00Z',
+    };
+  }],
+  ['GET', /^\/api\/journals\/([^/]+)\/stats$/, (_r, [, id]) => {
+    const list = entries.map((e) => e.detail).filter((d) => d.status === 'published' && d.journalRef?.id === id);
+    if (!journals.some((j) => j.id === id)) throw new Fail(404, 'There is no such journal.');
+    return {
+      entries: list.length,
+      meanScore: list.reduce((n, d) => n + d.score.total, 0) / Math.max(1, list.length),
+      authorship: split(list),
+      byYear: [...new Set(list.map((d) => d.year))].sort().map((year) => ({ year, ...split(list.filter((d) => d.year === year)) })),
+      bySection: DOME_SECTIONS.map((s) => ({
+        section: s.key,
+        meanDone: list.reduce((n, d) => n + d.score.sections[s.key].done, 0) / Math.max(1, list.length),
+        fields: s.fields.map((f) => ({
+          field: f.key,
+          reportedShare: list.filter((d) => scoreOf({ ...emptyContent(), [s.key]: { ...emptyContent()[s.key], [f.key]: d.content[s.key][f.key] } }).total === 1).length / Math.max(1, list.length),
+        })),
+      })),
       generated: '2026-11-30T06:00:00Z',
     };
   }],
@@ -323,8 +360,8 @@ const routes: [string, RegExp, Handler][] = [
     const text = (q.get('q') ?? '').toLowerCase();
     return journals
       .filter((j) => !text || j.name.toLowerCase().includes(text) || j.issns.some((i) => i.toLowerCase().includes(text)))
-      .sort((a, b) => b.entries - a.entries)
-      .slice(0, Number(q.get('limit') ?? 25));
+      .sort((a, b) => Number(b.usesRegistry) - Number(a.usesRegistry) || b.entries - a.entries)
+      .slice(Number(q.get('skip') ?? 0), Number(q.get('skip') ?? 0) + Number(q.get('limit') ?? 20));
   }],
   ['GET', /^\/api\/journals\/([^/]+)$/, (_r, [, id]) => {
     const j = journals.find((x) => x.id === id);
@@ -468,7 +505,7 @@ const routes: [string, RegExp, Handler][] = [
   }],
   ['POST', /^\/api\/entries\/([^/]+)\/unsubmit$/, (_r, [, id]) => { const w = findWorking(id); w.copy.state = 'draft'; w.submittedAt = undefined; touch(w); return workingView(w); }],
   ['DELETE', /^\/api\/entries\/([^/]+)\/working$/, (_r, [, id]) => { workings.splice(workings.findIndex((w) => w.copy.id === id), 1); return null; }],
-  ['POST', /^\/api\/entries\/([^/]+)\/withdrawal-request$/, () => null],
+  ['POST', /^\/api\/entries\/([^/]+)\/removal-request$/, () => null],
   ['POST', /^\/api\/journal-requests$/, () => null],
 
   // Review
@@ -483,13 +520,13 @@ const routes: [string, RegExp, Handler][] = [
     if (q.get('assigned') === 'none') items = items.filter((i) => !i.assignedTo);
     if (q.get('duplicate') === 'true') items = items.filter((i) => i.duplicates);
     if (q.get('ai')) items = items.filter((i) => String(i.aiAnswers > 0) === q.get('ai'));
-    const counts: Record<string, number> = { withdrawal_requested: items.filter((i) => i.withdrawalRequested).length };
+    const counts: Record<string, number> = { removal_requested: items.filter((i) => i.removalRequested).length };
     for (const i of items) counts[i.status] = (counts[i.status] ?? 0) + 1;
     const state = q.get('state') ?? 'waiting';
     items = items.filter((i) =>
       state === 'all' ? true
-      : state === 'waiting' ? i.status === 'submitted' || !!i.withdrawalRequested
-      : state === 'withdrawal_requested' ? !!i.withdrawalRequested
+      : state === 'waiting' ? i.status === 'submitted' || !!i.removalRequested
+      : state === 'removal_requested' ? !!i.removalRequested
       : i.status === state,
     );
     items.sort((a, b) => (q.get('sort') === 'title' ? a.title.localeCompare(b.title) : q.get('sort') === 'newest' ? a.waitingDays - b.waitingDays : b.waitingDays - a.waitingDays));
@@ -507,13 +544,14 @@ const routes: [string, RegExp, Handler][] = [
       ...(entry?.trail ?? []),
     ];
     return { working: workingView(w), published: entry?.detail, diff: w.copy.state === 'published' ? [] : diff(entry?.detail, w.copy), notes: clone(w.notes), trail, trailIntact: true, locked: false, copilotWarnings: [{ text: 'The PDF had hidden text that tries to direct AI tools, which was left out, so check every answer against the paper.', pages: [2] }],
-      can: { ...can, ...(w.copy.state === 'submitted' ? {} : { 'entry.approve': false, 'entry.requestChanges': false, 'entry.reject': false }) }, assignedTo: w.assignedTo };
+      can: { ...can, ...(w.copy.state === 'submitted' ? {} : { 'entry.approve': false, 'entry.return': false, 'entry.reject': false }) }, assignedTo: w.assignedTo };
   }],
-  ['POST', /^\/api\/reviewing\/([^/]+)\/(approve|request-changes|reject)$/, (r, [, id, action]) => {
+  ['POST', /^\/api\/reviewing\/([^/]+)\/(approve|return|reject)$/, (r, [, id, action]) => {
     const w = findWorking(id);
     checkRev(w, body<{ rev: number }>(r).rev);
-    w.copy.state = action === 'approve' ? 'published' : action === 'reject' ? 'rejected' : 'changes_requested';
+    w.copy.state = action === 'approve' ? 'published' : action === 'reject' ? 'rejected' : 'draft';
     const message = body<{ message?: string }>(r).message;
+    if (action === 'return') w.copy.returned = { at: new Date().toISOString(), from: { id: me()!.id, name: me()!.name }, text: message ?? '' };
     if (message) w.notes.push({ id: `m${Date.now()}`, at: new Date().toISOString(), from: { id: me()!.id, name: me()!.name }, audience: 'owner', text: message });
     touch(w);
     return null;
@@ -539,6 +577,45 @@ const routes: [string, RegExp, Handler][] = [
   ['POST', /^\/api\/reviewing\/.+$/, () => null],
 
   // Admin
+  ['GET', /^\/api\/admin\/overview$/, () => {
+    needAdmin();
+    const of = (state: string) => workings.filter((w) => w.copy.state === state).length;
+    return {
+      entries: { draft: of('draft'), submitted: of('submitted'), rejected: of('rejected'), published: entries.filter((e) => e.detail.status === 'published').length, removed: entries.filter((e) => e.detail.status === 'removed').length, flagged: entries.filter((e) => e.detail.flag).length },
+      oldestWaitingDays: 9, removalRequests: workings.filter((w) => w.withdrawalRequested).length, openJournalRequests: journalRequests.filter((r) => r.state === 'open').length,
+      accounts: adminAccounts.length, newAccounts30d: 2, suspended: adminAccounts.filter((a) => a.suspended).length, admins: 1, curators: 3,
+      activity: entries.flatMap((e) => e.trail.map((t) => ({ ...t, stream: `stream-of-${e.detail.id}`, entry: e.detail.id }))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10),
+      copilot: { runsToday: 3, runs30d: 41, failed30d: 2, spentTodayUsd: 0.014, capUsd: 2 },
+      mail: { waiting: 1, failed: 0, blocked: 2, lastSentAt: '2026-11-30T09:12:00Z', mode: 'allowlist' },
+      generated: '2026-11-30T12:00:00Z',
+    };
+  }],
+  ['GET', /^\/api\/admin\/entries$/, (_r, _m, q) => {
+    needAdmin();
+    const text = (q.get('q') ?? '').toLowerCase();
+    let items: QueueItem[] = [
+      ...queueItems(),
+      ...entries.filter((e) => !workings.some((w) => w.copy.id === e.detail.id)).map((e) => ({ ...summary(e.detail), status: e.detail.status, submittedAt: null, waitingDays: 0, submitter: e.detail.owner ?? null, duplicates: 0, aiAnswers: 0 })),
+    ].filter((i) => i.title.toLowerCase().includes(text));
+    const counts: Record<string, number> = { flagged: items.filter((i) => i.flag).length };
+    for (const i of items) counts[i.status] = (counts[i.status] ?? 0) + 1;
+    if (q.get('flagged') === 'true') items = items.filter((i) => i.flag);
+    const state = q.get('state') ?? 'all';
+    if (state !== 'all') items = items.filter((i) => i.status === state);
+    return { ...page(items, q), counts };
+  }],
+  ['GET', /^\/api\/admin\/accounts\/([^/]+)$/, (_r, [, id]) => {
+    needAdmin();
+    const a = adminAccounts.find((x) => x.id === id);
+    if (!a) throw new Fail(404, 'There is no account with this id.');
+    return clone({
+      account: a,
+      logins: a.providers.map((provider) => ({ provider, issuer: `https://${provider}.example.org`, subject: `subject-of-${a.id}`, linkedAt: a.createdAt, valid: true })),
+      grants: Object.values(grants).flat().filter((g) => g.account.id === id).map((g) => ({ ...g, journal: { id: g.journalId, name: journals.find((j) => j.id === g.journalId)?.name ?? '' } })),
+      entries: entries.filter((e) => e.ownerId === id).map((e) => ({ ...summary(e.detail), status: e.detail.status, rev: 1, owned: true })),
+      activity: entries.flatMap((e) => e.trail).filter((t) => t.actor?.id === id).slice(0, 20),
+    });
+  }],
   ['GET', /^\/api\/admin\/accounts$/, (_r, _m, q) => {
     needAdmin();
     const text = (q.get('q') ?? '').toLowerCase();
@@ -551,7 +628,7 @@ const routes: [string, RegExp, Handler][] = [
     return clone(journals.filter((j) => `${j.name} ${j.issns.join(' ')}`.toLowerCase().includes(text) && (q.get('active') !== 'true' || j.active)));
   }],
   ['PATCH', /^\/api\/admin\/journals\/(.+)$/, (r, [, id]) => { Object.assign(journals.find((j) => j.id === id)!, r.body); return null; }],
-  ['POST', /^\/api\/admin\/journals$/, (r) => { const j = { id: `91000${journals.length + 1}0`, active: false, entries: 0, ...body<{ name: string; issns: string[]; kind: 'journal' }>(r) }; journals.push(j); return j; }],
+  ['POST', /^\/api\/admin\/journals$/, (r) => { const j = { id: `91000${journals.length + 1}0`, active: false, entries: 0, usesRegistry: false, ...body<{ name: string; issns: string[]; kind: 'journal' }>(r) }; journals.push(j); return j; }],
   ['GET', /^\/api\/admin\/journals\/([^/]+)\/grants$/, (_r, [, id]) => { needAdmin(); return clone(grants[id] ?? []); }],
   ['POST', /^\/api\/admin\/journals\/([^/]+)\/grants$/, (r, [, id]) => {
     const b = body<{ accountId: string; endsAt?: string }>(r);
@@ -607,12 +684,12 @@ const routes: [string, RegExp, Handler][] = [
           'These facts were checked on 30 November 2026.',
         ],
       },
-      ownKey: [
-        { id: 'openai', label: 'OpenAI', keyUrl: 'https://keys.example.org/openai', modelsUrl: 'https://models.example.org/openai' },
-        { id: 'anthropic', label: 'Anthropic', keyUrl: 'https://keys.example.org/anthropic', modelsUrl: 'https://models.example.org/anthropic' },
-        { id: 'gemini', label: 'Google Gemini', keyUrl: 'https://keys.example.org/gemini', modelsUrl: 'https://models.example.org/gemini' },
-        { id: 'mistral', label: 'Mistral', keyUrl: 'https://keys.example.org/mistral', modelsUrl: 'https://models.example.org/mistral' },
-      ],
+      ownModel: { customHosts: true, disclosure: ['The text of your paper is sent to the address you give, under the terms you have with the company that runs it.'], presets: [
+        { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.example.org/v1', keyUrl: 'https://keys.example.org/openai', modelsUrl: 'https://models.example.org/openai' },
+        { id: 'anthropic', label: 'Anthropic', baseUrl: 'https://api.anthropic.example.org/v1', keyUrl: 'https://keys.example.org/anthropic', modelsUrl: 'https://models.example.org/anthropic' },
+        { id: 'gemini', label: 'Google Gemini', baseUrl: 'https://gemini.example.org/v1beta/openai', keyUrl: 'https://keys.example.org/gemini', modelsUrl: 'https://models.example.org/gemini' },
+        { id: 'mistral', label: 'Mistral', baseUrl: 'https://api.mistral.example.org/v1', keyUrl: 'https://keys.example.org/mistral', modelsUrl: 'https://models.example.org/mistral' },
+      ] },
       maxPdfMb: 20,
     };
   }],

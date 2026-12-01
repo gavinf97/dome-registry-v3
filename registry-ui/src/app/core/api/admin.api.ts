@@ -1,12 +1,21 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { QueryValue, toParams } from './query';
-import { AdminAccount, AdminJournal, AssignResult, AuditEvent, EntryDetail, Grant, JournalKind, JournalRequest, Page } from './types';
+import { AdminAccount, AdminAccountDetail, AdminJournal, AdminOverview, AssignResult, AuditEvent, EntryDetail, Grant, JournalKind, JournalRequest, Page, QueuePage } from './types';
 
 @Injectable({ providedIn: 'root' })
 export class AdminApi {
   private readonly http = inject(HttpClient);
 
+  overview() {
+    return this.http.get<AdminOverview>('/api/admin/overview');
+  }
+  entries(query: Record<string, QueryValue>) {
+    return this.http.get<QueuePage>('/api/admin/entries', { params: toParams(query) });
+  }
+  account(id: string) {
+    return this.http.get<AdminAccountDetail>(`/api/admin/accounts/${id}`);
+  }
   accounts(query: Record<string, QueryValue>) {
     return this.http.get<Page<AdminAccount>>('/api/admin/accounts', { params: toParams(query) });
   }

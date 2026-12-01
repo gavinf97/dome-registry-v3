@@ -4,7 +4,7 @@
     @let w = r.working;
     <div class="work-head">
       <p class="state-line">
-        <app-state-tag [state]="r.published?.status === 'withdrawn' ? 'withdrawn' : w.state" />
+        <app-state-tag [state]="r.published?.status === 'removed' ? 'removed' : w.state" />
         @if (r.locked) {
           <span class="state is-caution">Locked</span>
         }
@@ -254,12 +254,12 @@
           }
           <div class="aside-block decide">
             <h2>Decision</h2>
-            @if (decidable() && (can('entry.approve') || can('entry.requestChanges') || can('entry.reject'))) {
+            @if (decidable() && (can('entry.approve') || can('entry.return') || can('entry.reject'))) {
               @if (can('entry.approve')) {
-                <button type="button" class="button button-primary" (click)="approve()">Approve and publish</button>
+                <button type="button" class="button button-primary" (click)="approve()">Approve and release</button>
               }
-              @if (can('entry.requestChanges')) {
-                <button type="button" class="button" (click)="requestChanges()">Request changes</button>
+              @if (can('entry.return')) {
+                <button type="button" class="button" (click)="returnToDraft()">Return to draft</button>
               }
               @if (can('entry.reject')) {
                 <button type="button" class="button button-danger" (click)="reject()">Decline</button>
@@ -270,13 +270,13 @@
               <p class="small">This entry is not waiting for a decision.</p>
             }
           </div>
-          @if (can('entry.withdraw') && r.published) {
+          @if (can('entry.remove') && r.published) {
             <div class="aside-block decide">
-              <h2>Published entry</h2>
-              @if (r.published.status === 'withdrawn') {
-                <button type="button" class="button button-small" (click)="reinstate()">Reinstate entry</button>
+              <h2>Released entry</h2>
+              @if (r.published.status === 'removed') {
+                <button type="button" class="button button-small" (click)="restore()">Restore entry</button>
               } @else {
-                <button type="button" class="button button-small button-danger" (click)="withdraw()">Withdraw entry</button>
+                <button type="button" class="button button-small button-danger" (click)="remove()">Remove entry</button>
               }
             </div>
           }

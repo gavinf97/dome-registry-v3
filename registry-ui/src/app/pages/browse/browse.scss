@@ -1,22 +1,3 @@
-// The navy search band sits under the header, as on the Observatory search page.
-.search-band {
-  --dome-focus: var(--dome-orange);
-
-  background: var(--dome-navy);
-}
-
-.inner {
-  max-width: 46rem;
-  margin: 0 auto;
-  padding: var(--space-5) var(--space-4) var(--space-6);
-  text-align: center;
-
-  h1 {
-    color: var(--dome-surface);
-    font-size: clamp(1.6rem, 4vw, 2rem);
-  }
-}
-
 .page {
   padding-top: var(--space-6);
 }

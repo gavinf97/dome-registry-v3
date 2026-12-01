@@ -1,12 +1,13 @@
 /** The interface in contracts/api-outline.md, in TypeScript. */
 export type RevisionState =
-  'draft' | 'submitted' | 'changes_requested' | 'published' | 'rejected' | 'superseded';
+  'draft' | 'submitted' | 'published' | 'rejected' | 'superseded';
 export type PublicStatus =
-  'draft' | 'submitted' | 'changes_requested' | 'published' | 'rejected' | 'withdrawn';
+  'draft' | 'submitted' | 'published' | 'rejected' | 'removed';
 export type AnswerSource =
   'manual' | 'copilot' | 'agent_skill' | 'curator' | 'v1_import' | 'wizard';
 export type SectionKey = 'dataset' | 'optimization' | 'model' | 'evaluation';
-export type Authorship = 'ai' | 'human' | 'unknown';
+export type Authorship = 'ai' | 'human';
+export type FlagKind = 'retracted' | 'concern' | 'other';
 export type Can = Record<string, boolean>;
 
 export interface Person {
@@ -32,6 +33,22 @@ export interface Publication {
 }
 
 export type Content = Record<SectionKey, Record<string, string>>;
+
+/** A notice on a released entry. The entry and its answers stay. */
+export interface Flag {
+  kind: FlagKind;
+  at: string;
+  reason: string;
+  role: string;
+  by?: Person;
+}
+
+/** What stays of an entry whose answers were removed. */
+export interface Tombstone {
+  id: string;
+  publication?: Publication;
+  removed: { at: string; reason: string; role: string; by?: Person };
+}
 
 export interface Score {
   version: number;
@@ -62,8 +79,11 @@ export interface EntrySummary {
   doi: string;
   score: Score;
   isAiGenerated: boolean | null;
-  /** "ai" when a tool drafted any answer or detail. "unknown" when an import has no record. */
+  /** "ai" when a tool drafted any answer or detail, or when an import is marked or counted so. */
   authorship: Authorship;
+  flag?: Flag;
+  /** Only when the DOI can be followed. */
+  doiUrl?: string;
   publishedAt: string | null;
   updatedAt: string;
   version: number;
@@ -89,7 +109,6 @@ export interface EntryDetail extends EntrySummary {
   /** By path, and by `path#key` for details. */
   provenance: Record<string, Answer>;
   versions: VersionSummary[];
-  withdrawn?: { at: string; reason: string };
   schemaVersion: string;
   owner?: Person;
   importedFromV1: boolean;
@@ -133,6 +152,8 @@ export interface WorkingCopy {
   problems: Problem[];
   can: Can;
   messages: Message[];
+  /** A reviewer sent it back to draft. */
+  returned?: { at: string; from: Person; text: string };
 }
 
 export interface TrailEvent {
@@ -197,6 +218,20 @@ export interface Stats {
     meanDone: number;
     fields: { field: string; reportedShare: number }[];
   }[];
+  meanScore: number;
+  authorship: Record<Authorship, number>;
+  authorshipByYear: { year: string; ai: number; human: number }[];
+  meanByYear: { year: string; mean: number; entries: number }[];
+  topJournals: { id: string; name: string; entries: number; meanScore: number; usesRegistry: boolean }[];
+  generated: string;
+}
+
+export interface JournalStats {
+  entries: number;
+  meanScore: number;
+  authorship: Record<Authorship, number>;
+  byYear: { year: string; ai: number; human: number }[];
+  bySection: Stats['bySection'];
   generated: string;
 }
 
@@ -208,6 +243,10 @@ export interface Journal {
   kind: JournalKind;
   active: boolean;
   entries: number;
+  /** The journal asks for DOME Registry entries when it publishes. */
+  usesRegistry: boolean;
+  /** The exact name in DOME Observatory, when the journal is there. */
+  observatoryName?: string;
   curators?: Person[];
 }
 
@@ -219,7 +258,7 @@ export interface Account {
   email?: string;
   emailConfirmed: boolean;
   alerts: AlertChoice;
-  identities: { provider: string; linkedAt: string }[];
+  identities: { provider: string; linkedAt: string; issuer: string; subject: string }[];
   isAdmin: boolean;
   curatorOf: JournalRef[];
 }
@@ -334,7 +373,7 @@ export interface QueueItem extends Omit<EntrySummary, 'authorship'> {
   assignedTo?: Person;
   duplicates: number;
   aiAnswers: number;
-  withdrawalRequested?: { reason: string };
+  removalRequested?: { reason: string };
 }
 
 /** Entries in each state, for the other filters in use. */
@@ -365,6 +404,42 @@ export interface AdminAccount {
   providers: string[];
   createdAt: string;
   lastLoginAt: string | null;
+  isAdmin: boolean;
+  curatorOf: JournalRef[];
+  entries: number;
+}
+
+export interface AdminLogin {
+  provider: string;
+  issuer: string;
+  subject: string;
+  linkedAt: string;
+  /** False when the row was not written by this server. */
+  valid: boolean;
+}
+
+export interface AdminAccountDetail {
+  account: AdminAccount;
+  logins: AdminLogin[];
+  grants: (Grant & { journal: JournalRef })[];
+  entries: MyEntry[];
+  activity: TrailEvent[];
+}
+
+export interface AdminOverview {
+  entries: Record<'draft' | 'submitted' | 'rejected' | 'published' | 'removed' | 'flagged', number>;
+  oldestWaitingDays: number | null;
+  removalRequests: number;
+  openJournalRequests: number;
+  accounts: number;
+  newAccounts30d: number;
+  suspended: number;
+  admins: number;
+  curators: number;
+  activity: (TrailEvent & { stream: string; entry?: string })[];
+  copilot: { runsToday: number; runs30d: number; failed30d: number; spentTodayUsd: number; capUsd: number };
+  mail: { waiting: number; failed: number; blocked: number; lastSentAt: string | null; mode: string };
+  generated: string;
 }
 
 export interface AssignResult {
@@ -424,7 +499,12 @@ export interface CopilotOptions {
     available: boolean;
     reason?: string;
   };
-  ownKey: { id: string; label: string; keyUrl: string; modelsUrl: string }[];
+  ownModel: {
+    presets: { id: string; label: string; baseUrl: string; keyUrl: string; modelsUrl: string }[];
+    /** False when the relay is not running. Then only the hosts of the presets can be used. */
+    customHosts: boolean;
+    disclosure: string[];
+  };
   maxPdfMb: number;
 }
 

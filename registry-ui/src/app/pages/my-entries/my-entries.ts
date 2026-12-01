@@ -15,7 +15,7 @@ import { ReasonDialog } from '../../shared/reason-dialog';
 import { ScoreBar } from '../../shared/score-bar';
 import { StateTag } from '../../shared/state-tag';
 
-const STATES: PublicStatus[] = ['draft', 'changes_requested', 'submitted', 'published', 'rejected', 'withdrawn'];
+const STATES: PublicStatus[] = ['draft', 'submitted', 'rejected', 'published', 'removed'];
 
 @Component({
   selector: 'app-my-entries',
@@ -50,10 +50,8 @@ export class MyEntries {
     switch (entry.status) {
       case 'draft':
         return 'Continue';
-      case 'changes_requested':
-        return 'See the request';
       case 'submitted':
-      case 'withdrawn':
+      case 'removed':
         return 'View';
       case 'rejected':
         return 'Revise';
@@ -63,10 +61,10 @@ export class MyEntries {
   }
 
   protected publicNote(entry: MyEntry): string {
-    if (!entry.version) return 'Not published yet';
-    return entry.status === 'withdrawn'
+    if (!entry.version) return 'Not released yet';
+    return entry.status === 'removed'
       ? 'No longer in the public lists'
-      : `Version ${entry.version} is published`;
+      : `Version ${entry.version} is released`;
   }
 
   protected discard(entry: MyEntry): void {
@@ -98,14 +96,14 @@ export class MyEntries {
     });
   }
 
-  protected withdraw(entry: MyEntry): void {
+  protected askRemoval(entry: MyEntry): void {
     this.dialog().ask({
-      heading: 'Ask for withdrawal',
-      explain: 'A curator decides, and a withdrawn entry keeps its address and shows your reason.',
+      heading: 'Ask for a notice or removal',
+      explain: 'A curator or admin decides, and the address of the entry and the details of the paper stay.',
       reasonLabel: 'Reason',
       confirm: 'Send request',
       run: async (reason) => {
-        await firstValueFrom(this.api.requestWithdrawal(entry.id, reason));
+        await firstValueFrom(this.api.requestRemoval(entry.id, reason));
         this.message.set('Your request was sent to the curators.');
       },
     });

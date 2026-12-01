@@ -34,14 +34,14 @@ export const people: Record<'mara' | 'tomas' | 'ines' | 'kwame' | 'yuki' | 'lena
 };
 
 export const journals: AdminJournal[] = [
-  { id: '9100001', name: 'Journal of Example Genomics', abbreviation: 'J Example Genom', issns: ['0000-0019', '0000-0027'], kind: 'journal', active: true, entries: 0, curators: [people.ines, people.kwame], alertMailbox: 'office@example.org' },
-  { id: '9100002', name: 'Annals of Invented Bioinformatics', abbreviation: 'Ann Invent Bioinform', issns: ['0000-0035'], kind: 'journal', active: true, entries: 0, curators: [people.yuki] },
-  { id: '9100003', name: 'Imaginary Structural Biology', abbreviation: 'Imag Struct Biol', issns: ['0000-0043', '0000-0051'], kind: 'journal', active: false, entries: 0, curators: [] },
-  { id: '9100004', name: 'Example Letters in Medicine', issns: ['0000-006X'], kind: 'journal', active: false, entries: 0, curators: [] },
-  { id: '9100005', name: 'Fictional Proceedings of Computational Ecology', issns: ['0000-0078'], kind: 'journal', active: false, entries: 0, curators: [] },
-  { id: '9100006', name: 'Pretend Microbiology Reports', issns: ['0000-0086'], kind: 'journal', active: false, entries: 0, curators: [] },
-  { id: '9100007', name: 'Sample Archive of Plant Science', issns: ['0000-0094'], kind: 'journal', active: false, entries: 0, curators: [] },
-  { id: '9100008', name: 'Test Journal of Proteomics', issns: ['0000-0108'], kind: 'journal', active: false, entries: 0, curators: [] },
+  { id: '9100001', name: 'Journal of Example Genomics', usesRegistry: true, observatoryName: 'Journal of Example Genomics', abbreviation: 'J Example Genom', issns: ['0000-0019', '0000-0027'], kind: 'journal', active: true, entries: 0, curators: [people.ines, people.kwame], alertMailbox: 'office@example.org' },
+  { id: '9100002', name: 'Annals of Invented Bioinformatics', usesRegistry: true, abbreviation: 'Ann Invent Bioinform', issns: ['0000-0035'], kind: 'journal', active: true, entries: 0, curators: [people.yuki] },
+  { id: '9100003', name: 'Imaginary Structural Biology', usesRegistry: false, abbreviation: 'Imag Struct Biol', issns: ['0000-0043', '0000-0051'], kind: 'journal', active: false, entries: 0, curators: [] },
+  { id: '9100004', name: 'Example Letters in Medicine', usesRegistry: false, issns: ['0000-006X'], kind: 'journal', active: false, entries: 0, curators: [] },
+  { id: '9100005', name: 'Fictional Proceedings of Computational Ecology', usesRegistry: false, issns: ['0000-0078'], kind: 'journal', active: false, entries: 0, curators: [] },
+  { id: '9100006', name: 'Pretend Microbiology Reports', usesRegistry: false, issns: ['0000-0086'], kind: 'journal', active: false, entries: 0, curators: [] },
+  { id: '9100007', name: 'Sample Archive of Plant Science', usesRegistry: false, issns: ['0000-0094'], kind: 'journal', active: false, entries: 0, curators: [] },
+  { id: '9100008', name: 'Test Journal of Proteomics', usesRegistry: false, issns: ['0000-0108'], kind: 'journal', active: false, entries: 0, curators: [] },
 ];
 
 interface Seed {
@@ -53,12 +53,13 @@ interface Seed {
   published: string;
   missing: string[];
   ai?: boolean;
+  flag?: string;
   v1?: boolean;
   /** Imported with no record of whether AI was used. */
   unrecorded?: boolean;
   versions?: number;
   hidden?: number;
-  withdrawn?: string;
+  removed?: string;
   owner?: Person;
 }
 
@@ -73,9 +74,9 @@ const seeds: Seed[] = [
   { id: 'c2t9ph1vwa', title: 'Support vector machines for signal peptide cleavage in archaea', authors: 'Petrov-Hale A, Vantongeren P', journal: 2, year: '2019', published: '2024-03-12', missing: ['optimization/features', 'optimization/config', 'optimization/parameters', 'optimization/fitting', 'optimization/regularization', 'optimization/meta', 'model/availability', 'model/duration', 'evaluation/availability', 'evaluation/confidence', 'dataset/availability'], v1: true, versions: 1 },
   { id: 'n6f4sy7bku', title: 'Predicting protein solubility with an ensemble of shallow networks', authors: 'Deschamps N, Brennholt T', journal: 7, year: '2021', published: '2024-03-12', missing: ['dataset/splits', 'optimization/parameters', 'model/interpretability', 'model/duration', 'evaluation/confidence'], v1: true, versions: 2, owner: people.tomas },
   { id: 'z1w3dq9hxc', title: 'Cell type annotation from sparse single cell profiles by contrastive learning', authors: 'Oyelaran F, Harada Y, Iwu C', journal: 0, year: '2024', published: '2026-08-15', missing: ['optimization/parameters', 'optimization/meta'], versions: 1 },
-  { id: 'e7a5lv0jrm', title: 'Forecasting phage host range from tail fibre sequences', authors: 'Vantongeren P, Calderari I', journal: 5, year: '2023', published: '2026-07-03', missing: ['dataset/redundancy', 'optimization/config', 'optimization/regularization', 'model/duration', 'evaluation/confidence', 'evaluation/availability'], withdrawn: 'The authors found an error in the test set and are preparing a corrected paper.', versions: 1, owner: people.mara },
+  { id: 'e7a5lv0jrm', title: 'Forecasting phage host range from tail fibre sequences', authors: 'Vantongeren P, Calderari I', journal: 5, year: '2023', published: '2026-07-03', missing: ['dataset/redundancy', 'optimization/config', 'optimization/regularization', 'model/duration', 'evaluation/confidence', 'evaluation/availability'], removed: 'The authors found an error in the test set and are preparing a corrected paper.', versions: 1, owner: people.mara },
   { id: 'g0k8yn5ucp', title: 'Deep mutational scanning data improve stability prediction for membrane proteins', authors: 'Lindqvist M, Deschamps N', journal: 2, year: '2025', published: '2026-06-18', missing: ['model/duration', 'evaluation/confidence'], versions: 1, owner: people.mara },
-  { id: 'w4b6xz2dfi', title: 'Classifying bat calls in field recordings with temporal convolution', authors: 'Stenmark J, Osafo K', journal: 4, year: '2022', published: '2024-03-12', missing: ['dataset/availability', 'optimization/features', 'optimization/fitting', 'optimization/parameters', 'model/interpretability', 'model/duration', 'evaluation/comparison'], v1: true, ai: true, versions: 1 },
+  { id: 'w4b6xz2dfi', title: 'Classifying bat calls in field recordings with temporal convolution', authors: 'Stenmark J, Osafo K', journal: 4, year: '2022', published: '2024-03-12', missing: ['dataset/availability', 'optimization/features', 'optimization/fitting', 'optimization/parameters', 'model/interpretability', 'model/duration', 'evaluation/comparison'], v1: true, ai: true, flag: 'The journal retracted the paper because the test recordings were also used for training.', versions: 1 },
   { id: 'p3m1rc7qob', title: 'Antibody paratope prediction with equivariant message passing', authors: 'Harada Y, Petrov-Hale A, Lindqvist M', journal: 1, year: '2026', published: '2026-05-29', missing: ['dataset/redundancy'], ai: true, versions: 1 },
   { id: 'y8j5tg4nes', title: 'Detecting batch effects in metabolomics with variational autoencoders', authors: 'Iwu C, Stenmark J', journal: 7, year: '2023', published: '2026-05-06', missing: ['optimization/regularization', 'optimization/fitting', 'evaluation/confidence', 'model/availability'], versions: 1 },
   { id: 'd9l2vk6wuz', title: 'A linear model of drought response from hyperspectral leaf images', authors: 'Oyelaran F, Vantongeren P, Brennholt T', journal: 6, year: '2022', published: '2026-04-22', missing: ['optimization/encoding', 'optimization/meta', 'model/duration'], versions: 1 },
@@ -276,7 +277,7 @@ export const entries: MockEntry[] = seeds.map((seed, i) => {
     pmcid: i % 4 === 0 ? `PMC900${1204 + i}` : '',
     tags: [],
   };
-  journal.entries += seed.withdrawn ? 0 : 1;
+  journal.entries += seed.removed ? 0 : 1;
   const content = contents.get(last)!;
   return {
     contents,
@@ -292,18 +293,18 @@ export const entries: MockEntry[] = seeds.map((seed, i) => {
       doi: publication.doi,
       score: scoreOf(content),
       isAiGenerated: seed.unrecorded ? null : (seed.ai ?? false),
-      authorship: seed.unrecorded ? 'unknown' : seed.ai ? 'ai' : 'human',
+      authorship: seed.unrecorded || seed.ai ? 'ai' : 'human',
       publishedAt: published.toISOString(),
       updatedAt: published.toISOString(),
       version: last,
-      status: seed.withdrawn ? 'withdrawn' : 'published',
+      status: seed.removed ? 'removed' : 'published',
       publication,
       content,
       details: i === 0 ? structuredClone(exampleDetails) : {},
       detailsVersion: '0.1.0',
       provenance: { ...provenanceFor(seed), ...(i === 0 ? detailOrigins : {}) },
       versions,
-      withdrawn: seed.withdrawn ? { at: '2026-09-02T08:00:00Z', reason: seed.withdrawn } : undefined,
+      flag: seed.flag ? { kind: 'retracted', at: '2026-10-02T08:00:00Z', reason: seed.flag, role: 'curator', by: people.ines } : undefined,
       schemaVersion: '1.0.0',
       owner,
       importedFromV1: !!seed.v1,
@@ -409,7 +410,7 @@ export const workings: MockWorking[] = [
     copy: {
       id: 'q3back0bb1',
       rev: 12,
-      state: 'changes_requested',
+      state: 'draft',
       publication: { ...newPaper, title: 'Predicting metal binding sites with sequence and contact features', doi: '10.5555/example.4417', authors: 'Lindqvist M, Deschamps N' },
       ...copilotDraft(21),
       changeNote: '',
@@ -419,6 +420,7 @@ export const workings: MockWorking[] = [
       problems: [],
       can: {},
       messages: [note('m1', people.ines, 'owner', 'Please say how training and test proteins were separated. The answer to D4 gives sizes only.', '2026-11-21T09:05:00Z')],
+      returned: { at: '2026-11-21T09:05:00Z', from: people.ines, text: 'Please say how training and test proteins were separated. The answer to D4 gives sizes only.' },
     },
   },
   {
@@ -513,26 +515,26 @@ workings.push({
 export const accounts: Record<string, Account> = {
   author: {
     id: people.mara.id, name: people.mara.name, showName: false, orcid: people.mara.orcid, email: 'mara@example.org', emailConfirmed: true, alerts: 'immediate',
-    identities: [{ provider: 'orcid', linkedAt: '2026-03-04T10:00:00Z' }], isAdmin: false, curatorOf: [],
+    identities: [{ provider: 'orcid', linkedAt: '2026-03-04T10:00:00Z', issuer: 'https://orcid.example.org', subject: '0000-0000-0000-0001' }], isAdmin: false, curatorOf: [],
   },
   curator: {
     id: people.ines.id, name: people.ines.name, showName: true, orcid: people.ines.orcid, email: 'ines@example.org', emailConfirmed: true, alerts: 'daily',
-    identities: [{ provider: 'orcid', linkedAt: '2026-02-11T10:00:00Z' }, { provider: 'lslogin', linkedAt: '2026-05-20T10:00:00Z' }], isAdmin: false,
+    identities: [{ provider: 'orcid', linkedAt: '2026-02-11T10:00:00Z', issuer: 'https://orcid.example.org', subject: '0000-0000-0000-0003' }, { provider: 'lslogin', linkedAt: '2026-05-20T10:00:00Z', issuer: 'https://login.example.org/', subject: 'ines@login.example.org' }], isAdmin: false,
     curatorOf: [{ id: journals[0].id, name: journals[0].name }],
   },
   admin: {
     id: 'acc-admin', name: 'Rowan Ellery', showName: false, email: 'rowan@example.org', emailConfirmed: false, alerts: 'off',
-    identities: [{ provider: 'keycloak', linkedAt: '2026-01-07T10:00:00Z' }], isAdmin: true, curatorOf: [],
+    identities: [{ provider: 'keycloak', linkedAt: '2026-01-07T10:00:00Z', issuer: 'http://localhost:8181/realms/dome', subject: 'admin-1' }], isAdmin: true, curatorOf: [],
   },
 };
 
 const account = (person: Person, email: string | undefined, lastLoginAt: string | null, over: Partial<AdminAccount> = {}): AdminAccount => ({
-  ...person, email, emailConfirmed: !!email, suspended: false, providers: ['orcid'], createdAt: '2026-01-20T09:00:00Z', lastLoginAt, ...over,
+  ...person, email, emailConfirmed: !!email, suspended: false, providers: ['orcid'], createdAt: '2026-01-20T09:00:00Z', lastLoginAt, isAdmin: person.id === 'acc-admin', curatorOf: [], entries: 0, ...over,
 });
 
 export const adminAccounts: AdminAccount[] = [
   account({ id: 'acc-admin', name: 'Rowan Ellery' }, 'rowan@example.org', '2026-11-30T08:00:00Z', { providers: ['keycloak'], emailConfirmed: false }),
-  account(people.ines, 'ines@example.org', '2026-11-29T17:40:00Z', { providers: ['orcid', 'lslogin'] }),
+  account(people.ines, 'ines@example.org', '2026-11-29T17:40:00Z', { providers: ['orcid', 'lslogin'], curatorOf: [{ id: journals[0].id, name: journals[0].name }], entries: 1 }),
   account(people.kwame, undefined, '2026-11-30T07:15:00Z', { providers: ['lslogin'] }),
   account(people.yuki, 'yuki@example.org', '2026-11-26T08:40:00Z'),
   account(people.mara, 'mara@example.org', '2026-11-29T16:20:00Z'),

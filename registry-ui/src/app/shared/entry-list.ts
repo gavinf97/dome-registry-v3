@@ -23,8 +23,6 @@ import { ScoreBar } from './score-bar';
               <span>{{ entry.year }}</span>
               @if (entry.authorship === 'ai') {
                 <span class="ai"><app-copilot-mark [size]="18" /> AI assisted</span>
-              } @else if (entry.authorship === 'unknown') {
-                <span>AI use not recorded</span>
               }
               @if (showDate() && entry.publishedAt) {
                 <span>Added <time [attr.datetime]="entry.publishedAt">{{ entry.publishedAt | date: 'd MMM y' }}</time></span>

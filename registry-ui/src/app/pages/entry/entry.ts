@@ -4,10 +4,11 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { errorBody, errorMessage, errorStatus } from '../../core/api/api-error';
 import { EntriesApi } from '../../core/api/entries.api';
-import { Answer } from '../../core/api/types';
+import { Answer, Tombstone } from '../../core/api/types';
 import { AuthStore } from '../../core/auth/auth.store';
 import { citation } from '../../core/dome/cite';
 import { DOME_FIELDS, DOME_SECTIONS, contentValue } from '../../core/dome/fields';
+import { flagLabel } from '../../core/dome/labels';
 import { plainDoi, plainLine } from '../../core/dome/markdown';
 import { DetailsLoader } from '../../core/dome/details';
 import { RegistryTitle } from '../../core/title.strategy';
@@ -27,7 +28,7 @@ import { TrailList } from '../../shared/trail-list';
 interface GoneBody {
   message: string;
   hiddenReason: string;
-  tombstone: { id: string; purgedAt: string };
+  tombstone: Tombstone;
 }
 
 /** One entry, at its latest version or at the version in the address. */
@@ -67,6 +68,7 @@ export class Entry {
   protected readonly anchor = anchorOf;
   protected readonly plain = plainLine;
   protected readonly doi = plainDoi;
+  protected readonly flagLabel = flagLabel;
   protected readonly allAuthors = signal(false);
 
   protected readonly entry = rxResource({
@@ -88,7 +90,7 @@ export class Entry {
   });
 
   protected readonly missing = computed(() => errorStatus(this.entry.error()) === 404);
-  /** 410: a hidden version, or an entry removed for legal reasons. */
+  /** 410: a hidden version, or an entry whose answers were removed. */
   protected readonly gone = computed(() => {
     const error = this.entry.error();
     if (errorStatus(error) !== 410) return null;
@@ -98,7 +100,7 @@ export class Entry {
       hidden,
       version: this.n(),
       reason: body.hiddenReason ?? '',
-      at: body.tombstone?.purgedAt ?? '',
+      at: body.tombstone?.removed.at ?? '',
       message: errorMessage(error),
     };
   });

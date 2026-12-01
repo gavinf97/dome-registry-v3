@@ -1,6 +1,6 @@
 <div class="page">
   <div class="page-head">
-    <h1>Statistics</h1>
+    <h1>Reporting trends</h1>
     <p>See what machine learning papers report and what they leave out.</p>
   </div>
 
@@ -28,19 +28,6 @@
               </p>
             </figcaption>
             <app-share-chart [data]="section.fields" [summary]="section.summary" />
-            <details>
-              <summary>Show as a table<span class="visually-hidden"> {{ section.label }}</span></summary>
-              <table class="table">
-                <thead>
-                  <tr><th scope="col">Field</th><th scope="col" class="num">Entries that report it</th></tr>
-                </thead>
-                <tbody>
-                  @for (f of section.fields; track f.label) {
-                    <tr><th scope="row">{{ f.label }}</th><td class="num">{{ f.share | percent }}</td></tr>
-                  }
-                </tbody>
-              </table>
-            </details>
           </figure>
         }
       </div>
@@ -54,19 +41,6 @@
         <app-info-tip about="this chart">How many of the 21 fields each entry answers.</app-info-tip>
       </h2>
       <app-column-chart [data]="scores()" axis="Fields reported" [summary]="scoreSummary()" />
-      <details>
-        <summary>Show as a table<span class="visually-hidden"> fields reported</span></summary>
-        <table class="table narrow">
-          <thead>
-            <tr><th scope="col">Fields reported</th><th scope="col" class="num">Entries</th></tr>
-          </thead>
-          <tbody>
-            @for (row of scores(); track row.label) {
-              <tr><th scope="row">{{ row.label }}</th><td class="num">{{ row.value }}</td></tr>
-            }
-          </tbody>
-        </table>
-      </details>
     </section>
 
     <hr class="section-divider" />
@@ -74,19 +48,6 @@
     <section aria-labelledby="years-heading">
       <h2 id="years-heading" class="section-heading centre">Entries by year of the paper</h2>
       <app-column-chart [data]="years()" axis="Year of the paper" [summary]="yearSummary()" />
-      <details>
-        <summary>Show as a table<span class="visually-hidden"> entries by year</span></summary>
-        <table class="table narrow">
-          <thead>
-            <tr><th scope="col">Year</th><th scope="col" class="num">Entries</th></tr>
-          </thead>
-          <tbody>
-            @for (row of years(); track row.label) {
-              <tr><th scope="row">{{ row.label }}</th><td class="num">{{ row.value }}</td></tr>
-            }
-          </tbody>
-        </table>
-      </details>
     </section>
 
     <p class="muted small source">

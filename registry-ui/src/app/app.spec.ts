@@ -21,7 +21,7 @@ describe('App', () => {
     const page = fixture.nativeElement as HTMLElement;
     expect(page.querySelector('.skip-link')?.textContent).toContain('Skip to content');
     expect([...page.querySelectorAll('nav a')].map((a) => a.textContent?.trim())).toEqual([
-      'Browse', 'Submit', 'Journals', 'Statistics', 'Download', 'News & Events', 'About', 'Help',
+      'Browse', 'Submit', 'Download', 'Journals', 'Trends', 'About', 'Help', 'News & Events',
     ]);
     expect(page.querySelectorAll('main')).toHaveLength(1);
     expect(page.querySelector('footer')?.textContent).toContain('CC BY 4.0');

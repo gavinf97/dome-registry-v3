@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe, PercentPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -7,29 +7,17 @@ import { DOME_SECTIONS, fieldByPath } from '../../core/dome/fields';
 import { plural } from '../../core/dome/labels';
 import { InfoTip } from '../../shared/info-tip';
 import { LoadError } from '../../shared/load-error';
-import { Column, ColumnChart } from './column-chart';
-import { ShareChart } from './share-chart';
-
-/** The API leaves out years with no entries. A gap in time should look like one. */
-export function everyYear(rows: { year: string; count: number }[]): Column[] {
-  const years = rows.map((r) => Number(r.year)).filter((y) => Number.isInteger(y) && y > 1900);
-  if (!years.length) return rows.map((r) => ({ label: r.year, value: r.count }));
-  const first = Math.min(...years);
-  const span = Math.min(Math.max(...years) - first, 100);
-  const counts = new Map(rows.map((r) => [r.year, r.count]));
-  return Array.from({ length: span + 1 }, (_, i) => {
-    const label = String(first + i);
-    return { label, value: counts.get(label) ?? 0 };
-  });
-}
+import { ColumnChart } from '../../shared/charts/column-chart';
+import { ShareChart } from '../../shared/charts/share-chart';
+import { everyYear } from '../../shared/charts/years';
 
 @Component({
-  selector: 'app-statistics',
-  imports: [InfoTip, ColumnChart, DatePipe, DecimalPipe, LoadError, PercentPipe, RouterLink, ShareChart],
-  templateUrl: './statistics.html',
-  styleUrl: './statistics.scss',
+  selector: 'app-trends',
+  imports: [InfoTip, ColumnChart, DatePipe, DecimalPipe, LoadError, RouterLink, ShareChart],
+  templateUrl: './trends.html',
+  styleUrl: './trends.scss',
 })
-export class Statistics {
+export class Trends {
   private readonly api = inject(EntriesApi);
   protected readonly waiting = DOME_SECTIONS;
   protected readonly stats = rxResource({ stream: () => this.api.stats() });
@@ -45,13 +33,13 @@ export class Statistics {
   protected readonly yearSummary = computed(() => {
     const top = [...this.years()].sort((a, b) => b.value - a.value)[0];
     return top
-      ? `Entries by year of the paper, most from ${top.label} with ${plural(top.value, 'entry', 'entries')}, as listed in the table below.`
+      ? `Entries by year of the paper, most from ${top.label} with ${plural(top.value, 'entry', 'entries')}.`
       : '';
   });
   protected readonly scoreSummary = computed(() => {
     const top = [...this.scores()].sort((a, b) => b.value - a.value)[0];
     return top
-      ? `Entries by number of fields reported, from 0 to 21. The most common number is ${top.label}. The table below has every value.`
+      ? `Entries by number of fields reported, from 0 to 21. The most common number is ${top.label}.`
       : '';
   });
 
@@ -70,7 +58,7 @@ export class Statistics {
             meanDone: s.meanDone,
             max: section?.fields.length ?? s.fields.length,
             fields,
-            summary: `${label}. Share of entries that report each field. The table below has every value.`,
+            summary: `${label}. Share of entries that report each field.`,
           };
         })
       : [],

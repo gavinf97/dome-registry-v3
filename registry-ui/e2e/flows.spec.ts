@@ -37,7 +37,7 @@ test.describe('finding entries', () => {
     ['/intro', '/'],
     ['/review', '/browse'],
     ['/search', '/browse'],
-    ['/stats', '/statistics'],
+    ['/stats', '/trends'],
     ['/DSW', '/sign-in\\?returnTo=%2Fsubmit'],
     ['/teams', '/about/team'],
     ['/governance', '/about/governance'],
@@ -70,11 +70,11 @@ test('a page whose code does not load says so and can be loaded again', async ({
   await page.goto(url('/'));
   const code = /(chunk-.*\.js|\/index\.html)$/;
   await page.route(code, (route) => route.abort());
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Statistics' }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Trends' }).click();
   await expect(page.getByRole('heading', { name: 'This page did not load' })).toBeVisible({ timeout: 20_000 });
   await page.unroute(code);
   await page.getByRole('button', { name: 'Load the page again' }).click();
-  await expect(page.getByRole('heading', { name: 'Statistics', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Reporting trends', level: 1 })).toBeVisible();
 });
 
 test.describe('keyboard', () => {
@@ -108,7 +108,7 @@ test.describe('keyboard', () => {
     await page.goto(url('/'));
     const button = page.getByRole('button', { name: 'Menu' });
     await button.press('Enter');
-    await expect(page.getByRole('link', { name: 'Statistics', exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Trends', exact: true }).first()).toBeVisible();
     await expectAccessible(page);
     await page.keyboard.press('Escape');
     await expect(button).toBeFocused();

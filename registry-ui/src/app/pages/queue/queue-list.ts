@@ -25,15 +25,15 @@ import { StateTag } from '../../shared/state-tag';
           <div>
             <p class="line">
               <app-state-tag [state]="item.status" />
-              @if (item.withdrawalRequested) {
-                <span class="state is-caution">Withdrawal requested</span>
+              @if (item.removalRequested) {
+                <span class="state is-caution">Removal requested</span>
               }
               @if (item.status === 'submitted') {
                 <span class="small"><strong>{{ waiting(item) }}</strong></span>
               }
             </p>
             <h2><a [routerLink]="['/reviewing', item.id]">{{ item.title || 'Untitled entry' }}</a></h2>
-            @if (item.withdrawalRequested; as request) {
+            @if (item.removalRequested; as request) {
               <p class="small">Reason given: {{ request.reason }}</p>
             }
             <p class="muted small">

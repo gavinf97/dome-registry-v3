@@ -135,7 +135,7 @@ export class CopilotPage {
 
   protected readonly own = computed(() =>
     this.options.hasValue()
-      ? (this.options.value().ownKey.find((o) => o.id === this.provider()) ?? this.options.value().ownKey[0])
+      ? (this.options.value().ownModel.presets.find((o) => o.id === this.provider()) ?? this.options.value().ownModel.presets[0])
       : undefined,
   );
   protected readonly modelReady = computed(() => MODEL_ID.test(this.model().trim()));

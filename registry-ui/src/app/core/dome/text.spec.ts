@@ -79,7 +79,7 @@ describe('labels', () => {
   it('give every state a word and show unknown actions plainly', () => {
     expect(stateLabel('submitted').text).toBe('Awaiting review');
     expect(stateLabel('something').text).toBe('something');
-    expect(actionLabel('published')).toBe('Approved and published');
+    expect(actionLabel('published')).toBe('Approved and released');
     expect(actionLabel('changes-requested')).toBe('Asked for changes');
     expect(actionLabel('entry.newThing')).toBe('New thing');
     expect(detailLine({ revisionId: '0123456789abcdef01234567', state: 'added', list: [1] })).toBe('state: added');

@@ -11,6 +11,7 @@ import {
   EntryPage,
   EntrySummary,
   Journal,
+  JournalStats,
   MyEntry,
   Page,
   Publication,
@@ -77,8 +78,11 @@ export class EntriesApi {
   stats() {
     return this.cache.get<Stats>('/api/stats');
   }
-  journals(q = '', limit = 25) {
-    return this.cache.get<Journal[]>('/api/journals', { q, limit });
+  journals(q = '', limit = 25, skip = 0) {
+    return this.cache.get<Journal[]>('/api/journals', { q, limit, ...(skip ? { skip } : {}) });
+  }
+  journalStats(id: string) {
+    return this.cache.get<JournalStats>(`/api/journals/${id}/stats`);
   }
   journal(id: string) {
     return this.cache.get<Journal>(`/api/journals/${id}`);
@@ -108,8 +112,8 @@ export class EntriesApi {
   discard(id: string, rev: number) {
     return this.http.delete<void>(`/api/entries/${id}/working`, { body: { rev } });
   }
-  requestWithdrawal(id: string, reason: string) {
-    return this.http.post<EntryDetail>(`/api/entries/${id}/withdrawal-request`, { reason });
+  requestRemoval(id: string, reason: string) {
+    return this.http.post<EntryDetail>(`/api/entries/${id}/removal-request`, { reason });
   }
   requestJournal(body: { name: string; issn?: string; url?: string; entryId?: string }) {
     return this.http.post<{ id: string; state: 'open' }>('/api/journal-requests', body);

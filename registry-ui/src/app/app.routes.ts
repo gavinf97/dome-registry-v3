@@ -21,7 +21,8 @@ export const routes: Routes = [
   { path: 'intro', redirectTo: '/' },
   { path: 'review', pathMatch: 'full', redirectTo: to('/browse') },
   { path: 'search', redirectTo: to('/browse') },
-  { path: 'stats', redirectTo: '/statistics' },
+  { path: 'stats', redirectTo: '/trends' },
+  { path: 'statistics', redirectTo: to('/trends') },
   { path: 'DSW', redirectTo: '/submit' },
   { path: 'teams', redirectTo: to('/about/team') },
   { path: 'team', redirectTo: to('/about/team') },
@@ -51,7 +52,7 @@ export const routes: Routes = [
     canActivate: signedIn,
     loadComponent: () => import('./pages/journals/team').then((m) => m.Team),
   },
-  { path: 'statistics', title: 'Statistics', data: ahead, loadComponent: () => import('./pages/statistics/statistics').then((m) => m.Statistics) },
+  { path: 'trends', title: 'Reporting trends', data: ahead, loadComponent: () => import('./pages/trends/trends').then((m) => m.Trends) },
   { path: 'news', title: 'News & Events', loadComponent: () => import('./pages/news/news').then((m) => m.News) },
 
   // Pages with the links of their group beside them. Some keep short addresses of their own.

@@ -25,7 +25,7 @@ export class ApiHelp {
     { method: 'GET', path: '/api/entries/{id}/jsonld', text: 'The entry as schema.org and Bioschemas JSON-LD.' },
     { method: 'GET', path: '/api/entries/{id}/details.json', text: 'The optional details of the latest version, with the version of their definition.' },
     { method: 'GET', path: '/api/details/schema', text: 'The definition of the optional details.' },
-    { method: 'GET', path: '/api/stats', text: 'The figures on the Statistics page.' },
+    { method: 'GET', path: '/api/stats', text: 'The figures on the Trends page.' },
     { method: 'GET', path: '/api/journals', text: 'Journals by name or ISSN. Takes q and limit.' },
   ];
   protected readonly old: Route[] = [

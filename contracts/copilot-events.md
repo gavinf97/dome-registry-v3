@@ -6,13 +6,17 @@
 
 | Part | Content |
 |---|---|
-| `request` | `{ runId, provider: 'default'|'openai'|'anthropic'|'gemini'|'mistral', model?, title?, maxCostUsd, publication?, pipeline? }`. `pipeline` is for evaluation and `registry-ws` never sends it |
+| `request` | `{ runId, provider: 'default'|'own', baseUrl?, model?, ticket?, title?, maxCostUsd, publication?, pipeline? }`. `baseUrl` is the address of an OpenAI-compatible API. Known hosts are called through the named proxy. Any other host goes to `model-relay`, with the `ticket` that `registry-ws` signed for this run and host. `pipeline` is for evaluation and `registry-ws` never sends it |
 | `pdf` | One file or more, with no limit on the number. The first is the paper. 20 MB each, 200 MB together, checked by content. A supplement that would take the text over 600,000 characters is left out, with an `error` that is not fatal |
 | `text` | Optional. Open full text as plain text, in place of `pdf` |
 
 `GET /health` returns `{ status, defaultModel, defaultAvailable, promptVersion }`.
 
 The service keeps nothing after the response ends. If `registry-ws` goes away, the run stops. `registry-ws` itself keeps reading when the browser leaves, and keeps the answers for 30 days.
+
+## Ticket and relay
+
+`ticket` is `base64url(JSON { runId, base, exp }) + '.' + base64url(HMAC-SHA256(relay_key, first part))`. `registry-ws` and `model-relay` hold `relay_key`. Copilot only passes the ticket on. `POST http://model-relay:8001/call` with headers `X-Relay-Ticket` and `X-Model-Key` and the JSON body sends one request to `base + /chat/completions`. The relay allows 40 calls for each ticket, HTTPS on port 443 only, no redirects, and an answer of up to 2 MB.
 
 ## Events
 

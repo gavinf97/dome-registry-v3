@@ -72,12 +72,11 @@ export class Queue {
     return [
       { id: '', label: 'Waiting for a decision' },
       { id: 'submitted', label: `Awaiting review${n('submitted')}` },
-      { id: 'withdrawal_requested', label: `Withdrawal requested${n('withdrawal_requested')}` },
-      { id: 'changes_requested', label: `Changes requested${n('changes_requested')}` },
+      { id: 'removal_requested', label: `Removal requested${n('removal_requested')}` },
       { id: 'draft', label: `Drafts${n('draft')}` },
-      { id: 'published', label: `Published${n('published')}` },
+      { id: 'published', label: `Released${n('published')}` },
       { id: 'rejected', label: `Declined${n('rejected')}` },
-      { id: 'withdrawn', label: `Withdrawn${n('withdrawn')}` },
+      { id: 'removed', label: `Removed${n('removed')}` },
       { id: 'all', label: 'All states' },
     ];
   });

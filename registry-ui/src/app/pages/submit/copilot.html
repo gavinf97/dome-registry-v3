@@ -89,7 +89,7 @@
                   <div class="field">
                     <label for="provider">API</label>
                     <select id="provider" class="input" (change)="chooseProvider(val($event))">
-                      @for (p of o.ownKey; track p.id) {
+                      @for (p of o.ownModel.presets; track p.id) {
                         <option [value]="p.id" [selected]="p.id === own()?.id">{{ p.label }}</option>
                       }
                     </select>

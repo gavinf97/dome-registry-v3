@@ -4,7 +4,7 @@
     <form role="search" class="input-row" (submit)="search($event, text.value)">
       <label class="visually-hidden" for="journal-search">Search journals by name or ISSN</label>
       <input #text id="journal-search" type="search" class="input" placeholder="Journal name or ISSN" [value]="q() ?? ''" />
-      <button type="submit" class="button">
+      <button type="submit" class="button button-search">
         <i class="icon icon-common icon-search" aria-hidden="true"></i> Search
       </button>
     </form>

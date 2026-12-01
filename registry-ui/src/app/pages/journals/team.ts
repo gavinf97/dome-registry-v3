@@ -112,7 +112,7 @@ export class Team {
   });
   protected readonly returned = rxResource({
     params: () => this.id(),
-    stream: ({ params }) => this.review.queue({ journal: params, state: 'changes_requested', limit: 10 }),
+    stream: ({ params }) => this.review.queue({ journal: params, state: 'draft', limit: 10 }),
   });
 
   constructor() {

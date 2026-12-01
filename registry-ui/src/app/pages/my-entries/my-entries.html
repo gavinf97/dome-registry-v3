@@ -44,7 +44,7 @@
             <div class="actions">
               <a
                 class="button button-small"
-                [class.button-primary]="entry.status === 'draft' || entry.status === 'changes_requested'"
+                [class.button-primary]="entry.status === 'draft'"
                 [routerLink]="['/submit', entry.id]"
               >
                 {{ openLabel(entry) }}<span class="visually-hidden"> {{ entry.title }}</span>
@@ -58,7 +58,7 @@
                 <button type="button" class="button button-small" (click)="takeBack(entry)">Take back from review</button>
               }
               @if (entry.status === 'published') {
-                <button type="button" class="button button-small" (click)="withdraw(entry)">Ask for withdrawal</button>
+                <button type="button" class="button button-small" (click)="askRemoval(entry)">Ask for a notice or removal</button>
               }
               @if (entry.status === 'draft') {
                 <button type="button" class="button button-small button-danger" (click)="discard(entry)">Discard draft</button>

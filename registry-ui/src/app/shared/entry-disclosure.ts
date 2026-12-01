@@ -174,7 +174,6 @@ export class EntryDisclosure {
       ({
         ai: 'AI assisted entry',
         human: 'Manually written entry',
-        unknown: 'AI use not recorded',
       })[this.kind()],
   );
 
@@ -186,8 +185,6 @@ export class EntryDisclosure {
         return v1 && d.imported
           ? 'Registry v1 marked this entry as written without AI.'
           : 'No answer in this version is recorded as an AI draft.';
-      case 'unknown':
-        return 'Registry v1 did not record whether AI was used.';
       case 'ai':
         if (this.byMark())
           return 'This entry is marked as AI generated, and Registry v1 kept no record of human checks.';

@@ -81,11 +81,10 @@
 
     <div class="page">
       <app-entry-disclosure [entry]="e" />
-      @if (e.withdrawn; as w) {
+      @if (e.flag; as f) {
         <div class="notice is-caution">
-          <h2>This entry was withdrawn on {{ w.at | date: 'd MMMM y' }}</h2>
-          <p>Reason: {{ w.reason }}</p>
-          <p>The answers stay online so that citations still work.</p>
+          <h2>{{ flagLabel(f.kind) }}, {{ f.at | date: 'd MMMM y' }}</h2>
+          <p>{{ f.reason }}</p>
         </div>
       }
       @if (!isPublic()) {

@@ -190,19 +190,19 @@ export class ReviewingPage {
     );
   }
 
-  protected requestChanges(): void {
+  protected returnToDraft(): void {
     const w = this.working();
     if (!w) return;
     this.request(
       {
-        heading: 'Request changes',
+        heading: 'Return to draft',
         explain: 'The entry goes back to the author with your message. It leaves the queue until they send it again.',
         reasonLabel: 'Message to the author',
         reasonHelp: 'Say which answers need work and why. The author sees this.',
         confirm: 'Send to the author',
       },
-      (text) => firstValueFrom(this.api.requestChanges(w.id, w.rev, text)),
-      'The author was asked for changes.',
+      (text) => firstValueFrom(this.api.returnToDraft(w.id, w.rev, text)),
+      'The entry is a draft again.',
     );
   }
 
@@ -223,29 +223,29 @@ export class ReviewingPage {
     );
   }
 
-  protected withdraw(): void {
+  protected remove(): void {
     this.request(
       {
-        heading: 'Withdraw this entry',
-        explain: 'The public page shows that the entry was withdrawn, with your reason. Its address keeps working. The author is told.',
+        heading: 'Remove this entry',
+        explain: 'The answers leave public view, and the details of the paper, the address and your reason stay for good.',
         reasonLabel: 'Reason, shown to the public',
-        confirm: 'Withdraw entry',
+        confirm: 'Remove entry',
         danger: true,
       },
-      (reason) => firstValueFrom(this.api.withdraw(this.id(), reason)),
-      'The entry is withdrawn.',
+      (reason) => firstValueFrom(this.api.remove(this.id(), reason)),
+      'The entry is removed from public view.',
     );
   }
 
-  protected reinstate(): void {
+  protected restore(): void {
     this.request(
       {
-        heading: 'Reinstate this entry',
+        heading: 'Restore this entry',
         explain: 'The entry returns to the public lists.',
         reasonLabel: 'Reason',
-        confirm: 'Reinstate entry',
+        confirm: 'Restore entry',
       },
-      (reason) => firstValueFrom(this.api.reinstate(this.id(), reason)),
+      (reason) => firstValueFrom(this.api.restore(this.id(), reason)),
       'The entry is public again.',
     );
   }

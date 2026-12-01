@@ -16,7 +16,7 @@ export const PAGES: { name: string; path: string; as?: Viewer }[] = [
   { name: 'compare', path: '/review/kq7m2xd0aa/compare' },
   { name: 'journals', path: '/journals' },
   { name: 'journal', path: '/journals/9100001' },
-  { name: 'statistics', path: '/statistics' },
+  { name: 'trends', path: '/trends' },
   { name: 'about', path: '/about' },
   { name: 'team', path: '/about/team' },
   { name: 'governance', path: '/about/governance' },
