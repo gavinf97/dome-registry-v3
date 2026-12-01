@@ -531,12 +531,12 @@ export const accounts: Record<string, Account> = {
 };
 
 const account = (person: Person, email: string | undefined, lastLoginAt: string | null, over: Partial<AdminAccount> = {}): AdminAccount => ({
-  ...person, email, emailConfirmed: !!email, suspended: false, providers: ['orcid'], createdAt: '2026-01-20T09:00:00Z', lastLoginAt, isAdmin: person.id === 'acc-admin', curatorOf: [], entries: 0, ...over,
+  ...person, email, emailConfirmed: !!email, suspended: false, providers: ['orcid'], createdAt: '2026-01-20T09:00:00Z', lastLoginAt, isAdmin: person.id === 'acc-admin', curatorOf: [], entries: entries.filter((e) => e.ownerId === person.id).length, ...over,
 });
 
 export const adminAccounts: AdminAccount[] = [
   account({ id: 'acc-admin', name: 'Rowan Ellery' }, 'rowan@example.org', '2026-11-30T08:00:00Z', { providers: ['keycloak'], emailConfirmed: false }),
-  account(people.ines, 'ines@example.org', '2026-11-29T17:40:00Z', { providers: ['orcid', 'lslogin'], curatorOf: [{ id: journals[0].id, name: journals[0].name }], entries: 1 }),
+  account(people.ines, 'ines@example.org', '2026-11-29T17:40:00Z', { providers: ['orcid', 'lslogin'], curatorOf: [{ id: journals[0].id, name: journals[0].name }] }),
   account(people.kwame, undefined, '2026-11-30T07:15:00Z', { providers: ['orcid', 'lslogin'], curatorOf: [{ id: journals[0].id, name: journals[0].name }] }),
   account(people.yuki, 'yuki@example.org', '2026-11-26T08:40:00Z', { curatorOf: [{ id: journals[1].id, name: journals[1].name }] }),
   account(people.mara, 'mara@example.org', '2026-11-29T16:20:00Z'),

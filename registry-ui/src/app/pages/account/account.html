@@ -1,21 +1,21 @@
-<div class="page">
-  <div class="work-head">
-    <h1 class="titled"><i class="icon icon-common icon-user-circle" aria-hidden="true"></i>Account</h1>
-    @if (account(); as a) {
-      @if (a.isAdmin || a.curatorOf.length) {
-        <div class="roles">
-          <app-role-marks [admin]="a.isAdmin" [curatorOf]="a.curatorOf" />
-          <p class="button-row">
-            @if (a.isAdmin) {
-              <a class="button button-small" routerLink="/admin">Administration</a>
-            }
-            <a class="button button-small" routerLink="/queue">Review queue</a>
-          </p>
-        </div>
-      }
+<app-page-band icon="user-circle" heading="Account">
+  @if (account(); as a) {
+    @if (a.isAdmin || a.curatorOf.length) {
+      <div class="roles">
+        <app-role-marks class="on-navy" [admin]="a.isAdmin" [curatorOf]="a.curatorOf" />
+      </div>
     }
-  </div>
-
+  }
+  <p action class="button-row">
+    @if (account()?.isAdmin) {
+      <a class="button button-small" routerLink="/admin">Administration</a>
+    }
+    @if (auth.reviews()) {
+      <a class="button button-small" routerLink="/queue">Review queue</a>
+    }
+  </p>
+</app-page-band>
+<div class="page">
   @if (account(); as a) {
     @if (askName()) {
       <app-name-choice />

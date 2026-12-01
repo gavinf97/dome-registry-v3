@@ -1,15 +1,15 @@
 .blocks {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-
+  // Cards of different heights, read down one column and then the other.
   @media (min-width: 992px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    columns: 2;
+    column-gap: var(--space-5);
   }
 
   // An info mark opens over the edge of its card.
   > section {
+    margin-bottom: var(--space-5);
     overflow: visible;
+    break-inside: avoid;
   }
 
   .tint-card-head {
@@ -33,6 +33,10 @@
     padding: var(--space-3) 0;
     border-bottom: 1px solid var(--dome-border);
   }
+
+  li:first-child {
+    padding-top: 0;
+  }
 }
 
 .token {
@@ -48,9 +52,9 @@
 }
 
 .roles {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-5);
+  margin-top: var(--space-2);
+}
+
+.button-row {
+  margin: 0;
 }

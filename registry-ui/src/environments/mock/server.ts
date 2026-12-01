@@ -625,7 +625,7 @@ const routes: [string, RegExp, Handler][] = [
       logins: a.providers.map((provider) => ({ provider, issuer: `https://${provider}.example.org`, subject: `subject-of-${a.id}`, linkedAt: a.createdAt, valid: provider !== 'lslogin' || a.id !== people.kwame.id })),
       grants: Object.values(grants).flat().filter((g) => g.account.id === id).map((g) => ({ ...g, journal: { id: g.journalId, name: journals.find((j) => j.id === g.journalId)?.name ?? '' } })),
       entries: entries.filter((e) => e.ownerId === id).map((e) => ({ ...summary(e.detail), status: e.detail.status, rev: 1, owned: true })),
-      activity: entries.flatMap((e) => e.trail.map((t) => ({ ...t, stream: `stream-of-${e.detail.id}`, entry: e.detail.id }))).filter((t) => t.actor?.id === id).slice(0, 20),
+      activity: entries.flatMap((e) => e.trail.map((t) => ({ ...t, stream: `stream-of-${e.detail.id}`, entry: e.detail.id }))).filter((t) => t.actor?.id === id).sort((x, y) => y.at.localeCompare(x.at)).slice(0, 20),
     });
   }],
   ['GET', /^\/api\/admin\/accounts$/, (_r, _m, q) => {

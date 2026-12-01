@@ -5,6 +5,7 @@ import { AdminOverview } from '../../core/api/types';
 import { plural } from '../../core/dome/labels';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
+import { PageBand } from '../../shared/page-band';
 import { StatTile } from '../../shared/stat-tile';
 import { ActivityList } from './activity-list';
 import { AdminDesk } from './desk';
@@ -37,7 +38,7 @@ const MAIL_MODES: Record<string, { word: string; text: string }> = {
 
 @Component({
   selector: 'app-overview',
-  imports: [ActivityList, CurrencyPipe, DatePipe, DecimalPipe, LoadError, Loading, RouterLink, StatTile],
+  imports: [ActivityList, CurrencyPipe, DatePipe, DecimalPipe, LoadError, Loading, PageBand, RouterLink, StatTile],
   templateUrl: './overview.html',
   styleUrl: './overview.scss',
 })
@@ -60,8 +61,8 @@ export class Overview {
     const oldest = days === null || days === undefined ? '' : days < 1 ? ', the oldest since today' : `, the oldest for ${plural(days, 'day')}`;
     return [
       { icon: 'clock', value: figure(o?.entries.submitted), label: `awaiting review${oldest}`, link: '/admin/entries', query: { state: 'submitted', sort: 'waiting' } },
-      { icon: 'exclamation-triangle', value: figure(o?.removalRequests), label: 'removal requests', link: '/admin/entries', query: { state: 'removal_requested', sort: 'waiting' } },
-      { icon: 'bell', value: figure(o?.openJournalRequests), label: 'open journal requests', link: '/admin/requests' },
+      { icon: 'exclamation-triangle', value: figure(o?.removalRequests), label: word(o?.removalRequests, 'removal request'), link: '/admin/entries', query: { state: 'removal_requested', sort: 'waiting' } },
+      { icon: 'bell', value: figure(o?.openJournalRequests), label: word(o?.openJournalRequests, 'open journal request'), link: '/admin/requests' },
     ];
   });
 
@@ -70,7 +71,7 @@ export class Overview {
     const link = '/admin/entries';
     return [
       { icon: 'check-circle', value: figure(e?.published), label: 'released', link, query: { state: 'published' } },
-      { icon: 'pencil-alt', value: figure(e?.draft), label: 'drafts', link, query: { state: 'draft' } },
+      { icon: 'pencil-alt', value: figure(e?.draft), label: word(e?.draft, 'draft'), link, query: { state: 'draft' } },
       { icon: 'times-circle', value: figure(e?.rejected), label: 'declined', link, query: { state: 'rejected' } },
       { icon: 'flag', value: figure(e?.flagged), label: 'with a notice', link, query: { flagged: 'true' } },
       { icon: 'trash', value: figure(e?.removed), label: 'removed', link, query: { state: 'removed' } },
@@ -81,9 +82,9 @@ export class Overview {
     const o = this.data();
     const link = '/admin/accounts';
     return [
-      { icon: 'users', value: figure(o?.accounts), label: `accounts${o ? `, ${o.newAccounts30d} new in 30 days` : ''}`, link, query: { sort: 'newest' } },
-      { icon: 'file-signature', value: figure(o?.curators), label: 'curators', link, query: { role: 'curator' } },
-      { icon: 'shield-alt', value: figure(o?.admins), label: 'DOME admins', link, query: { role: 'admin' } },
+      { icon: 'users', value: figure(o?.accounts), label: `${word(o?.accounts, 'account')}${o ? `, ${o.newAccounts30d} new in 30 days` : ''}`, link, query: { sort: 'newest' } },
+      { icon: 'file-signature', value: figure(o?.curators), label: word(o?.curators, 'curator'), link, query: { role: 'curator' } },
+      { icon: 'shield-alt', value: figure(o?.admins), label: word(o?.admins, 'DOME admin'), link, query: { role: 'admin' } },
       { icon: 'lock', value: figure(o?.suspended), label: 'suspended', link, query: { suspended: 'true' } },
     ];
   });
@@ -119,6 +120,11 @@ export class Overview {
     const mode = this.data()?.mail.mode ?? '';
     return MAIL_MODES[mode] ?? { word: mode, text: '' };
   });
+}
+
+/** The word that belongs to a figure shown above it. */
+function word(n: number | undefined, one: string): string {
+  return n === 1 ? one : `${one}s`;
 }
 
 function figure(n: number | undefined): string | null {

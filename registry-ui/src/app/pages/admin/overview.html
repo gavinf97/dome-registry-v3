@@ -1,129 +1,127 @@
-<div class="work-head">
-  <h1 class="titled"><i class="icon icon-common icon-chart-bar" aria-hidden="true"></i>Administration</h1>
-  <p>What waits for a decision, and how the Registry is doing.</p>
-</div>
+<app-page-band icon="chart-bar" heading="Administration" text="What waits for a decision, and how the Registry is doing" />
+<div class="page">
+  @if (desk.overview.error()) {
+    <app-load-error [error]="desk.overview.error()" (retry)="desk.overview.reload()" />
+  } @else {
+    <section class="now" aria-labelledby="now">
+      <h2 id="now">Waiting for a decision</h2>
+      <ul class="stat-tiles">
+        @for (tile of waiting(); track tile.icon) {
+          <li><app-stat-tile [icon]="tile.icon" [value]="tile.value" [label]="tile.label" [link]="tile.link" [query]="tile.query" /></li>
+        }
+      </ul>
+    </section>
 
-@if (desk.overview.error()) {
-  <app-load-error [error]="desk.overview.error()" (retry)="desk.overview.reload()" />
-} @else {
-  <section class="now" aria-labelledby="now">
-    <h2 id="now">Waiting for a decision</h2>
-    <ul class="stat-tiles">
-      @for (tile of waiting(); track tile.icon) {
-        <li><app-stat-tile [icon]="tile.icon" [value]="tile.value" [label]="tile.label" [link]="tile.link" [query]="tile.query" /></li>
-      }
-    </ul>
-  </section>
+    <div class="pair">
+      <section class="tint-card" aria-labelledby="attention">
+        <div class="tint-card-head">
+          <h2 id="attention" class="titled is-orange"><i class="icon icon-common icon-bell" aria-hidden="true"></i>Needs attention</h2>
+        </div>
+        <div class="tint-card-body">
+          @if (data()) {
+            @if (attention().length) {
+              <ul class="plain-list attention">
+                @for (item of attention(); track item.text) {
+                  <li>
+                    <i class="icon icon-common" [class]="'icon-' + item.icon" aria-hidden="true"></i>
+                    <span>{{ item.text }}</span>
+                    <a [routerLink]="item.link" [queryParams]="item.query" [fragment]="item.fragment">{{ item.action }}</a>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="calm"><i class="icon icon-common icon-check-circle" aria-hidden="true"></i> Nothing needs attention.</p>
+            }
+          } @else {
+            <app-loading label="Loading the overview" [count]="2" />
+          }
+        </div>
+      </section>
 
-  <div class="pair">
-    <section class="tint-card" aria-labelledby="attention">
+      <div class="stack">
+        <section class="tint-card" aria-labelledby="copilot">
+          <div class="tint-card-head">
+            <h2 id="copilot" class="titled"><i class="icon icon-common icon-cogs" aria-hidden="true"></i>DOME Copilot</h2>
+          </div>
+          <div class="tint-card-body">
+            @if (data(); as o) {
+              <p class="spend">
+                <strong>{{ o.copilot.spentTodayUsd | currency: 'USD' : 'symbol' : '1.2-3' }}</strong>
+                of {{ o.copilot.capUsd | currency: 'USD' : 'symbol' : '1.2-2' }} spent today
+              </p>
+              <div class="meter" aria-hidden="true"><span [style.width.%]="spent()"></span></div>
+              <dl class="figures">
+                <div><dt>Runs today</dt><dd>{{ o.copilot.runsToday | number }}</dd></div>
+                <div><dt>Runs in 30 days</dt><dd>{{ o.copilot.runs30d | number }}</dd></div>
+                <div><dt>Failed in 30 days</dt><dd>{{ o.copilot.failed30d | number }}</dd></div>
+              </dl>
+            } @else {
+              <app-loading label="Loading Copilot use" [count]="1" />
+            }
+          </div>
+        </section>
+
+        <section class="tint-card" aria-labelledby="mail">
+          <div class="tint-card-head">
+            <h2 id="mail" class="titled"><i class="icon icon-common icon-envelope" aria-hidden="true"></i>Mail</h2>
+          </div>
+          <div class="tint-card-body">
+            @if (data(); as o) {
+              <p>
+                <strong>{{ mode().word }}</strong><br />
+                <span class="muted small">{{ mode().text }}</span>
+              </p>
+              <dl class="figures">
+                <div><dt>Waiting now</dt><dd>{{ o.mail.waiting | number }}</dd></div>
+                <div><dt>Failed, all time</dt><dd>{{ o.mail.failed | number }}</dd></div>
+                <div><dt>Held back, all time</dt><dd>{{ o.mail.blocked | number }}</dd></div>
+              </dl>
+              <p class="muted small">{{ o.mail.lastSentAt ? 'Last sent on ' + (o.mail.lastSentAt | date: 'd MMM y, HH:mm') : 'Nothing has been sent yet' }}</p>
+            } @else {
+              <app-loading label="Loading mail" [count]="1" />
+            }
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section class="group" aria-labelledby="entries">
+      <h2 id="entries" class="section-heading">Entries</h2>
+      <ul class="light-tiles">
+        @for (tile of entries(); track tile.icon) {
+          <li><app-stat-tile [light]="true" [icon]="tile.icon" [value]="tile.value" [label]="tile.label" [link]="tile.link" [query]="tile.query" /></li>
+        }
+      </ul>
+    </section>
+
+    <section class="group" aria-labelledby="people">
+      <h2 id="people" class="section-heading">People</h2>
+      <ul class="light-tiles">
+        @for (tile of people(); track tile.icon) {
+          <li><app-stat-tile [light]="true" [icon]="tile.icon" [value]="tile.value" [label]="tile.label" [link]="tile.link" [query]="tile.query" /></li>
+        }
+      </ul>
+    </section>
+
+    <section class="tint-card" aria-labelledby="recent">
       <div class="tint-card-head">
-        <h2 id="attention" class="titled is-orange"><i class="icon icon-common icon-bell" aria-hidden="true"></i>Needs attention</h2>
+        <h2 id="recent" class="titled"><i class="icon icon-common icon-history" aria-hidden="true"></i>Recent activity</h2>
       </div>
       <div class="tint-card-body">
-        @if (data()) {
-          @if (attention().length) {
-            <ul class="plain-list attention">
-              @for (item of attention(); track item.text) {
-                <li>
-                  <i class="icon icon-common" [class]="'icon-' + item.icon" aria-hidden="true"></i>
-                  <span>{{ item.text }}</span>
-                  <a [routerLink]="item.link" [queryParams]="item.query" [fragment]="item.fragment">{{ item.action }}</a>
-                </li>
-              }
-            </ul>
+        @if (data(); as o) {
+          @if (o.activity.length) {
+            <app-activity-list [events]="o.activity" />
+            <p class="more"><a routerLink="/admin/audit">See the full record</a></p>
           } @else {
-            <p class="calm"><i class="icon icon-common icon-check-circle" aria-hidden="true"></i> Nothing needs attention.</p>
+            <p class="muted">Nothing has happened yet.</p>
           }
         } @else {
-          <app-loading label="Loading the overview" [count]="2" />
+          <app-loading label="Loading activity" [count]="2" />
         }
       </div>
     </section>
-
-    <div class="stack">
-      <section class="tint-card" aria-labelledby="copilot">
-        <div class="tint-card-head">
-          <h2 id="copilot" class="titled"><i class="icon icon-common icon-cogs" aria-hidden="true"></i>DOME Copilot</h2>
-        </div>
-        <div class="tint-card-body">
-          @if (data(); as o) {
-            <p class="spend">
-              <strong>{{ o.copilot.spentTodayUsd | currency: 'USD' : 'symbol' : '1.2-3' }}</strong>
-              of {{ o.copilot.capUsd | currency: 'USD' : 'symbol' : '1.2-2' }} spent today
-            </p>
-            <div class="meter" aria-hidden="true"><span [style.width.%]="spent()"></span></div>
-            <dl class="figures">
-              <div><dt>Runs today</dt><dd>{{ o.copilot.runsToday | number }}</dd></div>
-              <div><dt>Runs in 30 days</dt><dd>{{ o.copilot.runs30d | number }}</dd></div>
-              <div><dt>Failed in 30 days</dt><dd>{{ o.copilot.failed30d | number }}</dd></div>
-            </dl>
-          } @else {
-            <app-loading label="Loading Copilot use" [count]="1" />
-          }
-        </div>
-      </section>
-
-      <section class="tint-card" aria-labelledby="mail">
-        <div class="tint-card-head">
-          <h2 id="mail" class="titled"><i class="icon icon-common icon-envelope" aria-hidden="true"></i>Mail</h2>
-        </div>
-        <div class="tint-card-body">
-          @if (data(); as o) {
-            <p>
-              <strong>{{ mode().word }}</strong><br />
-              <span class="muted small">{{ mode().text }}</span>
-            </p>
-            <dl class="figures">
-              <div><dt>Waiting now</dt><dd>{{ o.mail.waiting | number }}</dd></div>
-              <div><dt>Failed, all time</dt><dd>{{ o.mail.failed | number }}</dd></div>
-              <div><dt>Held back, all time</dt><dd>{{ o.mail.blocked | number }}</dd></div>
-            </dl>
-            <p class="muted small">{{ o.mail.lastSentAt ? 'Last sent on ' + (o.mail.lastSentAt | date: 'd MMM y, HH:mm') : 'Nothing has been sent yet' }}</p>
-          } @else {
-            <app-loading label="Loading mail" [count]="1" />
-          }
-        </div>
-      </section>
-    </div>
-  </div>
-
-  <section class="group" aria-labelledby="entries">
-    <h2 id="entries" class="section-heading">Entries</h2>
-    <ul class="light-tiles">
-      @for (tile of entries(); track tile.icon) {
-        <li><app-stat-tile [light]="true" [icon]="tile.icon" [value]="tile.value" [label]="tile.label" [link]="tile.link" [query]="tile.query" /></li>
-      }
-    </ul>
-  </section>
-
-  <section class="group" aria-labelledby="people">
-    <h2 id="people" class="section-heading">People</h2>
-    <ul class="light-tiles">
-      @for (tile of people(); track tile.icon) {
-        <li><app-stat-tile [light]="true" [icon]="tile.icon" [value]="tile.value" [label]="tile.label" [link]="tile.link" [query]="tile.query" /></li>
-      }
-    </ul>
-  </section>
-
-  <section class="tint-card" aria-labelledby="recent">
-    <div class="tint-card-head">
-      <h2 id="recent" class="titled"><i class="icon icon-common icon-history" aria-hidden="true"></i>Recent activity</h2>
-    </div>
-    <div class="tint-card-body">
-      @if (data(); as o) {
-        @if (o.activity.length) {
-          <app-activity-list [events]="o.activity" />
-          <p class="more"><a routerLink="/admin/audit">See the full record</a></p>
-        } @else {
-          <p class="muted">Nothing has happened yet.</p>
-        }
-      } @else {
-        <app-loading label="Loading activity" [count]="2" />
-      }
-    </div>
-  </section>
-  @if (data(); as o) {
-    <p class="muted small as-of">Counted on {{ o.generated | date: 'd MMM y, HH:mm' }}</p>
+    @if (data(); as o) {
+      <p class="muted small as-of">Counted on {{ o.generated | date: 'd MMM y, HH:mm' }}</p>
+    }
   }
-}
+</div>

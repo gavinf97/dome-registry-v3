@@ -39,6 +39,15 @@ import { JournalRef } from '../../core/api/types';
     .is-admin {
       font-weight: 700;
     }
+    :host(.on-navy) {
+      li,
+      .muted {
+        color: var(--dome-pale);
+      }
+      .icon {
+        color: var(--dome-orange);
+      }
+    }
     .icon {
       color: var(--dome-orange-dark);
       text-align: center;

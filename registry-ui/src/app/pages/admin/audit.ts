@@ -9,132 +9,133 @@ import { KNOWN_ACTIONS, actionLabel, detailLine, roleLabel } from '../../core/do
 import { pathLabel } from '../../core/dome/fields';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
+import { PageBand } from '../../shared/page-band';
 import { Pager } from '../../shared/pager';
 import { AccountPicker } from './account-picker';
 import { streamLink } from './activity-list';
 
 @Component({
   selector: 'app-audit',
-  imports: [AccountPicker, DatePipe, LoadError, Loading, Pager, RouterLink],
+  imports: [AccountPicker, DatePipe, LoadError, Loading, PageBand, Pager, RouterLink],
   template: `
-    <div class="work-head">
-      <h1 class="titled"><i class="icon icon-common icon-history" aria-hidden="true"></i>Audit</h1>
-      <p>The full record of actions on the Registry.</p>
-    </div>
-    <form role="search" aria-label="Audit events" class="filter-row" (submit)="search($event, streamBox.value, actionBox.value, fromBox.value, toBox.value)">
-      <div class="field">
-        <label for="a-stream">Entry id or stream</label>
-        <input #streamBox id="a-stream" class="input" [value]="stream() ?? ''" />
-      </div>
-      <div class="field">
-        <label for="a-actor">Person</label>
-        <app-account-picker inputId="a-actor" (picked)="person.set($event)" />
-      </div>
-      <div class="field">
-        <label for="a-action">Action</label>
-        <select #actionBox id="a-action" class="input">
-          <option value="" [selected]="!action()">Any action</option>
-          @for (known of actions; track known[0]) {
-            <option [value]="known[0]" [selected]="action() === known[0]">{{ known[1] }}</option>
+    <app-page-band icon="history" heading="Audit" text="The full record of actions on the Registry" />
+    <div class="page">
+      <form role="search" aria-label="Audit events" class="filter-row" (submit)="search($event, streamBox.value, actionBox.value, fromBox.value, toBox.value)">
+        <div class="field">
+          <label for="a-stream">Entry id or stream</label>
+          <input #streamBox id="a-stream" class="input" [value]="stream() ?? ''" />
+        </div>
+        <div class="field">
+          <label for="a-actor">Person</label>
+          <app-account-picker inputId="a-actor" (picked)="person.set($event)" />
+        </div>
+        <div class="field">
+          <label for="a-action">Action</label>
+          <select #actionBox id="a-action" class="input">
+            <option value="" [selected]="!action()">Any action</option>
+            @for (known of actions; track known[0]) {
+              <option [value]="known[0]" [selected]="action() === known[0]">{{ known[1] }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="a-from">From</label>
+          <input #fromBox id="a-from" type="date" class="input" [value]="from() ?? ''" />
+        </div>
+        <div class="field">
+          <label for="a-to">To</label>
+          <input #toBox id="a-to" type="date" class="input" [value]="to() ?? ''" />
+        </div>
+        <button type="submit" class="button button-search">Show</button>
+      </form>
+      @if (filtered()) {
+        <div class="count-line">
+          @if (actor()) {
+            <ul class="chips">
+              <li>
+                <button type="button" class="chip" (click)="set({ actor: null, skip: null })">
+                  Person: {{ personName() }} <i class="icon icon-common icon-times" aria-hidden="true"></i><span class="visually-hidden">, remove this filter</span>
+                </button>
+              </li>
+            </ul>
           }
-        </select>
-      </div>
-      <div class="field">
-        <label for="a-from">From</label>
-        <input #fromBox id="a-from" type="date" class="input" [value]="from() ?? ''" />
-      </div>
-      <div class="field">
-        <label for="a-to">To</label>
-        <input #toBox id="a-to" type="date" class="input" [value]="to() ?? ''" />
-      </div>
-      <button type="submit" class="button button-search">Show</button>
-    </form>
-    @if (filtered()) {
-      <div class="count-line">
-        @if (actor()) {
-          <ul class="chips">
-            <li>
-              <button type="button" class="chip" (click)="set({ actor: null, skip: null })">
-                Person: {{ personName() }} <i class="icon icon-common icon-times" aria-hidden="true"></i><span class="visually-hidden">, remove this filter</span>
-              </button>
-            </li>
-          </ul>
-        }
-        <button type="button" class="link-button" (click)="set({ stream: null, actor: null, action: null, from: null, to: null, skip: null })">
-          Clear the filters
-        </button>
-      </div>
-    }
+          <button type="button" class="link-button" (click)="set({ stream: null, actor: null, action: null, from: null, to: null, skip: null })">
+            Clear the filters
+          </button>
+        </div>
+      }
 
-    @if (audit.error()) {
-      <app-load-error [error]="audit.error()" (retry)="audit.reload()" />
-    } @else if (page(); as p) {
-      @if (broken().length) {
-        <div class="notice is-danger" role="alert">
-          <h2>A chain does not match its checks</h2>
-          <p>
-            Streams on this page: {{ broken().join(', ') }}. A row may have been changed outside the Registry, so leave the database as it is and tell the maintainer.
-          </p>
-        </div>
-      } @else if (p.items.length) {
-        <p><span class="state is-positive">Chain intact</span> for every event on this page.</p>
-      }
-      @if (p.items.length) {
-        <div class="table-wrap" tabindex="0" role="region" aria-label="Audit events">
-          <table class="table">
-            <thead>
-              <tr>
-                <th scope="col">Time</th>
-                <th scope="col">Action</th>
-                <th scope="col">By</th>
-                <th scope="col">About</th>
-                <th scope="col">Details</th>
-                <th scope="col">Chain</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (e of p.items; track e.stream + e.seq) {
+      @if (audit.error()) {
+        <app-load-error [error]="audit.error()" (retry)="audit.reload()" />
+      } @else if (page(); as p) {
+        @if (broken().length) {
+          <div class="notice is-danger" role="alert">
+            <h2>A chain does not match its checks</h2>
+            <p>
+              Streams on this page: {{ broken().join(', ') }}. A row may have been changed outside the Registry, so leave the database as it is and tell the maintainer.
+            </p>
+          </div>
+        } @else if (p.items.length) {
+          <p><span class="state is-positive"><i class="icon icon-common icon-check-circle" aria-hidden="true"></i> Chain intact</span> for every event on this page.</p>
+        }
+        @if (p.items.length) {
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Audit events">
+            <table class="table">
+              <thead>
                 <tr>
-                  <td class="nowrap">{{ e.at | date: 'd MMM y, HH:mm' }}</td>
-                  <td>{{ label(e.action) }}</td>
-                  <td>
-                    @if (e.actor; as person) {
-                      <a [routerLink]="['/admin/accounts', person.id]">{{ person.name }}</a>
-                    } @else {
-                      The Registry
-                    }
-                    <br /><span class="muted">{{ role(e.role) }}</span></td>
-                  <td>
-                    @let place = about(e);
-                    @if (place.link; as link) {
-                      <a [routerLink]="link">{{ place.text }}</a>
-                    } @else {
-                      <code>{{ place.text }}</code>
-                    }
-                  </td>
-                  <td class="details">
-                    {{ e.reason ?? detail(e.detail) }}
-                    @if (e.changedFields.length) {
-                      <span class="muted">{{ fields(e) }}</span>
-                    }
-                  </td>
-                  <td>
-                    <span class="state" [class.is-positive]="e.intact" [class.is-danger]="!e.intact">
-                      {{ e.intact ? 'Intact' : 'Broken' }}
-                    </span>
-                  </td>
+                  <th scope="col">Time</th>
+                  <th scope="col">Action</th>
+                  <th scope="col">By</th>
+                  <th scope="col">About</th>
+                  <th scope="col">Details</th>
+                  <th scope="col">Chain</th>
                 </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-        <app-pager [total]="p.total" [skip]="p.skip" [limit]="p.limit" (skipChange)="set({ skip: $event || null })" />
+              </thead>
+              <tbody>
+                @for (e of p.items; track e.stream + e.seq) {
+                  <tr>
+                    <td class="nowrap">{{ e.at | date: 'd MMM y, HH:mm' }}</td>
+                    <td>{{ label(e.action) }}</td>
+                    <td>
+                      @if (e.actor; as person) {
+                        <a [routerLink]="['/admin/accounts', person.id]">{{ person.name }}</a>
+                      } @else {
+                        The Registry
+                      }
+                      <br /><span class="muted">{{ role(e.role) }}</span></td>
+                    <td>
+                      @let place = about(e);
+                      @if (place.link; as link) {
+                        <a [routerLink]="link">{{ place.text }}</a>
+                      } @else {
+                        <code>{{ place.text }}</code>
+                      }
+                    </td>
+                    <td class="details">
+                      {{ e.reason ?? detail(e.detail) }}
+                      @if (e.changedFields.length) {
+                        <span class="muted">{{ fields(e) }}</span>
+                      }
+                    </td>
+                    <td>
+                      <span class="state" [class.is-positive]="e.intact" [class.is-danger]="!e.intact">
+                        <i class="icon icon-common" [class]="e.intact ? 'icon-check-circle' : 'icon-exclamation-triangle'" aria-hidden="true"></i>
+                        {{ e.intact ? 'Intact' : 'Broken' }}
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <app-pager [total]="p.total" [skip]="p.skip" [limit]="p.limit" (skipChange)="set({ skip: $event || null })" />
+        } @else {
+          <div class="empty"><p>No event matches.</p></div>
+        }
       } @else {
-        <div class="empty"><p>No event matches.</p></div>
+        <app-loading label="Loading events" />
       }
-    } @else {
-      <app-loading label="Loading events" />
-    }
+    </div>
   `,
   styleUrl: './rows.scss',
   styles: `

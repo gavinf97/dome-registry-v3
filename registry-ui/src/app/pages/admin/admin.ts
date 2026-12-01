@@ -2,46 +2,41 @@ import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AdminDesk } from './desk';
 
-/** The navy bar of the News page, as links, because each part has an address of its own. */
+/** The parts of the administration, as links above the head of each part. */
 @Component({
   selector: 'app-admin',
   imports: [RouterLink, RouterLinkActive, RouterOutlet],
   providers: [AdminDesk],
   template: `
-    <div class="page">
-      <nav aria-label="Administration">
-        <ul>
-          @for (link of links(); track link.path) {
-            <li>
-              <a [routerLink]="link.path" routerLinkActive="is-active" ariaCurrentWhenActive="page">
-                <i class="icon icon-common" [class]="'icon-' + link.icon" aria-hidden="true"></i>
-                <span
-                  >{{ link.label }}
-                  @if (link.count) {
-                    <span class="count">{{ link.count }}<span class="visually-hidden"> open</span></span>
-                  }
-                </span>
-              </a>
-            </li>
-          }
-        </ul>
-      </nav>
-      <router-outlet />
-    </div>
+    <nav aria-label="Administration">
+      <ul>
+        @for (link of links(); track link.path) {
+          <li>
+            <a [routerLink]="link.path" routerLinkActive="is-active" ariaCurrentWhenActive="page">
+              <i class="icon icon-common" [class]="'icon-' + link.icon" aria-hidden="true"></i>
+              <span
+                >{{ link.label }}
+                @if (link.count) {
+                  <span class="count">{{ link.count }}<span class="visually-hidden"> open</span></span>
+                }
+              </span>
+            </a>
+          </li>
+        }
+      </ul>
+    </nav>
+    <router-outlet />
   `,
   styles: `
     nav {
-      --dome-focus: var(--dome-surface);
-
-      margin-bottom: var(--space-5);
-      overflow: hidden;
-      border-radius: var(--radius-card);
-      background: var(--dome-navy);
+      border-bottom: 1px solid var(--dome-border);
+      background: var(--dome-surface);
     }
     ul {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      margin: 0;
+      max-width: 1200px;
+      margin: 0 auto;
       padding: 0;
       list-style: none;
     }
@@ -61,25 +56,26 @@ import { AdminDesk } from './desk';
     a {
       display: flex;
       align-items: center;
-      justify-content: center;
       gap: var(--space-2);
       height: 100%;
-      min-height: 52px;
-      padding: var(--space-2) var(--space-3);
-      color: var(--dome-surface);
+      min-height: 48px;
+      padding: var(--space-2) var(--space-4);
+      color: var(--dome-navy);
+      font-size: var(--text-sm);
       font-weight: 700;
       line-height: 1.25;
       text-decoration: none;
-      outline-offset: -5px;
+      outline-offset: -4px;
     }
-    @media (max-width: 991px) {
+    @media (min-width: 992px) {
       a {
-        justify-content: flex-start;
+        justify-content: center;
+        font-size: var(--text-md);
       }
     }
     a:hover {
-      background: var(--dome-navy-deep);
-      color: var(--dome-surface);
+      background: var(--dome-navy-tint);
+      color: var(--dome-navy);
     }
     a.is-active {
       --dome-focus: var(--dome-navy-deep);
@@ -96,8 +92,8 @@ import { AdminDesk } from './desk';
       margin-left: var(--space-1);
       padding: 0 var(--space-1);
       border-radius: 12px;
-      background: var(--dome-surface);
-      color: var(--dome-navy-deep);
+      background: var(--dome-navy);
+      color: var(--dome-surface);
       font-size: var(--text-sm);
       text-align: center;
     }

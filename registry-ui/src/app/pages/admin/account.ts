@@ -14,6 +14,7 @@ import { RegistryTitle } from '../../core/title.strategy';
 import { JournalPicker } from '../../shared/journal-picker';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
+import { PageBand } from '../../shared/page-band';
 import { ReasonDialog } from '../../shared/reason-dialog';
 import { StateTag } from '../../shared/state-tag';
 import { SignInIds } from '../account/sign-in-ids';
@@ -25,7 +26,7 @@ type HeldGrant = AccountRecord['grants'][number];
 /** One person: who they are, how they sign in, what they may do and what they did. */
 @Component({
   selector: 'app-admin-account',
-  imports: [ActivityList, DatePipe, JournalPicker, LoadError, Loading, ReasonDialog, RoleMarks, RouterLink, SignInIds, StateTag],
+  imports: [ActivityList, DatePipe, JournalPicker, LoadError, Loading, PageBand, ReasonDialog, RoleMarks, RouterLink, SignInIds, StateTag],
   templateUrl: './account.html',
   styleUrl: './account.scss',
 })
