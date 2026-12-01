@@ -107,12 +107,12 @@ export class CopilotService {
 
   private whyNot(health: CopilotHealth | null, left: number, room: boolean): string | undefined {
     if (!this.client.configured) return 'Copilot is not set up on this server.';
-    if (!health) return 'Copilot is not available. Try again later.';
-    if (!health.defaultAvailable) return 'The default model is off. You can use your own key.';
+    if (!health) return 'Copilot is not available, please try again later.';
+    if (!health.defaultAvailable) return 'The default model is off, but you can use your own key.';
     if (left === 0)
-      return 'You have used your runs on the default model for today. You can use your own key.';
+      return 'You have used your runs on the default model for today, but you can use your own key.';
     if (!room)
-      return 'The daily budget for the default model is used up. It starts again at midnight UTC. You can use your own key.';
+      return 'The daily budget for the default model is used up until midnight UTC, but you can use your own key.';
     return undefined;
   }
 
@@ -128,7 +128,7 @@ export class CopilotService {
       throw new ServiceUnavailableException('Copilot is not set up on this server.');
     if (dto.consentVersion !== CONSENT_VERSION)
       throw new ConflictException(
-        'The notice about Copilot has changed. Reload the page and read it again.',
+        'The notice about Copilot has changed, so reload the page and read it again.',
       );
     const own = OWN_KEY_PRESETS.find((p) => p.id === dto.choice);
     if (own && !KEY.test(key ?? ''))
@@ -138,9 +138,12 @@ export class CopilotService {
     const target = await this.target(actor, dto.entryId);
     const text = await this.source(dto, pdfs, target);
     const health = await this.client.health();
-    if (!health) throw new ServiceUnavailableException('Copilot is not available. Try later.');
+    if (!health)
+      throw new ServiceUnavailableException('Copilot is not available, please try again later.');
     if (!own && !health.defaultAvailable)
-      throw new ServiceUnavailableException('The default model is off. You can use your own key.');
+      throw new ServiceUnavailableException(
+        'The default model is off, but you can use your own key.',
+      );
 
     const run = await this.begin(actor, dto, target, health, own?.models[0]);
     const day = dayOf(run.startedAt);
@@ -152,7 +155,7 @@ export class CopilotService {
       if (!own) {
         if (!(await this.spend.reserve(day, MAX_RUN_USD, this.config.copilot.dailySpendCapUsd)))
           throw new HttpException(
-            'The daily budget for the default model is used up. It starts again at midnight UTC. You can use your own key.',
+            'The daily budget for the default model is used up until midnight UTC, but you can use your own key.',
             429,
           );
         reserved = MAX_RUN_USD;
@@ -191,7 +194,7 @@ export class CopilotService {
       this.logger.warn(`Run ${run._id.toHexString()} ended early (${outcome.state})`);
       if (abort.signal.aborted) return;
       if (!res.headersSent)
-        throw new ServiceUnavailableException('Copilot is not available. Try again later.');
+        throw new ServiceUnavailableException('Copilot is not available, please try again later.');
     } finally {
       this.active.delete(runId);
       await this.finish(run, day, reserved, outcome);
@@ -266,7 +269,7 @@ export class CopilotService {
         {
           type: 'error',
           code: 'internal',
-          message: 'The run stopped early. The answers that arrived are saved.',
+          message: 'The run stopped early, but the answers that arrived are saved.',
           fatal: true,
         },
         signal,
@@ -422,9 +425,7 @@ export class CopilotService {
           .exec()
       : null;
     if (revision && !EDITABLE_STATES.has(revision.state))
-      throw new ConflictException(
-        'This entry is in review. Take it back to a draft before you use Copilot.',
-      );
+      throw new ConflictException('Take this entry back from review before you use Copilot.');
     const title = revision?.publication?.title?.slice(0, 1000);
     const known = (id: 'pmcid' | 'pmid' | 'doi'): string | undefined =>
       entry.normalised?.[id] || revision?.publication?.[id] || undefined;
@@ -451,17 +452,17 @@ export class CopilotService {
       throw new BadRequestException('Use either the open full text or PDF files.');
     const text = await this.openText(target);
     if (Buffer.byteLength(text) > 4 * 1024 * 1024)
-      throw new UnprocessableEntityException('The open full text is too long. Add the PDF.');
+      throw new UnprocessableEntityException('The open full text is too long, please add the PDF.');
     return text;
   }
 
   /** Open full text. A PMCID that is looked up here serves this run and is not stored. */
   private async openText(target: Target): Promise<string> {
     const missing = new UnprocessableEntityException(
-      'No open full text was found for this paper. Add the PDF.',
+      'No open full text was found for this paper, please add the PDF.',
     );
     const down = new ServiceUnavailableException(
-      'The open full text could not be fetched just now. Try again soon, or add the PDF.',
+      'The open full text could not be fetched, so try again soon or add the PDF.',
     );
     const resolver = this.resolver;
     if (!resolver || !(target.pmcid ?? target.identifier)) throw missing;
@@ -474,7 +475,7 @@ export class CopilotService {
         // Crossref knows no PubMed ids. An answer with neither may mean Europe PMC was away.
         if (found && !pmcid && !found.normalised.pmid)
           throw new UnprocessableEntityException(
-            'No open full text was found for this paper, or Europe PMC did not answer. Try again soon, or add the PDF.',
+            'No open full text was found or Europe PMC did not answer, so try again soon or add the PDF.',
           );
       }
       if (!pmcid) throw missing;
@@ -541,7 +542,7 @@ export class CopilotService {
       await this.runs.deleteOne({ _id: run._id }).maxTimeMS(TIME);
       if (running > 1) throw new ConflictException('You already have a run in progress.');
       throw new HttpException(
-        'You have used your runs on the default model for today. You can use your own key.',
+        'You have used your runs on the default model for today, but you can use your own key.',
         429,
       );
     }

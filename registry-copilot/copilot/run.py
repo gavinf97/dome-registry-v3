@@ -95,7 +95,9 @@ class Run:
             log.error("run failed with %s", type(error).__name__)
             await self._last_usage()
             await self._error(
-                RunError("internal", "Something went wrong. Nothing was saved. Try again."),
+                RunError(
+                    "internal", "Something went wrong and nothing was saved, please try again."
+                ),
                 fatal=True,
             )
         finally:
@@ -137,7 +139,7 @@ class Run:
             if len(text) > MAX_CHARACTERS:
                 raise fault("too_long")
             if len("".join(text.split())) < 200:
-                raise RunError("no_text", "The open full text is empty. Add the PDF instead.")
+                raise RunError("no_text", "The open full text is empty, please add the PDF.")
             self._documents.append(await self._made_safe(0, [text]))
         else:
             await self._read_files()
@@ -276,14 +278,16 @@ class Run:
         for suffix in ("", prompts.RETRY_LINE):
             result = await self._ask(task + suffix, schema, wanted, least, paper)
             if result.declined:
-                raise RunError("internal", "The model declined to answer. Try another model.")
+                raise RunError(
+                    "internal", "The model declined to answer, please try another model."
+                )
             try:
                 return read(result.text)
             except parse.BadOutput:
                 log.info("output not usable, cut short %s", result.cut_short)
                 if result.cut_short and result.text.strip():
                     break
-        raise RunError("internal", "The model did not give answers in a usable form. Try again.")
+        raise RunError("internal", "The model gave no usable answers, please try again.")
 
     async def _check(self) -> None:
         answer, reason = await self._ask_gate()
@@ -292,8 +296,8 @@ class Run:
         if not answer:
             raise RunError(
                 "not_ml",
-                "Copilot found no machine learning method in this paper. If that is wrong, fill in "
-                "the form by hand.",
+                "Copilot found no machine learning method in this paper, but you can still fill "
+                "in the form by hand.",
             )
 
     async def _ask_gate(self) -> tuple[bool, str]:

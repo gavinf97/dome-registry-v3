@@ -344,7 +344,7 @@ const routes: [string, RegExp, Handler][] = [
     return clone(me());
   }],
   ['POST', /^\/api\/account\/confirm-email$/, (r) => {
-    if (body<{ token: string }>(r).token === 'expired') throw new Fail(400, 'This link was already used or has expired. Save your email address again to get a new one.');
+    if (body<{ token: string }>(r).token === 'expired') throw new Fail(400, 'This link was used or has expired, so save your email address again to get a new one.');
     return null;
   }],
   ['GET', /^\/api\/account\/claims$/, () => {
@@ -366,7 +366,7 @@ const routes: [string, RegExp, Handler][] = [
   ['POST', /^\/api\/resolve$/, (r) => {
     need();
     const id = body<{ identifier: string }>(r).identifier;
-    if (/nothing/.test(id)) throw new Fail(404, 'We found no paper with this identifier. Check it, or give the title instead.');
+    if (/nothing/.test(id)) throw new Fail(404, 'We found no paper with this identifier, so check it or give the title instead.');
     const unlisted = /unlisted/.test(id);
     const preprint = /preprint/.test(id);
     return {
@@ -459,7 +459,7 @@ const routes: [string, RegExp, Handler][] = [
     const problems = [];
     if (w.copy.publishedVersion && !b.changeNote) problems.push({ path: 'changeNote', message: 'Say what changed in this version.' });
     if (!w.copy.score.total) problems.push({ path: 'content', message: 'Answer at least one question.' });
-    if (problems.length) throw new Fail(422, 'This entry is not ready to send. Fix the points listed and try again.', { problems });
+    if (problems.length) throw new Fail(422, 'Fix the points listed before you send this entry.', { problems });
     w.copy.state = 'submitted';
     w.copy.changeNote = b.changeNote;
     w.submittedAt = new Date().toISOString();
@@ -506,7 +506,7 @@ const routes: [string, RegExp, Handler][] = [
       { seq: 89, at: '2026-11-17T15:02:00Z', actor: w.submitter, role: 'owner', action: 'saved', changedFields: ['evaluation/confidence', 'dataset/splits'] },
       ...(entry?.trail ?? []),
     ];
-    return { working: workingView(w), published: entry?.detail, diff: w.copy.state === 'published' ? [] : diff(entry?.detail, w.copy), notes: clone(w.notes), trail, trailIntact: true, locked: false, copilotWarnings: [{ text: 'The PDF that Copilot read had hidden text that tries to direct AI tools. It was left out. Check every answer against the paper.', pages: [2] }],
+    return { working: workingView(w), published: entry?.detail, diff: w.copy.state === 'published' ? [] : diff(entry?.detail, w.copy), notes: clone(w.notes), trail, trailIntact: true, locked: false, copilotWarnings: [{ text: 'The PDF had hidden text that tries to direct AI tools, which was left out, so check every answer against the paper.', pages: [2] }],
       can: { ...can, ...(w.copy.state === 'submitted' ? {} : { 'entry.approve': false, 'entry.requestChanges': false, 'entry.reject': false }) }, assignedTo: w.assignedTo };
   }],
   ['POST', /^\/api\/reviewing\/([^/]+)\/(approve|request-changes|reject)$/, (r, [, id, action]) => {
@@ -569,7 +569,7 @@ const routes: [string, RegExp, Handler][] = [
     const a = adminAccounts.find((x) => x.id === b.accountId)!;
     const results = b.ids.map((id) => {
       const w = findWorking(id);
-      if (w.ownerId === a.id) return { id, ok: false, message: 'This person does not review for the journal of this entry. Give them access first.' };
+      if (w.ownerId === a.id) return { id, ok: false, message: 'This person does not review for the journal, so give them access first.' };
       w.assignedTo = { id: a.id, name: a.name };
       return { id, ok: true };
     });

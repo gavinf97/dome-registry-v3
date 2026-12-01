@@ -52,7 +52,7 @@ describe('errors', () => {
   it('say something useful without one, and never show a raw body', () => {
     expect(errorMessage(http(0, null))).toContain('still on this page');
     expect(errorMessage(http(502, '<html>Bad gateway</html>'))).not.toContain('html');
-    expect(errorMessage(http(429, null))).toContain('Wait a minute');
+    expect(errorMessage(http(429, null))).toContain('in a minute');
   });
 
   it('are read through the wrapper a resource adds', () => {

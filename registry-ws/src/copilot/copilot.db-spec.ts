@@ -582,7 +582,7 @@ describe('Copilot routes', () => {
   it('gives everything back when the service is busy or away', async () => {
     respond = (res) => {
       res.writeHead(503);
-      res.end(JSON.stringify({ detail: 'Copilot is busy. Try again in a few minutes.' }));
+      res.end(JSON.stringify({ detail: 'Copilot is busy, please try again in a few minutes.' }));
     };
     const res = await post().expect(503);
     expect(text(res)).toContain('busy');

@@ -159,7 +159,7 @@ export class WriterTools {
 
   async conflict(
     shortid: string,
-    message = 'Someone else changed this entry first. Your text is still here. Compare the two before you save again.',
+    message = 'Someone else changed this entry first, so compare the two texts before you save again.',
   ): Promise<ConflictException> {
     const entry = await this.access.load(shortid);
     const revision =

@@ -72,7 +72,7 @@ export class AccountsAdminService {
   ): Promise<AdminAccountDto> {
     if (!can(actor, 'account.manage'))
       throw new ForbiddenException('Only an administrator can do this.');
-    if (!reason.trim()) throw new BadRequestException('Give a reason. It is kept in the trail.');
+    if (!reason.trim()) throw new BadRequestException('Give a reason to keep in the trail.');
     if (id === actor.accountId)
       throw new BadRequestException('You cannot suspend the account you are using.');
     const notFound = new NotFoundException('This account was not found.');

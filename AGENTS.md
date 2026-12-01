@@ -54,7 +54,7 @@ The lab database has no login and shares its host with other services. Anyone on
 
 ## Writing
 
-`docs/writing/STYLE.md` applies to every word a person reads: pages, errors, emails, README files and commit messages. `npm run check:copy` enforces part of it. The main points: plain words, short sentences, British spelling, no em or en dashes, no emoji, no sales language.
+`docs/writing/STYLE.md` applies to every word a person reads: pages, errors, emails, README files and commit messages. `npm run check:copy` enforces part of it. The main points: plain words, one line for each hint instead of several short sentences, British spelling, no em or en dashes, no emoji, no sales language.
 
 ## Design
 

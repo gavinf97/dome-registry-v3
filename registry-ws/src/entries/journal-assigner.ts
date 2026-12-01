@@ -34,7 +34,7 @@ export class JournalAssigner {
     } catch {
       this.logger.warn('An identifier lookup failed.');
       throw new ServiceUnavailableException(
-        'We could not look up this paper just now. Please try again in a few minutes.',
+        'We could not look up this paper, please try again in a few minutes.',
       );
     }
   }

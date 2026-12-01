@@ -61,7 +61,7 @@ export class AssignmentService {
     if (!entry || entry.purgedAt) throw new NotFoundException('We could not find this entry.');
     if (reviewer && !can(reviewer, 'entry.note', factsOf(entry)))
       throw new UnprocessableEntityException(
-        'This person does not review for the journal of this entry. Give them access first.',
+        'This person does not review for the journal, so give them access first.',
       );
     return this.writer.assign(actor, shortid, { accountId: reviewer?.accountId ?? null });
   }
@@ -79,6 +79,6 @@ export class AssignmentService {
   private reason(err: unknown): string {
     if (err instanceof HttpException) return err.message;
     this.logger.error(`Assignment failed (${err instanceof Error ? err.name : 'fault'})`);
-    return 'We could not assign this entry. Please try again.';
+    return 'We could not assign this entry, please try again.';
   }
 }

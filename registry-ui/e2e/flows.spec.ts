@@ -188,7 +188,7 @@ test.describe('writing an entry', () => {
     await page.getByRole('button', { name: 'Draft with DOME Copilot' }).click();
     await expect(page.getByRole('heading', { name: 'Draft ready' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/Filled in from the paper:.*Title, Year/)).toBeVisible();
-    await expect(page.getByText(/We could not confirm that it is for this paper/)).toBeVisible();
+    await expect(page.getByText(/we could not confirm that it is for this paper/)).toBeVisible();
     await expectAccessible(page);
   });
 
@@ -337,7 +337,7 @@ test.describe('account', () => {
 
   test('an email link opened signed out asks to sign in and does not pass the token on', async ({ page }) => {
     await page.goto('/account/confirm-email?fast&as=visitor#token=abc');
-    await expect(page.getByText('Then open the link in your email again.')).toBeVisible();
+    await expect(page.getByText('then open the link in your email again.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Sign in' }).last()).not.toHaveAttribute('href', /abc/);
   });
 
@@ -439,7 +439,7 @@ test.describe('reviewing', () => {
     await page.keyboard.press('Enter');
     await page.getByLabel(/Last day/).fill('2027-06-30');
     await page.getByRole('button', { name: 'Add curator' }).click();
-    await expect(page.getByText('Ends on 30 Jun 2027')).toBeVisible();
+    await expect(page.getByText('ends on 30 Jun 2027')).toBeVisible();
   });
 });
 

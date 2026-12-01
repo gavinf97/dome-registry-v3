@@ -17,7 +17,7 @@
         <h2>Sent for review</h2>
         <p>
           {{ c.journalRef ? 'The curators of ' + c.journalRef.name + ' can now see it.' : 'DOME admins can now see it.' }}
-          You will hear when it is approved or when a change is needed.
+          You will hear when it is approved or needs a change.
         </p>
         <p><a routerLink="/my-entries">Go to My entries</a></p>
       </div>
@@ -72,7 +72,7 @@
         <p>
           We could not save your changes because {{ staleBy()?.updatedByName || 'someone else' }} saved this entry{{
             staleBy()?.updatedAt ? ' at ' + (staleBy()!.updatedAt | date: 'HH:mm') : ''
-          }}. Your text is still here. Choose which text to keep for each field below.
+          }}. Choose which text to keep for each field.
         </p>
         @for (conflict of conflicts(); track conflict.path) {
           <div class="conflict">
@@ -120,13 +120,13 @@
                 <p>
                   {{ journal.name }}
                   <app-info-tip about="the journal"
-                    >Set from the identifier. It decides who reviews the entry, so it cannot be changed here.</app-info-tip
+                    >Set from the identifier, and decides who reviews the entry</app-info-tip
                   >
                 </p>
               } @else {
                 <p>
                   {{ c.publication.journal || 'Not known' }}
-                  <app-info-tip about="the journal">Not in our list of journals. DOME admins review the entry.</app-info-tip>
+                  <app-info-tip about="the journal">Not in our list yet, so DOME admins review the entry</app-info-tip>
                 </p>
                 <app-journal-request [suggested]="c.publication.journal" [entryId]="c.id" />
               }
@@ -241,7 +241,7 @@
             <h2 class="section-heading" id="send-heading">Send for review</h2>
             <p class="measure">
               {{ c.journalRef ? 'The entry goes to the curators of ' + c.journalRef.name + '.' : 'The entry goes to DOME admins.' }}
-              It becomes public after they approve it.
+              It becomes public once approved.
             </p>
             @if (problems().length || waiting().length) {
               <div id="problems" class="notice is-caution" tabindex="-1">

@@ -25,6 +25,6 @@ export class MongoUnavailableFilter implements ExceptionFilter {
       return new HttpException('The request could not be completed.', 500);
     if (exception.name === 'ValidationError' || exception.name === 'CastError')
       return new HttpException('The request could not be completed.', 400);
-    return new ServiceUnavailableException('The database is not available. Please try again soon.');
+    return new ServiceUnavailableException('The database is not available, please try again soon.');
   }
 }

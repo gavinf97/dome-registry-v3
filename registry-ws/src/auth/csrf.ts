@@ -32,6 +32,6 @@ export function assertCsrf(req: Request, publicOrigin: string, csrfHash: string)
   const matches = timingSafeEqual(given, Buffer.from(csrfHash, 'hex'));
   if (!matches || !isSameOrigin(req, publicOrigin))
     throw new ForbiddenException(
-      'We could not check that this request came from the Registry. Nothing was changed. Reload the page and try again.',
+      'Nothing was changed because we could not check this request, please reload the page and try again.',
     );
 }

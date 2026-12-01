@@ -21,7 +21,7 @@ export class QueueController {
   list(@RequiredActor() actor: Actor, @Query() query: QueueQueryDto): Promise<QueuePageDto> {
     if (!can(actor, 'queue.read'))
       throw new ForbiddenException(
-        'You do not review for a journal. An admin can give you access.',
+        'You do not review for a journal, but an admin can give you access.',
       );
     return this.queue.list(actor, query);
   }

@@ -45,7 +45,7 @@ export class AuditService extends AuditLog {
         await new Promise((done) => setTimeout(done, Math.random() * 5 * (attempt + 1)));
       }
     }
-    throw new ServiceUnavailableException('The change could not be recorded. Please try again.');
+    throw new ServiceUnavailableException('The change could not be recorded, please try again.');
   }
 
   async read(

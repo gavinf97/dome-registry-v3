@@ -171,7 +171,9 @@ def create_app(
         if not length.isdecimal() or int(length[:20]) > MAX_BODY:
             return JSONResponse({"detail": "The upload is too large."}, 413)
         if running >= settings.max_runs:
-            return JSONResponse({"detail": "Copilot is busy. Try again in a few minutes."}, 503)
+            return JSONResponse(
+                {"detail": "Copilot is busy, please try again in a few minutes."}, 503
+            )
         running += 1
         folder = Path(tempfile.mkdtemp(prefix="copilot-"))
         cleaned = False

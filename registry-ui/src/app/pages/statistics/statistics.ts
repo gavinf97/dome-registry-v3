@@ -45,7 +45,7 @@ export class Statistics {
   protected readonly yearSummary = computed(() => {
     const top = [...this.years()].sort((a, b) => b.value - a.value)[0];
     return top
-      ? `Entries by year of the paper. The most are from ${top.label}, with ${plural(top.value, 'entry', 'entries')}. The table below has every value.`
+      ? `Entries by year of the paper, most from ${top.label} with ${plural(top.value, 'entry', 'entries')}, as listed in the table below.`
       : '';
   });
   protected readonly scoreSummary = computed(() => {

@@ -143,7 +143,7 @@ export class PdfUploadInterceptor extends Files {
       throw new UnsupportedMediaTypeException('Send the paper as a form upload.');
     const who = req.actor?.accountId ?? '';
     if (this.active.has(who) || this.active.size >= MAX_UPLOADS)
-      throw new ServiceUnavailableException('Copilot is busy. Try again in a few minutes.');
+      throw new ServiceUnavailableException('Copilot is busy, please try again in a few minutes.');
     this.active.set(who, 1);
     try {
       const result = (await super.intercept(context, next)) as Observable<unknown>;
@@ -167,6 +167,6 @@ function plainFault(err: unknown): HttpException {
       `Add PDF files of at most ${MAX_PDF_MB} MB each and ${MAX_TOTAL_MB} MB together.`,
     );
   return new BadRequestException(
-    `The upload could not be read. Add PDF files of at most ${MAX_PDF_MB} MB each.`,
+    `The upload could not be read, please add PDFs of up to ${MAX_PDF_MB} MB each.`,
   );
 }

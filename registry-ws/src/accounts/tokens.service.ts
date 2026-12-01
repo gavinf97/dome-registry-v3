@@ -105,7 +105,7 @@ export class TokensService {
       .deleteOne({ _id: id, accountId: actor.accountId })
       .maxTimeMS(this.config.mongo.maxTimeMs);
     if (result.deletedCount !== 1)
-      throw new NotFoundException('This token was not found. It may already be deleted.');
+      throw new NotFoundException('This token was not found and may already be deleted.');
     await this.record(actor, 'account.token_deleted', new Types.ObjectId(id));
   }
 

@@ -47,9 +47,7 @@ export class AuthMiddleware implements NestMiddleware<AuthRequest, Response> {
     const bearer = /^bearer(?:\s+(.*))?$/i.exec(req.headers.authorization ?? '');
     if (bearer) {
       if (cookie)
-        throw new BadRequestException(
-          'Send a session cookie or an API token. A request cannot use both.',
-        );
+        throw new BadRequestException('Send a session cookie or an API token, but not both.');
       await this.useToken(req, bearer[1]?.trim() ?? '');
     } else if (cookie) {
       await this.useSession(req, cookie);
@@ -62,7 +60,7 @@ export class AuthMiddleware implements NestMiddleware<AuthRequest, Response> {
     const account = accountId && (await this.accounts.live(accountId));
     if (!account || account.suspended)
       throw new UnauthorizedException(
-        'This API token is not valid. Make a new one in your account.',
+        'This API token is not valid, so make a new one in your account.',
       );
     if (!tokenMayCall(req.method, req.originalUrl))
       throw new ForbiddenException('An API token can only read and edit your own drafts.');

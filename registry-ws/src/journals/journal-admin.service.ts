@@ -73,7 +73,8 @@ export class JournalAdminService {
     if (!key || !slug) throw new BadRequestException('Please give a name with letters or digits.');
     const issns = input.issns.map((value) => {
       const issn = normaliseIssn(value);
-      if (!issn) throw new BadRequestException('One ISSN is not valid. Check it and try again.');
+      if (!issn)
+        throw new BadRequestException('One ISSN is not valid, please check it and try again.');
       return issn;
     });
     const index = await this.directory.loaded();

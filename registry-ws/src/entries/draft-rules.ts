@@ -67,7 +67,7 @@ function provenEvidence({ origin, prove }: Change, runId: string): Partial<Answe
 function tokenDraft(change: Change, previous: AnswerProvenance | undefined): Decision {
   if (change.isSame) return { provenance: previous };
   if (!change.wasEmpty && !needsAcceptance(previous))
-    return { problem: 'A person wrote or accepted this answer. Change it on the website.' };
+    return { problem: 'A person wrote or accepted this answer, so change it on the website.' };
   if (change.isEmpty) return { provenance: undefined };
   return { provenance: { source: 'agent_skill', ...evidence(change.origin) } };
 }

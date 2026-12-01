@@ -40,7 +40,7 @@ test.describe('a Copilot run outlives the page', () => {
       void d.accept();
     });
     await startDrafting(page);
-    await expect(page.getByText('You can leave this page. Drafting continues')).toBeVisible();
+    await expect(page.getByText('Drafting continues if you leave this page')).toBeVisible();
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'About' }).click();
     await expect(page.getByRole('heading', { name: 'About the Registry' })).toBeVisible();
     expect(asked).toBe(false);
@@ -134,7 +134,7 @@ test.describe('a Copilot run outlives the page', () => {
     await startDrafting(page);
     await page.getByRole('button', { name: 'Stop drafting' }).click();
     await expect(page.getByRole('heading', { name: 'Drafting stopped' })).toBeVisible();
-    await expect(page.getByText('The answers so far are saved in your entry.')).toBeVisible();
+    await expect(page.getByText('The answers so far are saved in your entry')).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expectAccessible(page);
     const done = Number(await page.getByRole('progressbar').getAttribute('aria-valuenow'));
@@ -151,7 +151,7 @@ test.describe('a Copilot run outlives the page', () => {
     await page.goto(copilot);
     await page.getByRole('button', { name: 'Stop drafting' }).click();
     await expect(page.getByRole('heading', { name: 'Drafting stopped' })).toBeVisible();
-    await expect(page.getByText('The answers so far are saved in your entry.')).toBeVisible();
+    await expect(page.getByText('The answers so far are saved in your entry')).toBeVisible();
   });
 });
 

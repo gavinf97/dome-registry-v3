@@ -10,7 +10,7 @@ People read these pages between other tasks. Help them find the point and move o
 - Do not chain short flat sentences. Join them, or cut to the one that matters.
 - Leave out how the system works unless the reader needs it on that page.
 - Use the everyday word: use, show, start, about, because.
-- Say who does what. "A curator reviews the entry" is clearer than "the entry is reviewed".
+- Say who does what: "A curator reviews the entry" is clearer than "the entry is reviewed".
 - Use British spelling: optimisation, licence (noun), organisation. Schema keys keep their own spelling.
 - No em dashes or en dashes. Use a full stop, a comma, or the word "to" for a range.
 - No emoji. No exclamation marks.
@@ -21,17 +21,23 @@ People read these pages between other tasks. Help them find the point and move o
 - Use a list when the items are parallel. Otherwise write a sentence.
 - Give figures a source and a date, or read them from the API.
 
+### Example
+
+Write "Choose the paper and add supplements - PDFs only, each up to 20 MB".
+
+Do not write "Choose the paper first, then as many supplements as you like. PDF, up to 20 MB each."
+
 ## Errors
 
-Say what happened, what it means for the person's work, and what to do next.
+Say what happened and what to do next in one sentence. Add what it means for the person's work only if they could lose something.
 
-> We could not save your changes because someone else saved this entry at 14:02. Your text is still here. Compare the two versions before you save again.
+> Someone else saved this entry at 14:02, so compare the two texts before you save again.
 
 ## Copilot
 
-Call it "DOME Copilot" or "Copilot". It drafts answers. People check them. State limits plainly.
+Call it "DOME Copilot" or "Copilot". It drafts answers for people to check. State limits plainly.
 
-> Copilot found no sentence in the paper that supports this answer. Check it before you accept it.
+> Copilot found no sentence in the paper to support this answer, so check it before you accept it
 
 Do not write as if the software thinks, understands or knows.
 

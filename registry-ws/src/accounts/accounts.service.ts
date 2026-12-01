@@ -87,7 +87,7 @@ export class AccountsService {
     } else if (dto.email !== undefined && !confirmed) {
       if (!this.limit.allow(actor.accountId, dto.email))
         throw new HttpException(
-          'A confirmation email was sent a short time ago. Check your inbox, or try again later.',
+          'A confirmation email was just sent, so check your inbox or try again later.',
           429,
         );
       confirm = { email: dto.email, token: randomToken(32) };
@@ -143,7 +143,7 @@ export class AccountsService {
       .maxTimeMS(this.config.mongo.maxTimeMs);
     if (result.modifiedCount !== 1)
       throw new BadRequestException(
-        'This link was already used or has expired. Save your email address again to get a new one.',
+        'This link was used or has expired, so save your email address again to get a new one.',
       );
     await this.record(actor, 'account.email_confirmed');
   }

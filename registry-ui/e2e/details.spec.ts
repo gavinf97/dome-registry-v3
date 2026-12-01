@@ -56,7 +56,7 @@ test.describe('optional details', () => {
     await page.getByLabel(/I am allowed to share this paper/).check();
     await page.getByRole('button', { name: 'Draft the details' }).click();
     await expect(page.getByRole('heading', { name: 'Draft ready' })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText('9 details drafted.')).toBeVisible();
+    await expect(page.getByText('9 details drafted')).toBeVisible();
     await expectAccessible(page);
     await page.getByRole('button', { name: 'Check the details' }).click();
     await expect(page.getByText('9 left to check')).toBeVisible();

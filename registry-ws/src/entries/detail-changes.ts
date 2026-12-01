@@ -103,6 +103,8 @@ export function applyDetails(
   }
   result.details = fullDetails(result.details);
   if (Buffer.byteLength(JSON.stringify(result.details)) > LIMITS.detailsBytes)
-    refuse([{ path: 'details', message: 'The details are too long together. Shorten some.' }]);
+    refuse([
+      { path: 'details', message: 'The details are too long together, please shorten some.' },
+    ]);
   return result;
 }

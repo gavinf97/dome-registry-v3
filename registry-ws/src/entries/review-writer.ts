@@ -29,7 +29,7 @@ export class ReviewWriter {
     const working = await this.tools.workingAt(entry, input.rev, ['submitted']);
     this.tools.requireNoProblems(
       this.tools.views.problems(entry, working),
-      'This entry cannot be published yet. Fix the points listed first.',
+      'Fix the points listed before you publish this entry.',
     );
     const previous = await this.tools.store.findRevision(entry.publishedRevisionId);
     const draft = this.tools.copy(working, { decidedBy: idOf(actor), decidedAt: new Date() });
@@ -68,11 +68,9 @@ export class ReviewWriter {
     const entry = await this.tools.access.require(actor, shortid, 'version.restore');
     const old = await this.tools.store.findVersion(entry, input.version);
     if (!old) throw notFound();
-    if (old.hidden) throw new ConflictException('This version is hidden. Show it again first.');
+    if (old.hidden) throw new ConflictException('Show this hidden version again first.');
     if (entry.workingRevisionId)
-      throw new ConflictException(
-        'A new version of this entry is already in progress. Finish or discard it first.',
-      );
+      throw new ConflictException('Finish or discard the new version already in progress first.');
     const now = new Date();
     const restored = this.tools.copy(old, {
       state: 'submitted',
@@ -111,7 +109,7 @@ export class ReviewWriter {
     });
     this.tools.requireNoProblems(
       this.tools.views.problems(entry, draft),
-      'This correction cannot be published. Fix the points listed first.',
+      'Fix the points listed before you publish this correction.',
     );
     const done = await this.publisher.publish(entry, draft, previous);
     await this.recordVersion(

@@ -59,7 +59,7 @@ export class JournalRequestService {
     if (!name) throw new BadRequestException('Please give the name of the journal.');
     const issn = input.issn?.trim() ? normaliseIssn(input.issn) : undefined;
     if (issn === null)
-      throw new BadRequestException('The ISSN is not valid. Check it, or leave it empty.');
+      throw new BadRequestException('The ISSN is not valid, so check it or leave it empty.');
     const url = input.url?.trim() ? webAddress(input.url.trim()) : undefined;
     const entry = input.entryId ? await this.editableEntry(actor, input.entryId) : undefined;
     const requestedBy = new Types.ObjectId(actor.accountId);
@@ -68,7 +68,7 @@ export class JournalRequestService {
       .maxTimeMS(this.config.mongo.maxTimeMs);
     if (open >= MAX_OPEN_EACH)
       throw new HttpException(
-        'You already have many open requests. Please wait until an admin has answered them.',
+        'You have many open requests, please wait until an admin has answered them.',
         HttpStatus.TOO_MANY_REQUESTS,
       );
     const row: JournalRequest = {
@@ -135,7 +135,9 @@ export class JournalRequestService {
         .exists({ _id: new Types.ObjectId(id) })
         .maxTimeMS(this.config.mongo.maxTimeMs);
       if (!exists) throw new NotFoundException('There is no such request.');
-      throw new ConflictException('This request has already been answered. Reload the list.');
+      throw new ConflictException(
+        'This request has already been answered, please reload the list.',
+      );
     }
     await this.audit.append({
       stream: journal ? journalStream(journal.id) : requestStream(row._id),

@@ -78,7 +78,7 @@ export function refusal(actor: Actor, action: Action, entry: EntryHead): string 
   const base = REFUSED[action] ?? 'You cannot do this.';
   const facts = factsOf(entry);
   if (facts.locked && can(actor, action, { ...facts, locked: false }))
-    return `${base} It is locked. Ask an admin to unlock it.`;
+    return `${base} It is locked, so ask an admin to unlock it.`;
   if (facts.ownerId !== null && can(actor, action, { ...facts, ownerId: null }))
     return `${base} You wrote it, so another reviewer must decide.`;
   return base;

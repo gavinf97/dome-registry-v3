@@ -42,7 +42,10 @@ const COPY: Record<Exclude<MailTemplate, 'confirm-email'>, (data: AlertData) => 
   'submission-received': (d) => ({
     subject: named('We received your entry', d),
     action: 'You do not need to do anything now.',
-    more: [...facts(d), 'A reviewer will read the entry. We will write to you with the decision.'],
+    more: [
+      ...facts(d),
+      'A reviewer will read the entry and we will write to you with the decision.',
+    ],
     linkLabel: 'Open your entry',
     path: ownerPath(d),
   }),
@@ -63,7 +66,10 @@ const COPY: Record<Exclude<MailTemplate, 'confirm-email'>, (data: AlertData) => 
   approved: (d) => ({
     subject: named('Your entry is published', d),
     action: 'Read the published entry and check that it is right.',
-    more: [...facts(d), 'You can edit it at any time. Each change is reviewed before it appears.'],
+    more: [
+      ...facts(d),
+      'You can edit it at any time, and each change is reviewed before it appears.',
+    ],
     linkLabel: 'Read the published entry',
     path: publicPath(d),
   }),
@@ -124,7 +130,7 @@ const COPY: Record<Exclude<MailTemplate, 'confirm-email'>, (data: AlertData) => 
 
 const FOOTER = 'You can change which emails you receive on your account page in DOME Registry.';
 const CONFIRM_FOOTER =
-  'If you did not ask for this, ignore this email. The address stays unconfirmed.';
+  'If you did not ask for this, ignore this email and the address stays unconfirmed.';
 
 /** Picks the known fields out of whatever a caller passes, and makes each safe to show. */
 export function alertData(

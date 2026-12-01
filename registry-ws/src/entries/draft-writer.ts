@@ -132,7 +132,7 @@ export class DraftWriter {
         throw new UnprocessableEntityException({
           statusCode: 422,
           message:
-            'We found no paper for this identifier. Check it, or enter the details yourself.',
+            'We found no paper for this identifier, so check it or enter the details yourself.',
           problems: [{ path: 'identifier', message: 'No paper was found.' }],
         });
       const assignment = await this.journals.fromResolved(found);
@@ -151,7 +151,7 @@ export class DraftWriter {
       const candidate = attempt === 0 ? entry : { ...entry, shortid: newShortId() };
       if (await this.tools.store.insertEntry(candidate)) return candidate;
     }
-    throw new ServiceUnavailableException('The entry could not be created. Please try again.');
+    throw new ServiceUnavailableException('The entry could not be created, please try again.');
   }
 
   private async publishedAt(entry: Entry, rev: number): Promise<Revision> {
@@ -165,7 +165,7 @@ export class DraftWriter {
     if (working?.state === 'submitted')
       throw await this.tools.conflict(
         entry.shortid,
-        'This entry is with the reviewers. Take it back before you change it.',
+        'Take this entry back from the reviewers before you change it.',
       );
     return this.tools.workingAt(entry, rev, EDITABLE);
   }

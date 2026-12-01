@@ -131,7 +131,7 @@ export class ResolverService extends IdentifierResolver {
       (id.kind === 'doi' ? await attempt('Crossref', () => this.crossref.find(id.value)) : null);
     if (!found && unavailable)
       throw new ServiceUnavailableException(
-        'We could not look up this paper just now. Try again soon, or enter the details by hand.',
+        'We could not look up this paper, so try again soon or enter the details by hand.',
       );
     return { paper: found, partial: unavailable };
   }

@@ -18,7 +18,7 @@ export class LookupLimit {
     }
     if (++window.count > PER_WINDOW)
       throw new HttpException(
-        'That is many lookups in one minute. Please wait a minute and try again.',
+        'Too many lookups, please try again in a minute.',
         HttpStatus.TOO_MANY_REQUESTS,
       );
   }

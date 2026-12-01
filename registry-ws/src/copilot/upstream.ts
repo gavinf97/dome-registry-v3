@@ -43,7 +43,7 @@ const CACHE_MS = 10_000;
 const UNREACHED = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT']);
 /** Sentences we wrote in registry-copilot. Any other text from it is not passed on. */
 const DETAILS = new Set([
-  'Copilot is busy. Try again in a few minutes.',
+  'Copilot is busy, please try again in a few minutes.',
   "Copilot's own model is not available.",
   'Add your key for this provider.',
   'A file is larger than 20 MB.',
@@ -131,7 +131,7 @@ export class CopilotClient {
     }
     const known = typeof detail === 'string' && DETAILS.has(detail) ? detail : undefined;
     const status = [400, 413, 415].includes(res.status) && known ? res.status : 503;
-    return new NotStarted(status, known ?? 'Copilot is not available. Try again later.');
+    return new NotStarted(status, known ?? 'Copilot is not available, please try again later.');
   }
 }
 

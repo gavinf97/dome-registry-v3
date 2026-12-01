@@ -28,7 +28,7 @@ export class SubmitWriter {
     entry = checked.entry;
     this.tools.requireNoProblems(
       this.tools.views.problems(entry, checked.revision),
-      'This entry is not ready to send. Fix the points listed and try again.',
+      'Fix the points listed before you send this entry.',
     );
     // First, so that a crash cannot leave a submitted entry that its curators cannot see.
     const sentAt = await this.tools.store.markSent(entry._id);

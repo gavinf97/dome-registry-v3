@@ -100,7 +100,7 @@ export class AdminEntriesController {
     requireAdmin(actor, 'entry.purge');
     if (confirm !== id)
       throw new BadRequestException(
-        'The id you typed is not the id of this entry. Nothing was removed.',
+        'The id you typed is not the id of this entry, so nothing was removed.',
       );
     return this.writer.purge(actor, id, { confirm, reason });
   }

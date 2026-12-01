@@ -214,28 +214,30 @@ def _fault(status: int, body: bytes, own_key: bool) -> RunError:
         if own_key:
             return RunError(
                 "key_refused",
-                "The provider did not accept your key. Check the key and that it may use this "
-                "model.",
+                "The provider did not accept your key, so check the key and that it may use "
+                "this model.",
             )
         return RunError(
             "provider_down",
-            "Copilot's own model is not available. Try later or use your own key.",
+            "Copilot's own model is not available, so try later or use your own key.",
         )
     if status in (402, 429):
         return RunError(
             "quota",
-            "The provider has no capacity or credit left for this key. Wait, or check the account "
-            "with the provider.",
+            "The provider has no capacity or credit left for this key, so wait or check the "
+            "account with the provider.",
         )
     if status == 413 or (status in (400, 422) and ("context" in words or "too long" in words)):
-        return RunError("too_long", "The paper is too long for this model. Choose another model.")
+        return RunError("too_long", "The paper is too long for this model, please choose another.")
     if status == 404:
         return RunError(
-            "internal", "The provider does not offer this model to this key. Choose another model."
+            "internal", "The provider does not offer this model to this key, please choose another."
         )
     if status < 400 or status >= 500:
-        return RunError("provider_down", "The provider is not answering. Try again later.")
-    return RunError("internal", "The provider did not accept the request. Try another model.")
+        return RunError("provider_down", "The provider is not answering, please try again later.")
+    return RunError(
+        "internal", "The provider did not accept the request, please try another model."
+    )
 
 
 def new_http_client() -> httpx.AsyncClient:
@@ -275,7 +277,7 @@ class Caller:
 
     async def ask(self, call: Call) -> Completion:
         url, headers, body = _request(self._provider, self._key, self.model, call, self._thinking)
-        down = RunError("provider_down", "The provider is not answering. Try again later.")
+        down = RunError("provider_down", "The provider is not answering, please try again later.")
         for attempt in range(1, MAX_TRIES + 1):
             wait = min(20.0, 1.5 * 2**attempt) * random.uniform(0.5, 1.0)  # noqa: S311
             try:

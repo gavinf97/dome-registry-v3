@@ -22,10 +22,10 @@ _MESSAGES = {
     "not_pdf": ("bad_pdf", "This file is not a PDF. Choose the PDF of the paper."),
     "encrypted": (
         "bad_pdf",
-        "This PDF is protected by a password. Save a copy without one and try again.",
+        "This PDF has a password, so save a copy without one and try again.",
     ),
-    "malformed": ("bad_pdf", "This PDF could not be read. It may be damaged."),
-    "timeout": ("bad_pdf", "This PDF took too long to read. Try a simpler copy of the file."),
+    "malformed": ("bad_pdf", "This PDF could not be read and may be damaged."),
+    "timeout": ("bad_pdf", "This PDF took too long to read, please try a simpler copy."),
     "too_long": (
         "too_long",
         f"The files are longer than {MAX_PAGES} pages or {MAX_CHARACTERS:,} characters each. "
@@ -33,7 +33,7 @@ _MESSAGES = {
     ),
     "no_text": (
         "no_text",
-        "This PDF has no text that can be read. It may be a scan. Use a copy with selectable text.",
+        "This PDF has no readable text and may be a scan, please use a copy with selectable text.",
     ),
 }
 

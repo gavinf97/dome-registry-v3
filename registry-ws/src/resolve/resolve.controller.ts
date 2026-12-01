@@ -52,13 +52,13 @@ export class ResolveController {
     if (actor.suspended) throw new ForbiddenException('This account is suspended.');
     if (!parseIdentifier(identifier))
       throw new BadRequestException(
-        'We could not read that as a DOI, PMID, PMCID or web address of a paper. Check it and try again.',
+        'We could not read that as a DOI, PMID, PMCID or web address, please check it and try again.',
       );
     this.limit.take(actor.accountId);
     const found = await this.resolver.resolve(identifier);
     if (!found)
       throw new NotFoundException(
-        'We could not find this paper in Europe PMC or Crossref. Check the identifier, or enter the details by hand.',
+        'We could not find this paper in Europe PMC or Crossref, so check the identifier or enter the details by hand.',
       );
     const { publication, journalId, journalStatus, openAccess, licence, fullText } = found;
     return {

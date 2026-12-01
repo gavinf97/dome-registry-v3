@@ -159,7 +159,7 @@ export class Editor implements HasUnsavedWork {
       case 'held':
         return 'Saved, except for a detail that needs a correction';
       case 'conflict':
-        return 'Not saved. Compare the two versions';
+        return 'Not saved, compare the two versions';
       default:
         return this.savedAt() ? 'Saved' : 'All changes saved';
     }

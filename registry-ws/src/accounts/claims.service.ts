@@ -62,7 +62,7 @@ export class ClaimsService {
     const orcid = await this.verifiedOrcid(actor);
     if (!orcid)
       throw new ForbiddenException(
-        'Sign in with ORCID first. Entries are matched by a verified ORCID iD.',
+        'Sign in with ORCID first, as entries are matched by a verified ORCID iD.',
       );
     const result: ClaimResultDto = { claimed: [], refused: [] };
     for (const shortid of ids)
