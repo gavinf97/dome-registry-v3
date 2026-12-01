@@ -763,6 +763,8 @@ export const mockStream: typeof fetch = async (_input, init) => {
         // The page was left: the reader is gone, and the run goes on by the clock.
         if (signal?.aborted) return controller.error(new DOMException('Aborted', 'AbortError'));
         const now = current() ?? run;
+        // Read first, so that an answer that comes meanwhile is sent before the run ends.
+        const state = stateOf(now);
         const drafts = now.task === 'details' ? detailsOf(now) : answersOf(now);
         for (const draft of drafts.slice(sent)) {
           send('key' in draft ? { type: 'detail', ...draft } : { type: 'answer', ...draft });
@@ -770,12 +772,12 @@ export const mockStream: typeof fetch = async (_input, init) => {
           send({ type: 'progress', done: sent, total: now.task === 'details' ? ALL_DETAILS.length : 21 });
           send({ type: 'usage', inputTokens: 2_000 + 640 * sent, outputTokens: 180 * sent, costUsd: 0.0002 * sent });
         }
-        if (stateOf(now) === 'cancelled') return controller.close();
-        if (stateOf(now) === 'failed') {
+        if (state === 'cancelled') return controller.close();
+        if (state === 'failed') {
           send({ type: 'error', code: 'provider_down', message: 'The model did not answer, so please try again in a few minutes.', fatal: true });
           return controller.close();
         }
-        if (stateOf(now) === 'done') {
+        if (state === 'done') {
           if (now.task !== 'details' && !findWorking(now.entryId).copy.publication.doi) {
             send({ type: 'publication', field: 'title', value: 'Counting invented marbles with a small model', page: 1 });
             send({ type: 'publication', field: 'year', value: '2024', page: 1 });
