@@ -5,96 +5,112 @@ import { firstValueFrom } from 'rxjs';
 import { AdminApi } from '../../core/api/admin.api';
 import { errorMessage } from '../../core/api/api-error';
 import { AdminJournal, JournalKind } from '../../core/api/types';
-import { checked, val } from '../../core/dom';
+import { val } from '../../core/dom';
+import { plural } from '../../core/dome/labels';
+import { Fold } from '../../shared/fold';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
+import { PageBand } from '../../shared/page-band';
 
 @Component({
   selector: 'app-admin-journals',
-  imports: [LoadError, Loading, RouterLink],
+  imports: [Fold, LoadError, Loading, PageBand, RouterLink],
   template: `
-    <div class="work-head">
-      <h1>Journals</h1>
-      <p>Journals without an active team are reviewed by DOME admins.</p>
-    </div>
-    <form role="search" class="field measure" (submit)="search($event, text.value)">
-      <label for="journal-q">Name or ISSN</label>
-      <div class="input-row">
-        <input #text id="journal-q" type="search" class="input" [value]="q() ?? ''" />
-        <button type="submit" class="button">Search</button>
-      </div>
-    </form>
-    <div class="choice">
-      <input
-        type="checkbox"
-        id="only-active"
-        [checked]="active() === 'true'"
-        (change)="set({ active: checked($event) ? 'true' : null })"
-      />
-      <label for="only-active">Only journals with an active team</label>
-    </div>
-    @if (journals.error()) {
-      <app-load-error [error]="journals.error()" (retry)="journals.reload()" />
-    } @else if (list(); as rows) {
-      @if (rows.length) {
-        <div class="table-wrap" tabindex="0" role="region" aria-label="Journals">
-          <table class="table">
-            <thead>
-              <tr>
-                <th scope="col">Journal</th>
-                <th scope="col">ISSN</th>
-                <th scope="col">Team</th>
-                <th scope="col" class="num">Entries</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (j of rows; track j.id) {
-                <tr>
-                  <th scope="row"><a [routerLink]="['/admin/journals', j.id]">{{ j.name }}</a></th>
-                  <td>{{ j.issns.join(', ') }}</td>
-                  <td>{{ j.active ? 'Active' : 'No team' }}</td>
-                  <td class="num">{{ j.entries }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      } @else {
-        <div class="empty"><p>No journal matches.</p></div>
-      }
-    } @else {
-      <app-loading label="Loading journals" />
-    }
-
-    <details>
-      <summary>Add a journal or conference</summary>
-      <form class="measure add" (submit)="add($event)">
+    <app-page-band icon="book" heading="Journals" text="Journals without an active team are reviewed by DOME admins" />
+    <div class="page">
+      <form role="search" aria-label="Journals" class="filter-row" (submit)="search($event, text.value)">
         <div class="field">
-          <label for="new-name">Name</label>
-          <input id="new-name" class="input" [value]="name()" (input)="name.set(val($event))" />
+          <label for="journal-q">Name or ISSN</label>
+          <input #text id="journal-q" type="search" class="input" [value]="q() ?? ''" />
         </div>
         <div class="field">
-          <label for="new-issn">ISSNs, separated by commas (optional)</label>
-          <input id="new-issn" class="input" [value]="issns()" (input)="issns.set(val($event))" />
-        </div>
-        <div class="field">
-          <label for="new-kind">Kind</label>
-          <select id="new-kind" class="input input-narrow" (change)="setKind(val($event))">
-            @for (k of kinds; track k.id) {
-              <option [value]="k.id" [selected]="kind() === k.id">{{ k.label }}</option>
-            }
+          <label for="journal-team">Team</label>
+          <select id="journal-team" class="input" (change)="set({ active: val($event) || null })">
+            <option value="" [selected]="!active()">Any</option>
+            <option value="true" [selected]="active() === 'true'">Team started</option>
+            <option value="false" [selected]="active() === 'false'">No team</option>
           </select>
         </div>
-        @if (message()) {
-          <p role="status">{{ message() }}</p>
-        }
-        <button type="submit" class="button button-small">Add</button>
+        <button type="submit" class="button button-search">Search</button>
       </form>
-    </details>
+      @if (journals.error()) {
+        <app-load-error [error]="journals.error()" (retry)="journals.reload()" />
+      } @else if (list(); as rows) {
+        @if (rows.length) {
+          <p class="count" role="status">{{ rows.length < limit ? plural(rows.length, 'journal') : 'The first ' + limit + ' journals' }}</p>
+          <div class="rows-wrap" [class.is-loading]="journals.isLoading()">
+            <table class="table rows" role="table">
+              <caption class="visually-hidden">Journals</caption>
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Journal</th>
+                  <th role="columnheader" scope="col">ISSN</th>
+                  <th role="columnheader" scope="col">Team</th>
+                  <th role="columnheader" scope="col" class="num">Entries</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                @for (j of rows; track j.id) {
+                  <tr role="row">
+                    <th role="rowheader" scope="row"><a class="open" [routerLink]="['/admin/journals', j.id]">{{ j.name }}</a></th>
+                    <td role="cell" data-label="ISSN"><span>{{ j.issns.join(', ') || 'None' }}</span></td>
+                    <td role="cell" data-label="Team">
+                      @if (j.active) {
+                        <span class="team"><i class="icon icon-common icon-check-circle" aria-hidden="true"></i> Started</span>
+                      } @else {
+                        <span class="muted">No team</span>
+                      }
+                    </td>
+                    <td role="cell" data-label="Entries" class="num"><span>{{ j.entries }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="empty"><p>No journal matches.</p></div>
+        }
+      } @else {
+        <app-loading label="Loading journals" />
+      }
+
+      <app-fold title="Add a journal or conference" hint="For a title the list does not hold">
+        <form class="measure" (submit)="add($event)">
+          <div class="field">
+            <label for="new-name">Name</label>
+            <input id="new-name" class="input" [value]="name()" (input)="name.set(val($event))" />
+          </div>
+          <div class="field">
+            <label for="new-issn">ISSNs, separated by commas (optional)</label>
+            <input id="new-issn" class="input" [value]="issns()" (input)="issns.set(val($event))" />
+          </div>
+          <div class="field">
+            <label for="new-kind">Kind</label>
+            <select id="new-kind" class="input input-narrow" (change)="setKind(val($event))">
+              @for (k of kinds; track k.id) {
+                <option [value]="k.id" [selected]="kind() === k.id">{{ k.label }}</option>
+              }
+            </select>
+          </div>
+          @if (message()) {
+            <p role="status">{{ message() }}</p>
+          }
+          <button type="submit" class="button button-small">Add</button>
+        </form>
+      </app-fold>
+    </div>
   `,
+  styleUrl: './rows.scss',
   styles: `
-    .add {
-      margin-top: var(--space-4);
+    .count {
+      margin-bottom: var(--space-3);
+      color: var(--dome-navy);
+      font-weight: 700;
+    }
+    .team {
+      color: var(--dome-positive);
+      font-weight: 700;
+      white-space: nowrap;
     }
   `,
 })
@@ -105,7 +121,8 @@ export class AdminJournals {
   readonly active = input('');
 
   protected readonly val = val;
-  protected readonly checked = checked;
+  protected readonly plural = plural;
+  protected readonly limit = 100;
   protected readonly kinds: { id: JournalKind; label: string }[] = [
     { id: 'journal', label: 'Journal' },
     { id: 'preprint', label: 'Preprint server' },
@@ -117,7 +134,7 @@ export class AdminJournals {
   protected readonly message = signal('');
 
   protected readonly journals = rxResource({
-    params: () => ({ q: this.q(), active: this.active(), limit: 100 }),
+    params: () => ({ q: this.q(), active: this.active(), limit: this.limit }),
     stream: ({ params }) => this.api.journals(params),
   });
   protected readonly list = linkedSignal<AdminJournal[] | undefined, AdminJournal[] | undefined>({

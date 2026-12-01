@@ -16,7 +16,10 @@ import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { NameAsked } from '../../core/auth/name-asked';
 import { NameChoice } from '../../shared/name-choice';
+import { PageBand } from '../../shared/page-band';
 import { ReasonDialog } from '../../shared/reason-dialog';
+import { RoleMarks } from '../admin/role-marks';
+import { SignInIds } from './sign-in-ids';
 
 const ALERTS: { id: AlertChoice; label: string }[] = [
   { id: 'immediate', label: 'At once' },
@@ -26,7 +29,7 @@ const ALERTS: { id: AlertChoice; label: string }[] = [
 
 @Component({
   selector: 'app-account',
-  imports: [InfoTip, CopyButton, DatePipe, LoadError, Loading, NameChoice, ReasonDialog, RouterLink],
+  imports: [InfoTip, CopyButton, DatePipe, LoadError, Loading, NameChoice, PageBand, ReasonDialog, RoleMarks, RouterLink, SignInIds],
   templateUrl: './account.html',
   styleUrl: './account.scss',
 })
