@@ -39,6 +39,7 @@ Defined once in `registry-ui/src/styles/_tokens.scss`. Components use the token 
 - Say less. What only some people need goes behind an info mark (`app-info-tip`) or a part that opens (`is-fold`, `app-fold`). Nothing that a person needs to decide is hidden.
 - Answers are Markdown. `app-answer-text` shows them and never as HTML.
 - Cards: white, 1px border, no shadow at rest. A card that is a link shows an underline on its title and a border change on hover.
+- News & Events: a link of its own in the header. A navy bar with the two tabs, then cards in two columns with a navy date strip, a link and grey topic labels, as on dome-ml.org, OSAI and the Observatory. The open tab and a strip under the pointer are orange with navy words, because white on orange is too faint.
 - Footer: navy, four columns, DOME family links, CC BY line.
 - Forms: one column, label above, help text under the label, error under the field.
 

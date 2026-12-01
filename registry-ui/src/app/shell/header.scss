@@ -26,6 +26,10 @@ header {
   }
 
   @media (min-width: 1440px) {
+    padding: 0 5%;
+  }
+
+  @media (min-width: 1600px) {
     padding: 0 120px;
   }
 }
@@ -136,7 +140,7 @@ nav ul {
     gap: var(--space-1);
   }
 
-  @media (min-width: 1440px) {
+  @media (min-width: 1600px) {
     gap: var(--space-4);
   }
 }
@@ -153,6 +157,13 @@ nav a,
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
+}
+
+// Eight links and an account name share the bar.
+@media (min-width: 1200px) and (max-width: 1599px) {
+  nav a {
+    padding-inline: var(--space-2);
+  }
 }
 
 // The underline grows from the middle on hover and stays on the current page.
@@ -186,6 +197,7 @@ nav a.is-active {
   @media (min-width: 1200px) {
     justify-self: end;
     min-width: 0;
+    max-width: 100%;
     margin: 0;
     padding: 0;
     border: 0;
@@ -212,7 +224,7 @@ nav a.is-active {
     align-items: center;
     gap: var(--space-2);
     min-height: 44px;
-    max-width: 14rem;
+    max-width: min(14rem, 100%);
     padding: var(--space-1) var(--space-3);
     border: 1px solid var(--dome-on-navy-line);
     border-radius: var(--radius-control);
