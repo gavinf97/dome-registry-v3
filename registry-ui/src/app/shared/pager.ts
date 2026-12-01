@@ -3,13 +3,13 @@ import { Component, computed, input, output } from '@angular/core';
 @Component({
   selector: 'app-pager',
   template: `
-    @if (pages() > 1) {
+    @if (page() > 1 || !last()) {
       <nav class="pager" [attr.aria-label]="label()">
         <button type="button" class="button button-small" [disabled]="page() <= 1" (click)="go(page() - 1)">
           <i class="icon icon-common icon-angle-left" aria-hidden="true"></i> Previous
         </button>
-        <span>Page {{ page() }} of {{ pages() }}</span>
-        <button type="button" class="button button-small" [disabled]="page() >= pages()" (click)="go(page() + 1)">
+        <span>Page {{ page() }}@if (more() === null) { of {{ pages() }}}</span>
+        <button type="button" class="button button-small" [disabled]="last()" (click)="go(page() + 1)">
           Next <i class="icon icon-common icon-angle-right" aria-hidden="true"></i>
         </button>
       </nav>
@@ -27,7 +27,9 @@ import { Component, computed, input, output } from '@angular/core';
   `,
 })
 export class Pager {
-  readonly total = input.required<number>();
+  readonly total = input(0);
+  /** Whether a next page exists, for a list that comes without a total. */
+  readonly more = input<boolean | null>(null);
   readonly skip = input.required<number>();
   readonly limit = input.required<number>();
   readonly label = input('Pages of results');
@@ -35,6 +37,7 @@ export class Pager {
 
   protected readonly pages = computed(() => Math.max(1, Math.ceil(this.total() / this.limit())));
   protected readonly page = computed(() => Math.floor(this.skip() / this.limit()) + 1);
+  protected readonly last = computed(() => !(this.more() ?? this.page() < this.pages()));
 
   protected go(page: number): void {
     this.skipChange.emit((page - 1) * this.limit());

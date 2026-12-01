@@ -7,8 +7,12 @@ export interface Ranked {
   /** Words for the number, when the number alone is not enough. */
   text?: string;
   link?: string;
-  /** Drawn in orange, with the same words. */
+  /** Drawn in orange. Give `note` the words for it. */
   marked?: boolean;
+  /** A few words under the name. */
+  note?: string;
+  /** The code of a field, such as D1. */
+  code?: string;
 }
 
 /** A ranked list with a bar under each name. It is a list, so it reads as one without the bars. */
@@ -17,14 +21,22 @@ export interface Ranked {
   imports: [RouterLink],
   template: `
     <ol>
-      @for (row of rows(); track row.label) {
-        <li>
+      @for (row of rows(); track row.label + row.code) {
+        <li [class.is-marked]="row.marked">
           <span class="line">
-            @if (row.link; as to) {
-              <a [routerLink]="to">{{ row.label }}</a>
-            } @else {
-              <span>{{ row.label }}</span>
-            }
+            <span class="name">
+              @if (row.code) {
+                <span class="code-tile">{{ row.code }}</span>&ngsp;
+              }
+              @if (row.link; as to) {
+                <a [routerLink]="to">{{ row.label }}</a>
+              } @else {
+                <span>{{ row.label }}</span>
+              }
+              @if (row.note) {
+                &ngsp;<span class="note"><i class="icon icon-common icon-check-circle" aria-hidden="true"></i> {{ row.note }}</span>
+              }
+            </span>
             <strong>{{ row.text ?? row.value }}</strong>
           </span>
           <span class="track" aria-hidden="true">
@@ -55,6 +67,11 @@ export interface Ranked {
     .line > :first-child {
       min-width: 0;
       overflow-wrap: anywhere;
+    }
+    .note {
+      color: var(--dome-orange-dark);
+      font-weight: 700;
+      white-space: nowrap;
     }
     strong {
       flex: none;

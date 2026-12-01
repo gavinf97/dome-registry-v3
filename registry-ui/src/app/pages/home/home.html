@@ -13,14 +13,11 @@
         class="input"
         placeholder="Title, author, journal or DOI"
       />
-      <button type="submit" class="button button-primary">
+      <button type="submit" class="button button-search">
         <i class="icon icon-common icon-search" aria-hidden="true"></i> Search
       </button>
     </form>
-    <p class="also">
-      <a routerLink="/browse">Browse all entries</a>
-      <a class="chip" routerLink="/about">About the Registry</a>
-    </p>
+    <p class="also"><a routerLink="/browse">Browse all entries</a></p>
   </div>
 </section>
 
@@ -28,43 +25,36 @@
   @if (stats.error()) {
     <p>The figures did not load. <button type="button" class="link-button" (click)="stats.reload()">Try again</button></p>
   } @else {
-    <dl [attr.aria-busy]="figures() ? null : true">
-      <div>
-        <dt>published entries</dt>
-        <dd>{{ figures()?.entries | number }}</dd>
-      </div>
-      <div>
-        <dt>journals</dt>
-        <dd>{{ figures()?.journals | number }}</dd>
-      </div>
-      <div>
-        <dt>of 21 fields reported on average</dt>
-        <dd>{{ figures()?.mean | number: '1.1-1' }}</dd>
-      </div>
-    </dl>
+    <ul class="stat-tiles" [attr.aria-busy]="stats.hasValue() ? null : true">
+      @for (tile of tiles(); track tile.link) {
+        <li><app-stat-tile [icon]="tile.icon" [value]="tile.value" [label]="tile.label" [link]="tile.link" /></li>
+      }
+    </ul>
   }
 </section>
 
-@if (news.length) {
-  <section class="news" aria-labelledby="news-heading">
-    <h2 id="news-heading" class="section-heading centred">News &amp; Events</h2>
-    <ul>
-      @for (item of news; track item.title) {
-        <li>
-          <p class="when">
-            <time [attr.datetime]="item.date">{{ item.date | date: 'd MMMM y' }}</time>
-            <span>{{ item.kind }}</span>
-          </p>
-          <h3>
-            @if (item.link; as link) {
-              <a [href]="link.href">{{ item.title }}</a>
-            } @else {
-              <a routerLink="/news">{{ item.title }}</a>
-            }
-          </h3>
-        </li>
-      }
-    </ul>
-    <p class="more"><a class="button button-accent" routerLink="/news">All news</a></p>
-  </section>
-}
+<section class="explain" aria-labelledby="explain-heading">
+  <div class="explain-card">
+    <div class="explain-head">
+      <h2 id="explain-heading" class="titled">
+        <i class="icon icon-common icon-documentation" aria-hidden="true"></i>What is a transparency report?
+      </h2>
+      <p>A transparency report supplements the paper and shows how its machine learning was built and tested.</p>
+    </div>
+    <div class="explain-body">
+      <app-report-drawing />
+      <ul class="points">
+        @for (point of points; track point.title) {
+          <li>
+            <h3 class="titled"><i class="icon icon-common icon-{{ point.icon }}" aria-hidden="true"></i>{{ point.title }}</h3>
+            <p>{{ point.text }}</p>
+          </li>
+        }
+      </ul>
+    </div>
+    <p class="button-row actions">
+      <a class="button button-primary" [routerLink]="example()">See an example report</a>
+      <a class="button" routerLink="/submit">Submit a report</a>
+    </p>
+  </div>
+</section>

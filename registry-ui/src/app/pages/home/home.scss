@@ -77,84 +77,26 @@ h1 {
 }
 
 .also {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3) var(--space-5);
   margin: 0;
-
-  a:not(.chip) {
-    font-weight: 700;
-  }
-
-  .chip {
-    text-decoration: none;
-  }
+  font-size: var(--text-lg);
+  font-weight: 700;
 }
 
 .figures {
   --dome-focus: var(--dome-orange);
 
   display: grid;
-  min-height: 148px;
+  min-height: 120px;
   place-items: center;
-  padding: var(--space-5) var(--space-4);
+  padding: var(--space-4);
   border-bottom: 3px solid var(--dome-orange);
   background: var(--dome-navy);
   color: var(--dome-surface);
-  text-align: center;
 
-  dl {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .stat-tiles {
     width: 100%;
-    max-width: 60rem;
-    margin: 0;
-
-    @media (max-width: 575px) {
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-4);
-    }
-  }
-
-  dl > div {
-    display: flex;
-    flex-direction: column-reverse;
-    justify-content: flex-end;
-    padding: 0 var(--space-4);
-  }
-
-  dl > div + div {
-    border-left: 1px solid var(--dome-on-navy-line);
-
-    @media (max-width: 575px) {
-      border: 0;
-    }
-  }
-
-  dt {
-    color: var(--dome-pale);
-    font-weight: 400;
-    line-height: 1.35;
-  }
-
-  // Holds its place while the figures load.
-  dd {
-    min-height: 1.2em;
-    margin: 0;
-    font-size: 2.6rem;
-    font-weight: 700;
-    line-height: 1.2;
-  }
-
-  [aria-busy] dd::before {
-    display: inline-block;
-    width: 2.2em;
-    height: 0.55em;
-    border-radius: var(--radius-control);
-    background: var(--dome-on-navy-line);
-    content: '';
+    max-width: 66rem;
+    gap: var(--space-2) var(--space-4);
   }
 
   p {
@@ -166,60 +108,83 @@ h1 {
   }
 }
 
-.news {
+.explain {
   max-width: 1200px;
   margin-inline: auto;
-  padding: var(--space-8) var(--space-4);
+  padding: var(--space-7) var(--space-4) var(--space-8);
 
   @media (min-width: 768px) {
     padding-inline: var(--space-5);
   }
+}
 
-  ul {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-    gap: var(--space-4);
-    margin: var(--space-5) 0 0;
-    padding: 0;
-    list-style: none;
+.explain-card {
+  overflow: hidden;
+  border: 1px solid var(--dome-border);
+  border-radius: var(--radius-card);
+  background: var(--dome-surface);
+}
+
+.explain-head {
+  padding: var(--space-5);
+  border-bottom: 1px solid var(--dome-border);
+  border-left: 6px solid var(--dome-orange);
+  background: var(--dome-pale-tint);
+
+  h2 {
+    margin-bottom: var(--space-2);
+    font-size: clamp(1.35rem, 3vw, var(--text-2xl));
   }
 
-  li {
-    padding: var(--space-5);
-    border: 1px solid var(--dome-border);
-    border-radius: var(--radius-card);
-    background: var(--dome-surface);
+  p {
+    margin: 0;
+    font-size: var(--text-lg);
+  }
+}
 
-    &:hover {
-      border-color: var(--dome-navy);
-    }
+.explain-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5) var(--space-6);
+  align-items: center;
+  padding: var(--space-6) var(--space-5) var(--space-5);
+
+  @media (min-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+  }
+}
+
+.points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (min-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   h3 {
+    margin-bottom: var(--space-2);
+  }
+
+  p {
     margin: 0;
-    font-size: var(--text-lg);
-    line-height: 1.35;
   }
 
-  h3 a:not(:hover) {
-    text-decoration: none;
+  // The words stand under the title, past the icon.
+  @media (max-width: 767px), (min-width: 1100px) {
+    p {
+      padding-left: calc(36px + var(--space-3));
+    }
   }
 }
 
-.when {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-2);
-  color: var(--dome-muted);
-  font-size: var(--text-sm);
-}
-
-.centred {
-  text-align: center;
-}
-
-.more {
-  margin: var(--space-5) 0 0;
-  text-align: center;
+.actions {
+  justify-content: center;
+  margin: 0;
+  padding: var(--space-5);
+  border-top: 1px solid var(--dome-border);
 }

@@ -9,7 +9,7 @@ const HEIGHT = 246;
 const PAD = { top: 24, right: 4, bottom: 54, left: 4 };
 const MAX_BAR = 44;
 
-/** Columns in one navy hue. Every column carries its value, and the page shows the same table. */
+/** Columns in one navy hue. The columns carry their values, and the summary says what the chart shows. */
 @Component({
   selector: 'app-column-chart',
   template: `
@@ -23,9 +23,10 @@ const MAX_BAR = 44;
       <line class="base" [attr.x1]="0" [attr.x2]="width()" [attr.y1]="baseline" [attr.y2]="baseline" />
       @for (bar of bars(); track bar.label) {
         <g (mouseenter)="active.set(bar.label)" (mouseleave)="active.set('')">
+          <title>{{ bar.label }}: {{ bar.value }}</title>
           <rect class="hit" [attr.x]="bar.slot" y="0" [attr.width]="bar.slotWidth" [attr.height]="baseline" />
           <path class="bar" [class.is-dim]="active() && active() !== bar.label" [attr.d]="bar.path" />
-          @if (bar.value) {
+          @if (bar.value && bar.showValue) {
             <text class="value" [attr.x]="bar.centre" [attr.y]="bar.top - 6">{{ bar.value }}</text>
           }
           @if (bar.showLabel) {
@@ -106,6 +107,7 @@ export class ColumnChart {
     const slotWidth = inner / Math.max(1, data.length);
     const barWidth = Math.min(MAX_BAR, Math.max(3, slotWidth - 4));
     const max = Math.max(1, ...data.map((d) => d.value));
+    const most = String(max).length;
     const longest = Math.max(...data.map((d) => d.label.length), 1) * 8 + 8;
     // Labels that would touch are thinned evenly, always keeping the last one.
     const step = Math.max(1, Math.ceil(longest / slotWidth));
@@ -120,6 +122,8 @@ export class ColumnChart {
         slotWidth,
         top,
         centre: slot + slotWidth / 2,
+        // Where numbers would touch, only the largest is written.
+        showValue: slotWidth >= most * 8 + 4 || d.value === max,
         showLabel: (data.length - 1 - i) % step === 0,
         path: columnPath(x, top, barWidth, h),
       };
