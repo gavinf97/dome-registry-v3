@@ -12,7 +12,7 @@
 .logo {
   display: flex;
   align-items: center;
-  min-height: 84px;
+  min-height: 88px;
   margin: 0;
   padding: var(--space-4) var(--space-5);
   border-bottom: 3px solid var(--dome-orange);
@@ -23,6 +23,16 @@
     max-width: 100%;
     height: auto;
     max-height: 52px;
+  }
+
+  // The DOME marks have room around them in the file.
+  &.is-dome {
+    padding-block: var(--space-1);
+  }
+
+  &.is-dome img {
+    max-height: 72px;
+    margin-left: calc(-1 * var(--space-2));
   }
 }
 

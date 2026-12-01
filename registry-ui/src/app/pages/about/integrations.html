@@ -16,7 +16,7 @@
         @for (item of group.items; track item.name) {
           <li>
             <div class="service">
-              <p class="logo">
+              <p class="logo" [class.is-dome]="item.logo.file.startsWith('brand/')">
                 <img [src]="'assets/' + item.logo.file" alt="" [width]="item.logo.width" [height]="item.logo.height" loading="lazy" />
               </p>
               <div class="about">

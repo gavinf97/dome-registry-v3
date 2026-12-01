@@ -31,7 +31,7 @@ export interface Person {
             <p class="links">
               @for (link of p.links; track link.href) {
                 <a [href]="link.href" [attr.aria-label]="link.label + ', ' + p.name"
-                  ><i class="icon icon-common icon-{{ icon(link.label) }}" aria-hidden="true"></i>{{ link.label }}</a
+                  ><i class="icon icon-common icon-{{ icon(link.label) }}" aria-hidden="true"></i><span>{{ link.label }}</span></a
                 >
               }
             </p>
@@ -107,6 +107,7 @@ export interface Person {
       gap: var(--space-1) var(--space-5);
       max-width: none;
       padding: var(--space-2) var(--space-4);
+      border-top: 3px solid var(--dome-orange);
       background: var(--dome-navy);
       font-size: var(--text-sm);
     }
@@ -119,6 +120,17 @@ export interface Person {
       gap: var(--space-2);
       padding: 3px 0;
       color: var(--dome-surface);
+      text-decoration: none;
+    }
+
+    .links span {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .links a:hover span {
+      text-decoration-color: var(--dome-orange);
+      text-decoration-thickness: 2px;
     }
 
     .links .icon {

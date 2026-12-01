@@ -98,7 +98,7 @@ export class AboutIntegrations {
         },
         {
           name: 'DOME Observatory',
-          logo: { file: 'brand/observatory-light.svg', width: 195, height: 52 },
+          logo: { file: 'brand/observatory-light.svg', width: 270, height: 72 },
           how: 'Links its records to entries for the same paper.',
           links: [{ label: 'observatory.dome-ml.org', href: 'https://observatory.dome-ml.org' }],
         },
@@ -112,13 +112,13 @@ export class AboutIntegrations {
       items: [
         {
           name: 'DOME Copilot',
-          logo: { file: 'brand/copilot-light.svg', width: 195, height: 52 },
+          logo: { file: 'brand/copilot-light.svg', width: 270, height: 72 },
           how: 'Drafts answers inside the Registry, building on the DOME Copilot of IFCA, CSIC.',
           links: [{ label: 'DOME Copilot', href: 'https://dome-copilot.ifca.es/' }],
         },
         {
           name: 'DOME agent skill',
-          logo: { file: 'brand/agent-skill-light.svg', width: 195, height: 52 },
+          logo: { file: 'brand/agent-skill-light.svg', width: 270, height: 72 },
           how: 'Drafts a report in your own coding agent, and is still a prototype.',
           links: [{ label: 'About the agent skill', route: '/agent-skill' }],
         },

@@ -40,7 +40,12 @@ export class ArchiveService {
 
   latest(): Observable<Archive> {
     return this.http.get<Partial<Archive> | null>('/archive.json').pipe(
-      map((found) => ({ ...ANY_VERSION, ...found, files: Array.isArray(found?.files) ? found.files : [] })),
+      map((found) => ({
+        ...ANY_VERSION,
+        ...found,
+        conceptUrl: found?.conceptUrl || ANY_VERSION.conceptUrl,
+        files: Array.isArray(found?.files) ? found.files : [],
+      })),
       catchError(() => of(ANY_VERSION)),
     );
   }

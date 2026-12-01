@@ -1,6 +1,9 @@
 // Looks that the About, Help and Download pages share, on top of the blocks in src/styles.
 // Not encapsulated, so every rule starts from .section-content.
 .section-content {
+  // The page is tinted, so the heads of cards are a step darker than it.
+  --head-tint: color-mix(in srgb, var(--dome-pale) 80%, var(--dome-surface));
+
   h1.titled > .icon {
     width: 48px;
     height: 48px;
@@ -28,6 +31,11 @@
     }
   }
 
+  .tint-card-head {
+    padding-left: calc(var(--space-5) - 6px);
+    background: var(--head-tint);
+  }
+
   .banner-card-head {
     min-height: 64px;
   }
@@ -35,6 +43,10 @@
   .banner-card-body > h3:first-child,
   .tint-card-body > h3:first-child {
     margin-top: 0;
+  }
+
+  .band.is-plain:last-child {
+    margin-bottom: var(--space-8);
   }
 
   // Cards that stand on the page itself, under a heading with an orange rule.
@@ -59,6 +71,12 @@
       height: 100%;
     }
 
+    .tint-card-head {
+      display: flex;
+      align-items: center;
+      min-height: 76px;
+    }
+
     .tint-card-body {
       display: flex;
       flex: 1;
@@ -71,27 +89,38 @@
     }
   }
 
-  // The head of a part that opens is tinted, so a list of them does not look blank.
+  // A part that opens has a navy edge. Its head is tinted and its edge orange while it is open.
   .band.is-fold {
     summary {
-      padding-block: var(--space-3);
+      padding: var(--space-3) var(--space-5) var(--space-3) calc(var(--space-5) - 6px);
+      border-left: 6px solid var(--dome-navy);
       border-radius: 7px;
-      background: var(--dome-pale-tint);
     }
 
     summary:hover {
-      background: color-mix(in srgb, var(--dome-pale) 55%, var(--dome-surface));
+      background: var(--head-tint);
+    }
+
+    details[open] {
+      border-left: 0;
     }
 
     details[open] summary {
       margin-bottom: var(--space-5);
       border-bottom: 1px solid var(--dome-border);
+      border-left-color: var(--dome-orange);
       border-radius: 7px 7px 0 0;
+      background: var(--head-tint);
     }
   }
 
   .band:not(.is-fold) + .band.is-fold {
     margin-top: var(--space-6);
+  }
+
+  .table thead :is(th, td) {
+    background: var(--dome-navy);
+    color: var(--dome-surface);
   }
 
   // Links to other pages, as tiles with an icon beside the words.
