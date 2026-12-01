@@ -22,7 +22,7 @@ const SORTS = [
 ];
 const AUTHORSHIPS: Record<Authorship, string> = {
   ai: 'AI assisted (DOME Copilot)',
-  human: 'Manually written (Human)',
+  human: 'Manual (human)',
 };
 
 /** A year from the address, or null when it is anything else. */
@@ -117,15 +117,16 @@ export class Browse {
 
   protected readonly filterCount = computed(() => this.chips().filter((c) => c.keys[0] !== 'q').length);
 
-  protected readonly range = computed(() => {
+  protected readonly count = computed(() => {
     const page = this.page();
     if (!page) return this.results.error() ? 'Entries' : 'Loading entries';
-    if (!page.total) return 'No entries found';
-    const first = page.skip + 1;
+    return page.total ? plural(page.total, 'entry', 'entries') : 'No entries found';
+  });
+  protected readonly range = computed(() => {
+    const page = this.page();
+    if (!page || page.total <= page.limit) return '';
     const last = Math.min(page.skip + page.limit, page.total);
-    return page.total <= page.limit
-      ? plural(page.total, 'entry', 'entries')
-      : `${first} to ${last} of ${page.total.toLocaleString('en-GB')} entries`;
+    return `Showing ${(page.skip + 1).toLocaleString('en-GB')} to ${last.toLocaleString('en-GB')}`;
   });
 
   /** A changed filter starts again from the first page. */

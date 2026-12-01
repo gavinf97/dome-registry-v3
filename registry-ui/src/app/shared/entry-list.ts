@@ -2,7 +2,8 @@ import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { EntriesApi } from '../core/api/entries.api';
-import { EntrySummary } from '../core/api/types';
+import { EntrySummary, FlagKind } from '../core/api/types';
+import { flagLabel } from '../core/dome/labels';
 import { plainLine } from '../core/dome/markdown';
 import { CopilotMark } from './copilot-mark';
 import { ScoreBar } from './score-bar';
@@ -19,8 +20,13 @@ import { ScoreBar } from './score-bar';
             <h3><a [routerLink]="['/review', entry.id]">{{ plain(entry.title) }}</a></h3>
             <p class="authors">{{ plain(entry.authors) }}</p>
             <p class="meta">
+              @if (entry.flag; as flag) {
+                <span class="state flag" [class]="flagTone(flag.kind)"
+                  ><i class="icon icon-common icon-flag" aria-hidden="true"></i> {{ flagLabel(flag.kind) }}</span
+                >
+              }
               <span>{{ entry.journalRef?.name ?? entry.journal }}</span>
-              <span>{{ entry.year }}</span>
+              <span class="year">{{ entry.year }}</span>
               @if (entry.authorship === 'ai') {
                 <span class="ai"><app-copilot-mark [size]="18" /> AI assisted</span>
               }
@@ -112,11 +118,16 @@ export class EntryList {
   readonly entries = input.required<readonly EntrySummary[]>();
   readonly showDate = input(false);
   protected readonly plain = plainLine;
+  protected readonly flagLabel = flagLabel;
   private readonly api = inject(EntriesApi);
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.cancel());
+  }
+
+  protected flagTone(kind: FlagKind): string {
+    return kind === 'retracted' ? 'is-danger' : kind === 'concern' ? 'is-caution' : 'is-navy';
   }
 
   /** A pointer that rests on a card is likely to press it. A finger has already pressed. */

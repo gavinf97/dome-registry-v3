@@ -28,7 +28,7 @@
         [attr.aria-expanded]="filtersOpen()"
         (click)="filtersOpen.set(!filtersOpen())"
       >
-        Filters
+        <i class="icon icon-common icon-filter" aria-hidden="true"></i> Filters
         @if (filterCount()) {
           ({{ filterCount() }})
         }
@@ -36,11 +36,11 @@
       </button>
 
       <div id="filters" class="filters" [class.is-open]="filtersOpen()">
-        <h2 id="filters-heading">Filters</h2>
+        <h2 id="filters-heading" class="titled is-orange"><i class="icon icon-common icon-filter" aria-hidden="true"></i>Filters</h2>
 
         @if (bounds(); as b) {
           <fieldset class="field">
-            <legend>Year of the paper</legend>
+            <legend>Publication year</legend>
             <app-year-range [min]="b.from" [max]="b.to" [from]="years().from ?? b.from" [to]="years().to ?? b.to" [counts]="yearCounts()" (changed)="setYears($event)" />
           </fieldset>
         } @else if (!page() && !results.error()) {
@@ -49,9 +49,9 @@
 
         <fieldset class="field">
           <legend>
-            How it was written
-            <app-info-tip about="how entries were written">
-              AI assisted means that DOME Copilot or the DOME agent skill drafted part of the entry, or that Registry v1 marked it as AI generated.
+            How it was created
+            <app-info-tip about="how entries were created">
+              Imports without a record count as human for GigaScience and GigaByte and as AI assisted otherwise.
             </app-info-tip>
           </legend>
           @for (a of authorships(); track a.id) {
@@ -78,7 +78,12 @@
 
     <section aria-labelledby="results-heading">
       <div class="results-bar">
-        <div role="status"><h2 id="results-heading">{{ range() }}</h2></div>
+        <div role="status" class="found">
+          <h2 id="results-heading">{{ count() }}</h2>
+          @if (range()) {
+            &ngsp;<p>{{ range() }}</p>
+          }
+        </div>
         <div class="sort">
           <label for="sort">Sort by</label>
           <select id="sort" class="input" (change)="set({ sort: val($event) === 'newest' ? '' : val($event) })">
