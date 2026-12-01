@@ -85,18 +85,21 @@ export class WriterTools {
   ): Promise<void> {
     if (!entry.ownerId || String(entry.ownerId) === actor.accountId) return;
     const key = `${template}:${String(entry._id)}:${String(revision._id)}:${entry.rev}`;
-    await this.alerts.toAccount(entry.ownerId, template, this.mailData(entry, revision), key);
+    const data = await this.mailData(entry, revision);
+    await this.alerts.toAccount(entry.ownerId, template, data, key);
   }
 
   async confirmToOwner(entry: Entry, template: MailTemplate, revision: Revision): Promise<void> {
     if (!entry.ownerId) return;
     const key = `${template}:${String(revision._id)}:${revision.rev}`;
-    await this.alerts.toAccount(entry.ownerId, template, this.mailData(entry, revision), key);
+    const data = await this.mailData(entry, revision);
+    await this.alerts.toAccount(entry.ownerId, template, data, key);
   }
 
   async tellReviewers(entry: Entry, template: MailTemplate, revision: Revision): Promise<void> {
     const key = `${template}:reviewers:${String(revision._id)}:${revision.rev}`;
-    await this.alerts.toReviewers(entry.journalId, template, this.mailData(entry, revision), key);
+    const data = await this.mailData(entry, revision);
+    await this.alerts.toReviewers(entry.journalId, template, data, key);
   }
 
   /** The working revision, which must still be at `rev` and in one of the states. */
@@ -198,9 +201,12 @@ export class WriterTools {
     return (id && names.get(String(id))?.name) || 'A registered user';
   }
 
-  private mailData(entry: Entry, revision: Revision): Record<string, string> {
+  /** The change is already made, so a journal that cannot be read is left out of the alert. */
+  private async mailData(entry: Entry, revision: Revision): Promise<Record<string, string>> {
+    const journal = await this.views.journalRef(entry).catch(() => undefined);
     return {
       shortid: entry.shortid,
+      ...(journal ? { journal: journal.name } : {}),
       title: fullPublication(revision.publication).title,
       url: `${this.config.publicOrigin}/review/${entry.shortid}`,
     };

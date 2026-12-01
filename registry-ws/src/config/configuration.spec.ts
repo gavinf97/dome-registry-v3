@@ -25,6 +25,12 @@ describe('configuration', () => {
     expect(c.providers).toEqual([]);
   });
 
+  it('reads the mailbox of the admins, and needs none', () => {
+    expect(loadConfig(env()).mail.adminMailbox).toBeUndefined();
+    const set = env({ REGISTRY_ADMIN_MAILBOX: ' team@example.org ' });
+    expect(loadConfig(set).mail.adminMailbox).toBe('team@example.org');
+  });
+
   it('ignores settings meant for the Observatory', () => {
     const c = loadConfig(
       env({ MONGODB_URI: 'mongodb://elsewhere', MONGODB_DB: 'dome_observatory' }),
@@ -36,6 +42,8 @@ describe('configuration', () => {
     [{ REGISTRY_DB_NAME: 'dome' }, 'REGISTRY_DB_NAME'],
     [{ REGISTRY_DB_URI: 'mongodb://h/dome' }, 'REGISTRY_DB_URI'],
     [{ REGISTRY_MAIL_MODE: 'live' }, 'live'],
+    [{ REGISTRY_ADMIN_MAILBOX: 'a@example.org, b@example.org' }, 'REGISTRY_ADMIN_MAILBOX'],
+    [{ REGISTRY_ADMIN_MAILBOX: 'Admins <a@example.org>' }, 'REGISTRY_ADMIN_MAILBOX'],
     [{ REGISTRY_ADMINS: 'someone@example.org' }, 'REGISTRY_ADMINS'],
     [{ REGISTRY_PROVIDERS: 'google' }, 'unknown provider'],
     [{ REGISTRY_PROVIDERS: 'orcid', REGISTRY_ORCID_CLIENT_ID: 'x' }, 'oidc_orcid_secret'],

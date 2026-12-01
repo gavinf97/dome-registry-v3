@@ -484,7 +484,11 @@ describe('EntryWriter', () => {
       h.alerts.sent = [];
       await h.writer.unsubmit(h.actors.owner, id, { rev });
       expect(h.alerts.sent).toMatchObject([
-        { to: `reviewers:${J1.id}`, template: 'taken-back', data: { shortid: id } },
+        {
+          to: `reviewers:${J1.id}`,
+          template: 'taken-back',
+          data: { shortid: id, journal: J1.name },
+        },
       ]);
     });
 

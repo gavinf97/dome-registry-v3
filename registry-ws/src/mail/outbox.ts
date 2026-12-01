@@ -12,6 +12,7 @@ import { alertData, isAlertTemplate } from './templates';
 import { isSingleAddress } from './text';
 
 export const DIGEST = 'digest';
+export const ADMIN_MAILBOX = 'mailbox:admin';
 const DIGEST_MARGIN_MS = 5 * 60_000;
 const DAY_MS = 86_400_000;
 
@@ -43,7 +44,7 @@ export function nextDigest(now: Date, hour: number): Date {
 }
 
 /**
- * Queues alerts. A row names the account or the journal and not an address. The worker looks the
+ * Queues alerts. A row names the account, the journal or the admin mailbox and not an address. The worker looks the
  * address up when it sends, so a changed or removed address takes effect at once. The confirmation
  * email is the one exception, and its address is removed when the row is finished.
  */
@@ -83,6 +84,7 @@ export class MailAlerts extends Alerts {
     await this.quietly(async () => {
       const people = new Map<string, Types.ObjectId>();
       for (const id of await this.people.adminIds()) people.set(String(id), id);
+      await this.queueForMailbox(template, data, key);
       const journal = journalId === null ? null : await this.journals.get(journalId);
       if (journalId !== null && journal?.active) {
         for (const id of await this.journals.curatorsOf(journalId)) people.set(String(id), id);
@@ -96,6 +98,16 @@ export class MailAlerts extends Alerts {
       }
       for (const id of people.values())
         await this.quietly(() => this.queueForAccount(id, template, data, key, { journalId }));
+    });
+  }
+
+  async toAdmins(template: MailTemplate, data: Record<string, string>, key: string): Promise<void> {
+    await this.quietly(async () => {
+      await this.queueForMailbox(template, data, key);
+      for (const id of await this.people.adminIds())
+        await this.quietly(() =>
+          this.queueForAccount(id, template, data, key, { journalId: null }),
+        );
     });
   }
 
@@ -117,6 +129,21 @@ export class MailAlerts extends Alerts {
     } catch {
       return false;
     }
+  }
+
+  /** The mailbox of the admins. Its address is in config and is read again when it is sent. */
+  private async queueForMailbox(
+    template: MailTemplate,
+    data: Record<string, string>,
+    key: string,
+  ): Promise<void> {
+    if (!this.config.mail.adminMailbox) return;
+    await this.insert({
+      key: `${key}:${ADMIN_MAILBOX}`,
+      to: ADMIN_MAILBOX,
+      template,
+      data: { ...alertData(data, 'reviewer') },
+    });
   }
 
   private async queueForAccount(

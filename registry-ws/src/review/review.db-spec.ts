@@ -709,7 +709,7 @@ describe('review', () => {
       expect(String(to)).toBe(String(OWNER));
       expect([template, data, key]).toEqual([
         'message',
-        { entry: id, title: 'My paper' },
+        { entry: id, title: 'My paper', journal: 'Journal j1' },
         `message:${body.id}`,
       ]);
       // The trail records that a note was written, and not what it says.

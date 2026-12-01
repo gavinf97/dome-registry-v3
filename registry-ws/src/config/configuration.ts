@@ -1,4 +1,5 @@
 import { assertAllowedDatabase, assertSafeUri } from '../database/database-name';
+import { isSingleAddress } from '../mail/text';
 import { readSecret, requireSecret } from './secret-file';
 
 export interface ProviderConfig {
@@ -34,6 +35,8 @@ export interface AppConfig {
     password?: string;
     from: string;
     allowlist: readonly string[];
+    /** Gets the alerts for admins, beside each admin's own confirmed address. */
+    adminMailbox?: string;
   };
 }
 
@@ -85,6 +88,13 @@ function origin(env: Env, name: string, production: boolean): string {
   if (url.origin !== url.href.replace(/\/$/, '')) throw new Error(`${name} must be an origin only`);
   if (production && url.protocol !== 'https:') throw new Error(`${name} must use https`);
   return url.origin;
+}
+
+function mailbox(env: Env, name: string): string | undefined {
+  const value = env[name]?.trim();
+  if (!value) return undefined;
+  if (!isSingleAddress(value)) throw new Error(`${name} must be one email address`);
+  return value;
 }
 
 /** Reads and checks every setting once at boot. Error messages name the setting and never its value. */
@@ -155,6 +165,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
       password: readSecret(secrets, 'smtp_password'),
       from: env.REGISTRY_MAIL_FROM || 'DOME Registry <noreply@example.org>',
       allowlist: list(env.REGISTRY_MAIL_ALLOWLIST).map((a) => a.toLowerCase()),
+      adminMailbox: mailbox(env, 'REGISTRY_ADMIN_MAILBOX'),
     },
   };
 }

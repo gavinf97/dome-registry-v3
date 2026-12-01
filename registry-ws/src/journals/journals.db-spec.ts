@@ -47,7 +47,12 @@ const audit: Pick<AuditLog, 'append' | 'read'> = {
       intact: state.intact,
     }),
 };
-const alerts = { toAccount: jest.fn(), toReviewers: jest.fn(), confirmation: jest.fn() };
+const alerts = {
+  toAccount: jest.fn(),
+  toReviewers: jest.fn(),
+  toAdmins: jest.fn(),
+  confirmation: jest.fn(),
+};
 const people = {
   publicNames: (ids: (Types.ObjectId | null | undefined)[]) =>
     Promise.resolve(new Map(ids.map((id) => [String(id), { id: String(id), name: 'A Person' }]))),
@@ -152,6 +157,7 @@ describe('journals on MongoDB 4.2', () => {
     state.intact = true;
     current = null;
     alerts.toAccount.mockReset();
+    alerts.toAdmins.mockReset();
     resolver.resolve.mockReset();
     journals.invalidate();
     (journals as unknown as { counts?: unknown }).counts = undefined;
@@ -710,6 +716,13 @@ describe('journals on MongoDB 4.2', () => {
       });
       expect(res.status).toBe(201);
       expect(res.body).toEqual({ id: expect.any(String) as string, state: 'open' });
+      expect(alerts.toAdmins.mock.calls).toEqual([
+        [
+          'journal-requested',
+          { journal: 'New journal' },
+          `journal-requested:${(res.body as { id: string }).id}`,
+        ],
+      ]);
       const [row] = await requests.list(admin, { state: 'open', skip: 0, limit: 10 });
       expect(row).toMatchObject({
         name: 'New journal',

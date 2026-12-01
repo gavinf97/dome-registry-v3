@@ -148,6 +148,20 @@ const COPY: Record<Exclude<MailTemplate, 'confirm-email'>, (data: AlertData) => 
     linkLabel: 'Open DOME Registry',
     path: '/',
   }),
+  'journal-requested': (d) => ({
+    subject: 'A journal was asked for',
+    action: 'Open the requests and answer this one.',
+    more: d.journal ? [`Journal: ${d.journal}`] : [],
+    linkLabel: 'Open the requests',
+    path: '/admin/requests',
+  }),
+  'account-created': () => ({
+    subject: 'A new account was made',
+    action: 'You do not need to do anything.',
+    more: ['This email is sent at most once an hour.'],
+    linkLabel: 'Open the accounts',
+    path: '/admin/accounts',
+  }),
   'waiting-reminder': (d) => ({
     subject: named('An entry is waiting for review', d),
     action: 'Open the entry and review it.',
@@ -232,7 +246,7 @@ export function renderDigest(
   const lines = items.map((item) => cleanText(COPY[item.template](item.data).subject, 200));
   const rest = total > lines.length ? [`There are ${total - lines.length} more.`] : [];
   const reviewing = items.every((item) =>
-    /^\/(queue|reviewing)/.test(COPY[item.template](item.data).path),
+    /^\/(queue|reviewing|admin)/.test(COPY[item.template](item.data).path),
   );
   const path = reviewing ? '/queue' : '/my-entries';
   return build(

@@ -121,6 +121,10 @@ export class FakeAlerts extends Alerts {
     this.sent.push({ to: `reviewers:${journalId ?? 'none'}`, template, data, key });
     return Promise.resolve();
   }
+  toAdmins(template: MailTemplate, data: Record<string, string>, key: string): Promise<void> {
+    this.sent.push({ to: 'admins', template, data, key });
+    return Promise.resolve();
+  }
   confirmation(): Promise<void> {
     return Promise.resolve();
   }

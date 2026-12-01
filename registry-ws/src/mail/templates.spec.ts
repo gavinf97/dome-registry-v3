@@ -19,6 +19,8 @@ const ALERTS = [
   'grant-given',
   'grant-ended',
   'waiting-reminder',
+  'journal-requested',
+  'account-created',
 ] as const;
 
 const data = alertData(

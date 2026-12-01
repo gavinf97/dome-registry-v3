@@ -20,6 +20,7 @@ export class Seams {
   audit: AuditInput[] = [];
   auditFails = false;
   mail: { to: string; link: string; key: string }[] = [];
+  toAdmins: { template: string; data: Record<string, string>; key: string }[] = [];
   grants = new Map<string, string[]>();
   grantsFail = false;
 
@@ -27,6 +28,7 @@ export class Seams {
     this.audit = [];
     this.auditFails = false;
     this.mail = [];
+    this.toAdmins = [];
     this.grants.clear();
     this.grantsFail = false;
   }
@@ -64,6 +66,10 @@ export async function startApp(
         useValue: {
           confirmation: (to: string, link: string, key: string) => {
             seams.mail.push({ to, link, key });
+            return Promise.resolve();
+          },
+          toAdmins: (template: string, data: Record<string, string>, key: string) => {
+            seams.toAdmins.push({ template, data, key });
             return Promise.resolve();
           },
         },

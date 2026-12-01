@@ -390,6 +390,20 @@ describe('accounts', () => {
     });
   });
 
+  it('tells the admins of a new account, with the same key for an hour and nothing about it', async () => {
+    const browser = await signedIn('p1', { email: 'ada@example.org' });
+    const { id } = await browser.account();
+    await signedIn('p1');
+    await signedIn('p2');
+    expect(seams.toAdmins).toHaveLength(2);
+    const [first, second] = seams.toAdmins;
+    expect(first).toMatchObject({ template: 'account-created', data: {} });
+    expect(first!.key).toMatch(/^account-created:\d{4}-\d\d-\d\dT\d\d$/);
+    expect(second!.key.slice(0, 16)).toBe(first!.key.slice(0, 16));
+    for (const word of [id, 'p1', 'ada@', 'Person'])
+      expect(JSON.stringify(seams.toAdmins)).not.toContain(word);
+  });
+
   describe('AccountsAdminService', () => {
     const admin: Actor = { accountId: String(new Types.ObjectId()), isAdmin: true, curatorOf: [] };
 
