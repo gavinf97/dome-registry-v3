@@ -10,14 +10,19 @@ export interface CopilotHealth {
   defaultModel: string;
   defaultAvailable: boolean;
   promptVersion: string;
+  /** True when model-relay and its proxy answer. */
+  relayAvailable: boolean;
 }
 
 export interface ExtractInput {
   request: {
     runId: string;
     task: Task;
-    provider: string;
+    provider: 'default' | 'own';
+    baseUrl?: string;
     model?: string;
+    /** Lets model-relay call the host of baseUrl. Known hosts need none. */
+    ticket?: string;
     title?: string;
     /** Asks for the title, authors, year and identifiers too. */
     publication?: boolean;
@@ -46,6 +51,8 @@ const DETAILS = new Set([
   'Copilot is busy, please try again in a few minutes.',
   "Copilot's own model is not available.",
   'Add your key for this provider.',
+  'Add the name of the model.',
+  'This address cannot be used.',
   'A file is larger than 20 MB.',
   'A file is not a PDF.',
   'The upload is too large.',
@@ -85,6 +92,7 @@ export class CopilotClient {
         defaultModel: body.defaultModel!.slice(0, 100),
         defaultAvailable: body.defaultAvailable === true,
         promptVersion: body.promptVersion!.slice(0, 100),
+        relayAvailable: body.relayAvailable === true,
       };
     } catch {
       return null;

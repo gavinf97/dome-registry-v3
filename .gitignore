@@ -31,3 +31,7 @@ playwright-report/
 .vscode/
 .claude/settings.local.json
 .claude/worktrees/
+
+# The ranges of the laboratory and the university, for the open proxy. Never commit them.
+docker/egress/blocked-local.conf
+docker/egress/.test/

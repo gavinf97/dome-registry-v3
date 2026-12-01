@@ -9,7 +9,7 @@ export interface ChangeContext {
   /** A token writes drafts only. A curator is anyone who edits an entry they do not own. */
   editor: 'owner' | 'curator' | 'token';
   /** Copilot runs that belong to the actor and to this entry. */
-  runs: ReadonlyMap<string, Pick<CopilotRun, '_id' | 'model' | 'promptVersion'>>;
+  runs: ReadonlyMap<string, Pick<CopilotRun, '_id' | 'model' | 'host' | 'promptVersion'>>;
   now: Date;
   /** Checks the evidence that came back through the browser. */
   proofKey: string;
@@ -135,6 +135,7 @@ function newDraft(
       source: 'copilot',
       runId: run._id,
       model: run.model,
+      ...(run.host ? { host: run.host } : {}),
       promptVersion: run.promptVersion,
       ...provenEvidence(change, origin.runId),
       ...acceptance,

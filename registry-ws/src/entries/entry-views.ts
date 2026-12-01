@@ -31,11 +31,12 @@ import type {
 import { fullContent, fullPublication } from './text';
 
 export function answerView(p: AnswerProvenance): AnswerDto {
-  const { source, model, promptVersion, quote, page, quoteVerified, edited } = p;
+  const { source, model, host, promptVersion, quote, page, quoteVerified, edited } = p;
   return {
     source,
     accepted: !needsAcceptance(p),
     model,
+    host,
     promptVersion,
     quote,
     page,

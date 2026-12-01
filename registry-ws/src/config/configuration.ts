@@ -26,7 +26,14 @@ export interface AppConfig {
   admins: readonly string[];
   providers: readonly ProviderConfig[];
   rateLimitPerMinute: number;
-  copilot: { url?: string; sharedKey?: string; dailyRunsPerUser: number; dailySpendCapUsd: number };
+  copilot: {
+    url?: string;
+    sharedKey?: string;
+    /** Signs the address of a run for model-relay. Without it only known hosts are called. */
+    relayKey?: string;
+    dailyRunsPerUser: number;
+    dailySpendCapUsd: number;
+  };
   mail: {
     mode: 'off' | 'allowlist' | 'live';
     host?: string;
@@ -131,6 +138,9 @@ export function loadConfig(env: Env = process.env): AppConfig {
   const mode = env.REGISTRY_MAIL_MODE || 'off';
   if (mode !== 'off' && mode !== 'allowlist' && mode !== 'live')
     throw new Error('REGISTRY_MAIL_MODE must be off, allowlist or live');
+  const relayKey = readSecret(secrets, 'relay_key');
+  if (relayKey !== undefined && relayKey.length < 32)
+    throw new Error('Secret relay_key is shorter than 32 characters');
   const db = assertAllowedDatabase(env.REGISTRY_DB_NAME);
   // Both permitted databases are for testing, and the test copy holds real addresses.
   if (mode === 'live')
@@ -154,6 +164,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
     copilot: {
       url: env.REGISTRY_COPILOT_URL || undefined,
       sharedKey: readSecret(secrets, 'copilot_shared_key'),
+      relayKey,
       dailyRunsPerUser: int(env, 'REGISTRY_COPILOT_DAILY_RUNS', 5, 0, 1000),
       dailySpendCapUsd: int(env, 'REGISTRY_COPILOT_DAILY_SPEND_USD', 2, 0, 500),
     },
