@@ -50,6 +50,10 @@ Show the number and what it counts: "17 of 21 fields reported". Use one navy bar
 
 Every state has a word. Colour supports the word. Draft, Awaiting review, Changes requested, Published, Declined, Withdrawn.
 
+## AI disclosure
+
+Every entry page says how it was written with `app-entry-disclosure`, and every AI assisted entry carries the mark in lists. State only what the record holds. An entry without a record is never shown as written by people, and a check is never claimed unless a person's acceptance is stored.
+
 ## Accessibility
 
 WCAG 2.2 AA. Skip link. One `h1`. Focus ring `--dome-focus` on every control. Targets at least 24px. Works at 320px wide and 400% zoom. `prefers-reduced-motion` respected. Status messages use a live region. Dialogs trap and return focus.
