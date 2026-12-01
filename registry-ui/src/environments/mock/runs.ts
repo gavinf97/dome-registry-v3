@@ -1,5 +1,5 @@
 import detailsSchema from '../../../../schema/details/v0.1.0/details.json';
-import { DetailType, DetailValue, KeptAnswer, KeptDetail, KeptRun, Task } from '../../app/core/api/types';
+import { CopilotReview, DetailType, DetailValue, KeptAnswer, KeptDetail, KeptRun, Task } from '../../app/core/api/types';
 import { detailId } from '../../app/core/dome/details';
 import { DOME_FIELDS } from '../../app/core/dome/fields';
 import { draftFor } from './data';
@@ -16,11 +16,20 @@ interface MockRun {
   task: Task;
   perAnswer: number;
   cancelledAt?: number;
+  model: string;
+  /** Set by a test, to end one run after three answers. */
+  fails?: boolean;
 }
 
 export const ALL_DETAILS = detailsSchema.groups.flatMap(({ path, details }) =>
   details.map((d) => ({ path, key: d.key, type: d.type as DetailType, id: detailId(path, d.key) })),
 );
+
+export const RUN_WARNINGS = [{ text: 'The paper has text that speaks to AI tools. No answer may rest on it. Check every answer against the paper.', pages: [4] }];
+export const RUN_REVIEWS: CopilotReview[] = [
+  { kind: 'contradiction', paths: ['dataset/splits', 'evaluation/method'], reason: 'The two answers give different numbers of test points.', changed: false },
+  { kind: 'missed', paths: ['optimization/regularization'], reason: 'The methods name a weight penalty.', changed: true },
+];
 
 const KEY = 'example-run';
 const LEAD_MS = 600;
@@ -33,8 +42,10 @@ export const proofOf = (path: string, value: string, quote: string | null, page:
 const read = (): MockRun | null => JSON.parse(sessionStorage.getItem(KEY) ?? 'null');
 const write = (run: MockRun): void => sessionStorage.setItem(KEY, JSON.stringify(run));
 
-export function startRun(entryId: string, task: Task): MockRun {
-  const run = { runId: `run-${Date.now()}`, entryId, task, startedAt: Date.now(), perAnswer: wait() ? 260 : 15 };
+export function startRun(entryId: string, task: Task, model: string): MockRun {
+  const fails = !!sessionStorage.getItem('example-run-fails');
+  sessionStorage.removeItem('example-run-fails');
+  const run: MockRun = { model, fails, runId: `run-${Date.now()}`, entryId, task, startedAt: Date.now(), perAnswer: wait() ? 260 : 15 };
   write(run);
   return run;
 }
@@ -44,14 +55,14 @@ export function cancelRun(): void {
   if (run && stateOf(run) === 'running') write({ ...run, cancelledAt: Date.now() });
 }
 
-const sizeOf = (run: MockRun): number => (run.task === 'details' ? DRAFTED_DETAILS.length : DOME_FIELDS.length);
+const sizeOf = (run: MockRun): number => (run.fails ? 3 : run.task === 'details' ? DRAFTED_DETAILS.length : DOME_FIELDS.length);
 
 const countAt = (run: MockRun, time: number): number =>
   Math.max(0, Math.min(sizeOf(run), Math.floor((time - run.startedAt - LEAD_MS) / run.perAnswer)));
 
 export function stateOf(run: MockRun): KeptRun['state'] {
   if (run.cancelledAt) return 'cancelled';
-  return countAt(run, Date.now()) < sizeOf(run) ? 'running' : 'done';
+  return countAt(run, Date.now()) < sizeOf(run) ? 'running' : run.fails ? 'failed' : 'done';
 }
 
 export function answersOf(run: MockRun): KeptAnswer[] {
@@ -93,11 +104,11 @@ export function latestRun(entryId: string): KeptRun | null {
   return {
     runId: run.runId,
     state,
-    model: 'deepseek-flash',
+    model: run.model,
     startedAt: new Date(run.startedAt).toISOString(),
     ...(state === 'running' ? {} : { finishedAt: new Date().toISOString() }),
     expiresAt: new Date(run.startedAt + 30 * 86_400_000).toISOString(),
     task: run.task,
-    ...(run.task === 'details' ? { details: detailsOf(run) } : { answers: answersOf(run) }),
+    ...(run.task === 'details' ? { details: detailsOf(run) } : { answers: answersOf(run), warnings: RUN_WARNINGS, reviews: state === 'done' ? RUN_REVIEWS : [] }),
   };
 }

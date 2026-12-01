@@ -11,13 +11,15 @@ export interface ReasonRequest {
   reasonLabel?: string;
   reasonHelp?: string;
   reasonOptional?: boolean;
+  /** One of these has to be chosen as well. */
+  choices?: { label: string; options: { value: string; label: string; help: string }[] };
   confirm: string;
   danger?: boolean;
   /** The person must type this before the button works. */
   typed?: string;
   /** A box to tick as well, for example "I have read the report". */
   tick?: string;
-  run: (reason: string) => Promise<void>;
+  run: (reason: string, choice: string) => Promise<void>;
 }
 
 /** Every action that needs a reason uses this, so reasons are asked for in one way. */
@@ -29,6 +31,24 @@ export interface ReasonRequest {
       @if (request(); as r) {
         <form (submit)="send($event)">
           <p>{{ r.explain }}</p>
+          @if (r.choices; as c) {
+            <fieldset class="field">
+              <legend>{{ c.label }}</legend>
+              @for (o of c.options; track o.value) {
+                <div class="choice">
+                  <input
+                    type="radio"
+                    name="reason-choice"
+                    [id]="'reason-choice-' + o.value"
+                    [checked]="choice() === o.value"
+                    (change)="choice.set(o.value)"
+                  />
+                  <label [for]="'reason-choice-' + o.value">{{ o.label }}</label>
+                  <p class="field-help">{{ o.help }}</p>
+                </div>
+              }
+            </fieldset>
+          }
           @if (r.reasonLabel) {
             <div class="field">
               <label for="reason-text">{{ r.reasonLabel }}@if (r.reasonOptional) { (optional)}</label>
@@ -92,6 +112,7 @@ export class ReasonDialog {
   private readonly dialog = viewChild.required(Dialog);
   protected readonly request = signal<ReasonRequest | null>(null);
   protected readonly reason = signal('');
+  protected readonly choice = signal('');
   protected readonly typed = signal('');
   protected readonly ticked = signal(false);
   protected readonly busy = signal(false);
@@ -101,7 +122,7 @@ export class ReasonDialog {
 
   protected readonly ready = computed(() => {
     const r = this.request();
-    if (!r) return false;
+    if (!r || (r.choices && !this.choice())) return false;
     if (r.reasonLabel && !r.reasonOptional && !this.reason().trim()) return false;
     if (r.typed && this.typed().trim() !== r.typed) return false;
     return !r.tick || this.ticked();
@@ -110,6 +131,7 @@ export class ReasonDialog {
   ask(request: ReasonRequest): void {
     this.request.set(request);
     this.reason.set('');
+    this.choice.set('');
     this.typed.set('');
     this.ticked.set(false);
     this.problem.set('');
@@ -127,7 +149,7 @@ export class ReasonDialog {
     this.busy.set(true);
     this.problem.set('');
     try {
-      await request.run(this.reason().trim());
+      await request.run(this.reason().trim(), this.choice());
       this.dialog().close();
     } catch (error) {
       this.problem.set(errorMessage(error));

@@ -1,10 +1,9 @@
+<app-page-band icon="history" heading="Compare versions">
+  @if (entry.hasValue()) {
+    <p class="paper"><a [routerLink]="['/review', id()]">{{ entry.value().title }}</a></p>
+  }
+</app-page-band>
 <div class="page">
-  <div class="work-head">
-    <h1>Compare versions</h1>
-    @if (entry.hasValue()) {
-      <p><a [routerLink]="['/review', id()]">{{ entry.value().title }}</a></p>
-    }
-  </div>
 
   @if (entry.error()) {
     <app-load-error [error]="entry.error()" (retry)="entry.reload()" />

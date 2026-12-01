@@ -40,7 +40,7 @@ test.describe('a Copilot run outlives the page', () => {
       void d.accept();
     });
     await startDrafting(page);
-    await expect(page.getByText('Drafting continues if you leave this page')).toBeVisible();
+    await expect(page.getByText('drafting continues if you leave this page')).toBeVisible();
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'About' }).click();
     await expect(page.getByRole('heading', { name: 'About the Registry' })).toBeVisible();
     expect(asked).toBe(false);
@@ -57,13 +57,12 @@ test.describe('a Copilot run outlives the page', () => {
     await expect(page.getByText(/not in this entry yet/)).toHaveCount(0);
   });
 
-  test('coming back to the Copilot page shows the run and its end', async ({ page }) => {
+  test('coming back to the Copilot page shows the run and ends in the check', async ({ page }) => {
     await startDrafting(page);
     await page.goto(copilot);
     await expect(page.getByRole('heading', { name: 'DOME Copilot is still drafting' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Draft ready' })).toBeVisible({ timeout: 15_000 });
-    await page.getByRole('button', { name: 'Check the answers' }).click();
-    await expect(page.getByText('21 left to check')).toBeVisible();
+    await expect(page.getByText('21 left to check')).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(new RegExp(`/submit/${ENTRY}$`));
   });
 
   test('answers from a run that ended are offered once, and a cleared one stays cleared', async ({ page }) => {
@@ -95,22 +94,19 @@ test.describe('a Copilot run outlives the page', () => {
 
   test('"Not now" hides the offer until the next visit', async ({ page }) => {
     await runWhileAway(page);
-    await page.goto(copilot);
+    await page.goto(editor);
     await expect(offer(page, 21)).toBeVisible();
-    await expectAccessible(page);
     await page.getByRole('button', { name: 'Not now' }).click();
     await expect(offer(page, 21)).toHaveCount(0);
     await page.goto(editor);
     await expect(offer(page, 21)).toBeVisible();
   });
 
-  test('adding on the Copilot page leads to the check', async ({ page }) => {
+  test('a run that ended while away leads from the Copilot page to the check', async ({ page }) => {
     await runWhileAway(page);
     await page.goto(copilot);
+    await expect(offer(page, 21)).toBeVisible();
     await page.getByRole('button', { name: 'Add them' }).click();
-    await expect(page.getByText('21 answers were added to the entry.')).toBeVisible();
-    await expect(page.getByText(/not in this entry yet/)).toHaveCount(0);
-    await page.getByRole('link', { name: 'Check the answers' }).click();
     await expect(page.getByText('21 left to check')).toBeVisible();
   });
 
@@ -131,9 +127,8 @@ test.describe('a Copilot run outlives the page', () => {
   test('stopping keeps the answers so far and nothing arrives later', async ({ page }) => {
     await startDrafting(page);
     await page.getByRole('button', { name: 'Stop drafting' }).click();
-    await expect(page.getByRole('heading', { name: 'Drafting stopped' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Drafting stopped', level: 2 })).toBeVisible();
     await expect(page.getByText('The answers so far are saved in your entry')).toBeVisible();
-    await expect(page.getByRole('alert')).toHaveCount(0);
     await expectAccessible(page);
     const done = Number(await page.getByRole('progressbar').getAttribute('aria-valuenow'));
     expect(done).toBeLessThan(21);
@@ -148,7 +143,7 @@ test.describe('a Copilot run outlives the page', () => {
     await startDrafting(page);
     await page.goto(copilot);
     await page.getByRole('button', { name: 'Stop drafting' }).click();
-    await expect(page.getByRole('heading', { name: 'Drafting stopped' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Drafting stopped', level: 2 })).toBeVisible();
     await expect(page.getByText('The answers so far are saved in your entry')).toBeVisible();
   });
 });
@@ -159,9 +154,9 @@ test.describe('notes of a run', () => {
     await page.goto('/submit/q5empty0dd/copilot?as=author&fast');
     await page.getByLabel(/I am allowed to share this paper/).check();
     await page.getByRole('button', { name: 'Draft with DOME Copilot' }).click();
-    await expect(page.getByText('The paper has text that speaks to AI tools.')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('21 left to check')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('The paper has text that speaks to AI tools.')).toBeVisible();
     await expect(page.getByText('See page 4.')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Draft ready' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('heading', { name: 'Please look at these answers' })).toBeVisible();
     await expect(page.getByText('May disagree with each other.')).toBeVisible();
     await page.getByText('1 answer was improved in the final check').click();

@@ -42,6 +42,93 @@
   font-size: var(--text-sm);
 }
 
+// The word of a notice, beside the id.
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: var(--space-2);
+  padding: 1px var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--dome-surface);
+  color: var(--dome-navy);
+  font-weight: 700;
+
+  &.is-danger {
+    color: var(--dome-danger);
+  }
+
+  &.is-caution {
+    color: var(--dome-caution);
+  }
+}
+
+.is-retracted {
+  text-decoration: line-through;
+  text-decoration-color: var(--dome-orange);
+  text-decoration-thickness: 2px;
+}
+
+// A notice stands across the whole page, between the head and the answers.
+.flag-band {
+  background: var(--dome-pale);
+  color: var(--dome-navy-deep);
+
+  > div {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: var(--space-4);
+
+    @media (min-width: 768px) {
+      padding-inline: var(--space-5);
+    }
+  }
+
+  .icon {
+    font-size: 2rem;
+    line-height: 1.1;
+  }
+
+  h2 {
+    margin-bottom: var(--space-1);
+    color: inherit;
+    font-size: var(--text-xl);
+  }
+
+  p {
+    max-width: var(--measure);
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+
+  .why {
+    margin-bottom: var(--space-1);
+    font-size: var(--text-md);
+  }
+
+  &.is-danger {
+    background: var(--dome-danger);
+    color: var(--dome-surface);
+  }
+
+  &.is-caution {
+    background: var(--dome-caution);
+    color: var(--dome-surface);
+  }
+}
+
+.notice .titled {
+  margin-bottom: var(--space-2);
+}
+
+.kept {
+  margin-bottom: var(--space-4);
+}
+
 .authors {
   max-width: 62em;
   color: var(--dome-pale);

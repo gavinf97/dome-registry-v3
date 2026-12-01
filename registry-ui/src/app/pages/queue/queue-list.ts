@@ -1,7 +1,7 @@
 import { Component, input, model } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { QueueItem } from '../../core/api/types';
-import { plural } from '../../core/dome/labels';
+import { flagLabel, plural, stateLabel } from '../../core/dome/labels';
 import { checked } from '../../core/dom';
 import { StateTag } from '../../shared/state-tag';
 
@@ -12,7 +12,7 @@ import { StateTag } from '../../shared/state-tag';
   template: `
     <ul class="plain-list">
       @for (item of items(); track item.id) {
-        <li class="row" [class.can-pick]="pick()">
+        <li class="row" [class]="tone(item)" [class.can-pick]="pick()">
           @if (pick()) {
             <input
               type="checkbox"
@@ -26,7 +26,10 @@ import { StateTag } from '../../shared/state-tag';
             <p class="line">
               <app-state-tag [state]="item.status" />
               @if (item.removalRequested) {
-                <span class="state is-caution">Removal requested</span>
+                <span class="state is-danger"><i class="icon icon-common icon-flag" aria-hidden="true"></i> Removal requested</span>
+              }
+              @if (item.flag; as f) {
+                <span class="state is-danger"><i class="icon icon-common icon-flag" aria-hidden="true"></i> {{ flagLabel(f.kind) }}</span>
               }
               @if (item.status === 'submitted') {
                 <span class="small"><strong>{{ waiting(item) }}</strong></span>
@@ -34,7 +37,7 @@ import { StateTag } from '../../shared/state-tag';
             </p>
             <h2><a [routerLink]="['/reviewing', item.id]">{{ item.title || 'Untitled entry' }}</a></h2>
             @if (item.removalRequested; as request) {
-              <p class="small">Reason given: {{ request.reason }}</p>
+              <p class="small request">Reason given: {{ request.reason }}</p>
             }
             <p class="muted small">
               {{ item.journalRef?.name || item.journal || 'No journal' }}{{ item.year ? ', ' + item.year : '' }}. {{ item.submitter ? 'Sent by ' + item.submitter.name + '.' : 'No owner.' }}
@@ -61,9 +64,23 @@ import { StateTag } from '../../shared/state-tag';
       margin-bottom: var(--space-3);
       padding: var(--space-4) var(--space-5);
       border: 1px solid var(--dome-border);
-      border-left: 4px solid var(--dome-orange);
+      border-left: 6px solid var(--dome-muted);
       border-radius: var(--radius-card);
       background: var(--dome-surface);
+    }
+    .row.is-caution {
+      border-left-color: var(--dome-caution);
+    }
+    .row.is-positive {
+      border-left-color: var(--dome-positive);
+    }
+    .row.is-danger {
+      border-left-color: var(--dome-danger);
+    }
+    .request {
+      margin-bottom: var(--space-1);
+      padding-left: var(--space-3);
+      border-left: 3px solid var(--dome-danger);
     }
     .row.can-pick {
       grid-template-columns: 24px minmax(0, 1fr);
@@ -130,6 +147,11 @@ export class QueueList {
   readonly chosen = model<ReadonlySet<string>>(new Set());
   protected readonly plural = plural;
   protected readonly checked = checked;
+  protected readonly flagLabel = flagLabel;
+
+  protected tone(item: QueueItem): string {
+    return stateLabel(item.status).tone;
+  }
 
   protected waiting(item: QueueItem): string {
     return item.waitingDays < 1 ? 'Arrived today' : `Waiting ${plural(item.waitingDays, 'day')}`;
