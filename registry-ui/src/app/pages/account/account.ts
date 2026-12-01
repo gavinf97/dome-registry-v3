@@ -11,21 +11,22 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { checked, val } from '../../core/dom';
 import { plural } from '../../core/dome/labels';
 import { CopyButton } from '../../shared/copy-button';
+import { InfoTip } from '../../shared/info-tip';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { NameAsked } from '../../core/auth/name-asked';
 import { NameChoice } from '../../shared/name-choice';
 import { ReasonDialog } from '../../shared/reason-dialog';
 
-const ALERTS: { id: AlertChoice; label: string; help: string }[] = [
-  { id: 'immediate', label: 'At once', help: 'One email for each event on your entries.' },
-  { id: 'daily', label: 'Once a day', help: 'One email with everything from the day.' },
-  { id: 'off', label: 'Off', help: 'No email. You can still see messages on the site.' },
+const ALERTS: { id: AlertChoice; label: string }[] = [
+  { id: 'immediate', label: 'At once' },
+  { id: 'daily', label: 'Once a day' },
+  { id: 'off', label: 'Off' },
 ];
 
 @Component({
   selector: 'app-account',
-  imports: [CopyButton, DatePipe, LoadError, Loading, NameChoice, ReasonDialog, RouterLink],
+  imports: [InfoTip, CopyButton, DatePipe, LoadError, Loading, NameChoice, ReasonDialog, RouterLink],
   templateUrl: './account.html',
   styleUrl: './account.scss',
 })

@@ -120,9 +120,9 @@
           </button>
           <p id="start-help">
             @if (ready()) {
-              The next page shows which model DOME Copilot uses. Nothing is sent to it before you agree.
+              Nothing is sent before you agree.
             } @else {
-              <strong>Add the PDF, or find the paper by its DOI.</strong> Then DOME Copilot can start.
+              Add a PDF or find the paper by its DOI.
             }
           </p>
         </div>
@@ -151,11 +151,13 @@
           }
         </div>
         <div class="aside-block">
-          <h2>Confidential paper?</h2>
-          <p class="small">
-            The default model sends the text to a company outside the Registry. Use your own key, the
-            <a routerLink="/agent-skill">agent skill</a>, or answer by hand.
-          </p>
+          <h2 class="tip-title">
+            Confidential paper?
+            <app-info-tip about="confidential papers"
+              >The default model sends the text to a company outside the Registry. Use your own key, the agent skill, or
+              answer by hand.</app-info-tip
+            >
+          </h2>
         </div>
       </aside>
     </div>

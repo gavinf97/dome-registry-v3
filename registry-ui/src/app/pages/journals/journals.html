@@ -1,7 +1,6 @@
 <section class="search-band" aria-label="Search journals">
   <div class="inner">
     <h1>Journals</h1>
-    <p>Each entry belongs to the journal of its paper. The journal decides who reviews it.</p>
     <form role="search" class="input-row" (submit)="search($event, text.value)">
       <label class="visually-hidden" for="journal-search">Search journals by name or ISSN</label>
       <input #text id="journal-search" type="search" class="input" placeholder="Journal name or ISSN" [value]="q() ?? ''" />
@@ -50,9 +49,6 @@
         </p>
       </div>
     }
-    <p class="muted small">
-      Journals are listed by their National Library of Medicine record. A search shows the first 50 matches.
-    </p>
   } @else {
     <app-loading label="Loading journals" [count]="5" />
   }

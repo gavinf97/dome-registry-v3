@@ -39,6 +39,7 @@ import { Loading } from '../../shared/loading';
 import { DraftPatch, asPatch, draftId, draftsToSave, fromKept, keptDrafts, missingDrafts } from '../../core/editor/draft-answers';
 import { RunMemory } from '../../core/editor/run-memory';
 import { RunWatch } from '../../core/editor/run-watch';
+import { InfoTip } from '../../shared/info-tip';
 import { KeptAnswers } from '../../shared/kept-answers';
 import { RunNotes } from '../../shared/run-notes';
 import { NameChoice } from '../../shared/name-choice';
@@ -64,7 +65,7 @@ const PUBLICATION_ROWS: { key: PublicationKey; label: string; help: string; wide
 @Component({
   selector: 'app-editor',
   imports: [
-    CopilotCard,
+    InfoTip, CopilotCard,
     CopilotMark,
     DatePipe,
     DetailFields,
