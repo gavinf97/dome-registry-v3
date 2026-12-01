@@ -43,11 +43,6 @@ article {
   color: var(--dome-surface);
   font-weight: 700;
   text-align: center;
-  transition: background-color 0.2s ease;
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
 }
 
 .body {
