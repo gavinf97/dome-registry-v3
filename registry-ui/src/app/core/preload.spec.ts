@@ -1,8 +1,8 @@
-import { firstValueFrom, of, throwError, toArray } from 'rxjs';
+import { Observable, firstValueFrom, of, throwError, toArray } from 'rxjs';
 import { IdlePreload } from './preload';
 
 describe('IdlePreload', () => {
-  const run = (data: object | undefined, load: () => ReturnType<typeof of>) =>
+  const run = (data: object | undefined, load: () => Observable<unknown>) =>
     firstValueFrom(new IdlePreload().preload({ data } as never, load).pipe(toArray()));
 
   it('loads only the pages that ask for it', async () => {
@@ -11,6 +11,6 @@ describe('IdlePreload', () => {
   });
 
   it('stays quiet when the code is gone', async () => {
-    expect(await run({ preload: true }, () => throwError(() => new Error('404')) as never)).toEqual([]);
+    expect(await run({ preload: true }, () => throwError(() => new Error('404')))).toEqual([]);
   });
 });
