@@ -31,10 +31,13 @@ services:
       REGISTRY_ADMINS: ${REGISTRY_ADMINS:-http://localhost:8181/realms/dome|00000000-0000-4000-8000-000000000001}
       REGISTRY_COPILOT_URL: http://registry-copilot:8000
       REGISTRY_MAIL_MODE: allowlist
-      REGISTRY_MAIL_HOST: mailpit
-      REGISTRY_MAIL_PORT: "1025"
+      REGISTRY_MAIL_HOST: ${REGISTRY_MAIL_HOST:-mailpit}
+      REGISTRY_MAIL_PORT: ${REGISTRY_MAIL_PORT:-1025}
+      REGISTRY_MAIL_USER: ${REGISTRY_MAIL_USER:-}
+      REGISTRY_MAIL_FROM: ${REGISTRY_MAIL_FROM:-}
+      REGISTRY_ADMIN_MAILBOX: ${REGISTRY_ADMIN_MAILBOX:-}
       REGISTRY_MAIL_ALLOWLIST: ${REGISTRY_MAIL_ALLOWLIST:-admin@example.org,curator@example.org,author@example.org,giga@example.org}
-    secrets: [session_key, signing_key, copilot_shared_key, oidc_keycloak_secret, oidc_orcid_secret, oidc_lslogin_secret, oidc_eosc_secret, smtp_password]
+    secrets: [session_key, signing_key, copilot_shared_key, relay_key, oidc_keycloak_secret, oidc_orcid_secret, oidc_lslogin_secret, oidc_eosc_secret, smtp_password]
     networks: [front, copilot]
 
   registry-copilot:
@@ -52,15 +55,52 @@ services:
       # 1 or 2. Going back to 1 needs only this and a restart.
       COPILOT_PIPELINE: ${COPILOT_PIPELINE:-2}
     secrets: [copilot_shared_key, deepseek_api_key]
-    networks: [copilot]
+    networks: [copilot, relay]
 
-  # The only way out for registry-copilot. See docker/egress/squid.conf
+  # The only way out of the copilot network: named hosts. See docker/egress/squid.conf
   egress:
     image: ubuntu/squid@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029
     cap_drop: [ALL]
     cap_add: [SETUID, SETGID]
-    volumes: ["./docker/egress/squid.conf:/etc/squid/squid.conf:ro"]
+    volumes:
+      - "./docker/egress/squid.conf:/etc/squid/squid.conf:ro"
+      - "./docker/egress/blocked-ranges.conf:/etc/squid/blocked-ranges.conf:ro"
     networks: [copilot, internet]
+
+  # Calls the model addresses that people type. It reads no PDF, and calls only the address in a
+  # ticket that registry-ws signed. Off unless COMPOSE_PROFILES holds own-models, and then
+  # docker/egress/blocked-local.conf must exist. See docs/registration/own-models.md
+  model-relay:
+    profiles: [own-models]
+    build: { context: ., dockerfile: registry-copilot/Dockerfile }
+    command: ["python", "-m", "copilot.relay"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.build_opener(u.ProxyHandler({})).open('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 15s
+      timeout: 4s
+      start_period: 10s
+      retries: 4
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
+    secrets: [relay_key]
+    networks: [relay, openout]
+
+  # The only way out for model-relay: any public name on port 443. See docker/egress/squid-open.conf
+  # The folder is mounted, so that a missing file stops this proxy and nothing else.
+  egress-open:
+    profiles: [own-models]
+    image: ubuntu/squid@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    volumes:
+      - "./docker/egress/squid-open.conf:/etc/squid/squid.conf:ro"
+      - "./docker/egress/blocked-ranges.conf:/etc/squid/blocked-ranges.conf:ro"
+      - "./docker/egress:/etc/squid/registry:ro"
+    networks: [openout, internet-open]
 
   # Invented people for local testing. Refused in production by the API.
   keycloak:
@@ -90,11 +130,22 @@ networks:
     driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: isolated }
     ipam: { config: [{ subnet: 192.168.238.32/28 }] }
   internet: { ipam: { config: [{ subnet: 192.168.238.48/28 }] } }
+  # Copilot and the relay. Then the relay and its proxy. Copilot is not on the second.
+  relay:
+    internal: true
+    driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: isolated }
+    ipam: { config: [{ subnet: 192.168.238.96/28 }] }
+  openout:
+    internal: true
+    driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: isolated }
+    ipam: { config: [{ subnet: 192.168.238.112/28 }] }
+  internet-open: { ipam: { config: [{ subnet: 192.168.238.144/28 }] } }
 
 secrets:
   session_key: { file: ./secrets/session_key }
   signing_key: { file: ./secrets/signing_key }
   copilot_shared_key: { file: ./secrets/copilot_shared_key }
+  relay_key: { file: ./secrets/relay_key }
   oidc_keycloak_secret: { file: ./secrets/oidc_keycloak_secret }
   oidc_orcid_secret: { file: ./secrets/oidc_orcid_secret }
   oidc_lslogin_secret: { file: ./secrets/oidc_lslogin_secret }
