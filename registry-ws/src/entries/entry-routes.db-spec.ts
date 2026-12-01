@@ -151,12 +151,12 @@ describe('Entry routes', () => {
       '/api/entries/{id}/compare',
       '/api/entries/{id}/details.json',
       '/api/entries/{id}/jsonld',
+      '/api/entries/{id}/removal-request',
       '/api/entries/{id}/schema.json',
       '/api/entries/{id}/submit',
       '/api/entries/{id}/trail',
       '/api/entries/{id}/unsubmit',
       '/api/entries/{id}/versions/{n}',
-      '/api/entries/{id}/removal-request',
       '/api/entries/{id}/working',
       '/api/my/entries',
     ]);

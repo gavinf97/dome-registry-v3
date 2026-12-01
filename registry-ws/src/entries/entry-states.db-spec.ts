@@ -51,6 +51,7 @@ describe('Entry states', () => {
       await h.nextVersion(id, 'Five folds');
       const by = new Types.ObjectId(h.actors.admin.accountId);
       await raw(id, { $set: { withdrawn: { by, at: new Date(), reason, ...role } } });
+      await h.app.get(PublicIndex).check();
     });
 
     const PATHS = ['', '/versions/1', '/versions/2', '/compare?from=1&to=2'];
