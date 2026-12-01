@@ -3,7 +3,7 @@ import { axisEnd, percent, sectionShares } from './shares';
 describe('shares', () => {
   it('never rounds a share to none or all', () => {
     expect([0, 1, 0.9996, 0.0004, 0.997, 0.034, 0.04, 0.5, 0.129].map(percent)).toEqual([
-      '0%', '100%', 'over 99.9%', 'under 0.1%', '99.7%', '3.4%', '4%', '50%', '13%',
+      '0%', '100%', 'over 99.9%', 'under 0.1%', '99.7%', '3.4%', '4.0%', '50%', '13%',
     ]);
   });
 

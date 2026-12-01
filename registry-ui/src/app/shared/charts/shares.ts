@@ -36,7 +36,7 @@ export function percent(share: number): string {
   if (value === 0 || value === 100) return `${value}%`;
   if (value < 0.1) return 'under 0.1%';
   if (value > 99.9) return 'over 99.9%';
-  return `${value < 10 || value > 90 ? value.toFixed(1).replace(/\.0$/, '') : Math.round(value)}%`;
+  return `${value < 10 || value > 90 ? value.toFixed(1) : Math.round(value)}%`;
 }
 
 /** The round number that ends an axis which starts at nothing. */

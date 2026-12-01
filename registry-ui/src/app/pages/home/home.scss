@@ -19,11 +19,13 @@
 
 .art-left {
   left: max(0px, calc(50% - 720px));
+  transform-origin: left center;
+  scale: 0.86;
 }
 
 .art-right {
-  right: max(0px, calc(50% - 720px));
-  scale: -1 1;
+  right: max(-25px, calc(50% - 745px));
+  scale: -0.86 0.86;
 }
 
 .hero-inner {

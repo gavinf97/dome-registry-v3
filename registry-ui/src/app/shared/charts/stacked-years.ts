@@ -32,7 +32,7 @@ const MAX_BAR = 44;
             <text class="value" [attr.x]="bar.centre" [attr.y]="bar.top - 6">{{ bar.total }}</text>
           }
           @if (bar.showLabel) {
-            <text [attr.x]="bar.centre" [attr.y]="baseline + 20">{{ bar.label }}</text>
+            <text [attr.x]="bar.labelX" [attr.y]="baseline + 20">{{ bar.label }}</text>
           }
         </g>
       }
@@ -147,7 +147,9 @@ export class StackedYears {
         top,
         centre: slot + slotWidth / 2,
         showLabel: (data.length - 1 - i) % step === 0,
-        showValue: slotWidth >= String(total).length * 8 + 2,
+        // Where numbers would touch, only the largest is written.
+        showValue: slotWidth >= String(max).length * 8 + 2 || total === max,
+        labelX: Math.min(this.width() - 18, Math.max(18, slot + slotWidth / 2)),
         aiPath: aiHeight ? (humanHeight ? flat : columnPath(x, top, barWidth, aiHeight)) : '',
         humanPath: columnPath(x, top, barWidth, humanHeight),
       };

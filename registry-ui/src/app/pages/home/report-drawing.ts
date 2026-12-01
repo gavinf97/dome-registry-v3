@@ -94,6 +94,10 @@ import { DOME_SECTIONS } from '../../core/dome/fields';
       flex: 207 1 0;
       max-width: 228px;
     }
+    .join {
+      position: relative;
+      overflow: visible;
+    }
     .join.is-wide {
       flex: 140 1 0;
       max-width: 154px;
