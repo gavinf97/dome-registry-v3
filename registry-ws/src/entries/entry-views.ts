@@ -103,12 +103,12 @@ export class EntryViews {
 
   async detail(entry: Entry, revision: Revision, actor: Actor | null): Promise<EntryDetailDto> {
     const [rows, journalRef] = await Promise.all([
-      this.store.versions(entry),
+      this.versions(entry, revision),
       this.journalRef(entry),
     ]);
     const [names, scoreOf] = await Promise.all([
       this.people.publicNames([entry.ownerId, ...rows.map((r) => r.createdBy)]),
-      this.store.scores(rows),
+      this.store.scores(rows, revision),
     ]);
     const content = fullContent(revision.content);
     const summary = summaryView(
@@ -136,6 +136,12 @@ export class EntryViews {
       importedFromV1: Boolean(entry.legacy),
       can: permissionsOn(actor, entry),
     };
+  }
+
+  /** An entry at its first version needs no second read. Most entries have only one. */
+  private versions(entry: Entry, shown: Revision): Promise<VersionRow[]> {
+    const isOnly = entry.publishedVersions === 1 && shown.versionNumber === 1;
+    return isOnly ? Promise.resolve([shown]) : this.store.versions(entry);
   }
 
   version(row: VersionRow, score: ScoreDto, names: Map<string, PersonDto>): VersionSummaryDto {

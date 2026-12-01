@@ -277,19 +277,22 @@ export class EntryStore {
 
   /**
    * The score of each listed revision. A revision stored without section counts is counted from its
-   * content.
+   * content. `held` is a revision whose content the caller already has.
    */
   async scores(
     revisions: Pick<Revision, '_id' | 'score'>[],
+    held?: Pick<Revision, '_id' | 'content'>,
   ): Promise<(revision: Pick<Revision, '_id' | 'score'>) => ScoreDto> {
     const bare = revisions.filter((r) => !(r.score as Partial<ScoreDto> | undefined)?.sections);
-    const rows = bare.length
+    const missing = bare.filter((r) => !held?._id.equals(r._id));
+    const rows: Pick<Revision, '_id' | 'content'>[] = missing.length
       ? await this.revisions
-          .find({ _id: { $in: bare.map((r) => r._id) } }, { content: 1 })
-          .limit(bare.length)
+          .find({ _id: { $in: missing.map((r) => r._id) } }, { content: 1 })
+          .limit(missing.length)
           .maxTimeMS(this.ms)
           .lean<Revision[]>()
       : [];
+    if (held && missing.length < bare.length) rows.push(held);
     const counted = new Map(rows.map((r) => [String(r._id), computeScore(r.content)]));
     return (r) => counted.get(String(r._id)) ?? r.score;
   }
