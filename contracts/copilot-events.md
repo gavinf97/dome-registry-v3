@@ -10,13 +10,13 @@
 | `pdf` | One file or more, with no limit on the number. The first is the paper. 20 MB each, 200 MB together, checked by content. A supplement that would take the text over 600,000 characters is left out, with an `error` that is not fatal |
 | `text` | Optional. Open full text as plain text, in place of `pdf` |
 
-`GET /health` returns `{ status, defaultModel, defaultAvailable, promptVersion }`.
+`GET /health` returns `{ status, defaultModel, defaultAvailable, promptVersion, relayAvailable }`.
 
 The service keeps nothing after the response ends. If `registry-ws` goes away, the run stops. `registry-ws` itself keeps reading when the browser leaves, and keeps the answers for 30 days.
 
 ## Ticket and relay
 
-`ticket` is `base64url(JSON { runId, base, exp }) + '.' + base64url(HMAC-SHA256(relay_key, first part))`. `registry-ws` and `model-relay` hold `relay_key`. Copilot only passes the ticket on. `POST http://model-relay:8001/call` with headers `X-Relay-Ticket` and `X-Model-Key` and the JSON body sends one request to `base + /chat/completions`. The relay allows 40 calls for each ticket, HTTPS on port 443 only, no redirects, and an answer of up to 2 MB.
+`ticket` is `base64url(JSON { runId, base, exp }) + '.' + base64url(HMAC-SHA256(relay_key, first part))`. `registry-ws` and `model-relay` hold `relay_key`. Copilot only passes the ticket on. `POST http://model-relay:8001/call` with headers `X-Relay-Ticket` and `X-Model-Key` and the JSON body sends one request to `base + /chat/completions`. The relay allows 40 calls for each ticket, HTTPS on port 443 only, no redirects, and an answer of up to 2 MB. Its replies carry `X-Relay`, `X-Relay-Status` and `X-Relay-Wait`.
 
 ## Events
 
