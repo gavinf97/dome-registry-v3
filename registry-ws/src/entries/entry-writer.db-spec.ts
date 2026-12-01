@@ -351,6 +351,7 @@ describe('EntryWriter', () => {
       ]);
       expect(h.alerts.sent[0]?.data).toEqual({
         shortid: id,
+        journal: J1.name,
         title: 'A model for examples',
         url: `https://registry.example.org/review/${id}`,
       });

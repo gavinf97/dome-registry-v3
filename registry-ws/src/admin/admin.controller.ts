@@ -1,6 +1,13 @@
 import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
-import { ApiCookieAuth, ApiForbiddenResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiCookieAuth,
+  ApiExtraModels,
+  ApiForbiddenResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Types } from 'mongoose';
+import { AdminAccountDto, AdminLoginDto } from '../accounts/dto';
 import type { Actor } from '../permissions/permissions';
 import { RequiredActor } from '../seams';
 import { AuditListing } from './audit-listing.service';
@@ -20,6 +27,7 @@ import { requireAdmin } from './require-admin';
 @ApiTags('admin')
 @ApiCookieAuth()
 @ApiForbiddenResponse({ description: 'Admins only.' })
+@ApiExtraModels(AdminAccountDto, AdminLoginDto)
 @Controller('admin')
 export class AdminController {
   constructor(

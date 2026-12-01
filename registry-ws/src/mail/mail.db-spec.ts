@@ -419,7 +419,7 @@ describe('mail', () => {
 
   describe('waiting reminder', () => {
     const DAY = 86_400_000;
-    async function entry(days: number, state = 'submitted'): Promise<void> {
+    async function entry(days: number, state = 'submitted', over: object = {}): Promise<void> {
       const _id = new Types.ObjectId();
       const rev = new Types.ObjectId();
       const at = new Date(Date.now() - days * DAY);
@@ -431,6 +431,7 @@ describe('mail', () => {
         workingRevisionId: rev,
         createdAt: at,
         updatedAt: at,
+        ...over,
       });
       await db.model(REVISION_MODEL).create({
         _id: rev,
@@ -450,6 +451,7 @@ describe('mail', () => {
       await entry(9);
       await entry(2);
       await entry(9, 'draft');
+      await entry(9, 'submitted', { withdrawn: { by: ADMIN, at: new Date(), reason: 'x' } });
       await Promise.all([reminders.run(), reminders.run()]);
       await worker().drain();
       const sent = transport.sent.length;
