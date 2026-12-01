@@ -10,7 +10,7 @@ import { DOME_SECTIONS } from '../../core/dome/fields';
   selector: 'app-report-drawing',
   template: `
     <div class="drawing" aria-hidden="true">
-      <svg class="paper" viewBox="0 0 236 300" focusable="false">
+      <svg class="paper" viewBox="14 0 207 300" focusable="false">
         <g class="line">
           <path class="sheet" d="M16 8h156l48 48v236H16z" />
           <path d="M172 8v48h48" />
@@ -20,7 +20,7 @@ import { DOME_SECTIONS } from '../../core/dome/fields';
           <path d="M128 190h70v56h-70z" />
           <path d="M140 206l22 12 24-14M140 230l22-12 24 16M140 206v24M186 204v30" />
         </g>
-        <text class="title" x="34" y="44">Main paper</text>
+        <text class="title" x="34" y="44">Main publication</text>
         <g class="dot">
           <circle cx="140" cy="206" r="3" />
           <circle cx="140" cy="230" r="3" />
@@ -53,14 +53,14 @@ import { DOME_SECTIONS } from '../../core/dome/fields';
         <text class="name" x="58" y="52">DOI</text>
       </svg>
 
-      <svg class="report" viewBox="0 0 300 300" focusable="false">
+      <svg class="report" viewBox="4 0 292 300" focusable="false">
         <rect class="sheet" x="5" y="8" width="290" height="284" rx="8" />
         <path class="head" d="M5 60V16a8 8 0 0 1 8-8h274a8 8 0 0 1 8 8v44z" />
         <path class="rule" d="M5 61h290" />
         <text class="on-navy" x="22" y="41">DOME transparency report</text>
         @for (row of rows; track row.letter) {
           <g [attr.transform]="'translate(0 ' + row.y + ')'">
-            @if (row.y > 70) {
+            @if (!$first) {
               <path class="divide" d="M22 -7h256" />
             }
             <rect class="tile" x="22" y="3" width="38" height="38" rx="7" />
@@ -91,17 +91,17 @@ import { DOME_SECTIONS } from '../../core/dome/fields';
     }
     /* The three parts keep one scale, so the joining line meets both sheets. */
     .paper {
-      flex: 236 1 0;
-      max-width: 260px;
+      flex: 207 1 0;
+      max-width: 228px;
     }
     .join.is-wide {
       flex: 140 1 0;
       max-width: 154px;
-      margin-inline: -5px;
+      margin-inline: -3px;
     }
     .report {
-      flex: 300 1 0;
-      max-width: 330px;
+      flex: 292 1 0;
+      max-width: 321px;
     }
     .join.is-tall {
       display: none;
@@ -178,9 +178,6 @@ import { DOME_SECTIONS } from '../../core/dome/fields';
       fill: var(--dome-navy);
       font-size: 16px;
       font-weight: 700;
-    }
-    .title {
-      font-size: 18px;
     }
     .on-navy {
       fill: var(--dome-surface);

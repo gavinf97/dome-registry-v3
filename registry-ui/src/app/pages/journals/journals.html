@@ -1,4 +1,4 @@
-<section class="search-band" aria-label="Search journals">
+<section class="search-band" [class.is-alone]="words()" aria-label="Search journals">
   <div class="inner">
     <h1>Journals</h1>
     <p class="lead">Find the DOME Registry entries of a journal.</p>
@@ -102,25 +102,14 @@
             </div>
           </section>
 
-          <section class="tint-card" aria-labelledby="kind-heading">
+          <section class="tint-card" aria-labelledby="years-heading">
             <div class="tint-card-head">
-              <h2 id="kind-heading" class="titled"><i class="icon icon-common icon-users" aria-hidden="true"></i>How entries were created
-                <app-info-tip about="how entries were created">Imports without a record count as human for GigaScience and GigaByte and as AI assisted otherwise.</app-info-tip>
-              </h2>
+              <h2 id="years-heading" class="titled"><i class="icon icon-common icon-calendar" aria-hidden="true"></i>Entries by year of the paper</h2>
             </div>
-            <div class="tint-card-body">
-              <app-split-bar [ai]="stats.value().authorship.ai" [human]="stats.value().authorship.human" />
-            </div>
+            <div class="tint-card-body"><app-stacked-years [data]="years()" [summary]="yearWords()" /></div>
           </section>
         </div>
       </div>
-
-      <section class="tint-card part" aria-labelledby="years-heading">
-        <div class="tint-card-head">
-          <h2 id="years-heading" class="titled"><i class="icon icon-common icon-calendar" aria-hidden="true"></i>Entries by year of the paper</h2>
-        </div>
-        <div class="tint-card-body"><app-stacked-years [data]="years()" [summary]="yearWords()" /></div>
-      </section>
     }
   }
 
@@ -157,7 +146,11 @@
                         &ngsp;<span class="uses"><i class="icon icon-common icon-check-circle" aria-hidden="true"></i> Uses DOME Registry</span>
                       }
                       @if (journal.issns.length) {
-                        &ngsp;<span class="issn">ISSN {{ journal.issns.join(', ') }}</span>
+                        &ngsp;<span class="issn">ISSN
+                          @for (issn of journal.issns; track issn) {
+                            <span class="nowrap">{{ issn }}</span>{{ $last ? '' : ', ' }}
+                          }
+                        </span>
                       }
                       @if (journal.observatoryName; as name) {
                         &ngsp;<span class="narrow-only"><a [href]="observatoryLink(name)">DOME Observatory<span class="visually-hidden"> page of {{ journal.name }}</span></a></span>
@@ -197,7 +190,7 @@
   }
 
   <aside class="observatory" aria-labelledby="observatory-heading">
-    <img src="assets/brand/observatory-mark-light.svg" alt="" width="64" height="64" />
+    <img src="assets/brand/observatory-mark.svg" alt="" width="64" height="64" />
     <div>
       <h2 id="observatory-heading">AI methods papers by journal</h2>
       <p>DOME Observatory shows which journals publish machine learning methods in the life sciences.</p>

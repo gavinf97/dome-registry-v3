@@ -18,7 +18,7 @@
     <div class="pair">
       <section class="tint-card" aria-labelledby="left-heading">
         <div class="tint-card-head">
-          <h2 id="left-heading" class="titled"><i class="icon icon-common icon-search" aria-hidden="true"></i>Left out most often</h2>
+          <h2 id="left-heading" class="titled"><i class="icon icon-common icon-question-circle" aria-hidden="true"></i>Left out most often</h2>
         </div>
         <div class="tint-card-body">
           @if (left().length) {
@@ -42,7 +42,7 @@
 
     <section class="part" aria-labelledby="fields-heading">
       <h2 id="fields-heading" class="titled">
-        <i class="icon icon-common icon-list" aria-hidden="true"></i>All 21 fields
+        <i class="icon icon-common icon-table" aria-hidden="true"></i>All 21 fields
         <app-info-tip about="these charts">Empty answers and answers such as "not available" count as left out.</app-info-tip>
       </h2>
       <app-section-cards [data]="s.bySection" />
@@ -70,22 +70,12 @@
       </section>
     </div>
 
-    <section class="tint-card part" aria-labelledby="years-heading">
-      <div class="tint-card-head">
-        <h2 id="years-heading" class="titled"><i class="icon icon-common icon-calendar" aria-hidden="true"></i>Entries by year of the paper</h2>
-      </div>
-      <div class="tint-card-body"><app-stacked-years [data]="years()" [summary]="yearWords()" /></div>
-    </section>
-
-    <div class="pair">
-      <section class="tint-card" aria-labelledby="journals-heading">
+    <div class="pair is-wide">
+      <section class="tint-card" aria-labelledby="years-heading">
         <div class="tint-card-head">
-          <h2 id="journals-heading" class="titled"><i class="icon icon-common icon-trophy" aria-hidden="true"></i>Journals with most entries</h2>
+          <h2 id="years-heading" class="titled"><i class="icon icon-common icon-calendar" aria-hidden="true"></i>Entries by year of the paper</h2>
         </div>
-        <div class="tint-card-body">
-          <app-ranked-bars [data]="journals()" />
-          <p class="more"><a routerLink="/journals">All journals</a></p>
-        </div>
+        <div class="tint-card-body"><app-stacked-years [data]="years()" [summary]="yearWords()" /></div>
       </section>
       <div class="column">
         <section class="tint-card" aria-labelledby="kind-heading">
@@ -110,6 +100,16 @@
         </section>
       </div>
     </div>
+
+    <section class="tint-card part" aria-labelledby="journals-heading">
+      <div class="tint-card-head">
+        <h2 id="journals-heading" class="titled"><i class="icon icon-common icon-trophy" aria-hidden="true"></i>Journals with most entries</h2>
+      </div>
+      <div class="tint-card-body">
+        <app-ranked-bars [data]="journals()" />
+        <p class="more"><a routerLink="/journals">All journals</a></p>
+      </div>
+    </section>
   } @else if (stats.error()) {
     <app-load-error [error]="stats.error()" (retry)="stats.reload()" />
   } @else {

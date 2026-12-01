@@ -58,10 +58,16 @@
   }
 }
 
+@media (min-width: 992px) {
+  .pair.is-wide {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+}
+
 .column {
   display: grid;
+  grid-template-rows: auto 1fr;
   gap: var(--space-5);
-  align-content: start;
 }
 
 .more {

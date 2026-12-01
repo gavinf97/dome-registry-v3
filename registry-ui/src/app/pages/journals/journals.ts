@@ -6,11 +6,9 @@ import { Journal } from '../../core/api/types';
 import { plural } from '../../core/dome/labels';
 import { RankedBars } from '../../shared/charts/ranked-bars';
 import { percent } from '../../shared/charts/shares';
-import { SplitBar } from '../../shared/charts/split-bar';
 import { StackedYears } from '../../shared/charts/stacked-years';
 import { yearsSummary } from '../../shared/charts/summaries';
 import { everySplitYear } from '../../shared/charts/years';
-import { InfoTip } from '../../shared/info-tip';
 import { JournalSearch } from '../../shared/journal-search';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
@@ -27,7 +25,7 @@ const n = (value: number) => value.toLocaleString('en-GB');
 
 @Component({
   selector: 'app-journals',
-  imports: [InfoTip, JournalSearch, LoadError, Loading, Pager, RankedBars, RouterLink, SplitBar, StackedYears, StatTile],
+  imports: [JournalSearch, LoadError, Loading, Pager, RankedBars, RouterLink, StackedYears, StatTile],
   templateUrl: './journals.html',
   styleUrl: './journals.scss',
 })
@@ -117,11 +115,11 @@ export class Journals {
     const share = (entries: number) => percent(entries / Math.max(1, s.entries));
     return [
       { key: 'five', label: plural(five.length, 'largest journal'), journals: five.length, entries: sum(five) },
-      { key: 'next', label: plural(next.length, 'next journal'), journals: next.length, entries: sum(next) },
+      { key: 'next', label: `Next ${plural(next.length, 'journal')}`, journals: next.length, entries: sum(next) },
       { key: 'rest', label: others ? plural(others, 'other journal') : 'No listed journal', journals: others, entries: rest },
     ]
       .filter((part) => part.entries)
-      .map((part) => ({ ...part, label: part.key === 'next' ? `the next ${n(part.journals)}` : part.label, words: `${plural(part.entries, 'entry', 'entries')} (${share(part.entries)})` }));
+      .map((part) => ({ ...part, words: `${plural(part.entries, 'entry', 'entries')} (${share(part.entries)})` }));
   });
 
   protected readonly years = computed(() => everySplitYear(this.figures()?.authorshipByYear ?? []));

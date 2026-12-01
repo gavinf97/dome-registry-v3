@@ -86,12 +86,26 @@
                   <dd>{{ j.abbreviation }}</dd>
                 }
                 <dt>ISSN</dt>
-                <dd>{{ j.issns.join(', ') || 'Not given' }}</dd>
+                <dd>
+                  @for (issn of j.issns; track issn) {
+                    <span class="issn">{{ issn }}</span>&ngsp;
+                  } @empty {
+                    Not given
+                  }
+                </dd>
                 <dt>NLM id</dt>
                 <dd>{{ j.id }}</dd>
               </dl>
             </div>
           </section>
+          @if (stats.hasValue() && stats.value().entries) {
+            <section class="tint-card" aria-labelledby="kind-heading">
+              <div class="tint-card-head">
+                <h2 id="kind-heading" class="titled"><i class="icon icon-common icon-chart-pie" aria-hidden="true"></i>How created</h2>
+              </div>
+              <div class="tint-card-body"><app-split-bar [ai]="stats.value().authorship.ai" [human]="stats.value().authorship.human" /></div>
+            </section>
+          }
           <section class="tint-card" aria-labelledby="curators-heading">
             <div class="tint-card-head">
               <h2 id="curators-heading" class="titled"><i class="icon icon-common icon-users" aria-hidden="true"></i>Curators</h2>
@@ -125,18 +139,12 @@
       <app-load-error [error]="stats.error()" (retry)="stats.reload()" />
     } @else if (stats.hasValue() && stats.value().entries) {
       @let s = stats.value();
-      <div class="pair">
+      <div class="years">
         <section class="tint-card" aria-labelledby="years-heading">
           <div class="tint-card-head">
             <h2 id="years-heading" class="titled"><i class="icon icon-common icon-calendar" aria-hidden="true"></i>Entries by year of the paper</h2>
           </div>
           <div class="tint-card-body"><app-stacked-years [data]="years()" [summary]="yearWords()" /></div>
-        </section>
-        <section class="tint-card" aria-labelledby="kind-heading">
-          <div class="tint-card-head">
-            <h2 id="kind-heading" class="titled"><i class="icon icon-common icon-users" aria-hidden="true"></i>How entries were created</h2>
-          </div>
-          <div class="tint-card-body"><app-split-bar [ai]="s.authorship.ai" [human]="s.authorship.human" /></div>
         </section>
       </div>
 

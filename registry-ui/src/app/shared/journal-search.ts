@@ -94,6 +94,11 @@ const SHORTEST = 2;
       width: 100%;
       padding-right: 44px;
     }
+    @media (max-width: 479px) {
+      .button {
+        flex: 1 1 100%;
+      }
+    }
     .clear {
       position: absolute;
       top: 4px;

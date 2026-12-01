@@ -8,7 +8,7 @@ describe('shares', () => {
   });
 
   it('ends an axis on a round number that holds the largest value', () => {
-    expect([0, 0.013, 0.05, 0.31, 0.8].map(axisEnd)).toEqual([0.01, 0.02, 0.05, 0.5, 1]);
+    expect([0, 0.013, 0.05, 0.31, 0.9].map(axisEnd)).toEqual([0.01, 0.02, 0.05, 0.4, 1]);
   });
 
   it('puts the sections in the order of DOME and leaves unknown fields out', () => {

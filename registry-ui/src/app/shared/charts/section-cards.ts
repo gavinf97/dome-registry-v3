@@ -14,7 +14,7 @@ import { axisEnd, percent, sectionShares } from './shares';
   template: `
     <p class="scale">
       @if (any()) {
-        The bars start at 0% and a full bar is {{ percent(end()) }} of entries.
+        Each bar is the share of entries that leave the field out, from 0% to {{ percent(end()) }} for a full bar.
       } @else {
         Every entry reports every field.
       }
@@ -32,13 +32,12 @@ import { axisEnd, percent, sectionShares } from './shares';
             </div>
           </div>
           <div class="banner-card-body">
-            <p class="column"><span>Field</span><span>Left out by</span></p>
-            <ul>
+            <ul [style.--rows]="rows(card.fields.length)" [class.is-long]="card.fields.length > 4">
               @for (field of card.fields; track field.path) {
                 <li>
                   <span class="code-tile">{{ field.code }}</span>
                   <span class="name">{{ field.label }}</span>
-                  <strong>{{ percent(field.left) }}</strong>
+                  <strong>{{ percent(field.left) }}<span class="visually-hidden"> left out</span></strong>
                   <span class="track" aria-hidden="true"><span class="bar" [style.width.%]="(100 * field.left) / end()"></span></span>
                 </li>
               }
@@ -59,6 +58,20 @@ import { axisEnd, percent, sectionShares } from './shares';
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
       gap: var(--space-5);
     }
+    /* Optimisation and Evaluation have more fields, so they take two columns and the rows fill up. */
+    @media (min-width: 992px) {
+      .cards {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+      }
+      ul.is-long {
+        display: grid;
+        grid-template-rows: repeat(var(--rows), auto);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-flow: column;
+        column-gap: var(--space-6);
+        align-content: start;
+      }
+    }
     .banner-card-head p {
       margin: 0;
       color: var(--dome-pale);
@@ -68,14 +81,7 @@ import { axisEnd, percent, sectionShares } from './shares';
       color: var(--dome-surface);
     }
     .banner-card-body {
-      padding-top: var(--space-4);
-    }
-    .column {
-      display: flex;
-      justify-content: space-between;
-      margin-bottom: var(--space-2);
-      color: var(--dome-muted);
-      font-size: var(--text-sm);
+      padding-block: var(--space-3) var(--space-4);
     }
     ul {
       max-width: none;
@@ -90,10 +96,7 @@ import { axisEnd, percent, sectionShares } from './shares';
       align-items: center;
       margin: 0;
       padding: var(--space-2) 0;
-      border-top: 1px solid var(--dome-border);
-    }
-    li:last-child {
-      padding-bottom: 0;
+      border-bottom: 1px solid var(--dome-border);
     }
     .code-tile {
       grid-row: span 2;
@@ -124,6 +127,7 @@ export class SectionCards {
   readonly data = input.required<Stats['bySection']>();
 
   protected readonly percent = percent;
+  protected readonly rows = (fields: number) => Math.ceil(fields / 2);
   protected readonly cards = computed(() => sectionShares(this.data()));
   private readonly largest = computed(() => Math.max(0, ...this.cards().flatMap((c) => c.fields.map((f) => f.left))));
   protected readonly any = computed(() => this.largest() > 0);

@@ -61,12 +61,15 @@ export interface Ranked {
       align-items: baseline;
       justify-content: space-between;
       gap: var(--space-4);
-      margin-bottom: 2px;
+      margin-bottom: var(--space-1);
       font-size: var(--text-sm);
     }
     .line > :first-child {
       min-width: 0;
       overflow-wrap: anywhere;
+    }
+    .name > .code-tile {
+      min-width: 2.9em;
     }
     .note {
       color: var(--dome-orange-dark);

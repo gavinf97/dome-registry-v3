@@ -42,6 +42,11 @@ import { NgTemplateOutlet } from '@angular/common';
       color: var(--dome-surface);
       text-decoration: none;
     }
+    @media (max-width: 575px) {
+      .tile {
+        padding: var(--space-2) var(--space-3);
+      }
+    }
     a.tile:hover {
       border-color: var(--dome-orange);
     }

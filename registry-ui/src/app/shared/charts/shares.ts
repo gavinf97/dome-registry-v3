@@ -41,5 +41,5 @@ export function percent(share: number): string {
 
 /** The round number that ends an axis which starts at nothing. */
 export function axisEnd(largest: number): number {
-  return [0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 0.75].find((end) => largest <= end) ?? 1;
+  return [0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.6, 0.8].find((end) => largest <= end) ?? 1;
 }

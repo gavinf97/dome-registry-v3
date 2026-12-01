@@ -7,6 +7,10 @@
   font-size: var(--text-lg);
 }
 
+.search-band.is-alone {
+  border-bottom: 3px solid var(--dome-orange);
+}
+
 .search-band > .inner {
   padding-bottom: var(--space-5);
 }
@@ -15,6 +19,7 @@
   --dome-focus: var(--dome-orange);
 
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 112px;
   place-items: center;
   padding: var(--space-2) var(--space-4) var(--space-4);
@@ -127,14 +132,14 @@
   margin-bottom: var(--space-5);
 
   @media (min-width: 992px) {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 .column {
   display: grid;
+  grid-template-rows: auto 1fr;
   gap: var(--space-5);
-  align-content: start;
 }
 
 .spread {
