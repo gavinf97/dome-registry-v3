@@ -101,15 +101,11 @@
               @let path = 'publication/' + row.key;
               <div class="field" [class.wide]="row.wide">
                 <label [for]="'field-' + path">{{ row.label }}</label>
-                @if (row.help) {
-                  <p class="field-help" [id]="'help-' + path">{{ row.help }}</p>
-                }
                 <input
                   class="input"
                   [id]="'field-' + path"
                   [value]="value(path)"
                   [readOnly]="locked()"
-                  [attr.aria-describedby]="row.help ? 'help-' + path : null"
                   [attr.aria-invalid]="problemFor(path) ? true : null"
                   (input)="edit(path, val($event))"
                   (blur)="save()"
@@ -308,7 +304,6 @@
         <div class="sticky">
           <div class="aside-block">
             <app-score-bar [score]="c.score" [large]="true" />
-            <p class="muted small">{{ answered() }} of 21 have text.</p>
           </div>
           @if (!locked()) {
             <div class="aside-block">
