@@ -115,7 +115,7 @@ import { streamLink } from './activity-list';
                         <code>{{ place.text }}</code>
                       }
                     </td>
-                    <td role="cell" data-label="Details" class="details">
+                    <td role="cell" data-label="Details" class="details" [class.is-empty]="!e.reason && !detail(e.detail) && !e.changedFields.length">
                       <span>
                         {{ e.reason ?? detail(e.detail) }}
                         @if (e.changedFields.length) {
@@ -147,6 +147,15 @@ import { streamLink } from './activity-list';
   styles: `
     .chain {
       justify-self: start;
+    }
+    .details,
+    code {
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 767px) {
+      .details.is-empty {
+        display: none;
+      }
     }
     @media (min-width: 992px) {
       .details {

@@ -40,6 +40,11 @@
     font-weight: 400;
   }
 
+  tbody th {
+    min-width: 11rem;
+    overflow-wrap: anywhere;
+  }
+
   .num {
     white-space: nowrap;
   }
@@ -78,6 +83,7 @@
     }
 
     tbody th {
+      min-width: 0;
       margin-bottom: var(--space-2);
       font-size: var(--text-md);
     }
