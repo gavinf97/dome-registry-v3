@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { QueryValue, toParams } from './query';
-import { AdminAccount, AdminAccountDetail, AdminJournal, AdminOverview, AssignResult, AuditEvent, EntryDetail, Grant, JournalKind, JournalRequest, Page, QueuePage } from './types';
+import { AdminAccount, AdminAccountDetail, AdminJournal, AdminOverview, AssignResult, AuditEvent, EntryDetail, Grant, JournalKind, JournalRequest, Page, QueuePage, Tombstone } from './types';
 
 @Injectable({ providedIn: 'root' })
 export class AdminApi {
@@ -72,7 +72,7 @@ export class AdminApi {
     return this.http.post<{ results: AssignResult[] }>('/api/admin/entries/assign', { ids, accountId });
   }
   purge(id: string, confirm: string, reason: string) {
-    return this.http.post<{ id: string; purgedAt: string }>(`/api/admin/entries/${id}/purge`, { confirm, reason });
+    return this.http.post<Tombstone>(`/api/admin/entries/${id}/purge`, { confirm, reason });
   }
   audit(query: Record<string, QueryValue>) {
     return this.http.get<Page<AuditEvent>>('/api/admin/audit', { params: toParams(query) });

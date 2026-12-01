@@ -16,7 +16,7 @@ Use Python 3 with no packages. Network use is GET only, with the User-Agent in `
 3. Run `python3 tools/journals/fetch_evidence.py --nlm J_Entrez.txt --names tools/journals/sources/observatory-names.tsv --output tools/journals/sources/epmc-evidence.json --min-positive 5`. It asks Europe PMC for ids, one request at a time. A run can be stopped and continued. Europe PMC is sometimes slow, so allow an hour.
 4. Run `python3 tools/journals/build.py --nlm J_Entrez.txt --date <YYYY-MM-DD>`. Add `--nlm-date`, `--names-date` and `--evidence-date` when a source is older than the build.
 5. Run it again with `--check`. It must say "ok".
-6. Delete the old `journals.v*.json`. The lock file names the one in use.
+6. Delete the old `journals.v*.json` and `observatory-names.v*.json`. The lock file names the ones in use.
 
 ## Review
 
