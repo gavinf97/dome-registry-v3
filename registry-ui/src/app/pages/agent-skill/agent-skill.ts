@@ -26,6 +26,7 @@ export class AgentSkill {
     {
       id: 'claude-code',
       label: 'Claude Code',
+      icon: 'code',
       steps: [
         'Run the two commands below inside a Claude Code session.',
         'Ask Claude Code to assess your paper, and give its DOI.',
@@ -39,6 +40,7 @@ export class AgentSkill {
     {
       id: 'claude-ai',
       label: 'claude.ai',
+      icon: 'comments',
       beingPrepared: 'Steps for claude.ai are not checked yet.',
       steps: [
         'Use Claude Code or the steps under Other agents for now.',
@@ -48,6 +50,7 @@ export class AgentSkill {
     {
       id: 'codex',
       label: 'Codex',
+      icon: 'code',
       beingPrepared: 'Until there is an install step for Codex, the steps below work with any agent that can read files and run Python.',
       steps: ['Clone the repository.', 'Start the agent in the cloned folder.', 'Ask it to follow SKILL.md.'],
       commands: [
@@ -58,6 +61,7 @@ export class AgentSkill {
     {
       id: 'gemini',
       label: 'Gemini CLI',
+      icon: 'code',
       beingPrepared: 'Until there is an install step for Gemini CLI, the steps below work with any agent that can read files and run Python.',
       steps: ['Clone the repository.', 'Start the agent in the cloned folder.', 'Ask it to follow SKILL.md.'],
       commands: [
@@ -68,6 +72,7 @@ export class AgentSkill {
     {
       id: 'other',
       label: 'Other agents',
+      icon: 'cogs',
       steps: [
         'Clone the repository.',
         'Start your agent in the cloned folder, with access to files, Python and the web.',

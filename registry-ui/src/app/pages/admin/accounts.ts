@@ -1,132 +1,193 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, input, linkedSignal, numberAttribute, viewChild } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, numberAttribute } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { Router, RouterLink } from '@angular/router';
+import { AccountApi } from '../../core/api/account.api';
 import { AdminApi } from '../../core/api/admin.api';
 import { AdminAccount, Page } from '../../core/api/types';
-import { Announcer } from '../../core/announcer';
+import { val } from '../../core/dom';
+import { plural } from '../../core/dome/labels';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
+import { PageBand } from '../../shared/page-band';
 import { Pager } from '../../shared/pager';
-import { ReasonDialog } from '../../shared/reason-dialog';
+import { RoleMarks } from './role-marks';
 
 @Component({
   selector: 'app-accounts',
-  imports: [DatePipe, LoadError, Loading, Pager, ReasonDialog],
+  imports: [DatePipe, LoadError, Loading, PageBand, Pager, RoleMarks, RouterLink],
   template: `
-    <div class="work-head">
-      <h1>Accounts</h1>
-      <p>Find a person and see their access, which is set on each journal page.</p>
-    </div>
-    <form role="search" class="field measure" (submit)="search($event, text.value)">
-      <label for="account-q">Name, email or ORCID iD</label>
-      <div class="input-row">
-        <input #text id="account-q" type="search" class="input" [value]="q() ?? ''" />
-        <button type="submit" class="button">Search</button>
-      </div>
-    </form>
-    @if (accounts.error()) {
-      <app-load-error [error]="accounts.error()" (retry)="accounts.reload()" />
-    } @else if (page(); as p) {
-      @if (p.items.length) {
-        <div class="table-wrap" tabindex="0" role="region" aria-label="Accounts">
-          <table class="table">
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Email</th>
-                <th scope="col">Logins</th>
-                <th scope="col">Last sign-in</th>
-                <th scope="col">State</th>
-                <th scope="col"><span class="visually-hidden">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (a of p.items; track a.id) {
-                <tr>
-                  <th scope="row">
-                    {{ a.name }}
-                    @if (a.orcid) {
-                      <br /><span class="muted small thin">{{ a.orcid }}</span>
-                    }
-                  </th>
-                  <td>{{ a.email ?? 'None' }}{{ a.email && !a.emailConfirmed ? ' (not confirmed)' : '' }}</td>
-                  <td>{{ a.providers.join(', ') }}</td>
-                  <td class="nowrap">{{ a.lastLoginAt ? (a.lastLoginAt | date: 'd MMM y') : 'Never' }}</td>
-                  <td>
-                    @if (a.suspended) {
-                      <span class="state is-danger">Suspended</span>
-                    } @else {
-                      Active
-                    }
-                  </td>
-                  <td>
-                    <button type="button" class="button button-small" (click)="suspend(a)">
-                      {{ a.suspended ? 'Restore' : 'Suspend' }}<span class="visually-hidden"> {{ a.name }}</span>
-                    </button>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
+    <app-page-band icon="users" heading="Accounts" text="Open a person to see their logins, give or end a curator role, or suspend the account" />
+    <div class="page">
+      <form role="search" aria-label="Accounts" class="filter-row" (submit)="search($event, text.value)">
+        <div class="field">
+          <label for="account-q">Name, email or ORCID iD</label>
+          <input #text id="account-q" type="search" class="input" [value]="q() ?? ''" />
         </div>
-        <app-pager [total]="p.total" [skip]="p.skip" [limit]="p.limit" (skipChange)="set({ skip: $event || null })" />
+        <div class="field">
+          <label for="account-role">Role</label>
+          <select id="account-role" class="input" (change)="set({ role: val($event) })">
+            <option value="" [selected]="!role()">All people</option>
+            <option value="admin" [selected]="role() === 'admin'">DOME admins</option>
+            <option value="curator" [selected]="role() === 'curator'">Curators</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="account-provider">Login</label>
+          <select id="account-provider" class="input" (change)="set({ provider: val($event) })">
+            <option value="" [selected]="!provider()">Any login</option>
+            @for (p of providerChoices(); track p.id) {
+              <option [value]="p.id" [selected]="provider() === p.id">{{ p.label }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="account-state">State</label>
+          <select id="account-state" class="input" (change)="set({ suspended: val($event) })">
+            <option value="" [selected]="!suspended()">Any state</option>
+            <option value="false" [selected]="suspended() === 'false'">Active</option>
+            <option value="true" [selected]="suspended() === 'true'">Suspended</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="account-sort">Sort by</label>
+          <select id="account-sort" class="input" (change)="set({ sort: val($event) })">
+            <option value="" [selected]="!sort()">Name</option>
+            <option value="newest" [selected]="sort() === 'newest'">Newest</option>
+            <option value="last_login" [selected]="sort() === 'last_login'">Last sign in</option>
+          </select>
+        </div>
+        <button type="submit" class="button button-search">Search</button>
+      </form>
+
+      @if (accounts.error()) {
+        <app-load-error [error]="accounts.error()" (retry)="accounts.reload()" />
+      } @else if (page(); as p) {
+        <div class="count-line">
+          <p role="status">{{ plural(p.total, 'account') }}</p>
+          @if (filtered()) {
+            <button type="button" class="link-button" (click)="clear()">Clear the filters</button>
+          }
+        </div>
+        @if (p.items.length) {
+          <div class="rows-wrap" [class.is-loading]="accounts.isLoading()">
+            <table class="table rows" role="table">
+              <caption class="visually-hidden">Accounts</caption>
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Name</th>
+                  <th role="columnheader" scope="col">Roles</th>
+                  <th role="columnheader" scope="col">Logins</th>
+                  <th role="columnheader" scope="col" class="num">Entries</th>
+                  <th role="columnheader" scope="col">Last sign in</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                @for (a of p.items; track a.id) {
+                  <tr role="row">
+                    <th role="rowheader" scope="row">
+                      <a class="open" [routerLink]="['/admin/accounts', a.id]">{{ a.name }}</a>
+                      @if (a.suspended) {
+                        <span class="state is-danger"><i class="icon icon-common icon-lock" aria-hidden="true"></i> Suspended</span>
+                      }
+                      @if (a.email || a.orcid) {
+                        <span class="small thin under">{{ a.email ?? a.orcid }}{{ a.email && !a.emailConfirmed ? ', not confirmed' : '' }}</span>
+                      }
+                    </th>
+                    <td role="cell" class="plain">
+                      <app-role-marks [admin]="a.isAdmin" [curatorOf]="a.curatorOf" none="No role" />
+                    </td>
+                    <td role="cell" data-label="Logins">
+                      <span>{{ logins(a) }}</span>
+                    </td>
+                    <td role="cell" data-label="Entries" class="num">
+                      <span>{{ a.entries }}</span>
+                    </td>
+                    <td role="cell" data-label="Last sign in" class="nowrap">
+                      <span>{{ a.lastLoginAt ? (a.lastLoginAt | date: 'd MMM y') : 'Never' }}</span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <app-pager [total]="p.total" [skip]="p.skip" [limit]="p.limit" (skipChange)="go($event)" />
+        } @else {
+          <div class="empty"><p>No account matches.</p></div>
+        }
       } @else {
-        <div class="empty"><p>No account matches.</p></div>
+        <app-loading label="Loading accounts" />
       }
-    } @else {
-      <app-loading label="Loading accounts" />
-    }
-    <app-reason-dialog />
+    </div>
   `,
+  styleUrl: './rows.scss',
   styles: `
-    .thin {
-      font-weight: 400;
+    .open {
+      margin-right: var(--space-2);
+    }
+    .under {
+      display: block;
+      color: var(--dome-muted);
+      overflow-wrap: anywhere;
     }
   `,
 })
 export class Accounts {
   private readonly api = inject(AdminApi);
+  private readonly accountApi = inject(AccountApi);
   private readonly router = inject(Router);
-  private readonly announcer = inject(Announcer);
-  private readonly dialog = viewChild.required(ReasonDialog);
   readonly q = input('');
+  readonly role = input('');
+  readonly provider = input('');
+  readonly suspended = input('');
+  readonly sort = input('');
   readonly skip = input(0, { transform: (v: unknown) => numberAttribute(v, 0) });
 
+  protected readonly val = val;
+  protected readonly plural = plural;
+
   protected readonly accounts = rxResource({
-    params: () => ({ q: this.q(), skip: this.skip(), limit: 25 }),
+    params: () => ({
+      q: this.q(),
+      role: this.role(),
+      provider: this.provider(),
+      suspended: this.suspended(),
+      sort: this.sort(),
+      skip: this.skip(),
+      limit: 25,
+    }),
     stream: ({ params }) => this.api.accounts(params),
   });
   protected readonly page = linkedSignal<Page<AdminAccount> | undefined, Page<AdminAccount> | undefined>({
     source: () => (this.accounts.hasValue() ? this.accounts.value() : undefined),
     computation: (value, previous) => value ?? previous?.value,
   });
+  private readonly providers = rxResource({ stream: () => this.accountApi.providers() });
+  protected readonly providerChoices = computed(() => (this.providers.hasValue() ? this.providers.value() : []));
+  protected readonly filtered = computed(
+    () => !!(this.q() || this.role() || this.provider() || this.suspended()),
+  );
 
-  protected set(queryParams: Record<string, string | number | null>): void {
-    void this.router.navigate([], { queryParams, queryParamsHandling: 'merge' });
+  protected logins(account: AdminAccount): string {
+    const label = (id: string) => this.providerChoices().find((p) => p.id === id)?.label ?? id;
+    return account.providers.map(label).join(', ') || 'None';
+  }
+
+  protected set(changes: Record<string, string | null>): void {
+    const clean = Object.fromEntries(Object.entries(changes).map(([key, value]) => [key, value || null]));
+    void this.router.navigate([], { queryParams: { skip: null, ...clean }, queryParamsHandling: 'merge' });
+  }
+
+  protected go(skip: number): void {
+    void this.router.navigate([], { queryParams: { skip: skip || null }, queryParamsHandling: 'merge' });
+  }
+
+  protected clear(): void {
+    void this.router.navigate([], { queryParams: { sort: this.sort() || null } });
   }
 
   protected search(event: Event, q: string): void {
     event.preventDefault();
-    this.set({ q: q.trim() || null, skip: null });
-  }
-
-  protected suspend(account: AdminAccount): void {
-    const on = !account.suspended;
-    this.dialog().ask({
-      heading: on ? `Suspend ${account.name}` : `Restore ${account.name}`,
-      explain: on
-        ? 'The person is signed out and cannot write or review, and their entries stay.'
-        : 'The person can sign in and write again, without any journal access that was removed.',
-      reasonLabel: 'Reason',
-      confirm: on ? 'Suspend account' : 'Restore account',
-      danger: on,
-      run: async (reason) => {
-        await firstValueFrom(this.api.suspend(account.id, on, reason));
-        this.accounts.reload();
-        this.announcer.say(on ? 'Account suspended' : 'Account restored');
-      },
-    });
+    this.set({ q: q.trim() });
   }
 }

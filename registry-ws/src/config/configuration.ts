@@ -1,4 +1,5 @@
 import { assertAllowedDatabase, assertSafeUri } from '../database/database-name';
+import { isSingleAddress } from '../mail/text';
 import { readSecret, requireSecret } from './secret-file';
 
 export interface ProviderConfig {
@@ -25,7 +26,14 @@ export interface AppConfig {
   admins: readonly string[];
   providers: readonly ProviderConfig[];
   rateLimitPerMinute: number;
-  copilot: { url?: string; sharedKey?: string; dailyRunsPerUser: number; dailySpendCapUsd: number };
+  copilot: {
+    url?: string;
+    sharedKey?: string;
+    /** Signs the address of a run for model-relay. Without it only known hosts are called. */
+    relayKey?: string;
+    dailyRunsPerUser: number;
+    dailySpendCapUsd: number;
+  };
   mail: {
     mode: 'off' | 'allowlist' | 'live';
     host?: string;
@@ -34,6 +42,8 @@ export interface AppConfig {
     password?: string;
     from: string;
     allowlist: readonly string[];
+    /** Gets the alerts for admins, beside each admin's own confirmed address. */
+    adminMailbox?: string;
   };
 }
 
@@ -87,6 +97,13 @@ function origin(env: Env, name: string, production: boolean): string {
   return url.origin;
 }
 
+function mailbox(env: Env, name: string): string | undefined {
+  const value = env[name]?.trim();
+  if (!value) return undefined;
+  if (!isSingleAddress(value)) throw new Error(`${name} must be one email address`);
+  return value;
+}
+
 /** Reads and checks every setting once at boot. Error messages name the setting and never its value. */
 export function loadConfig(env: Env = process.env): AppConfig {
   const production = env.NODE_ENV === 'production' && env.REGISTRY_STAGE !== 'local';
@@ -121,6 +138,9 @@ export function loadConfig(env: Env = process.env): AppConfig {
   const mode = env.REGISTRY_MAIL_MODE || 'off';
   if (mode !== 'off' && mode !== 'allowlist' && mode !== 'live')
     throw new Error('REGISTRY_MAIL_MODE must be off, allowlist or live');
+  const relayKey = readSecret(secrets, 'relay_key');
+  if (relayKey !== undefined && relayKey.length < 32)
+    throw new Error('Secret relay_key is shorter than 32 characters');
   const db = assertAllowedDatabase(env.REGISTRY_DB_NAME);
   // Both permitted databases are for testing, and the test copy holds real addresses.
   if (mode === 'live')
@@ -144,6 +164,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
     copilot: {
       url: env.REGISTRY_COPILOT_URL || undefined,
       sharedKey: readSecret(secrets, 'copilot_shared_key'),
+      relayKey,
       dailyRunsPerUser: int(env, 'REGISTRY_COPILOT_DAILY_RUNS', 5, 0, 1000),
       dailySpendCapUsd: int(env, 'REGISTRY_COPILOT_DAILY_SPEND_USD', 2, 0, 500),
     },
@@ -155,6 +176,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
       password: readSecret(secrets, 'smtp_password'),
       from: env.REGISTRY_MAIL_FROM || 'DOME Registry <noreply@example.org>',
       allowlist: list(env.REGISTRY_MAIL_ALLOWLIST).map((a) => a.toLowerCase()),
+      adminMailbox: mailbox(env, 'REGISTRY_ADMIN_MAILBOX'),
     },
   };
 }

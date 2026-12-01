@@ -1,18 +1,19 @@
 <section class="band">
   <div>
-    <h1>About the Registry</h1>
+    <h1 class="titled is-orange"><i class="icon icon-common icon-bullseye" aria-hidden="true"></i>About the Registry</h1>
     <p class="lead">An open database of how machine learning methods in biology were built and tested.</p>
   </div>
 </section>
 
-<section class="band" aria-labelledby="holds">
-  <div>
-    <h2 id="holds">21 questions in four parts</h2>
+<section class="band banner-card" aria-labelledby="holds">
+  <div class="banner-card-head">
+    <h2 id="holds" class="titled is-orange"><i class="icon icon-common icon-question-circle" aria-hidden="true"></i>21 questions in four parts</h2>
+  </div>
+  <div class="banner-card-body">
     <ul class="dome-tiles">
       @for (part of parts; track part.key) {
         <li>
-          <span class="letter" aria-hidden="true">{{ part.letter }}</span>
-          <h3>{{ part.label }}</h3>
+          <h3 class="titled"><span class="letter" aria-hidden="true">{{ part.letter }}</span>{{ part.label }}</h3>
           <p>{{ part.intro }}</p>
           <p class="muted small">{{ part.fields.length }} questions</p>
         </li>
@@ -25,30 +26,34 @@
   </div>
 </section>
 
-<section class="band" aria-labelledby="made">
-  <div>
-    <h2 id="made">How an entry is made</h2>
+<section class="band tint-card" aria-labelledby="made">
+  <div class="tint-card-head">
+    <h2 id="made" class="titled"><i class="icon icon-common icon-file-signature" aria-hidden="true"></i>How an entry is made</h2>
+  </div>
+  <div class="tint-card-body">
     <app-flow-strip [steps]="steps" />
   </div>
 </section>
 
-<section class="band" aria-labelledby="score">
-  <div>
-    <h2 id="score">
+<section class="band tint-card" aria-labelledby="score">
+  <div class="tint-card-head">
+    <h2 id="score" class="titled"><i class="icon icon-common icon-chart-bar" aria-hidden="true"></i>
       The score
       <app-info-tip about="the score"
         >Empty answers and answers such as "not available" do not count, but "No" does.</app-info-tip
       >
     </h2>
+  </div>
+  <div class="tint-card-body">
     <p>
-      The score is the number of fields with an answer, out of 21, and does not judge the method.
+      The score is the number of fields with an answer, out of 21, and does not judge the method. A field that only says that nothing was reported does not count.
     </p>
   </div>
 </section>
 
 <section class="band is-fold" aria-labelledby="review">
   <details>
-    <summary><h2 id="review">How entries are reviewed</h2></summary>
+    <summary><h2 id="review" class="titled"><i class="icon icon-common icon-reviewed-data" aria-hidden="true"></i>How entries are reviewed</h2></summary>
     <div>
     <p>
       Curators from the paper's journal review each entry, or DOME admins if the journal has no team.
@@ -73,7 +78,7 @@
 
 <section class="band is-fold" aria-labelledby="story">
   <details>
-    <summary><h2 id="story">Where it comes from</h2></summary>
+    <summary><h2 id="story" class="titled"><i class="icon icon-common icon-history" aria-hidden="true"></i>Where it comes from</h2></summary>
     <div>
     <p>
       DOME began in the <a href="https://elixir-europe.org/focus-groups/machine-learning">ELIXIR Machine
@@ -89,7 +94,7 @@
 
 <section class="band is-fold" aria-labelledby="publications">
   <details>
-    <summary><h2 id="publications">Key publications</h2></summary>
+    <summary><h2 id="publications" class="titled"><i class="icon icon-common icon-publication" aria-hidden="true"></i>Key publications</h2></summary>
     <div>
     <ul class="references">
       @for (p of publications; track p.doi) {

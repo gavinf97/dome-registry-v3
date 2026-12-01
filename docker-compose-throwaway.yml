@@ -6,6 +6,12 @@ services:
     environment:
       REGISTRY_DB_URI: mongodb://mongo:27017
       REGISTRY_DB_NAME: dome_registry_v3_dev
+      # Mail of a test never leaves this computer, whatever .env says.
+      REGISTRY_MAIL_HOST: mailpit
+      REGISTRY_MAIL_PORT: "1025"
+      REGISTRY_MAIL_USER: ""
+      REGISTRY_MAIL_FROM: ""
+      REGISTRY_ADMIN_MAILBOX: ""
     networks: [front, copilot, data]
     depends_on:
       mongo: { condition: service_healthy }

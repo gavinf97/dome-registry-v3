@@ -1,5 +1,5 @@
-import { columnPath } from '../statistics/column-chart';
-import { everyYear } from '../statistics/statistics';
+import { columnPath } from '../../shared/charts/column-chart';
+import { everyYear } from '../../shared/charts/years';
 import { fileSize, pdfProblem } from './submit-session';
 
 const file = (name: string, size: number, type = 'application/pdf') => {

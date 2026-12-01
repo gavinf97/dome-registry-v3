@@ -1,6 +1,8 @@
 # Only for computers where Docker is installed as a snap. That version cannot start a container
-# with no-new-privileges. Copilot still runs read only, without root and without capabilities.
+# with no-new-privileges. Copilot and the relay still run read only, without root and without capabilities.
 # Use: docker compose -f docker-compose-local.yml -f docker-compose-snap.yml up -d --build
 services:
   registry-copilot:
+    security_opt: !reset []
+  model-relay:
     security_opt: !reset []

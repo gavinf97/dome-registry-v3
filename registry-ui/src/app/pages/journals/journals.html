@@ -1,54 +1,200 @@
-<section class="search-band" aria-label="Search journals">
+<section class="search-band" [class.is-alone]="words()" aria-label="Search journals">
   <div class="inner">
     <h1>Journals</h1>
-    <form role="search" class="input-row" (submit)="search($event, text.value)">
-      <label class="visually-hidden" for="journal-search">Search journals by name or ISSN</label>
-      <input #text id="journal-search" type="search" class="input" placeholder="Journal name or ISSN" [value]="q() ?? ''" />
-      <button type="submit" class="button">
-        <i class="icon icon-common icon-search" aria-hidden="true"></i> Search
-      </button>
-    </form>
+    <p class="lead">Find the DOME Registry entries of a journal.</p>
+    <app-journal-search [words]="words()" [largest]="largest()" (searched)="search($event)" />
   </div>
 </section>
 
+@if (!words()) {
+  <section class="figures" aria-label="Journals in figures">
+    @if (stats.error()) {
+      <p>The figures did not load. <button type="button" class="link-button" (click)="stats.reload()">Try again</button></p>
+    } @else {
+      <ul class="stat-tiles" [attr.aria-busy]="stats.hasValue() ? null : true">
+        @for (tile of tiles(); track tile.icon) {
+          <li><app-stat-tile [icon]="tile.icon" [value]="tile.value" [label]="tile.label" [link]="tile.link" [query]="tile.query" /></li>
+        }
+      </ul>
+    }
+  </section>
+}
+
 <div class="page">
-  @if (found.error()) {
-    <app-load-error [error]="found.error()" (retry)="found.reload()" />
-  } @else if (journals(); as list) {
-    <p class="visually-hidden" role="status">{{ list.length }} journals shown</p>
-    @if (list.length) {
-      <div class="table-wrap">
-        <table class="table">
-          <caption class="visually-hidden">Journals, best match first</caption>
+  @if (!words()) {
+    <section class="part" aria-labelledby="using-heading">
+      <h2 id="using-heading" class="titled"><i class="icon icon-common icon-check-circle" aria-hidden="true"></i>Using DOME Registry in publishing</h2>
+      <p class="under">These journals ask for a transparency report when they publish a machine learning method.</p>
+      <div class="users">
+        @for (journal of users() ?? []; track journal.id) {
+          <article class="banner-card">
+            <div class="banner-card-head">
+              <span class="round" aria-hidden="true"><i class="icon icon-common icon-book"></i></span>
+              <h3>{{ journal.name }}</h3>
+            </div>
+            <div class="banner-card-body">
+              <dl class="numbers">
+                <div>
+                  <dt>published {{ journal.entries === 1 ? 'entry' : 'entries' }}</dt>
+                  <dd>{{ journal.entries.toLocaleString('en-GB') }}</dd>
+                </div>
+                @if (journal.meanScore !== undefined) {
+                  <div>
+                    <dt>of 21 fields on average</dt>
+                    <dd>{{ journal.meanScore.toFixed(1) }}</dd>
+                  </div>
+                }
+              </dl>
+              <div class="banner-card-foot button-row">
+                <a class="button button-small" [routerLink]="['/journals', journal.id]">
+                  See the journal<span class="visually-hidden"> {{ journal.name }}</span>
+                </a>
+                @if (journal.observatoryName; as name) {
+                  <a [href]="observatoryLink(name)">DOME Observatory<span class="visually-hidden"> page of {{ journal.name }}</span></a>
+                }
+              </div>
+            </div>
+          </article>
+        }
+        <article class="banner-card pilot">
+          <div class="banner-card-head">
+            <span class="round" aria-hidden="true"><i class="icon icon-common icon-envelope"></i></span>
+            <h3>Pilot it at your journal</h3>
+          </div>
+          <div class="banner-card-body">
+            <p>Write to us to try transparency reports in the review of your papers.</p>
+            <p class="banner-card-foot"><a class="mail" href="mailto:contact@dome-ml.org">contact@dome-ml.org</a></p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    @if (stats.hasValue()) {
+      <div class="pair">
+        <section class="tint-card" aria-labelledby="top-heading">
+          <div class="tint-card-head">
+            <h2 id="top-heading" class="titled"><i class="icon icon-common icon-trophy" aria-hidden="true"></i>Journals with most entries</h2>
+          </div>
+          <div class="tint-card-body"><app-ranked-bars [data]="ranked()" /></div>
+        </section>
+
+        <div class="column">
+          <section class="tint-card" aria-labelledby="spread-heading">
+            <div class="tint-card-head">
+              <h2 id="spread-heading" class="titled"><i class="icon icon-common icon-chart-pie" aria-hidden="true"></i>Where the entries are</h2>
+            </div>
+            <div class="tint-card-body">
+              @if (spread(); as parts) {
+                <div class="spread" aria-hidden="true">
+                  @for (part of parts; track part.key) {
+                    <span [class]="part.key" [style.flex-grow]="part.entries"></span>
+                  }
+                </div>
+                <ul class="plain-list legend">
+                  @for (part of parts; track part.key) {
+                    <li>
+                      <span class="swatch" [class]="part.key" aria-hidden="true"></span>
+                      <span>{{ part.label }}</span>&ngsp;<strong>{{ part.words }}</strong>
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          </section>
+
+          <section class="tint-card" aria-labelledby="years-heading">
+            <div class="tint-card-head">
+              <h2 id="years-heading" class="titled"><i class="icon icon-common icon-calendar" aria-hidden="true"></i>Entries by publication year</h2>
+            </div>
+            <div class="tint-card-body"><app-stacked-years [data]="years()" [summary]="yearWords()" /></div>
+          </section>
+        </div>
+      </div>
+    }
+  }
+
+  <section class="tint-card" id="all-journals" aria-labelledby="list-heading">
+    <div class="tint-card-head list-head">
+      <h2 id="list-heading" class="titled">
+        <i class="icon icon-common icon-list" aria-hidden="true"></i>{{ words() ? 'Journals that match "' + words() + '"' : 'All journals' }}
+      </h2>
+      <p role="status">{{ range() }}</p>
+    </div>
+    @if (found.error()) {
+      <div class="tint-card-body"><app-load-error [error]="found.error()" (retry)="found.reload()" /></div>
+    } @else if (journals(); as list) {
+      @if (list.length) {
+        <table class="table" [class.is-loading]="found.isLoading()" [attr.aria-busy]="found.isLoading()">
+          <caption class="visually-hidden">{{ words() ? 'Journals, best match first' : 'Journals that use DOME Registry first, then those with most entries' }}</caption>
           <thead>
             <tr>
               <th scope="col">Journal</th>
-              <th scope="col" class="wide-only">ISSN</th>
+              <th scope="col">Entries</th>
               <th scope="col" class="wide-only">Reviewed by</th>
-              <th scope="col" class="num">Entries</th>
+              <th scope="col" class="wide-only">AI methods papers</th>
             </tr>
           </thead>
           <tbody>
             @for (journal of list; track journal.id) {
-              <tr>
-                <th scope="row"><a [routerLink]="['/journals', journal.id]">{{ journal.name }}</a></th>
-                <td class="wide-only">{{ journal.issns.join(', ') || 'Not given' }}</td>
+              <tr [class.is-user]="journal.usesRegistry">
+                <th scope="row">
+                  <div class="journal">
+                    <i class="icon icon-common icon-book" aria-hidden="true"></i>
+                    <div>
+                      <a [routerLink]="['/journals', journal.id]">{{ journal.name }}</a>
+                      @if (journal.usesRegistry) {
+                        &ngsp;<span class="uses"><i class="icon icon-common icon-check-circle" aria-hidden="true"></i> Uses DOME Registry</span>
+                      }
+                      @if (journal.issns.length) {
+                        &ngsp;<span class="issn">ISSN
+                          @for (issn of journal.issns; track issn) {
+                            <span class="nowrap">{{ issn }}</span>{{ $last ? '' : ', ' }}
+                          }
+                        </span>
+                      }
+                      @if (journal.observatoryName; as name) {
+                        &ngsp;<span class="narrow-only"><a [href]="observatoryLink(name)">DOME Observatory<span class="visually-hidden"> page of {{ journal.name }}</span></a></span>
+                      }
+                    </div>
+                  </div>
+                </th>
+                <td class="entries">
+                  <strong>{{ journal.entries.toLocaleString('en-GB') }}</strong>
+                  <span class="track" aria-hidden="true"><span class="bar" [class.is-user]="journal.usesRegistry" [style.width.%]="(100 * journal.entries) / most()"></span></span>
+                </td>
                 <td class="wide-only">{{ journal.active ? 'Journal team' : 'DOME admins' }}</td>
-                <td class="num">{{ journal.entries }}</td>
+                <td class="wide-only">
+                  @if (journal.observatoryName; as name) {
+                    <a [href]="observatoryLink(name)">DOME Observatory<span class="visually-hidden"> page of {{ journal.name }}</span></a>
+                  }
+                </td>
               </tr>
             }
           </tbody>
         </table>
-      </div>
+      } @else {
+        <div class="tint-card-body">
+          <h3>No journal matches</h3>
+          <p>Try part of the name or the ISSN, or ask for a new journal when you <a routerLink="/submit">submit an entry</a>.</p>
+        </div>
+      }
     } @else {
-      <div class="empty">
-        <h2>No journal matches</h2>
-        <p>
-          Try part of the name or the ISSN, or ask for a new journal when you <a routerLink="/submit">submit an entry</a>.
-        </p>
-      </div>
+      <div class="tint-card-body"><app-loading label="Loading journals" [count]="5" /></div>
     }
-  } @else {
-    <app-loading label="Loading journals" [count]="5" />
+  </section>
+  @if (journals() && !found.error()) {
+    <app-pager [more]="more()" [skip]="skip()" [limit]="limit" label="Pages of journals" (skipChange)="goTo($event)" />
   }
+  @if (words()) {
+    <p class="back"><a class="button" routerLink="/journals">All journals</a></p>
+  }
+
+  <aside class="observatory" aria-labelledby="observatory-heading">
+    <img src="assets/brand/observatory-mark.svg" alt="" width="64" height="64" />
+    <div>
+      <h2 id="observatory-heading">AI methods papers by journal</h2>
+      <p>DOME Observatory shows which journals publish machine learning methods in the life sciences.</p>
+    </div>
+    <a class="button button-search" href="https://observatory.dome-ml.org/journals">Open DOME Observatory</a>
+  </aside>
 </div>

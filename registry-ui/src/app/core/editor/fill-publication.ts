@@ -1,4 +1,5 @@
 import { FoundPublication, Publication, Resolved } from '../api/types';
+import { PUBLICATION_LABELS } from '../dome/fields';
 
 type Field = FoundPublication['field'];
 export type Fill = Partial<Pick<Publication, Field>>;
@@ -60,3 +61,11 @@ export async function planFill(
   for (const field of ['title', 'authors', 'year'] as const) if (!fill[field]) put(field, value(field));
   return { fill, unsure };
 }
+
+/** What was filled, in words, and an identifier that the person has to decide about. */
+export interface FillOutcome {
+  filled: string[];
+  unsure: Plan['unsure'];
+}
+
+export const filledNames = (fill: Fill): string[] => Object.keys(fill).map((key) => PUBLICATION_LABELS[key] ?? key);

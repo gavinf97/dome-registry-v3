@@ -9,6 +9,21 @@ import { PUBLICATIONS } from './publications';
   selector: 'app-about',
   imports: [FlowStrip, InfoTip, RouterLink],
   templateUrl: './about.html',
+  styles: `
+    .band .dome-tiles {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    }
+
+    @media (min-width: 1200px) {
+      .band .dome-tiles {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .dome-tiles h3 {
+      margin: 0 0 var(--space-2);
+    }
+  `,
 })
 export class About {
   protected readonly publications = PUBLICATIONS;

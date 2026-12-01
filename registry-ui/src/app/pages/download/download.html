@@ -1,46 +1,102 @@
 <section class="band">
   <div>
-    <h1>Download</h1>
+    <h1 class="titled is-orange"><i class="icon icon-common icon-download" aria-hidden="true"></i>Download</h1>
     <p class="lead">Download one entry or the whole Registry.</p>
   </div>
 </section>
 
-<section class="band" aria-labelledby="ways">
+<section class="band is-plain" aria-labelledby="ways">
   <div>
-    <h2 id="ways">Ways to download</h2>
-    <ul class="card-grid">
+    <h2 id="ways" class="titled"><i class="icon icon-common icon-cloud-download-alt" aria-hidden="true"></i>Ways to download</h2>
+    <ul class="card-grid is-three">
       <li>
-        <div class="card">
-          <h3>One entry</h3>
-          <p>
-            Open an entry and use the links under Data.
-          </p>
-          <p><a routerLink="/browse">Find an entry</a></p>
+        <div class="banner-card">
+          <div class="banner-card-head"><h3 class="titled is-orange"><i class="icon icon-common icon-publication" aria-hidden="true"></i>One entry</h3></div>
+          <div class="banner-card-body">
+            <p>
+              Open an entry and use the links under Data.
+            </p>
+            <p class="card-foot"><a routerLink="/browse">Find an entry</a></p>
+          </div>
         </div>
       </li>
       <li>
-        <div class="card">
-          <h3>The API</h3>
-          <p>Search and read entries as JSON from your own tools.</p>
-          <p><a routerLink="/download/api">API page</a></p>
+        <div class="banner-card">
+          <div class="banner-card-head"><h3 class="titled is-orange"><i class="icon icon-common icon-cogs" aria-hidden="true"></i>The API</h3></div>
+          <div class="banner-card-body">
+            <p>Search and read entries as JSON from your own tools.</p>
+            <p class="card-foot"><a routerLink="/download/api">API page</a></p>
+          </div>
         </div>
       </li>
       <li>
-        <div class="card">
-          <h3>The whole Registry</h3>
-          <p>
-            Download a copy from Zenodo with its own DOI to cite.
-          </p>
-          <p><a href="https://doi.org/10.5281/zenodo.18301460">The Registry on Zenodo</a></p>
+        <div class="banner-card">
+          <div class="banner-card-head"><h3 class="titled is-orange"><i class="icon icon-common icon-database" aria-hidden="true"></i>The whole Registry</h3></div>
+          <div class="banner-card-body">
+            <p>
+              Download a copy from Zenodo with its own DOI to cite.
+            </p>
+            <p class="card-foot"><a routerLink="/download" fragment="archive">Latest archive</a></p>
+          </div>
         </div>
       </li>
     </ul>
   </div>
 </section>
 
+<section class="band tint-card archive" aria-labelledby="archive">
+  <div class="tint-card-head">
+    <h2 id="archive" class="titled"><i class="icon icon-common icon-archive" aria-hidden="true"></i>Latest archive</h2>
+    <img class="zenodo" src="assets/logos/zenodo.svg" alt="Zenodo" width="110" height="40" />
+  </div>
+  <div class="tint-card-body">
+    @if (archive(); as a) {
+      <dl class="figures">
+        @if (a.version) {
+          <div><dt>Version</dt><dd>{{ a.version }}</dd></div>
+        }
+        @if (a.date) {
+          <div><dt>Date</dt><dd>{{ day(a.date) }}</dd></div>
+        }
+        @if (a.entries !== null) {
+          <div><dt>Entries</dt><dd>{{ a.entries | number }}</dd></div>
+        }
+        @if (a.versionDoi; as doi) {
+          <div>
+            <dt>DOI of this version</dt>
+            <dd><a [href]="a.versionUrl ?? 'https://doi.org/' + doi">{{ doi }}</a></dd>
+          </div>
+        }
+        <div>
+          <dt>DOI of all versions</dt>
+          <dd><a [href]="a.conceptUrl">{{ a.conceptDoi }}</a></dd>
+        </div>
+      </dl>
+      @if (a.files.length) {
+        <ul class="files" aria-label="Files in the archive">
+          @for (file of a.files; track file.name) {
+            <li>
+              @if (file.url) {
+                <a [href]="file.url">{{ file.name }}</a>
+              } @else {
+                <span>{{ file.name }}</span>
+              }
+              <span class="muted small nowrap">{{ size(file.size) }}</span>
+            </li>
+          }
+        </ul>
+      }
+      @if (a.note) {
+        <p>{{ a.note }}</p>
+      }
+      <p><a class="button button-accent" [href]="a.conceptUrl"><i class="icon icon-common icon-external-link-alt" aria-hidden="true"></i>Open the latest archive</a></p>
+    }
+  </div>
+</section>
+
 <section class="band is-fold" aria-labelledby="formats">
   <details>
-    <summary><h2 id="formats">Formats of one entry</h2></summary>
+    <summary><h2 id="formats" class="titled"><i class="icon icon-common icon-documentation" aria-hidden="true"></i>Formats of one entry</h2></summary>
     <div>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Table of formats">
       <table class="table formats">
@@ -78,20 +134,9 @@
   </details>
 </section>
 
-<section class="band is-fold" aria-labelledby="copies">
-  <details>
-    <summary><h2 id="copies">Copies on Zenodo</h2></summary>
-    <div>
-    <p>
-      The copies so far come from the first Registry and use its format.
-    </p>
-    </div>
-  </details>
-</section>
-
 <section class="band is-fold" aria-labelledby="terms">
   <details>
-    <summary><h2 id="terms">Licence and citation</h2></summary>
+    <summary><h2 id="terms" class="titled"><i class="icon icon-common icon-balance-scale" aria-hidden="true"></i>Licence and citation</h2></summary>
     <div>
     <p>
       The data are available under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, and

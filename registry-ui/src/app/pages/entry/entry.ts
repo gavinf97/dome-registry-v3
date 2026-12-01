@@ -4,10 +4,12 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { errorBody, errorMessage, errorStatus } from '../../core/api/api-error';
 import { EntriesApi } from '../../core/api/entries.api';
-import { Answer } from '../../core/api/types';
+import { Answer, Tombstone } from '../../core/api/types';
 import { AuthStore } from '../../core/auth/auth.store';
-import { citation } from '../../core/dome/cite';
-import { DOME_FIELDS, DOME_SECTIONS, contentValue } from '../../core/dome/fields';
+import { citation, removedCitation } from '../../core/dome/cite';
+import { DOME_SECTIONS, contentValue } from '../../core/dome/fields';
+import { doiAddress } from '../../core/dome/doi';
+import { flagLabel, roleLabel } from '../../core/dome/labels';
 import { plainDoi, plainLine } from '../../core/dome/markdown';
 import { DetailsLoader } from '../../core/dome/details';
 import { RegistryTitle } from '../../core/title.strategy';
@@ -21,13 +23,14 @@ import { Loading } from '../../shared/loading';
 import { EntryNav, EntryNavExtra, anchorOf } from '../../shared/entry-nav';
 import { EntryDisclosure } from '../../shared/entry-disclosure';
 import { InfoTip } from '../../shared/info-tip';
+import { NoticeBand } from '../../shared/notice-band';
 import { StateTag } from '../../shared/state-tag';
 import { TrailList } from '../../shared/trail-list';
 
 interface GoneBody {
   message: string;
   hiddenReason: string;
-  tombstone: { id: string; purgedAt: string };
+  tombstone: Tombstone;
 }
 
 /** One entry, at its latest version or at the version in the address. */
@@ -44,6 +47,7 @@ interface GoneBody {
     InfoTip,
     LoadError,
     Loading,
+    NoticeBand,
     RouterLink,
     SourceLine,
     StateTag,
@@ -67,6 +71,9 @@ export class Entry {
   protected readonly anchor = anchorOf;
   protected readonly plain = plainLine;
   protected readonly doi = plainDoi;
+  protected readonly doiAddress = doiAddress;
+  protected readonly flagLabel = flagLabel;
+  protected readonly role = roleLabel;
   protected readonly allAuthors = signal(false);
 
   protected readonly entry = rxResource({
@@ -88,7 +95,7 @@ export class Entry {
   });
 
   protected readonly missing = computed(() => errorStatus(this.entry.error()) === 404);
-  /** 410: a hidden version, or an entry removed for legal reasons. */
+  /** 410: a hidden version, or an entry whose answers were removed. */
   protected readonly gone = computed(() => {
     const error = this.entry.error();
     if (errorStatus(error) !== 410) return null;
@@ -98,7 +105,7 @@ export class Entry {
       hidden,
       version: this.n(),
       reason: body.hiddenReason ?? '',
-      at: body.tombstone?.purgedAt ?? '',
+      tombstone: hidden ? undefined : body.tombstone,
       message: errorMessage(error),
     };
   });
@@ -116,14 +123,28 @@ export class Entry {
     this.entry.hasValue() && this.isPublic() ? citation(this.entry.value(), this.document.location.origin) : null,
   );
 
+  /** The notice on the entry, in words and colour. */
+  protected readonly notice = computed(() => {
+    const flag = this.entry.hasValue() ? this.entry.value().flag : undefined;
+    if (!flag) return null;
+    const look = { retracted: ['is-danger', 'times-circle'], concern: ['is-caution', 'exclamation-triangle'], other: ['', 'info'] }[flag.kind];
+    return { ...flag, tone: look[0], icon: look[1] };
+  });
+  /** The address of the entry, which never changes. */
+  protected readonly address = computed(() => `${this.document.location.origin}/review/${this.id()}`);
+  protected readonly removedCite = computed(() => {
+    const tombstone = this.gone()?.tombstone;
+    return tombstone ? removedCitation(tombstone, this.document.location.origin) : '';
+  });
+
   protected readonly authors = computed(() =>
     this.entry.hasValue() ? plainLine(this.entry.value().publication.authors ?? '') : '',
   );
   /** Enough names to recognise the paper by. Some records list every address too. */
   protected readonly shortAuthors = computed(() => shorten(this.authors(), 260));
-  /** Fields whose answer says that the paper gives nothing. */
+  /** Fields whose answer says that the paper gives nothing, by the one rule of the API. */
   protected readonly emptyFields = computed(
-    () => new Set(DOME_FIELDS.filter((f) => isNothing(this.value(f.path))).map((f) => f.path)),
+    () => new Set(this.entry.hasValue() ? this.entry.value().unreported : []),
   );
   protected readonly doneBySection = computed(() =>
     this.entry.hasValue()
@@ -154,9 +175,11 @@ export class Entry {
     effect(() => {
       if (this.entry.hasValue()) {
         const entry = this.entry.value();
-        this.title.set(this.n() ? `${entry.title}, version ${entry.version}` : entry.title);
+        const mark = entry.flag?.kind === 'retracted' ? 'Retracted: ' : '';
+        this.title.set(mark + (this.n() ? `${entry.title}, version ${entry.version}` : entry.title));
       } else if (this.entry.error()) {
-        this.title.set(this.gone() ? 'No longer available' : 'Entry not found');
+        const removed = this.gone()?.tombstone?.publication?.title;
+        this.title.set(removed ? `Removed: ${plainLine(removed)}` : this.gone() ? 'No longer available' : 'Entry not found');
       }
     });
   }
@@ -182,5 +205,3 @@ function shorten(text: string, most: number): string {
   return `${cut.slice(0, comma > most / 2 ? comma : most)} and others`;
 }
 
-const isNothing = (text: string): boolean =>
-  !text.trim() || /^(?:not enough information is available|not (?:reported|available|given|provided|stated|applicable))[.!]?$/i.test(text.trim());

@@ -34,12 +34,12 @@ export class Header {
   protected readonly links: NavLink[] = [
     { path: '/browse', label: 'Browse' },
     { path: '/submit', label: 'Submit' },
-    { path: '/journals', label: 'Journals' },
-    { path: '/statistics', label: 'Statistics' },
     { path: '/download', label: 'Download' },
-    { path: '/news', label: 'News & Events' },
+    { path: '/journals', label: 'Journals' },
+    { path: '/trends', label: 'Trends' },
     { path: '/about', label: 'About' },
     { path: '/help', label: 'Help', also: ['/guidelines', '/training', '/agent-skill'] },
+    { path: '/news', label: 'News & Events' },
   ];
 
   protected readonly accountLinks = computed<NavLink[]>(() => {

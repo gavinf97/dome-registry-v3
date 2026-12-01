@@ -2,7 +2,8 @@
 """Builds the fixed journal list that registry-ws loads.
 
 Inputs: the NLM journal list (ids, names, abbreviations, ISSNs), the Observatory journal names, and
-the Europe PMC evidence for names that need it. The same inputs and date always give the same bytes.
+the Europe PMC evidence for names that need it. It also writes the one name that each journal has in
+the Observatory. The same inputs and date always give the same bytes.
 
 Rules:
 - The NLM id is the identity of a journal. Two NLM records are never merged.
@@ -192,7 +193,31 @@ def add_observatory(records, by_nlm, names, evidence):
         if len(variants) > 1:
             merged.append([target, record["name"], sorted([n, m] for n, m in variants)])
     report["merged"] = merged
-    return in_observatory, how, papers, report
+    return in_observatory, how, papers, report, attached
+
+
+def observatory_names(attached, names):
+    """The name each journal has in the Observatory, by id: the spelling with most screened papers."""
+    size = {name: (screened, positive) for name, screened, positive in names}
+    return {
+        target: min((name for name, _ in variants), key=lambda n: (-size[n][0], -size[n][1], n))
+        for target, variants in attached.items()
+    }
+
+
+def names_file(version, chosen):
+    lines = [f"{compact(i)}:{compact(name)}" for i, name in sorted(chosen.items())]
+    body = ",\n".join(lines)
+    return f'{{"format":1,"version":{compact(version)},"names":{{\n{body}\n}}}}\n'.encode("ascii")
+
+
+def names_lock(version, data, count):
+    return {
+        "file": f"observatory-names.{version}.json",
+        "bytes": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "names": count,
+    }
 
 
 def build(args):
@@ -207,7 +232,7 @@ def build(args):
 
     records, by_nlm = base_records(nlm)
     added = add_from_evidence(records, by_nlm, evidence)
-    in_observatory, how, papers, report = add_observatory(records, by_nlm, names, evidence)
+    in_observatory, how, papers, report, attached = add_observatory(records, by_nlm, names, evidence)
     keys, issns, _ = index(records)
     ambiguous_keys = {k: sorted(v) for k, v in sorted(keys.items()) if len(v) > 1}
     shared_issns = {k: sorted(v) for k, v in sorted(issns.items()) if len(v) > 1}
@@ -262,6 +287,9 @@ def build(args):
     }
 
     file_name = f"journals.{version}.json"
+    chosen = observatory_names(attached, names)
+    names_data = names_file(version, chosen)
+    names_entry = names_lock(version, names_data, len(chosen))
     lock = {
         "version": version,
         "file": file_name,
@@ -269,6 +297,7 @@ def build(args):
         "sha256": hashlib.sha256(data).hexdigest(),
         "keysSha256": hashlib.sha256("".join(key_lines).encode("ascii")).hexdigest(),
         "counts": counts,
+        "observatoryNames": names_entry,
         "sources": [
             {
                 "name": "NLM journal list",
@@ -320,6 +349,7 @@ def build(args):
     report_path = os.path.join(args.report_dir, "report.json")
     outputs = [
         (asset_path, data),
+        (os.path.join(args.assets, names_entry["file"]), names_data),
         (lock_path, (json.dumps(lock, ensure_ascii=True, sort_keys=True, indent=2) + "\n").encode()),
         (report_path, render_report(report_out).encode()),
     ]

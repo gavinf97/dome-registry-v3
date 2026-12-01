@@ -1,0 +1,307 @@
+import { Component, DOCUMENT, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { errorMessage } from '../../core/api/api-error';
+import { CopilotApi } from '../../core/api/copilot.api';
+import { EntriesApi } from '../../core/api/entries.api';
+import { Resolved, WorkingCopy } from '../../core/api/types';
+import { Announcer } from '../../core/announcer';
+import { checked, val } from '../../core/dom';
+import { addressProblem, hostOf, keyProblem, modelProblem, tidyAddress } from '../../core/editor/own-model';
+import { CopilotMark } from '../../shared/copilot-mark';
+import { InfoTip } from '../../shared/info-tip';
+import { JournalRequestForm } from './journal-request';
+import { PdfPicker } from './pdf-picker';
+import { ModelChoice, StartedRun, SubmitSession } from './submit-session';
+
+type Field = 'identifier' | 'pdf' | 'model' | 'address' | 'name' | 'key' | 'consent';
+
+/** In the order of the page, with the part that takes focus. */
+const FIELDS: readonly [Field, string][] = [
+  ['identifier', 'identifier'],
+  ['pdf', 'pdf'],
+  ['model', 'choice-default'],
+  ['address', 'own-address'],
+  ['name', 'own-model'],
+  ['key', 'own-key'],
+  ['consent', 'consent'],
+];
+
+/**
+ * The paper, the model and the agreement on one page, and one button that starts the draft. The
+ * entry is made only when that button is pressed and nothing is missing. Also shown for a draft
+ * that has no answers yet. It is the only place where DOME Copilot can be started.
+ */
+@Component({
+  selector: 'app-setup',
+  imports: [CopilotMark, InfoTip, JournalRequestForm, PdfPicker, RouterLink],
+  templateUrl: './setup.html',
+  styleUrl: './setup.scss',
+})
+export class Setup {
+  private readonly api = inject(EntriesApi);
+  private readonly copilot = inject(CopilotApi);
+  private readonly session = inject(SubmitSession);
+  private readonly router = inject(Router);
+  private readonly announcer = inject(Announcer);
+  private readonly document = inject(DOCUMENT);
+
+  /** A draft that exists already. Without one, the entry is made here. */
+  readonly entry = input<WorkingCopy | null>(null);
+  /** Says why the files have to be chosen again. */
+  readonly lostFiles = input(false);
+  readonly started = output<StartedRun>();
+
+  /** Set when the last paper did not work. The model is as it was. */
+  protected readonly anotherPaper = this.session.anotherPaper;
+  protected readonly val = val;
+  protected readonly checked = checked;
+  protected readonly host = hostOf;
+
+  protected readonly options = rxResource({ stream: () => this.copilot.options() });
+
+  protected readonly pdfs = signal<readonly File[]>([]);
+  protected readonly identifier = signal('');
+  protected readonly resolved = signal<Resolved | null>(null);
+  private lookedUp = '';
+  private finding: Promise<void> = Promise.resolve();
+  protected readonly lookupProblem = signal('');
+  protected readonly choice = signal<'' | 'default' | 'own'>('');
+  protected readonly address = signal('');
+  protected readonly model = signal('');
+  protected readonly key = signal('');
+  protected readonly consent = signal(false);
+  protected readonly busy = signal<'' | 'lookup' | 'start' | 'manual'>('');
+  protected readonly startProblem = signal('');
+  /** True after the button was pressed once. Problems are shown from then on, until they are solved. */
+  private readonly asked = signal(false);
+  /** Fields the person has left with something in them. */
+  private readonly left = signal<ReadonlySet<Field>>(new Set());
+
+  protected readonly fullText = computed(() => !!this.resolved()?.fullText);
+  protected readonly available = computed(() => this.options.hasValue() && this.options.value().default.available);
+  /** The company whose address is in the field. */
+  protected readonly preset = computed(() =>
+    this.options.hasValue()
+      ? this.options.value().ownModel.presets.find((p) => tidyAddress(p.baseUrl) === tidyAddress(this.address()))
+      : undefined,
+  );
+  protected readonly hostNames = computed(() =>
+    this.options.hasValue() ? this.options.value().ownModel.presets.map((p) => p.label).join(', ') : '',
+  );
+  /** Who the agreement names. */
+  protected readonly recipient = computed(() => {
+    if (!this.options.hasValue()) return '';
+    if (this.choice() === 'default') return this.options.value().default.provider;
+    return hostOf(this.address()) || 'the address you give';
+  });
+
+  private readonly problems = computed<Partial<Record<Field, string>>>(() => {
+    const found: Partial<Record<Field, string>> = {};
+    if (!this.pdfs().length && !this.fullText()) {
+      found.pdf = this.resolved() ? 'Add the PDF, because no open full text was found.' : 'Add the PDF of the paper.';
+    }
+    if (!this.options.hasValue()) return found;
+    if (!this.choice()) found.model = 'Choose a model.';
+    if (this.choice() === 'own') {
+      found.address = addressProblem(this.address(), this.options.value().ownModel);
+      found.name = modelProblem(this.model());
+      found.key = keyProblem(this.key());
+    }
+    if (!this.consent()) found.consent = 'Tick the box to agree.';
+    return found;
+  });
+
+  constructor() {
+    effect(() => {
+      const entry = this.entry();
+      untracked(() => (entry ? this.prefill(entry) : this.keepModel()));
+    });
+    effect(() => {
+      if (!this.options.hasValue()) return;
+      const available = this.options.value().default.available;
+      untracked(() => {
+        if (!this.choice() || (this.choice() === 'default' && !available)) this.choice.set(available ? 'default' : 'own');
+      });
+    });
+    inject(DestroyRef).onDestroy(() => this.key.set(''));
+  }
+
+  /** The model of the last run. A key is never kept, so it is asked for again. */
+  private keepModel(): void {
+    const before = this.session.model();
+    if (!before) return;
+    this.choice.set(before.choice);
+    this.address.set(before.baseUrl);
+    this.model.set(before.model);
+  }
+
+  /** What the person gave before, and what is known about the paper of a draft. */
+  private prefill(entry: WorkingCopy): void {
+    if (this.session.entryId() === entry.id) {
+      this.pdfs.set(this.session.pdfs());
+      this.keepModel();
+      if (this.session.resolved()) return this.resolved.set(this.session.resolved());
+    }
+    const { doi, pmid, pmcid } = entry.publication;
+    const identifier = doi || pmid || pmcid;
+    if (identifier) this.finding = this.lookAgain(identifier);
+  }
+
+  private async lookAgain(identifier: string): Promise<void> {
+    try {
+      this.resolved.set(await firstValueFrom(this.api.resolve(identifier)));
+    } catch {
+      // Only means that open full text is not offered.
+    }
+  }
+
+  protected problem(field: Field): string {
+    if (field === 'identifier') return this.lookupProblem();
+    const filled = { address: this.address(), name: this.model(), key: this.key() }[field as 'address'] ?? '';
+    return this.asked() || (filled.trim() && this.left().has(field)) ? (this.problems()[field] ?? '') : '';
+  }
+
+  protected leave(field: Field): void {
+    this.left.set(new Set(this.left()).add(field));
+  }
+
+  /** Agreeing to one recipient does not carry over to another, and neither does a key. */
+  protected choose(choice: 'default' | 'own'): void {
+    this.choice.set(choice);
+    this.consent.set(false);
+    if (choice === 'default') this.key.set('');
+  }
+
+  protected setAddress(address: string): void {
+    if (hostOf(address) !== hostOf(this.address())) {
+      this.consent.set(false);
+      this.key.set('');
+    }
+    this.address.set(address);
+  }
+
+  protected usePreset(baseUrl: string): void {
+    this.setAddress(baseUrl);
+    this.focus('own-model');
+  }
+
+  /** A paper that was found belongs to the identifier it was found by. */
+  protected change(identifier: string): void {
+    this.identifier.set(identifier);
+    this.resolved.set(null);
+    this.lookupProblem.set('');
+  }
+
+  protected async lookup(event?: Event): Promise<void> {
+    event?.preventDefault();
+    const identifier = this.identifier().trim();
+    if (!identifier) {
+      this.lookupProblem.set('Paste a DOI to look up, or leave the field empty.');
+      return;
+    }
+    this.busy.set('lookup');
+    this.lookupProblem.set('');
+    this.resolved.set(null);
+    try {
+      const found = await firstValueFrom(this.api.resolve(identifier));
+      this.resolved.set(found);
+      this.lookedUp = identifier;
+      this.announcer.say(`Found: ${found.publication.title}`);
+    } catch (error) {
+      this.lookupProblem.set(`${errorMessage(error)} To go on without it, empty the field.`);
+    } finally {
+      this.busy.set('');
+    }
+  }
+
+  /** An identifier that was typed and not looked up yet is looked up now. */
+  private async identified(): Promise<void> {
+    await this.finding;
+    if (!this.entry() && this.identifier().trim() && !this.resolved()) await this.lookup();
+  }
+
+  private create(): Promise<WorkingCopy> {
+    return firstValueFrom(this.api.create(this.resolved() ? { identifier: this.lookedUp } : { publication: {} }));
+  }
+
+  protected async draft(): Promise<void> {
+    if (this.busy()) return;
+    this.startProblem.set('');
+    this.asked.set(true);
+    await this.identified();
+    const first = FIELDS.find(([field]) => this.problem(field));
+    const choice = this.choice();
+    if (!this.options.hasValue()) this.startProblem.set('The models have not loaded, so try again in a moment or answer by hand.');
+    if (first || !choice || !this.options.hasValue()) {
+      const id = first?.[1] ?? '';
+      this.focus(id === 'choice-default' && !this.available() ? 'choice-own' : id);
+      return;
+    }
+    const own = choice === 'own';
+    const picked: ModelChoice = {
+      choice,
+      baseUrl: own ? tidyAddress(this.address()) : '',
+      model: own ? this.model().trim() : '',
+      consentVersion: this.options.value().default.consentVersion,
+    };
+    this.busy.set('start');
+    try {
+      const entryId = this.entry()?.id ?? (await this.create()).id;
+      this.session.start(entryId, this.resolved(), this.pdfs());
+      const abort = new AbortController();
+      const events = this.copilot.run(
+        {
+          entryId,
+          task: 'answers',
+          choice,
+          ...(own ? { baseUrl: picked.baseUrl, model: picked.model, key: this.key().trim() } : {}),
+          consentVersion: picked.consentVersion,
+          pdfs: this.pdfs(),
+          useOpenFullText: this.fullText() && !this.pdfs().length,
+        },
+        abort.signal,
+      );
+      // The request has the key. The field is emptied now.
+      this.key.set('');
+      const run: StartedRun = { entryId, events, abort };
+      this.session.hand(run, picked);
+      // The button stays busy: a second press before the next page opens would make a second entry.
+      this.started.emit(run);
+    } catch (error) {
+      this.startProblem.set(errorMessage(error));
+      this.busy.set('');
+    }
+  }
+
+  protected async byHand(): Promise<void> {
+    if (this.busy()) return;
+    this.startProblem.set('');
+    const entry = this.entry();
+    if (entry) {
+      await this.router.navigate(['/submit', entry.id]);
+      return;
+    }
+    await this.identified();
+    if (this.lookupProblem()) return this.focus('identifier');
+    this.busy.set('manual');
+    try {
+      const { id } = await this.create();
+      await this.router.navigate(['/submit', id]);
+    } catch (error) {
+      this.startProblem.set(errorMessage(error));
+    } finally {
+      this.busy.set('');
+    }
+  }
+
+  private focus(id: string): void {
+    // The words of the problem are drawn first, so that they are read with the field.
+    setTimeout(() => {
+      const element = this.document.getElementById(id);
+      element?.scrollIntoView({ block: 'center' });
+      element?.focus({ preventScroll: true });
+    });
+  }
+}

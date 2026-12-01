@@ -365,7 +365,7 @@ describe('Details', () => {
       await refused(h.writer.publish(h.actors.curator, id, { rev }), 422);
     });
 
-    it.each(['requestChanges', 'reject'] as const)('%s keeps details', async (method) => {
+    it.each(['returnToDraft', 'reject'] as const)('%s keeps details', async (method) => {
       const { id, rev } = await h.draft();
       const { owner, curator } = h.actors;
       const saved = await h.writer.save(owner, id, { rev, details: [links] });

@@ -25,6 +25,12 @@
   },
   "file": "journals.v2026-11-30.json",
   "keysSha256": "872445224a4bbe89b4b4dc6643948a5523f488bea9dec46578f4213888624878",
+  "observatoryNames": {
+    "bytes": 675349,
+    "file": "observatory-names.v2026-11-30.json",
+    "names": 11888,
+    "sha256": "3173f934916e63a8616b6a0e033964c9157990564930421c7f009079f34f8e40"
+  },
   "sha256": "f1537056cff6a9248413297518eaa03b735fa89ba6c430cbbe23170cc119a660",
   "sources": [
     {

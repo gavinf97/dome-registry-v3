@@ -43,6 +43,17 @@
   }
 }
 
+// Search buttons. The orange edge shows they can be pressed, and they never turn navy on a navy band.
+.button-search {
+  border-color: var(--dome-orange);
+
+  &:hover {
+    border-color: var(--dome-orange);
+    background: var(--dome-orange);
+    color: var(--dome-navy-deep);
+  }
+}
+
 // The outlined orange button from dome-ml.org. The text is large and bold so the orange passes.
 .button-accent {
   border-color: var(--dome-orange);
@@ -51,7 +62,7 @@
 
   &:hover {
     background: var(--dome-orange);
-    color: var(--dome-surface);
+    color: var(--dome-navy-deep);
   }
 }
 

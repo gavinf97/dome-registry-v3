@@ -1,0 +1,177 @@
+// Looks that the About, Help and Download pages share, on top of the blocks in src/styles.
+// Not encapsulated, so every rule starts from .section-content.
+@media (max-width: 991px) {
+  .section-layout > app-side-nav {
+    padding-bottom: var(--space-3);
+  }
+}
+
+.section-content {
+  // The page is tinted, so the heads of cards are a step darker than it.
+  --head-tint: color-mix(in srgb, var(--dome-pale) 80%, var(--dome-surface));
+
+  h1.titled > .icon {
+    width: 48px;
+    height: 48px;
+    font-size: 1.4rem;
+  }
+
+  // A card with a coloured head. The card shows what hangs over its edge, such as an info mark.
+  .band:is(.tint-card, .banner-card) {
+    height: auto;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .tint-card-head,
+  .banner-card-head {
+    border-radius: 7px 7px 0 0;
+
+    h2,
+    h3 {
+      margin: 0;
+    }
+
+    h2 {
+      font-size: var(--text-xl);
+    }
+  }
+
+  .tint-card-head {
+    padding-left: calc(var(--space-5) - 6px);
+    background: var(--head-tint);
+  }
+
+  .banner-card-head {
+    min-height: 64px;
+  }
+
+  .banner-card-body > h3:first-child,
+  .tint-card-body > h3:first-child {
+    margin-top: 0;
+  }
+
+  .band.is-plain:last-child {
+    margin-bottom: var(--space-8);
+  }
+
+  // Cards that stand on the page itself, under a heading with an orange rule.
+  .band.is-plain {
+    margin-block: var(--space-6);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+
+    > div > h2 {
+      padding-bottom: var(--space-3);
+      border-bottom: 3px solid var(--dome-orange);
+    }
+  }
+
+  .band .card-grid.is-three {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  }
+
+  .card-grid {
+    .tint-card,
+    .banner-card {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    .tint-card-head {
+      display: flex;
+      align-items: center;
+      min-height: 76px;
+    }
+
+    .tint-card-body {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+    }
+
+    .card-foot {
+      margin: auto 0 0;
+      padding-top: var(--space-2);
+    }
+  }
+
+  // A part that opens has a navy edge. Its head is tinted and its edge orange while it is open.
+  .band.is-fold {
+    summary {
+      padding: var(--space-3) var(--space-5) var(--space-3) calc(var(--space-5) - 6px);
+      border-left: 6px solid var(--dome-navy);
+      border-radius: 7px;
+    }
+
+    summary:hover {
+      background: var(--head-tint);
+    }
+
+    details[open] {
+      border-left: 0;
+    }
+
+    details[open] summary {
+      margin-bottom: var(--space-5);
+      border-bottom: 1px solid var(--dome-border);
+      border-left-color: var(--dome-orange);
+      border-radius: 7px 7px 0 0;
+      background: var(--head-tint);
+    }
+  }
+
+  .band:not(.is-fold) + .band.is-fold {
+    margin-top: var(--space-6);
+  }
+
+  .table thead :is(th, td) {
+    background: var(--dome-navy);
+    color: var(--dome-surface);
+  }
+
+  // Links to other pages, as tiles with an icon beside the words.
+  .link-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+    gap: var(--space-3);
+    max-width: none;
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      margin: 0;
+    }
+
+    a {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      height: 100%;
+      padding: var(--space-3) var(--space-4);
+      border: 1px solid var(--dome-border);
+      border-left: 4px solid var(--dome-orange);
+      border-radius: var(--radius-control);
+      background: var(--dome-surface);
+      font-weight: 700;
+      text-decoration: none;
+
+      &:hover {
+        border-color: var(--dome-orange);
+        color: var(--dome-navy-deep);
+        text-decoration: underline;
+      }
+    }
+
+    .icon {
+      flex: none;
+      width: 1.4em;
+      color: var(--dome-orange-dark);
+      text-align: center;
+    }
+  }
+}

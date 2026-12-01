@@ -50,6 +50,12 @@ function tags(value: unknown): string[] {
 
 const PUBLICATION_TEXT = ['title', 'authors', 'journal', 'year', 'doi', 'pmid', 'pmcid'] as const;
 
+/** Old rows hold `changes_requested`, which is a draft now. */
+function reviewState(entry: SchemaEntry, { state }: SchemaRevision): string {
+  if (entry.withdrawn) return 'removed';
+  return state === 'changes_requested' ? 'draft' : state;
+}
+
 /**
  * The form of an entry that DOME schema v1.0.0 describes. The schema allows a `user` id and this
  * leaves it out, because the document is public.
@@ -75,7 +81,7 @@ export function toSchemaDocument(entry: SchemaEntry, revision: SchemaRevision): 
     shortid: entry.shortid,
     update: Math.max(0, (revision.versionNumber ?? 1) - 1),
     score: score.total,
-    reviewState: entry.withdrawn ? 'withdrawn' : revision.state,
+    reviewState: reviewState(entry, revision),
     public: Boolean(revision.versionNumber) && !entry.withdrawn,
     isAiGenerated: entry.isAiGenerated,
     tags: tags(revision.publication.tags),

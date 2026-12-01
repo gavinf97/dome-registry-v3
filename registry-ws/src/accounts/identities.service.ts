@@ -7,7 +7,7 @@ import { IdentityProfile, LoginRefused, VerifiedIdentity } from '../auth/auth.ty
 import { APP_CONFIG } from '../config/configuration';
 import type { AppConfig } from '../config/configuration';
 import { Account, ACCOUNT_MODEL, Identity } from '../models';
-import { AuditLog } from '../seams';
+import { Alerts, AuditLog } from '../seams';
 import { isOwnIdentity, signIdentity } from './identity-signature';
 import { cleanName, UNNAMED } from './text';
 
@@ -25,6 +25,7 @@ export class IdentitiesService {
   constructor(
     @InjectModel(ACCOUNT_MODEL) private readonly accounts: Model<Account>,
     private readonly audit: AuditLog,
+    private readonly alerts: Alerts,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -124,6 +125,12 @@ export class IdentitiesService {
       lastLoginAt: now,
     });
     await this.record(_id, 'account.created', identity);
+    // Holds nothing about the person. The key makes it one alert an hour, however many join.
+    await this.alerts.toAdmins(
+      'account-created',
+      {},
+      `account-created:${now.toISOString().slice(0, 13)}`,
+    );
     return _id;
   }
 

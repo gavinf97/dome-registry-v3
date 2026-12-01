@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { QueryValue, toParams } from './query';
-import { AnswerPatch, DetailPatch, Message, Publication, QueuePage, Reviewing } from './types';
+import { AnswerPatch, DetailPatch, FlagKind, Message, Publication, QueuePage, Reviewing } from './types';
 
 @Injectable({ providedIn: 'root' })
 export class ReviewApi {
@@ -16,8 +16,8 @@ export class ReviewApi {
   approve(id: string, rev: number, note?: string) {
     return this.http.post<Reviewing>(`/api/reviewing/${id}/approve`, { rev, ...(note ? { note } : {}) });
   }
-  requestChanges(id: string, rev: number, message: string) {
-    return this.http.post<Reviewing>(`/api/reviewing/${id}/request-changes`, { rev, message });
+  returnToDraft(id: string, rev: number, message: string) {
+    return this.http.post<Reviewing>(`/api/reviewing/${id}/return`, { rev, message });
   }
   reject(id: string, rev: number, message: string) {
     return this.http.post<Reviewing>(`/api/reviewing/${id}/reject`, { rev, message });
@@ -34,11 +34,17 @@ export class ReviewApi {
   ) {
     return this.http.patch<Reviewing>(`/api/reviewing/${id}/correct`, body);
   }
-  withdraw(id: string, reason: string) {
-    return this.http.post<Reviewing>(`/api/reviewing/${id}/withdraw`, { reason });
+  flag(id: string, kind: FlagKind, reason: string) {
+    return this.http.post<Reviewing>(`/api/reviewing/${id}/flag`, { kind, reason });
   }
-  reinstate(id: string, reason: string) {
-    return this.http.post<Reviewing>(`/api/reviewing/${id}/reinstate`, { reason });
+  unflag(id: string, reason: string) {
+    return this.http.post<Reviewing>(`/api/reviewing/${id}/unflag`, { reason });
+  }
+  remove(id: string, reason: string) {
+    return this.http.post<Reviewing>(`/api/reviewing/${id}/remove`, { reason });
+  }
+  restore(id: string, reason: string) {
+    return this.http.post<Reviewing>(`/api/reviewing/${id}/restore`, { reason });
   }
   version(id: string, n: number, action: 'hide' | 'unhide' | 'restore', reason: string) {
     return this.http.post<Reviewing>(`/api/reviewing/${id}/versions/${n}/${action}`, { reason });

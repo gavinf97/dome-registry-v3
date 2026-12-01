@@ -23,6 +23,14 @@ export class JournalSearchDto {
   @Min(1)
   @Max(100)
   limit?: number;
+
+  @ApiPropertyOptional({ minimum: 0, maximum: 100_000, default: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100_000)
+  skip?: number;
 }
 
 export class JournalDto {
@@ -33,6 +41,10 @@ export class JournalDto {
   @ApiProperty({ enum: ['journal', 'preprint', 'other'] }) kind!: 'journal' | 'preprint' | 'other';
   @ApiProperty({ description: 'True when the journal has its own review team.' }) active!: boolean;
   @ApiProperty({ description: 'Published entries.' }) entries!: number;
+  @ApiProperty({ description: 'The journal asks for Registry entries when it publishes.' })
+  usesRegistry!: boolean;
+  @ApiPropertyOptional({ description: 'The exact name in DOME Observatory, when it is there.' })
+  observatoryName?: string;
 }
 
 export class JournalCuratorDto {

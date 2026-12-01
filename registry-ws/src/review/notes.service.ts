@@ -5,7 +5,7 @@ import { APP_CONFIG } from '../config/configuration';
 import type { AppConfig } from '../config/configuration';
 import { NOTE_MODEL, Note, REVISION_MODEL, Revision } from '../models';
 import { Actor, can } from '../permissions/permissions';
-import { Alerts, AuditLog, People } from '../seams';
+import { Alerts, AuditLog, JournalDirectory, People } from '../seams';
 import { NewNoteDto } from './dto';
 import { EntryHead, factsOf } from './scope';
 
@@ -28,6 +28,7 @@ export class NotesService {
     private readonly people: People,
     private readonly audit: AuditLog,
     private readonly alerts: Alerts,
+    private readonly journals: JournalDirectory,
   ) {}
 
   /** A reviewer who owns the entry never reads what the other reviewers wrote about it. */
@@ -74,10 +75,20 @@ export class NotesService {
       await this.alerts.toAccount(
         entry.ownerId,
         'message',
-        { entry: entry.shortid, title: await this.title(entry) },
+        {
+          entry: entry.shortid,
+          title: await this.title(entry),
+          journal: await this.journalName(entry),
+        },
         `message:${String(note._id)}`,
       );
     return (await this.messages([note.toObject()]))[0]!;
+  }
+
+  private async journalName({ journalId }: EntryHead): Promise<string> {
+    if (!journalId) return '';
+    const names = await this.journals.names([journalId]).catch(() => new Map<string, string>());
+    return names.get(journalId) ?? '';
   }
 
   private async title(entry: EntryHead): Promise<string> {

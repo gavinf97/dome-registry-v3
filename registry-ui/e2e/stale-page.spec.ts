@@ -60,9 +60,9 @@ test('a newer click ends an older recovery', async ({ page }) => {
   await page.route('**/index.html', (route) => route.abort());
   await training(page).click();
   await page.waitForTimeout(500);
-  await page.getByRole('contentinfo').getByRole('link', { name: 'Statistics' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Statistics' })).toBeVisible();
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Trends' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Reporting trends' })).toBeVisible();
   await page.waitForTimeout(7000);
-  await expect(page.getByRole('heading', { level: 1, name: 'Statistics' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Reporting trends' })).toBeVisible();
   expect(loads()).toBe(1);
 });

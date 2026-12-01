@@ -1,21 +1,21 @@
 <section class="band">
   <div>
-    <h1>Team</h1>
+    <h1 class="titled is-orange"><i class="icon icon-common icon-user" aria-hidden="true"></i>Team</h1>
     <p class="lead">The people who build and run the DOME Registry.</p>
   </div>
 </section>
 
-<section class="band" aria-labelledby="leads">
+<section class="band is-plain" aria-labelledby="leads">
   <div>
-    <h2 id="leads">Principal investigators</h2>
+    <h2 id="leads" class="titled"><i class="icon icon-common icon-users" aria-hidden="true"></i>Principal investigators</h2>
     <p>They set the direction of the DOME project.</p>
     <app-people [people]="leads" />
   </div>
 </section>
 
-<section class="band" aria-labelledby="developers">
+<section class="band is-plain" aria-labelledby="developers">
   <div>
-    <h2 id="developers">Development team</h2>
+    <h2 id="developers" class="titled"><i class="icon icon-common icon-code" aria-hidden="true"></i>Development team</h2>
     <p>They design, build and run the Registry.</p>
     <app-people [people]="developers" />
   </div>
@@ -23,7 +23,7 @@
 
 <section class="band is-fold" aria-labelledby="past">
   <details>
-    <summary><h2 id="past">Past members and contributors</h2></summary>
+    <summary><h2 id="past" class="titled"><i class="icon icon-common icon-history" aria-hidden="true"></i>Past members and contributors</h2></summary>
     <div>
     <p>With thanks to everyone who helped to build DOME.</p>
     <ul class="past">
@@ -43,7 +43,7 @@
 
 <section class="band is-fold" aria-labelledby="run">
   <details>
-    <summary><h2 id="run">How the project is run</h2></summary>
+    <summary><h2 id="run" class="titled"><i class="icon icon-common icon-university" aria-hidden="true"></i>How the project is run</h2></summary>
     <div>
     <p>
       See <a routerLink="/about/governance">Governance</a> for the Scientific Advisory Board and ELIXIR groups.

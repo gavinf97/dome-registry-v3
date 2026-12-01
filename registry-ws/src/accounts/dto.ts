@@ -110,6 +110,9 @@ export class JournalRefDto {
 export class LinkedLoginDto {
   @ApiProperty() provider!: string;
   @ApiProperty() linkedAt!: string;
+  @ApiProperty() issuer!: string;
+  @ApiProperty({ description: 'With the issuer, the sign-in id that admins are named by.' })
+  subject!: string;
 }
 export class AccountDto {
   @ApiProperty() id!: string;
@@ -153,4 +156,12 @@ export class AdminAccountDto {
   @ApiProperty({ type: [String] }) providers!: string[];
   @ApiProperty() createdAt!: string;
   @ApiProperty({ type: String, nullable: true }) lastLoginAt!: string | null;
+  @ApiProperty() isAdmin!: boolean;
+  @ApiProperty({ type: [JournalRefDto] }) curatorOf!: JournalRefDto[];
+  @ApiProperty({ description: 'Entries this person owns.' }) entries!: number;
+}
+
+/** A login of another person. Shown on the page of that account only. */
+export class AdminLoginDto extends LinkedLoginDto {
+  @ApiProperty({ description: 'False when this server did not add the login.' }) valid!: boolean;
 }

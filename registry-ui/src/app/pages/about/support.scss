@@ -1,0 +1,50 @@
+// The questions stand on their own ground, apart from the cards above and below.
+.band.questions {
+  margin-block: var(--space-7);
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--dome-navy);
+  background: var(--dome-pale);
+
+  h2 {
+    margin: 0;
+    padding: var(--space-4) var(--space-5);
+    border-bottom: 3px solid var(--dome-orange);
+    background: var(--dome-navy);
+    color: var(--dome-surface);
+  }
+}
+
+.groups {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5);
+}
+
+.faq {
+  max-width: none;
+
+  h3 {
+    margin: 0 0 var(--space-3);
+  }
+
+  details {
+    margin-bottom: var(--space-2);
+    border: 1px solid var(--dome-border);
+    border-radius: var(--radius-control);
+    background: var(--dome-surface);
+  }
+
+  details[open] {
+    border-left: 4px solid var(--dome-orange);
+  }
+
+  summary {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  details > :last-child {
+    margin: 0;
+    padding: 0 var(--space-4) var(--space-4);
+  }
+}

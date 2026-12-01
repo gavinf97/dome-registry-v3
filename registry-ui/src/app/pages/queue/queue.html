@@ -1,7 +1,8 @@
+<app-page-band icon="reviewed-data" heading="Review queue" text="Entries sent for review, and requests for a notice or removal" />
 <div class="page">
-  <div class="work-head">
-    <h1>Review queue</h1>
-  </div>
+  @if (!queue.error()) {
+    <app-state-tabs label="Queue by state" [tabs]="tabs()" [active]="state()" />
+  }
 
   <div class="with-filters">
     <aside aria-label="Filters">
@@ -26,14 +27,6 @@
           <option value="" [selected]="!assigned()">Anyone</option>
           <option value="me" [selected]="assigned() === 'me'">Assigned to me</option>
           <option value="none" [selected]="assigned() === 'none'">Not assigned</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="queue-state">State</label>
-        <select id="queue-state" class="input" (change)="set({ state: val($event) })">
-          @for (option of states(); track option.id) {
-            <option [value]="option.id" [selected]="state() === option.id">{{ option.label }}</option>
-          }
         </select>
       </div>
       @if (journalChoices().length > 1) {
@@ -102,8 +95,8 @@
           <app-pager [total]="p.total" [skip]="p.skip" [limit]="p.limit" (skipChange)="goTo($event)" />
         } @else {
           <div class="empty">
-            <h2>{{ filtered() ? 'Nothing matches these filters' : 'The queue is empty' }}</h2>
-            <p>{{ filtered() ? 'Remove a filter to see more.' : 'You will get an alert when an entry is sent for review.' }}</p>
+            <h2>{{ filtered() ? 'Nothing matches these filters' : state() ? 'No entry is in this state' : 'Nothing needs a decision' }}</h2>
+            <p>{{ filtered() ? 'Remove a filter to see more' : 'You get an alert when an entry is sent for review' }}</p>
           </div>
         }
       } @else {

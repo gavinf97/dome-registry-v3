@@ -2,7 +2,7 @@
  * What this folder needs from the entries folder. The method names and shapes match EntryWriter and
  * EntryViews there. The lead binds these classes to them with `useExisting`.
  */
-import type { Entry, Revision } from '../models';
+import type { Entry, FlagKind, Revision } from '../models';
 import type { Actor } from '../permissions/permissions';
 
 export interface PublicationChange {
@@ -31,7 +31,7 @@ export abstract class ReviewActions {
     shortid: string,
     input: { rev: number; note?: string },
   ): Promise<unknown>;
-  abstract requestChanges(
+  abstract returnToDraft(
     actor: Actor,
     shortid: string,
     input: { rev: number; message: string },
@@ -42,8 +42,14 @@ export abstract class ReviewActions {
     input: { rev: number; message: string },
   ): Promise<unknown>;
   abstract correct(actor: Actor, shortid: string, input: CorrectionInput): Promise<unknown>;
-  abstract withdraw(actor: Actor, shortid: string, input: { reason: string }): Promise<unknown>;
-  abstract reinstate(actor: Actor, shortid: string, input: { reason: string }): Promise<unknown>;
+  abstract flag(
+    actor: Actor,
+    shortid: string,
+    input: { kind: FlagKind; reason: string },
+  ): Promise<unknown>;
+  abstract unflag(actor: Actor, shortid: string, input: { reason: string }): Promise<unknown>;
+  abstract remove(actor: Actor, shortid: string, input: { reason: string }): Promise<unknown>;
+  abstract restore(actor: Actor, shortid: string, input: { reason: string }): Promise<unknown>;
   abstract hideVersion(
     actor: Actor,
     shortid: string,

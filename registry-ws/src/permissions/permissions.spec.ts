@@ -19,12 +19,13 @@ const TABLE: [Action, boolean, boolean, boolean, boolean, boolean][] = [
   ['entry.edit', true, false, false, true, false],
   ['entry.submit', true, false, false, true, false],
   ['entry.deleteDraft', true, false, false, true, false],
-  ['entry.requestWithdrawal', true, false, false, true, false],
+  ['entry.requestRemoval', true, false, false, true, false],
   ['entry.approve', false, true, false, true, false],
-  ['entry.requestChanges', false, true, false, true, false],
+  ['entry.return', false, true, false, true, false],
   ['entry.reject', false, true, false, true, false],
   ['entry.correct', false, true, false, true, false],
-  ['entry.withdraw', false, true, false, true, false],
+  ['entry.flag', false, true, false, true, false],
+  ['entry.remove', false, false, false, true, false],
   ['entry.note', false, true, false, true, false],
   ['version.hide', false, true, false, true, false],
   ['version.restore', false, true, false, true, false],
@@ -52,7 +53,7 @@ describe('permission table', () => {
     expect(can({ ...admin, suspended: true }, action, entry)).toBe(false);
   });
 
-  it.each(['entry.approve', 'entry.reject', 'entry.correct'] as Action[])(
+  it.each(['entry.approve', 'entry.reject', 'entry.correct', 'entry.flag'] as Action[])(
     'a curator cannot use %s on their own entry and an admin can',
     (action) => {
       expect(can(person({ accountId: 'owner', curatorOf: ['J1'] }), action, entry)).toBe(false);
@@ -84,6 +85,23 @@ describe('permission table', () => {
     expect(can(curator, 'entry.approve', locked)).toBe(false);
     expect(can(owner, 'entry.readUnpublished', locked)).toBe(true);
     expect(can(admin, 'entry.lock', locked)).toBe(true);
+  });
+
+  it('stops changes to a removed entry for everyone and leaves reading, flags and restoring', () => {
+    const removed = { ...entry, removed: true };
+    for (const action of [
+      'entry.edit',
+      'entry.submit',
+      'entry.approve',
+      'entry.correct',
+      'version.restore',
+    ] as Action[])
+      for (const actor of [owner, curator, admin]) expect(can(actor, action, removed)).toBe(false);
+    expect(can({ ...owner, viaToken: true }, 'entry.edit', removed)).toBe(false);
+    expect(can(owner, 'entry.readUnpublished', removed)).toBe(true);
+    expect(can(curator, 'entry.return', removed)).toBe(true);
+    expect(can(admin, 'entry.remove', removed)).toBe(true);
+    expect(can(curator, 'entry.remove', removed)).toBe(false);
   });
 
   it('limits an API token to its owner drafts', () => {

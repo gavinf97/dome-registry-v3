@@ -15,13 +15,16 @@
       [hidden]="tab.id !== active()"
     >
       @if (tab.id === active()) {
-        <h2 #heading class="section-heading" tabindex="-1">{{ tab.heading }}</h2>
+        <h2 #heading class="section-heading titled" tabindex="-1">
+          <i class="icon icon-common icon-{{ tab.icon }}" aria-hidden="true"></i>{{ tab.heading }}
+        </h2>
         @if (shown().length) {
           <ul class="items">
             @for (item of shown(); track item.title) {
               <li>
                 <article>
                   <p class="when">
+                    <i class="icon icon-common icon-calendar" aria-hidden="true"></i>
                     <time [attr.datetime]="item.date">{{ item.date | date: 'd MMMM y' }}</time>
                   </p>
                   <div class="body">

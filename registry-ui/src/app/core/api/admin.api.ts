@@ -1,12 +1,25 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { QueryValue, toParams } from './query';
-import { AdminAccount, AdminJournal, AssignResult, AuditEvent, EntryDetail, Grant, JournalKind, JournalRequest, Page } from './types';
+import { AdminAccount, AdminAccountDetail, AdminJournal, AdminOverview, AssignResult, AuditEvent, EntryDetail, Grant, JournalKind, JournalRequest, Page, QueuePage, Tombstone } from './types';
+
+export type AdminEvent = AdminOverview['activity'][number];
+/** The activity of one person is sent with the stream of each event, as in the overview. */
+export type AccountRecord = Omit<AdminAccountDetail, 'activity'> & { activity: AdminEvent[] };
 
 @Injectable({ providedIn: 'root' })
 export class AdminApi {
   private readonly http = inject(HttpClient);
 
+  overview() {
+    return this.http.get<AdminOverview>('/api/admin/overview');
+  }
+  entries(query: Record<string, QueryValue>) {
+    return this.http.get<QueuePage>('/api/admin/entries', { params: toParams(query) });
+  }
+  account(id: string) {
+    return this.http.get<AccountRecord>(`/api/admin/accounts/${id}`);
+  }
   accounts(query: Record<string, QueryValue>) {
     return this.http.get<Page<AdminAccount>>('/api/admin/accounts', { params: toParams(query) });
   }
@@ -63,7 +76,7 @@ export class AdminApi {
     return this.http.post<{ results: AssignResult[] }>('/api/admin/entries/assign', { ids, accountId });
   }
   purge(id: string, confirm: string, reason: string) {
-    return this.http.post<{ id: string; purgedAt: string }>(`/api/admin/entries/${id}/purge`, { confirm, reason });
+    return this.http.post<Tombstone>(`/api/admin/entries/${id}/purge`, { confirm, reason });
   }
   audit(query: Record<string, QueryValue>) {
     return this.http.get<Page<AuditEvent>>('/api/admin/audit', { params: toParams(query) });

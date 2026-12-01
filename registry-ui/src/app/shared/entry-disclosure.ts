@@ -160,7 +160,7 @@ import { CopilotMark } from './copilot-mark';
 })
 export class EntryDisclosure {
   readonly entry =
-    input.required<Pick<EntryDetail, 'authorship' | 'content' | 'provenance' | 'importedFromV1'>>();
+    input.required<Pick<EntryDetail, 'authorship' | 'content' | 'provenance' | 'importedFromV1' | 'isAiGenerated'>>();
 
   protected readonly plural = plural;
   protected readonly kind = computed(() => this.entry().authorship);
@@ -169,25 +169,31 @@ export class EntryDisclosure {
   /** True when the only sign of AI is the mark that came with the import. */
   private readonly byMark = computed(() => !this.counts().drafted && !this.counts().details);
 
+  /** True when the import kept no record and the journal decided the kind. */
+  private readonly inferred = computed(
+    () => this.entry().importedFromV1 && this.entry().isAiGenerated === null && this.byMark() && this.counts().imported > 0,
+  );
+
   protected readonly heading = computed(
     () =>
       ({
         ai: 'AI assisted entry',
         human: 'Manually written entry',
-        unknown: 'AI use not recorded',
       })[this.kind()],
   );
 
   protected readonly text = computed(() => {
     const d = this.counts();
     const v1 = this.entry().importedFromV1;
+    if (this.inferred())
+      return this.kind() === 'ai'
+        ? 'Registry v1 kept no record of how this entry was written, so it is inferred to be AI assisted.'
+        : 'Registry v1 kept no record of how this entry was written, so it is inferred from its journal to be written by people.';
     switch (this.kind()) {
       case 'human':
         return v1 && d.imported
           ? 'Registry v1 marked this entry as written without AI.'
           : 'No answer in this version is recorded as an AI draft.';
-      case 'unknown':
-        return 'Registry v1 did not record whether AI was used.';
       case 'ai':
         if (this.byMark())
           return 'This entry is marked as AI generated, and Registry v1 kept no record of human checks.';

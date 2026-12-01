@@ -330,3 +330,24 @@
   font-weight: 700;
   text-align: center;
 }
+
+// The navy search band under the header, as on the Observatory.
+.search-band {
+  --dome-focus: var(--dome-orange);
+
+  background: var(--dome-navy);
+  color: var(--dome-pale);
+
+  > .inner {
+    max-width: 46rem;
+    margin: 0 auto;
+    padding: var(--space-5) var(--space-4) var(--space-6);
+    text-align: center;
+  }
+
+  h1 {
+    margin-bottom: var(--space-2);
+    color: var(--dome-surface);
+    font-size: clamp(1.6rem, 4vw, 2rem);
+  }
+}

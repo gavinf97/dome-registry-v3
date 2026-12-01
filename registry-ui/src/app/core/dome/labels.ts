@@ -1,22 +1,28 @@
-import { Answer, AnswerSource, PublicStatus, RevisionState } from '../api/types';
+import { Answer, AnswerSource, FlagKind, PublicStatus, RevisionState } from '../api/types';
 
 export interface StateLabel {
   text: string;
   tone: '' | 'is-positive' | 'is-caution' | 'is-danger' | 'is-navy';
+  icon: string;
 }
 
 const STATES: Record<string, StateLabel> = {
-  draft: { text: 'Draft', tone: '' },
-  submitted: { text: 'Awaiting review', tone: 'is-navy' },
-  changes_requested: { text: 'Changes requested', tone: 'is-caution' },
-  published: { text: 'Published', tone: 'is-positive' },
-  rejected: { text: 'Declined', tone: 'is-danger' },
-  withdrawn: { text: 'Withdrawn', tone: 'is-caution' },
-  superseded: { text: 'Replaced by a newer version', tone: '' },
+  draft: { text: 'Draft', tone: '', icon: 'pencil-alt' },
+  submitted: { text: 'Awaiting review', tone: 'is-caution', icon: 'clock' },
+  published: { text: 'Released', tone: 'is-positive', icon: 'check-circle' },
+  rejected: { text: 'Declined', tone: 'is-danger', icon: 'times-circle' },
+  removed: { text: 'Removed', tone: 'is-danger', icon: 'trash' },
+  superseded: { text: 'Replaced by a newer version', tone: '', icon: 'history' },
 };
 
 export function stateLabel(state: PublicStatus | RevisionState | string): StateLabel {
-  return STATES[state] ?? { text: state, tone: '' };
+  return STATES[state] ?? { text: state, tone: '', icon: 'info' };
+}
+
+const FLAGS: Record<FlagKind, string> = { retracted: 'Retracted', concern: 'Concern', other: 'Note' };
+
+export function flagLabel(kind: FlagKind): string {
+  return FLAGS[kind];
 }
 
 const SOURCES: Record<AnswerSource, string> = {
@@ -30,6 +36,12 @@ const SOURCES: Record<AnswerSource, string> = {
 
 export function isDrafted(answer: Answer | undefined): boolean {
   return answer?.source === 'copilot' || answer?.source === 'agent_skill';
+}
+
+/** The model behind a draft. One that the person chose is named with the host it was called at. */
+export function modelName(answer: Answer | undefined): string {
+  if (!answer?.model) return '';
+  return answer.host ? `${answer.model} at ${answer.host}` : answer.model;
 }
 
 /** Who wrote an answer, and whether a person has checked a drafted one. */
@@ -49,7 +61,13 @@ const ACTIONS: Record<string, string> = {
   submitted: 'Sent for review',
   unsubmitted: 'Took back from review',
   discarded: 'Discarded a draft',
-  published: 'Approved and published',
+  published: 'Approved and released',
+  returned: 'Returned to draft',
+  flagged: 'Added a notice',
+  unflagged: 'Took away the notice',
+  removed: 'Removed the entry from public view',
+  restored: 'Put the entry back in public view',
+  'removal-requested': 'Asked for removal',
   'changes-requested': 'Asked for changes',
   rejected: 'Declined',
   corrected: 'Corrected the entry',
@@ -64,7 +82,7 @@ const ACTIONS: Record<string, string> = {
   transferred: 'Changed the owner',
   'journal-set': 'Changed the journal',
   assigned: 'Assigned a reviewer',
-  purged: 'Removed the entry',
+  purged: 'Deleted the entry',
   imported: 'Imported from Registry v1',
   'message-sent': 'Wrote to the author',
   'note-added': 'Added a note for reviewers',

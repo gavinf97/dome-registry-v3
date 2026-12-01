@@ -14,19 +14,25 @@ export interface Person {
   template: `
     <ul class="people">
       @for (p of people(); track p.name) {
-        <li class="card">
-          @if (p.photo) {
-            <img [src]="'assets/people/' + p.photo" [alt]="'Photo of ' + p.name" width="120" height="120" decoding="async" />
-          } @else {
-            <span class="no-photo" aria-hidden="true"><i class="icon icon-common icon-user"></i></span>
-          }
-          <h3>{{ p.name }}</h3>
-          <p>{{ p.role }}</p>
-          <p class="muted small">{{ p.affiliation }}</p>
+        <li>
+          <div class="top">
+            @if (p.photo) {
+              <img [src]="'assets/people/' + p.photo" [alt]="'Photo of ' + p.name" width="96" height="96" decoding="async" />
+            } @else {
+              <span class="no-photo" aria-hidden="true"><i class="icon icon-common icon-user"></i></span>
+            }
+            <div class="words">
+              <h3>{{ p.name }}</h3>
+              <p>{{ p.role }}</p>
+              <p class="muted small">{{ p.affiliation }}</p>
+            </div>
+          </div>
           @if (p.links?.length) {
             <p class="links">
               @for (link of p.links; track link.href) {
-                <a [href]="link.href" [attr.aria-label]="link.label + ', ' + p.name">{{ link.label }}</a>
+                <a [href]="link.href" [attr.aria-label]="link.label + ', ' + p.name"
+                  ><i class="icon icon-common icon-{{ icon(link.label) }}" aria-hidden="true"></i><span>{{ link.label }}</span></a
+                >
               }
             </p>
           }
@@ -37,7 +43,7 @@ export interface Person {
   styles: `
     .people {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
       gap: var(--space-5);
       max-width: none;
       margin: 0;
@@ -46,51 +52,96 @@ export interface Person {
     }
 
     li {
+      display: flex;
+      flex-direction: column;
       margin: 0;
-      text-align: center;
+      overflow: hidden;
+      border: 1px solid var(--dome-border);
+      border-radius: var(--radius-card);
+      background: var(--dome-surface);
+    }
+
+    .top {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      gap: var(--space-4);
+      padding: var(--space-4);
     }
 
     img,
     .no-photo {
-      width: 120px;
-      height: 120px;
+      flex: none;
+      width: 96px;
+      height: 96px;
       border: 3px solid var(--dome-orange);
       border-radius: 50%;
       object-fit: cover;
     }
 
     .no-photo {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--dome-surface-alt);
-      color: var(--dome-muted);
-      font-size: 3rem;
+      display: grid;
+      place-items: center;
+      background: var(--dome-pale-tint);
+      color: var(--dome-navy);
+      font-size: 2.6rem;
+      line-height: 1;
+    }
+
+    .words {
+      min-width: 0;
     }
 
     h3 {
-      margin: var(--space-3) 0 var(--space-1);
+      margin: 0 0 var(--space-1);
     }
 
     p {
       margin: 0;
+      line-height: 1.4;
     }
 
     .links {
       display: flex;
       flex-wrap: wrap;
-      justify-content: center;
-      gap: var(--space-1) var(--space-4);
-      margin-top: var(--space-3);
+      gap: var(--space-1) var(--space-5);
+      max-width: none;
+      padding: var(--space-2) var(--space-4);
+      border-top: 3px solid var(--dome-orange);
+      background: var(--dome-navy);
       font-size: var(--text-sm);
+    }
 
-      a {
-        display: inline-block;
-        padding: 3px 0;
-      }
+    .links a {
+      --dome-focus: var(--dome-orange);
+
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: 3px 0;
+      color: var(--dome-surface);
+      text-decoration: none;
+    }
+
+    .links span {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .links a:hover span {
+      text-decoration-color: var(--dome-orange);
+      text-decoration-thickness: 2px;
+    }
+
+    .links .icon {
+      color: var(--dome-pale);
     }
   `,
 })
 export class People {
   readonly people = input.required<Person[]>();
+
+  protected icon(label: string): string {
+    return label === 'ORCID' ? 'orcid' : label === 'GitHub' ? 'github' : 'globe';
+  }
 }

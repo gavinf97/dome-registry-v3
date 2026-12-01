@@ -1,26 +1,70 @@
 import { Injectable, signal } from '@angular/core';
-import { Resolved } from '../../core/api/types';
+import { CopilotEvent, Resolved } from '../../core/api/types';
+
+/** A run that has been sent to the server, read by the page that shows its progress. */
+export interface StartedRun {
+  entryId: string;
+  events: AsyncIterable<CopilotEvent>;
+  abort: AbortController;
+}
+
+/** The model of the last run, so that "Try again" need not ask for it. Never the key. */
+export interface ModelChoice {
+  choice: 'default' | 'own';
+  baseUrl: string;
+  model: string;
+  consentVersion: string;
+}
 
 /**
  * What the Submit steps pass to each other while the page stays open. Files stay in memory and
- * are dropped after a run. A model key never comes near this.
+ * are dropped when a draft is ready. A model key never comes near this.
  */
 @Injectable({ providedIn: 'root' })
 export class SubmitSession {
   readonly entryId = signal('');
   readonly resolved = signal<Resolved | null>(null);
   readonly pdfs = signal<readonly File[]>([]);
+  readonly model = signal<ModelChoice | null>(null);
+  /** True while a person chooses another paper for the model they set up. */
+  readonly anotherPaper = signal(false);
+  private started: StartedRun | null = null;
 
   start(entryId: string, resolved: Resolved | null, pdfs: readonly File[]): void {
+    this.clear();
     this.entryId.set(entryId);
     this.resolved.set(resolved);
     this.pdfs.set(pdfs);
   }
 
+  hand(run: StartedRun, model: ModelChoice): void {
+    this.started = run;
+    this.model.set(model);
+  }
+
+  /** The run of this entry that no page reads yet. */
+  take(entryId: string): StartedRun | null {
+    const run = this.started?.entryId === entryId ? this.started : null;
+    if (run) this.started = null;
+    return run;
+  }
+
+  /** The paper goes and the model stays. There is no key to keep. */
+  changePaper(entryId: string): void {
+    const model = this.model();
+    this.clear();
+    this.entryId.set(entryId);
+    this.model.set(model);
+    this.anotherPaper.set(true);
+  }
+
   clear(): void {
+    this.anotherPaper.set(false);
     this.entryId.set('');
     this.resolved.set(null);
     this.pdfs.set([]);
+    this.model.set(null);
+    this.started = null;
   }
 }
 

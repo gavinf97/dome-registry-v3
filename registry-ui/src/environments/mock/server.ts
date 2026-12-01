@@ -9,6 +9,7 @@ import {
   EntryDetail,
   EntrySummary,
   FieldChange,
+  Flag,
   PublicStatus,
   QueueItem,
   TrailEvent,
@@ -31,10 +32,11 @@ import {
   people,
   scoreOf,
   tokens,
+  unreportedOf,
   workings,
 } from './data';
 import { persona, setPersona, wait } from './persona';
-import { ALL_DETAILS, answersOf, cancelRun, current, detailsOf, latestRun, proofOf, startRun, stateOf } from './runs';
+import { ALL_DETAILS, RUN_REVIEWS, RUN_WARNINGS, answersOf, cancelRun, current, detailsOf, latestRun, proofOf, startRun, stateOf } from './runs';
 
 type Handler = (request: HttpRequest<unknown>, match: string[], query: URLSearchParams) => unknown;
 
@@ -58,9 +60,11 @@ function page<T>(items: T[], query: URLSearchParams, fallback = 20) {
 }
 
 function summary(e: EntryDetail): EntrySummary {
-  const { id, title, authors, journal, journalRef, year, doi, score, isAiGenerated, authorship, publishedAt, updatedAt, version } = e;
-  return { id, title, authors, journal, journalRef, year, doi, score, isAiGenerated, authorship, publishedAt, updatedAt, version };
+  const { id, title, authors, journal, journalRef, year, doi, score, isAiGenerated, authorship, flag, doiUrl, publishedAt, updatedAt, version } = e;
+  return { id, title, authors, journal, journalRef, year, doi, score, isAiGenerated, authorship, ...(flag ? { flag } : {}), ...(doiUrl ? { doiUrl } : {}), publishedAt, updatedAt, version };
 }
+
+const split = (list: EntryDetail[]) => ({ ai: list.filter((d) => d.authorship === 'ai').length, human: list.filter((d) => d.authorship === 'human').length });
 
 function canFor(ownerId: string | null, journalId: string | undefined): Can {
   const account = me();
@@ -75,9 +79,11 @@ function canFor(ownerId: string | null, journalId: string | undefined): Can {
     'entry.approve': review,
     'entry.reject': review,
     'entry.correct': review,
-    'entry.requestChanges': admin || curates,
+    'entry.return': admin || curates,
     'entry.note': admin || curates,
-    'entry.withdraw': admin || curates,
+    'entry.flag': admin || curates,
+    'entry.remove': admin,
+    'entry.requestRemoval': owns,
     'version.hide': admin || curates,
     'version.restore': admin || curates,
     'entry.lock': admin,
@@ -134,6 +140,7 @@ function at(v: number, entry: MockEntry): EntryDetail {
   if (!version) throw new Fail(404, `Entry ${d.id} has no version ${v}.`);
   if (version.hidden) throw new Fail(410, `Version ${v} of this entry is hidden.`, { hiddenReason: version.hiddenReason });
   d.content = clone(entry.contents.get(v)!);
+  d.unreported = unreportedOf(d.content);
   // Earlier versions had fewer details.
   if (v < entry.detail.version) d.details = Object.fromEntries(Object.entries(d.details).slice(0, v));
   d.score = version.score;
@@ -219,7 +226,7 @@ function queueItems(): QueueItem[] {
       assignedTo: w.assignedTo,
       duplicates: w.copy.duplicates.length,
       aiAnswers: Object.values(w.copy.provenance).filter((a) => a.source === 'copilot').length,
-      withdrawalRequested: w.withdrawalRequested,
+      removalRequested: w.withdrawalRequested,
     }));
 }
 
@@ -256,19 +263,22 @@ const routes: [string, RegExp, Handler][] = [
         .filter((j) => j.count)
         .sort((a, b) => b.count - a.count),
       years: [...new Set(list.map((d) => d.year))].sort().reverse().map((year) => ({ year, count: list.filter((d) => d.year === year && inKind(d)).length })).filter((y) => y.count),
-      authorship: Object.fromEntries(['ai', 'human', 'unknown'].map((a) => [a, list.filter((d) => d.authorship === a && inYears(d)).length])),
+      authorship: Object.fromEntries(['ai', 'human'].map((a) => [a, list.filter((d) => d.authorship === a && inYears(d)).length])),
       yearRange: { from: allYears[0], to: allYears[allYears.length - 1] },
     };
     if (q.get('journal')) list = list.filter((d) => d.journalRef?.id === q.get('journal'));
     list = list.filter((d) => inYears(d) && inKind(d));
     const sort = q.get('sort') ?? 'newest';
     list.sort((a, b) =>
-      sort === 'score' ? b.score.total - a.score.total : sort === 'title' ? a.title.localeCompare(b.title) : (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''),
+      sort === 'score_high' ? b.score.total - a.score.total : sort === 'score_low' ? a.score.total - b.score.total : sort === 'title' ? a.title.localeCompare(b.title) : sort === 'oldest' ? (a.publishedAt ?? '').localeCompare(b.publishedAt ?? '') : (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''),
     );
     return { ...page(list.map(summary), q), facets };
   }],
   ['GET', /^\/api\/entries\/([^/]+)$/, (_r, [, id]) => {
-    if (id === 'removed000') throw new Fail(410, 'This entry was permanently removed.', { tombstone: { id, purgedAt: '2026-08-19T00:00:00Z' } });
+    if (id === 'removed000') throw new Fail(410, 'This entry was removed.', { tombstone: { id, removed: { at: '2026-08-19T00:00:00Z', reason: 'Removed at the request of a person named in it.', role: 'admin' } } });
+    const gone = entries.find((e) => e.detail.id === id && e.detail.status === 'removed');
+    if (gone && !canFor(gone.ownerId, gone.detail.journalRef?.id)['entry.edit'])
+      throw new Fail(410, 'This entry was removed.', { tombstone: { id, publication: gone.detail.publication, removed: { at: '2026-09-02T08:00:00Z', reason: 'The authors found an error in the test set and are preparing a corrected paper.', role: 'admin', by: people.lena } } });
     // The author and the reviewers may also open an entry that has no published version.
     const w = workings.find((x) => x.copy.id === id && !x.copy.publishedVersion);
     if (w && canFor(w.ownerId, w.copy.journalRef?.id)['entry.edit']) {
@@ -276,7 +286,7 @@ const routes: [string, RegExp, Handler][] = [
       const { title, authors, journal, year, doi } = publication;
       return {
         id, title, authors, journal, journalRef, year, doi, score, isAiGenerated: true, authorship: 'ai', publishedAt: null, updatedAt: w.updatedAt, version: 0,
-        status: w.copy.state, publication, content, details: w.copy.details, detailsVersion: w.copy.detailsVersion, provenance, versions: [], schemaVersion: '1.0.0', importedFromV1: false,
+        status: w.copy.state, publication, content, unreported: unreportedOf(content), details: w.copy.details, detailsVersion: w.copy.detailsVersion, provenance, versions: [], schemaVersion: '1.0.0', importedFromV1: false,
         owner: w.submitter ?? undefined, can: canFor(w.ownerId, journalRef?.id),
       } as EntryDetail;
     }
@@ -316,6 +326,36 @@ const routes: [string, RegExp, Handler][] = [
           reportedShare: list.filter((d) => scoreOf({ ...emptyContent(), [s.key]: { ...emptyContent()[s.key], [f.key]: d.content[s.key][f.key] } }).total === 1).length / list.length,
         })),
       })),
+      meanScore: list.reduce((n, d) => n + d.score.total, 0) / list.length,
+      authorship: split(list),
+      authorshipByYear: [...new Set(list.map((d) => d.year))].sort().map((year) => ({ year, ...split(list.filter((d) => d.year === year)) })),
+      meanByYear: [...new Set(list.map((d) => d.year))].sort().map((year) => {
+        const of = list.filter((d) => d.year === year);
+        return { year, entries: of.length, mean: of.reduce((n, d) => n + d.score.total, 0) / of.length };
+      }),
+      topJournals: journals.map((j) => {
+        const of = list.filter((d) => d.journalRef?.id === j.id);
+        return { id: j.id, name: j.name, entries: of.length, meanScore: of.reduce((n, d) => n + d.score.total, 0) / Math.max(1, of.length), usesRegistry: j.usesRegistry };
+      }).filter((j) => j.entries).sort((a, b) => b.entries - a.entries),
+      generated: '2026-11-30T06:00:00Z',
+    };
+  }],
+  ['GET', /^\/api\/journals\/([^/]+)\/stats$/, (_r, [, id]) => {
+    const list = entries.map((e) => e.detail).filter((d) => d.status === 'published' && d.journalRef?.id === id);
+    if (!journals.some((j) => j.id === id)) throw new Fail(404, 'There is no such journal.');
+    return {
+      entries: list.length,
+      meanScore: list.reduce((n, d) => n + d.score.total, 0) / Math.max(1, list.length),
+      authorship: split(list),
+      byYear: [...new Set(list.map((d) => d.year))].sort().map((year) => ({ year, ...split(list.filter((d) => d.year === year)) })),
+      bySection: DOME_SECTIONS.map((s) => ({
+        section: s.key,
+        meanDone: list.reduce((n, d) => n + d.score.sections[s.key].done, 0) / Math.max(1, list.length),
+        fields: s.fields.map((f) => ({
+          field: f.key,
+          reportedShare: list.filter((d) => scoreOf({ ...emptyContent(), [s.key]: { ...emptyContent()[s.key], [f.key]: d.content[s.key][f.key] } }).total === 1).length / Math.max(1, list.length),
+        })),
+      })),
       generated: '2026-11-30T06:00:00Z',
     };
   }],
@@ -323,8 +363,8 @@ const routes: [string, RegExp, Handler][] = [
     const text = (q.get('q') ?? '').toLowerCase();
     return journals
       .filter((j) => !text || j.name.toLowerCase().includes(text) || j.issns.some((i) => i.toLowerCase().includes(text)))
-      .sort((a, b) => b.entries - a.entries)
-      .slice(0, Number(q.get('limit') ?? 25));
+      .sort((a, b) => Number(b.usesRegistry) - Number(a.usesRegistry) || b.entries - a.entries)
+      .slice(Number(q.get('skip') ?? 0), Number(q.get('skip') ?? 0) + Number(q.get('limit') ?? 20));
   }],
   ['GET', /^\/api\/journals\/([^/]+)$/, (_r, [, id]) => {
     const j = journals.find((x) => x.id === id);
@@ -468,7 +508,7 @@ const routes: [string, RegExp, Handler][] = [
   }],
   ['POST', /^\/api\/entries\/([^/]+)\/unsubmit$/, (_r, [, id]) => { const w = findWorking(id); w.copy.state = 'draft'; w.submittedAt = undefined; touch(w); return workingView(w); }],
   ['DELETE', /^\/api\/entries\/([^/]+)\/working$/, (_r, [, id]) => { workings.splice(workings.findIndex((w) => w.copy.id === id), 1); return null; }],
-  ['POST', /^\/api\/entries\/([^/]+)\/withdrawal-request$/, () => null],
+  ['POST', /^\/api\/entries\/([^/]+)\/removal-request$/, () => null],
   ['POST', /^\/api\/journal-requests$/, () => null],
 
   // Review
@@ -483,13 +523,13 @@ const routes: [string, RegExp, Handler][] = [
     if (q.get('assigned') === 'none') items = items.filter((i) => !i.assignedTo);
     if (q.get('duplicate') === 'true') items = items.filter((i) => i.duplicates);
     if (q.get('ai')) items = items.filter((i) => String(i.aiAnswers > 0) === q.get('ai'));
-    const counts: Record<string, number> = { withdrawal_requested: items.filter((i) => i.withdrawalRequested).length };
+    const counts: Record<string, number> = { removal_requested: items.filter((i) => i.removalRequested).length };
     for (const i of items) counts[i.status] = (counts[i.status] ?? 0) + 1;
     const state = q.get('state') ?? 'waiting';
     items = items.filter((i) =>
       state === 'all' ? true
-      : state === 'waiting' ? i.status === 'submitted' || !!i.withdrawalRequested
-      : state === 'withdrawal_requested' ? !!i.withdrawalRequested
+      : state === 'waiting' ? i.status === 'submitted' || !!i.removalRequested
+      : state === 'removal_requested' ? !!i.removalRequested
       : i.status === state,
     );
     items.sort((a, b) => (q.get('sort') === 'title' ? a.title.localeCompare(b.title) : q.get('sort') === 'newest' ? a.waitingDays - b.waitingDays : b.waitingDays - a.waitingDays));
@@ -505,15 +545,17 @@ const routes: [string, RegExp, Handler][] = [
       { seq: 90, at: w.submittedAt ?? w.updatedAt, actor: w.submitter, role: 'owner', action: 'submitted', changedFields: [], detail: { revisionId: '0123456789abcdef01234567', state: 'submitted' } },
       { seq: 89, at: '2026-11-17T15:02:00Z', actor: w.submitter, role: 'owner', action: 'saved', changedFields: ['evaluation/confidence', 'dataset/splits'] },
       ...(entry?.trail ?? []),
+      ...(w.withdrawalRequested ? [{ seq: 91, at: w.updatedAt, actor: null, role: 'owner', action: 'removal-requested', changedFields: [], reason: w.withdrawalRequested.reason }] : []),
     ];
     return { working: workingView(w), published: entry?.detail, diff: w.copy.state === 'published' ? [] : diff(entry?.detail, w.copy), notes: clone(w.notes), trail, trailIntact: true, locked: false, copilotWarnings: [{ text: 'The PDF had hidden text that tries to direct AI tools, which was left out, so check every answer against the paper.', pages: [2] }],
-      can: { ...can, ...(w.copy.state === 'submitted' ? {} : { 'entry.approve': false, 'entry.requestChanges': false, 'entry.reject': false }) }, assignedTo: w.assignedTo };
+      can: { ...can, ...(w.copy.state === 'submitted' ? {} : { 'entry.approve': false, 'entry.return': false, 'entry.reject': false }) }, assignedTo: w.assignedTo };
   }],
-  ['POST', /^\/api\/reviewing\/([^/]+)\/(approve|request-changes|reject)$/, (r, [, id, action]) => {
+  ['POST', /^\/api\/reviewing\/([^/]+)\/(approve|return|reject)$/, (r, [, id, action]) => {
     const w = findWorking(id);
     checkRev(w, body<{ rev: number }>(r).rev);
-    w.copy.state = action === 'approve' ? 'published' : action === 'reject' ? 'rejected' : 'changes_requested';
+    w.copy.state = action === 'approve' ? 'published' : action === 'reject' ? 'rejected' : 'draft';
     const message = body<{ message?: string }>(r).message;
+    if (action === 'return') w.copy.returned = { at: new Date().toISOString(), from: { id: me()!.id, name: me()!.name }, text: message ?? '' };
     if (message) w.notes.push({ id: `m${Date.now()}`, at: new Date().toISOString(), from: { id: me()!.id, name: me()!.name }, audience: 'owner', text: message });
     touch(w);
     return null;
@@ -536,31 +578,87 @@ const routes: [string, RegExp, Handler][] = [
     findWorking(id).notes.push({ id: `n${Date.now()}`, at: new Date().toISOString(), from: { id: me()!.id, name: me()!.name }, ...b });
     return null;
   }],
+  ['POST', /^\/api\/reviewing\/([^/]+)\/(flag|unflag|remove|restore)$/, (r, [, id, action]) => {
+    const { detail } = findEntry(id);
+    const b = body<{ kind?: Flag['kind']; reason: string }>(r);
+    if (action === 'flag') detail.flag = { kind: b.kind ?? 'other', reason: b.reason, at: new Date().toISOString(), role: me()!.isAdmin ? 'admin' : 'curator', by: { id: me()!.id, name: me()!.name } };
+    if (action === 'unflag') detail.flag = undefined;
+    if (action === 'remove') detail.status = 'removed';
+    if (action === 'restore') detail.status = 'published';
+    return null;
+  }],
   ['POST', /^\/api\/reviewing\/.+$/, () => null],
 
   // Admin
+  ['GET', /^\/api\/admin\/overview$/, () => {
+    needAdmin();
+    const of = (state: string) => workings.filter((w) => w.copy.state === state).length;
+    return {
+      entries: { draft: of('draft'), submitted: of('submitted'), rejected: of('rejected'), published: entries.filter((e) => e.detail.status === 'published').length, removed: entries.filter((e) => e.detail.status === 'removed').length, flagged: entries.filter((e) => e.detail.flag).length },
+      oldestWaitingDays: 9, removalRequests: workings.filter((w) => w.withdrawalRequested).length, openJournalRequests: journalRequests.filter((r) => r.state === 'open').length,
+      accounts: adminAccounts.length, newAccounts30d: 2, suspended: adminAccounts.filter((a) => a.suspended).length, admins: 1, curators: 3,
+      activity: entries.flatMap((e) => e.trail.map((t) => ({ ...t, stream: `stream-of-${e.detail.id}`, entry: e.detail.id }))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10),
+      copilot: { runsToday: 3, runs30d: 41, failed30d: 2, spentTodayUsd: 0.014, capUsd: 2 },
+      mail: { waiting: 1, failed: 0, blocked: 2, lastSentAt: '2026-11-30T09:12:00Z', mode: 'allowlist' },
+      generated: '2026-11-30T12:00:00Z',
+    };
+  }],
+  ['GET', /^\/api\/admin\/entries$/, (_r, _m, q) => {
+    needAdmin();
+    const text = (q.get('q') ?? '').toLowerCase();
+    let items: QueueItem[] = [
+      ...queueItems(),
+      ...entries.filter((e) => !workings.some((w) => w.copy.id === e.detail.id)).map((e) => ({ ...summary(e.detail), status: e.detail.status, submittedAt: null, waitingDays: 0, submitter: e.detail.owner ?? null, duplicates: 0, aiAnswers: 0 })),
+    ].filter((i) => i.title.toLowerCase().includes(text) && (!q.get('owner') || i.submitter?.id === q.get('owner')) && (!q.get('journal') || (i.journalRef?.id ?? 'none') === q.get('journal')));
+    const counts: Record<string, number> = { flagged: items.filter((i) => i.flag).length, removal_requested: items.filter((i) => i.removalRequested).length };
+    for (const i of items) counts[i.status] = (counts[i.status] ?? 0) + 1;
+    if (q.get('flagged')) items = items.filter((i) => !!i.flag === (q.get('flagged') === 'true'));
+    const state = q.get('state') ?? 'all';
+    if (state === 'removal_requested') items = items.filter((i) => i.removalRequested);
+    else if (state !== 'all') items = items.filter((i) => i.status === state);
+    return { ...page(items, q), counts };
+  }],
+  ['GET', /^\/api\/admin\/accounts\/([^/]+)$/, (_r, [, id]) => {
+    needAdmin();
+    const a = adminAccounts.find((x) => x.id === id);
+    if (!a) throw new Fail(404, 'There is no account with this id.');
+    return clone({
+      account: a,
+      logins: a.providers.map((provider) => ({ provider, issuer: `https://${provider}.example.org`, subject: `subject-of-${a.id}`, linkedAt: a.createdAt, valid: provider !== 'lslogin' || a.id !== people.kwame.id })),
+      grants: Object.values(grants).flat().filter((g) => g.account.id === id).map((g) => ({ ...g, journal: { id: g.journalId, name: journals.find((j) => j.id === g.journalId)?.name ?? '' } })),
+      entries: entries.filter((e) => e.ownerId === id).map((e) => ({ ...summary(e.detail), status: e.detail.status, rev: 1, owned: true })),
+      activity: entries.flatMap((e) => e.trail.map((t) => ({ ...t, stream: `stream-of-${e.detail.id}`, entry: e.detail.id }))).filter((t) => t.actor?.id === id).sort((x, y) => y.at.localeCompare(x.at)).slice(0, 20),
+    });
+  }],
   ['GET', /^\/api\/admin\/accounts$/, (_r, _m, q) => {
     needAdmin();
     const text = (q.get('q') ?? '').toLowerCase();
-    return page(adminAccounts.filter((a) => `${a.name} ${a.orcid ?? ''} ${a.email ?? ''}`.toLowerCase().includes(text)), q, 25);
+    const found = adminAccounts
+      .filter((a) => `${a.name} ${a.orcid ?? ''} ${a.email ?? ''}`.toLowerCase().includes(text))
+      .filter((a) => !q.get('role') || (q.get('role') === 'admin' ? a.isAdmin : a.curatorOf.length > 0))
+      .filter((a) => !q.get('provider') || a.providers.includes(q.get('provider')!))
+      .filter((a) => !q.get('suspended') || a.suspended === (q.get('suspended') === 'true'));
+    return page(found, q, 25);
   }],
   ['PATCH', /^\/api\/admin\/accounts\/(.+)$/, (r, [, id]) => { const a = adminAccounts.find((x) => x.id === id); if (a) a.suspended = body<{ suspended: boolean }>(r).suspended; return null; }],
   ['GET', /^\/api\/admin\/journals$/, (_r, _m, q) => {
     needAdmin();
     const text = (q.get('q') ?? '').toLowerCase();
-    return clone(journals.filter((j) => `${j.name} ${j.issns.join(' ')}`.toLowerCase().includes(text) && (q.get('active') !== 'true' || j.active)));
+    return clone(journals.filter((j) => `${j.name} ${j.issns.join(' ')}`.toLowerCase().includes(text) && (!q.get('active') || j.active === (q.get('active') === 'true'))));
   }],
   ['PATCH', /^\/api\/admin\/journals\/(.+)$/, (r, [, id]) => { Object.assign(journals.find((j) => j.id === id)!, r.body); return null; }],
-  ['POST', /^\/api\/admin\/journals$/, (r) => { const j = { id: `91000${journals.length + 1}0`, active: false, entries: 0, ...body<{ name: string; issns: string[]; kind: 'journal' }>(r) }; journals.push(j); return j; }],
+  ['POST', /^\/api\/admin\/journals$/, (r) => { const j = { id: `91000${journals.length + 1}0`, active: false, entries: 0, usesRegistry: false, ...body<{ name: string; issns: string[]; kind: 'journal' }>(r) }; journals.push(j); return j; }],
   ['GET', /^\/api\/admin\/journals\/([^/]+)\/grants$/, (_r, [, id]) => { needAdmin(); return clone(grants[id] ?? []); }],
   ['POST', /^\/api\/admin\/journals\/([^/]+)\/grants$/, (r, [, id]) => {
     const b = body<{ accountId: string; endsAt?: string }>(r);
     const a = adminAccounts.find((x) => x.id === b.accountId)!;
     const grant = { id: `g${Date.now()}`, journalId: id, account: { id: a.id, name: a.name }, grantedBy: people.lena, grantedAt: new Date().toISOString(), endsAt: b.endsAt, state: 'live' as const, valid: true };
     (grants[id] ??= []).push(grant);
+    const j = journals.find((x) => x.id === id);
+    if (j?.active) a.curatorOf.push({ id: j.id, name: j.name });
     return clone(grant);
   }],
-  ['DELETE', /^\/api\/admin\/grants\/(.+)$/, (_r, [, id]) => { for (const list of Object.values(grants)) for (const g of list) if (g.id === id) Object.assign(g, { state: 'revoked', valid: false, revokedAt: new Date().toISOString() }); return null; }],
+  ['DELETE', /^\/api\/admin\/grants\/(.+)$/, (_r, [, id]) => { for (const list of Object.values(grants)) for (const g of list) if (g.id === id) { Object.assign(g, { state: 'revoked', valid: false, revokedAt: new Date().toISOString() }); const a = adminAccounts.find((x) => x.id === g.account.id); if (a) a.curatorOf = a.curatorOf.filter((c) => c.id !== g.journalId); } return null; }],
   ['GET', /^\/api\/admin\/journal-requests$/, () => { needAdmin(); return clone(journalRequests.filter((x) => x.state === 'open')); }],
   ['PATCH', /^\/api\/admin\/journal-requests\/(.+)$/, (r, [, id]) => { journalRequests.find((x) => x.id === id)!.state = body<{ state: 'added' }>(r).state; return null; }],
   ['POST', /^\/api\/admin\/entries\/([^/]+)\/assign$/, (r, [, id]) => { const a = adminAccounts.find((x) => x.id === body<{ accountId: string }>(r).accountId); findWorking(id).assignedTo = a ? { id: a.id, name: a.name } : undefined; return null; }],
@@ -583,6 +681,7 @@ const routes: [string, RegExp, Handler][] = [
       .filter((t) => !q.get('stream') || q.get('stream') === 'broken' || t.stream.includes(q.get('stream')!))
       .filter((t) => !q.get('actor') || t.actor?.id === q.get('actor'))
       .filter((t) => !q.get('action') || t.action === q.get('action'))
+      .filter((t) => (!q.get('from') || t.at.slice(0, 10) >= q.get('from')!) && (!q.get('to') || t.at.slice(0, 10) <= q.get('to')!))
       .sort((a, b) => b.at.localeCompare(a.at));
     return page(all, q, 50);
   }],
@@ -607,12 +706,12 @@ const routes: [string, RegExp, Handler][] = [
           'These facts were checked on 30 November 2026.',
         ],
       },
-      ownKey: [
-        { id: 'openai', label: 'OpenAI', keyUrl: 'https://keys.example.org/openai', modelsUrl: 'https://models.example.org/openai' },
-        { id: 'anthropic', label: 'Anthropic', keyUrl: 'https://keys.example.org/anthropic', modelsUrl: 'https://models.example.org/anthropic' },
-        { id: 'gemini', label: 'Google Gemini', keyUrl: 'https://keys.example.org/gemini', modelsUrl: 'https://models.example.org/gemini' },
-        { id: 'mistral', label: 'Mistral', keyUrl: 'https://keys.example.org/mistral', modelsUrl: 'https://models.example.org/mistral' },
-      ],
+      ownModel: { customHosts: !sessionStorage.getItem('example-known-hosts'), disclosure: ['The text of your paper is sent to the address you give, under the terms you have with the company that runs it.'], presets: [
+        { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.example.org/v1', keyUrl: 'https://keys.example.org/openai', modelsUrl: 'https://models.example.org/openai' },
+        { id: 'anthropic', label: 'Anthropic', baseUrl: 'https://api.anthropic.example.org/v1', keyUrl: 'https://keys.example.org/anthropic', modelsUrl: 'https://models.example.org/anthropic' },
+        { id: 'gemini', label: 'Google Gemini', baseUrl: 'https://gemini.example.org/v1beta/openai', keyUrl: 'https://keys.example.org/gemini', modelsUrl: 'https://models.example.org/gemini' },
+        { id: 'mistral', label: 'Mistral', baseUrl: 'https://api.mistral.example.org/v1', keyUrl: 'https://keys.example.org/mistral', modelsUrl: 'https://models.example.org/mistral' },
+      ] },
       maxPdfMb: 20,
     };
   }],
@@ -643,7 +742,7 @@ export const mockInterceptor: HttpInterceptorFn = (request): Observable<HttpResp
 /** Sends the answers of a made-up run as real NDJSON, in small pieces, so the reader is tested too. */
 export const mockStream: typeof fetch = async (_input, init) => {
   const form = init?.body as FormData;
-  const run = startRun(String(form.get('entryId')), form.get('task') === 'details' ? 'details' : 'answers');
+  const run = startRun(String(form.get('entryId')), form.get('task') === 'details' ? 'details' : 'answers', String(form.get('model') ?? 'deepseek-flash'));
   const encoder = new TextEncoder();
   const signal = init?.signal;
   const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -656,9 +755,14 @@ export const mockStream: typeof fetch = async (_input, init) => {
         controller.enqueue(bytes.slice(20));
       };
       send({ type: 'stage', stage: 'reading', message: 'Reading the paper' });
-      send({ type: 'started', runId: run.runId, model: 'deepseek-flash', promptVersion: '2026-04', pages: 0, characters: 51_200 });
-      send({ type: 'warning', code: 'ai_instructions', message: 'The paper has text that speaks to AI tools. No answer may rest on it. Check every answer against the paper.', document: 0, page: 4 });
+      send({ type: 'started', runId: run.runId, model: run.model, promptVersion: '2026-04', pages: 0, characters: 51_200 });
+      send({ type: 'warning', code: 'ai_instructions', message: RUN_WARNINGS[0].text, document: 0, page: 4 });
       send({ type: 'stage', stage: 'checking', message: 'Checking that the paper describes a machine learning method' });
+      if (run.notMl) {
+        send({ type: 'gate', isMachineLearning: false, reason: 'The paper is an opinion piece.' });
+        send({ type: 'error', code: 'not_ml', message: 'Copilot found no machine learning method in this paper, but you can still fill in the form by hand.', fatal: true });
+        return controller.close();
+      }
       send({ type: 'gate', isMachineLearning: true, reason: 'The paper trains and tests a classifier.' });
       send({ type: 'stage', stage: 'drafting', message: run.task === 'details' ? 'Drafting details' : 'Drafting answers' });
       let sent = 0;
@@ -666,6 +770,8 @@ export const mockStream: typeof fetch = async (_input, init) => {
         // The page was left: the reader is gone, and the run goes on by the clock.
         if (signal?.aborted) return controller.error(new DOMException('Aborted', 'AbortError'));
         const now = current() ?? run;
+        // Read first, so that an answer that comes meanwhile is sent before the run ends.
+        const state = stateOf(now);
         const drafts = now.task === 'details' ? detailsOf(now) : answersOf(now);
         for (const draft of drafts.slice(sent)) {
           send('key' in draft ? { type: 'detail', ...draft } : { type: 'answer', ...draft });
@@ -673,16 +779,19 @@ export const mockStream: typeof fetch = async (_input, init) => {
           send({ type: 'progress', done: sent, total: now.task === 'details' ? ALL_DETAILS.length : 21 });
           send({ type: 'usage', inputTokens: 2_000 + 640 * sent, outputTokens: 180 * sent, costUsd: 0.0002 * sent });
         }
-        if (stateOf(now) === 'cancelled') return controller.close();
-        if (stateOf(now) === 'done') {
+        if (state === 'cancelled') return controller.close();
+        if (state === 'failed') {
+          send({ type: 'error', code: 'provider_down', message: 'The model did not answer, so please try again in a few minutes.', fatal: true });
+          return controller.close();
+        }
+        if (state === 'done') {
           if (now.task !== 'details' && !findWorking(now.entryId).copy.publication.doi) {
             send({ type: 'publication', field: 'title', value: 'Counting invented marbles with a small model', page: 1 });
             send({ type: 'publication', field: 'year', value: '2024', page: 1 });
             send({ type: 'publication', field: 'doi', value: '10.5555/example.nothing', page: 1 });
           }
           if (now.task !== 'details') {
-            send({ type: 'review', kind: 'contradiction', paths: ['dataset/splits', 'evaluation/method'], reason: 'The two answers give different numbers of test points.', changed: false });
-            send({ type: 'review', kind: 'missed', paths: ['optimization/regularization'], reason: 'The methods name a weight penalty.', changed: true });
+            for (const review of RUN_REVIEWS) send({ type: 'review', ...review });
           }
           send({ type: 'done', answers: sent });
           return controller.close();

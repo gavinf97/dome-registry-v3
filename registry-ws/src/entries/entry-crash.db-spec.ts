@@ -101,10 +101,10 @@ describe('A crash between writes', () => {
     const { id, rev } = await h.submitted();
     crash();
     const input = { rev, message: 'Change this' };
-    await expect(h.writer.requestChanges(h.actors.curator, id, input)).rejects.toThrow('crash');
+    await expect(h.writer.returnToDraft(h.actors.curator, id, input)).rejects.toThrow('crash');
     const working = await h.as('owner').get(`/entries/${id}/working`);
     expect(working.body).toMatchObject({ state: 'submitted', rev, messages: [] });
-    await h.writer.requestChanges(h.actors.curator, id, input);
+    await h.writer.returnToDraft(h.actors.curator, id, input);
   });
 
   it('while creating leaves no entry', async () => {

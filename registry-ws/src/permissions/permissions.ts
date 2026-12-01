@@ -8,11 +8,12 @@ export type Action =
   | 'entry.submit'
   | 'entry.deleteDraft'
   | 'entry.approve'
-  | 'entry.requestChanges'
+  | 'entry.return'
   | 'entry.reject'
   | 'entry.correct'
-  | 'entry.withdraw'
-  | 'entry.requestWithdrawal'
+  | 'entry.flag'
+  | 'entry.remove'
+  | 'entry.requestRemoval'
   | 'version.hide'
   | 'version.restore'
   | 'entry.lock'
@@ -42,11 +43,14 @@ export interface EntryFacts {
   journalId: string | null;
   locked: boolean;
   purged?: boolean;
+  /** True while its answers are out of public view. */
+  removed?: boolean;
   /** True once the author has sent it for review, or it has been published. */
   sent: boolean;
 }
 
 const ADMIN_ONLY: ReadonlySet<Action> = new Set([
+  'entry.remove',
   'entry.lock',
   'entry.transfer',
   'entry.setJournal',
@@ -62,26 +66,39 @@ const OWNER: ReadonlySet<Action> = new Set([
   'entry.edit',
   'entry.submit',
   'entry.deleteDraft',
-  'entry.requestWithdrawal',
+  'entry.requestRemoval',
 ]);
 const CURATOR: ReadonlySet<Action> = new Set([
   'entry.readUnpublished',
   'entry.approve',
-  'entry.requestChanges',
+  'entry.return',
   'entry.reject',
   'entry.correct',
-  'entry.withdraw',
+  'entry.flag',
   'version.hide',
   'version.restore',
   'entry.note',
 ]);
 /** A curator may not decide on their own entry. An admin may, and the trail shows it. */
-const NOT_OWN: ReadonlySet<Action> = new Set(['entry.approve', 'entry.reject', 'entry.correct']);
+const NOT_OWN: ReadonlySet<Action> = new Set([
+  'entry.approve',
+  'entry.reject',
+  'entry.correct',
+  'entry.flag',
+]);
 /** A locked entry can only be read, unlocked, or handled by an admin. */
 const BLOCKED_BY_LOCK: ReadonlySet<Action> = new Set([
   'entry.edit',
   'entry.submit',
   'entry.deleteDraft',
+  'entry.approve',
+  'entry.correct',
+  'version.restore',
+]);
+/** A removed entry must be restored first. Nobody can change or publish it meanwhile. */
+const BLOCKED_BY_REMOVAL: ReadonlySet<Action> = new Set([
+  'entry.edit',
+  'entry.submit',
   'entry.approve',
   'entry.correct',
   'version.restore',
@@ -98,6 +115,7 @@ export function can(actor: Actor | null, action: Action, entry?: EntryFacts): bo
   const owns = entry.ownerId !== null && entry.ownerId === actor.accountId;
   if (NOT_OWN.has(action) && owns && !actor.isAdmin) return false;
   if (entry.locked && BLOCKED_BY_LOCK.has(action)) return false;
+  if (entry.removed && BLOCKED_BY_REMOVAL.has(action)) return false;
   // A token acts for its owner and never uses that person's curator or admin rights.
   if (actor.viaToken) return owns && OWNER.has(action);
   if (actor.isAdmin) return OWNER.has(action) || CURATOR.has(action);

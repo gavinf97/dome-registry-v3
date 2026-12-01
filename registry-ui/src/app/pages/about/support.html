@@ -1,132 +1,136 @@
 <section class="band">
   <div>
-    <h1>Support</h1>
+    <h1 class="titled is-orange"><i class="icon icon-common icon-support" aria-hidden="true"></i>Support</h1>
     <p class="lead">Find an answer below or get in touch.</p>
   </div>
 </section>
 
-<section class="band" aria-labelledby="ways">
+<section class="band is-plain" aria-labelledby="ways">
   <div>
-    <h2 id="ways">Ways to get help</h2>
-    <ul class="card-grid">
+    <h2 id="ways" class="titled"><i class="icon icon-common icon-comments" aria-hidden="true"></i>Ways to get help</h2>
+    <ul class="card-grid is-three">
       <li>
-        <div class="card">
-          <h3>Write to us</h3>
-          <p>Ask about an entry, a correction or working together.</p>
-          <p><a href="mailto:contact&#64;dome-ml.org">contact&#64;dome-ml.org</a></p>
+        <div class="banner-card">
+          <div class="banner-card-head"><h3 class="titled is-orange"><i class="icon icon-common icon-envelope" aria-hidden="true"></i>Write to us</h3></div>
+          <div class="banner-card-body">
+            <p>Ask about an entry, a correction or working together.</p>
+            <p class="card-foot"><a href="mailto:contact&#64;dome-ml.org">contact&#64;dome-ml.org</a></p>
+          </div>
         </div>
       </li>
       <li>
-        <div class="card">
-          <h3>Google Group</h3>
-          <p>
-            Follow announcements and ask the community.
-            <a href="https://groups.google.com/g/dome-support">Join dome-support</a>
-          </p>
-          <p>
-            Without a Google account, write to
-            <a href="mailto:dome-support+subscribe&#64;googlegroups.com">dome-support+subscribe&#64;googlegroups.com</a>
-            to join, then to
-            <a href="mailto:dome-support&#64;googlegroups.com">dome-support&#64;googlegroups.com</a>.
-          </p>
+        <div class="banner-card">
+          <div class="banner-card-head"><h3 class="titled is-orange"><i class="icon icon-common icon-users" aria-hidden="true"></i>Google Group</h3></div>
+          <div class="banner-card-body">
+            <p>Follow announcements and ask the community.</p>
+            <p class="card-foot"><a href="https://groups.google.com/g/dome-support">Join dome-support</a></p>
+          </div>
         </div>
       </li>
       <li>
-        <div class="card">
-          <h3>Help pages</h3>
-          <p>
-            Read <a routerLink="/help">Using the Registry</a> or browse the <a routerLink="/training">training</a>.
-          </p>
+        <div class="banner-card">
+          <div class="banner-card-head"><h3 class="titled is-orange"><i class="icon icon-common icon-documentation" aria-hidden="true"></i>Help pages</h3></div>
+          <div class="banner-card-body">
+            <p>
+              Read <a routerLink="/help">Using the Registry</a> or browse the <a routerLink="/training">training</a>.
+            </p>
+          </div>
         </div>
       </li>
     </ul>
   </div>
 </section>
 
-<section class="band" aria-labelledby="faq">
+<section class="band questions" aria-labelledby="faq">
   <div>
-    <h2 id="faq">Questions people ask</h2>
-    <div class="faq">
-    <h3>Reading</h3>
-    <details>
-      <summary>Do I need an account to read entries?</summary>
-      <p>No, published entries and the API are open to everyone.</p>
-    </details>
-    <details>
-      <summary>How is the score calculated?</summary>
-      <p>
-        It is the number of fields with an answer, out of 21.
-        <a routerLink="/about" fragment="score">More about the score</a>
-      </p>
-    </details>
-    <details>
-      <summary>How do I cite an entry or the Registry?</summary>
-      <p>
-        Copy the citation from the entry, or see <a routerLink="/about/policies" fragment="cite">how to cite the Registry</a>.
-      </p>
-    </details>
-    <details>
-      <summary>What can I do if an entry about my paper is wrong?</summary>
-      <p>
-        Edit it if it is yours, or send its address to
-        <a href="mailto:contact&#64;dome-ml.org">contact&#64;dome-ml.org</a>.
-      </p>
-    </details>
-
-    <h3>Writing</h3>
-    <details>
-      <summary>How do I submit an entry?</summary>
-      <p>
-        Sign in, add your paper on the <a routerLink="/submit">Submit</a> page and answer the questions.
-      </p>
-    </details>
-    <details>
-      <summary>What happens after I send an entry?</summary>
-      <p>
-        A curator or DOME admin reviews it, and you can follow its progress in
-        <a routerLink="/my-entries">My entries</a>.
-      </p>
-    </details>
-    <details>
-      <summary>Can I change a published entry?</summary>
-      <p>
-        Yes, and the published version stays online until the new one is approved.
-      </p>
-    </details>
-    <details>
-      <summary>Where are my entries from the first Registry?</summary>
-      <p>
-        They keep their addresses, and you can claim yours on your <a routerLink="/account">account page</a> after signing in with ORCID.
-      </p>
-    </details>
-    <details>
-      <summary>What if my journal is not in the list?</summary>
-      <p>
-        Ask for it while you write the entry, and DOME admins will review it.
-      </p>
-    </details>
-
-    <h3>DOME Copilot</h3>
-    <details>
-      <summary>What is DOME Copilot, and can I rely on it?</summary>
-      <p>
-        It drafts answers from a paper with a language model, and it can be wrong, so check each one.
-      </p>
-    </details>
-    <details>
-      <summary>Where does my paper go?</summary>
-      <p>
-        It goes to the company named before each run, so do not use the default model for a confidential paper.
-        <a routerLink="/about/privacy" fragment="copilot">More about DOME Copilot and privacy</a>
-      </p>
-    </details>
+    <h2 id="faq" class="titled is-orange"><i class="icon icon-common icon-question-circle" aria-hidden="true"></i>Questions people ask</h2>
+    <div class="groups">
+      <div class="faq">
+        <h3 class="titled"><i class="icon icon-common icon-book" aria-hidden="true"></i>Reading</h3>
+        <details>
+          <summary>Do I need an account to read entries?</summary>
+          <p>No, published entries and the API are open to everyone.</p>
+        </details>
+        <details>
+          <summary>How is the score calculated?</summary>
+          <p>
+            It is the number of fields with an answer, out of 21.
+            <a routerLink="/about" fragment="score">More about the score</a>
+          </p>
+        </details>
+        <details>
+          <summary>How do I cite an entry or the Registry?</summary>
+          <p>
+            Copy the citation from the entry, or see <a routerLink="/about/policies" fragment="cite">how to cite the Registry</a>.
+          </p>
+        </details>
+        <details>
+          <summary>What can I do if an entry about my paper is wrong?</summary>
+          <p>
+            Edit it if it is yours, or send its address to
+            <a href="mailto:contact&#64;dome-ml.org">contact&#64;dome-ml.org</a>.
+          </p>
+        </details>
+      </div>
+      <div class="faq">
+        <h3 class="titled"><i class="icon icon-common icon-pencil-alt" aria-hidden="true"></i>Writing</h3>
+        <details>
+          <summary>How do I submit an entry?</summary>
+          <p>
+            Sign in, add your paper on the <a routerLink="/submit">Submit</a> page and answer the questions.
+          </p>
+        </details>
+        <details>
+          <summary>What happens after I send an entry?</summary>
+          <p>
+            A curator or DOME admin reviews it, and you can follow its progress in
+            <a routerLink="/my-entries">My entries</a>.
+          </p>
+        </details>
+        <details>
+          <summary>Can I change a published entry?</summary>
+          <p>
+            Yes, and the published version stays online until the new one is approved.
+          </p>
+        </details>
+        <details>
+          <summary>Where are my entries from the first Registry?</summary>
+          <p>
+            They keep their addresses, and you can claim yours on your <a routerLink="/account">account page</a> after signing in with ORCID.
+          </p>
+        </details>
+        <details>
+          <summary>What if my journal is not in the list?</summary>
+          <p>
+            Ask for it while you write the entry, and DOME admins will review it.
+          </p>
+        </details>
+      </div>
+      <div class="faq">
+        <h3 class="titled"><app-copilot-mark [size]="36" />DOME Copilot</h3>
+        <details>
+          <summary>What is DOME Copilot, and can I rely on it?</summary>
+          <p>
+            It drafts answers from a paper with a language model, and it can be wrong, so check each one.
+          </p>
+        </details>
+        <details>
+          <summary>Where does my paper go?</summary>
+          <p>
+            It goes to the company named before each run, so do not use the default model for a confidential paper.
+            <a routerLink="/about/privacy" fragment="copilot">More about DOME Copilot and privacy</a>
+          </p>
+        </details>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="band" aria-labelledby="maintainer">
-  <div>
-    <h2 id="maintainer">Who maintains the Registry</h2>
+<section class="band tint-card" aria-labelledby="maintainer">
+  <div class="tint-card-head">
+    <h2 id="maintainer" class="titled"><i class="icon icon-common icon-university" aria-hidden="true"></i>Who maintains the Registry</h2>
+  </div>
+  <div class="tint-card-body">
     <p>
       <a routerLink="/about/team">BioComputing UP</a> at the University of Padua.
     </p>

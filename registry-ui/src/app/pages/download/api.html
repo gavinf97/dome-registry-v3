@@ -1,13 +1,15 @@
 <section class="band">
   <div>
-    <h1>API</h1>
+    <h1 class="titled is-orange"><i class="icon icon-common icon-cogs" aria-hidden="true"></i>API</h1>
     <p class="lead">Read published entries as JSON, with no key needed.</p>
   </div>
 </section>
 
-<section class="band" aria-labelledby="try">
-  <div>
-    <h2 id="try">Try it</h2>
+<section class="band banner-card" aria-labelledby="try">
+  <div class="banner-card-head">
+    <h2 id="try" class="titled is-orange"><i class="icon icon-common icon-code" aria-hidden="true"></i>Try it</h2>
+  </div>
+  <div class="banner-card-body">
     <p>Five entries that mention proteins:</p>
     <div class="command">
       <pre tabindex="0" aria-label="Command to list entries"><code>{{ example }}</code></pre>
@@ -25,7 +27,7 @@
 
 <section class="band is-fold" aria-labelledby="reading">
   <details>
-    <summary><h2 id="reading">Read entries</h2></summary>
+    <summary><h2 id="reading" class="titled"><i class="icon icon-common icon-list" aria-hidden="true"></i>Read entries</h2></summary>
     <div>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Table of requests">
       <table class="table">
@@ -49,7 +51,7 @@
 
 <section class="band is-fold" aria-labelledby="drafts">
   <details>
-    <summary><h2 id="drafts">Save a draft with a token</h2></summary>
+    <summary><h2 id="drafts" class="titled"><i class="icon icon-common icon-key" aria-hidden="true"></i>Save a draft with a token</h2></summary>
     <div>
     <p>
       A personal token from your <a routerLink="/account">account page</a> can read and edit your drafts for up to 90 days.
@@ -64,7 +66,7 @@
 
 <section class="band is-fold" aria-labelledby="old">
   <details>
-    <summary><h2 id="old">Addresses from Registry v1</h2></summary>
+    <summary><h2 id="old" class="titled"><i class="icon icon-common icon-history" aria-hidden="true"></i>Addresses from Registry v1</h2></summary>
     <div>
     <p>These read-only addresses still work for existing clients.</p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Table of older requests">

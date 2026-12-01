@@ -1,44 +1,56 @@
 <section class="band">
   <div>
-    <h1>Training</h1>
+    <h1 class="titled is-orange"><i class="icon icon-common icon-graduation-cap" aria-hidden="true"></i>Training</h1>
     <p class="lead">Courses, videos and talks on DOME, with the full list on <a href="https://dome-ml.org/training">dome-ml.org</a>.</p>
   </div>
 </section>
 
-<section class="band" aria-labelledby="course">
-  <div>
-    <h2 id="course">Publishing Reusable AI/ML Models in the Life Sciences</h2>
+<section class="band banner-card" aria-labelledby="course">
+  <div class="banner-card-head">
+    <h2 id="course" class="titled is-orange"><i class="icon icon-common icon-training" aria-hidden="true"></i>Publishing Reusable AI/ML Models in the Life Sciences</h2>
+  </div>
+  <div class="banner-card-body">
     <p>
       Write your own DOME report in this 90 minute tutorial from MAQC 2026 in Brescia.
     </p>
-    <ul class="links">
+    <ul class="link-tiles">
       @for (link of courseLinks; track link.href) {
-        <li><a [href]="link.href">{{ link.label }}</a></li>
+        <li>
+          <a [href]="link.href"><i class="icon icon-common icon-{{ link.icon }}" aria-hidden="true"></i>{{ link.label }}</a>
+        </li>
       }
     </ul>
     <h3>Chapters</h3>
-    <ol>
+    <ol class="chapters">
       @for (chapter of chapters; track chapter.href) {
         <li><a [href]="chapter.href">{{ chapter.label }}</a></li>
       }
     </ol>
     <h3>Cite the tutorial</h3>
-    <p>{{ citation }}</p>
-    <p><app-copy-button [text]="citation" what="the reference for the tutorial" /></p>
+    <div class="citation">
+      <p>{{ citation }}</p>
+      <app-copy-button [text]="citation" what="the reference for the tutorial" />
+    </div>
     <p class="muted small">The materials are under CC BY-SA 4.0.</p>
   </div>
 </section>
 
-<section class="band" aria-labelledby="more">
+<section class="band is-plain" aria-labelledby="more">
   <div>
-    <h2 id="more">More training</h2>
-    <ul class="more">
+    <h2 id="more" class="titled"><i class="icon icon-common icon-list" aria-hidden="true"></i>More training</h2>
+    <ul class="card-grid">
       @for (item of more; track item.title) {
         <li>
-          <p class="muted small">{{ item.kind }}, {{ item.date }}</p>
-          <h3>{{ item.title }}</h3>
-          <p>{{ item.text }}</p>
-          <p><a [href]="item.link.href" [attr.aria-label]="item.link.label + ': ' + item.title">{{ item.link.label }}</a></p>
+          <div class="tint-card">
+            <div class="tint-card-head">
+              <h3 class="titled"><i class="icon icon-common icon-{{ icons[item.kind] }}" aria-hidden="true"></i>{{ item.title }}</h3>
+            </div>
+            <div class="tint-card-body">
+              <p class="muted small">{{ item.kind }}, {{ item.date }}</p>
+              <p>{{ item.text }}</p>
+              <p class="card-foot"><a [href]="item.link.href" [attr.aria-label]="item.link.label + ': ' + item.title">{{ item.link.label }}</a></p>
+            </div>
+          </div>
         </li>
       }
     </ul>
@@ -47,13 +59,12 @@
 
 <section class="band is-fold" aria-labelledby="teach">
   <details>
-    <summary><h2 id="teach">Teach it yourself</h2></summary>
+    <summary><h2 id="teach" class="titled"><i class="icon icon-common icon-university" aria-hidden="true"></i>Teach it yourself</h2></summary>
     <div>
     <p>
       Find materials on <a href="https://tess.elixir-europe.org/materials?q=DOME">ELIXIR TeSS</a>, or plan a session with us at
       <a href="mailto:contact&#64;dome-ml.org">contact&#64;dome-ml.org</a>.
     </p>
-    
     </div>
   </details>
 </section>

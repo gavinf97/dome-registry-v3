@@ -31,16 +31,22 @@ import {
 import { Actor, can } from '../permissions/permissions';
 import { IdentifierResolver, Resolved } from '../seams';
 import { CopilotOptionsDto, LatestRunDto, RunCopilotDto } from './copilot.dto';
-import { CONSENT_VERSION, DEFAULT_MODEL_FACTS, DISCLOSURE } from './disclosure';
+import { ModelAddress, parseAddress } from './address';
+import { CONSENT_VERSION, DEFAULT_MODEL_FACTS, DISCLOSURE, OWN_DISCLOSURE } from './disclosure';
 import { CopilotEvent, lines, parseEvent, Task } from './events';
-import { OWN_KEY_PRESETS } from './presets';
+import { KNOWN_HOSTS, presetsFor, providerOf } from './presets';
 import { dayOf, SpendService } from './spend.service';
+import { makeTicket } from './ticket';
 import { explain, MAX_WARNINGS } from './warnings';
 import { MAX_PDF_MB, StoredPdf } from './upload';
 import { CopilotClient, CopilotHealth, ExtractInput, NotStarted } from './upstream';
 
 /** The most one run on our own model may cost. It is reserved before the run starts. */
 export const MAX_RUN_USD = 0.2;
+/** Runs of one person on hosts we do not know, in one day. */
+export const MAX_CUSTOM_RUNS = 30;
+/** The provider in the record of a run on a host we do not know. */
+const CUSTOM = 'custom';
 const RUN_MS = 25 * 60_000;
 const KEEP_ANSWERS_MS = 30 * 24 * 60 * 60_000;
 const TIME = 5000;
@@ -101,9 +107,36 @@ export class CopilotService {
         available: reason === undefined,
         ...(reason === undefined ? {} : { reason }),
       },
-      ownKey: OWN_KEY_PRESETS,
+      ownModel: {
+        presets: presetsFor(this.customHosts(health)),
+        customHosts: this.customHosts(health),
+        disclosure: OWN_DISCLOSURE,
+      },
       maxPdfMb: MAX_PDF_MB,
     };
+  }
+
+  /** Needs the key that signs tickets, and the relay with its proxy. */
+  private customHosts(health: CopilotHealth | null): boolean {
+    return Boolean(this.config.copilot.relayKey) && health?.relayAvailable === true;
+  }
+
+  /** The address of an own model, or undefined with the default model. */
+  private ownAddress(dto: RunCopilotDto, key: string | undefined): ModelAddress | undefined {
+    if (dto.choice !== 'own') {
+      if (dto.model || dto.baseUrl)
+        throw new BadRequestException('The model can be chosen only with your own key.');
+      return undefined;
+    }
+    if (!dto.baseUrl) throw new BadRequestException('Add the API address and try again.');
+    const address = parseAddress(dto.baseUrl);
+    if (!address)
+      throw new BadRequestException(
+        'Give the full https address of a public API, such as https://api.example.org/v1',
+      );
+    if (!dto.model) throw new BadRequestException('Add the name of the model and try again.');
+    if (!KEY.test(key ?? '')) throw new BadRequestException('Add your API key and try again.');
+    return address;
   }
 
   private whyNot(health: CopilotHealth | null, left: number, room: boolean): string | undefined {
@@ -131,13 +164,7 @@ export class CopilotService {
       throw new ConflictException(
         'The notice about Copilot has changed, so reload the page and read it again.',
       );
-    const own = OWN_KEY_PRESETS.find((p) => p.id === dto.choice);
-    if (own && !KEY.test(key ?? ''))
-      throw new BadRequestException(`Add your ${own.label} key and try again.`);
-    if (own && !dto.model)
-      throw new BadRequestException('Add the name of the model and try again.');
-    if (!own && dto.model)
-      throw new BadRequestException('The model can be chosen only with your own key.');
+    const own = this.ownAddress(dto, key);
     const target = await this.target(actor, dto.entryId);
     const text = await this.source(dto, pdfs, target);
     const health = await this.client.health();
@@ -147,8 +174,12 @@ export class CopilotService {
       throw new ServiceUnavailableException(
         'The default model is off, but you can use your own key.',
       );
+    if (own && !KNOWN_HOSTS.has(own.host) && !this.customHosts(health))
+      throw new ServiceUnavailableException(
+        'This server can call only the listed companies at the moment, so choose one of those.',
+      );
 
-    const run = await this.begin(actor, dto, target, health, own !== undefined);
+    const run = await this.begin(actor, dto, target, health, own);
     const day = dayOf(run.startedAt);
     let reserved = 0;
     const abort = new AbortController();
@@ -175,8 +206,8 @@ export class CopilotService {
         request: {
           runId,
           task: dto.task ?? 'answers',
-          provider: own ? own.id : 'default',
-          ...(own ? { model: run.model } : {}),
+          provider: own ? 'own' : 'default',
+          ...(own ? { baseUrl: own.base, model: run.model, ...this.ticketFor(runId, own) } : {}),
           ...(target.title ? { title: target.title } : {}),
           ...(dto.task !== 'details' && !(target.title && (target.pmcid ?? target.identifier))
             ? { publication: true }
@@ -203,6 +234,13 @@ export class CopilotService {
       await this.finish(run, day, reserved, outcome);
       if (res.headersSent && !res.writableEnded) res.end();
     }
+  }
+
+  /** Only for a host that model-relay calls. Nobody but the API can make one. */
+  private ticketFor(runId: string, { host, base }: ModelAddress): { ticket?: string } {
+    const { relayKey } = this.config.copilot;
+    if (KNOWN_HOSTS.has(host) || !relayKey) return {};
+    return { ticket: makeTicket(relayKey, runId, base) };
   }
 
   /**
@@ -360,6 +398,7 @@ export class CopilotService {
         task,
         state: lost ? 'failed' : run.state,
         model: run.model,
+        ...(run.host ? { host: run.host } : {}),
         startedAt: run.startedAt,
         warnings: explain(run.warnings ?? []),
         reviews: kept?.reviews ?? [],
@@ -404,6 +443,7 @@ export class CopilotService {
       journalId: entry.journalId,
       locked: entry.locked,
       purged: Boolean(entry.purgedAt),
+      removed: Boolean(entry.withdrawn),
       sent: Boolean(entry.sentAt ?? entry.publishedRevisionId),
     };
     if (!can(actor, 'entry.edit', facts)) {
@@ -501,6 +541,14 @@ export class CopilotService {
       .exec();
   }
 
+  private customRunsToday(accountId: Types.ObjectId): Promise<number> {
+    const since = new Date(`${dayOf(new Date())}T00:00:00Z`);
+    return this.runs
+      .countDocuments({ accountId, startedAt: { $gte: since }, ownKey: true, provider: CUSTOM })
+      .maxTimeMS(TIME)
+      .exec();
+  }
+
   /**
    * Writes the record first and counts after, so runs that start together all see each other and
    * the limit holds. A run over the limit removes its own record.
@@ -510,24 +558,29 @@ export class CopilotService {
     dto: RunCopilotDto,
     target: Target,
     health: CopilotHealth,
-    own: boolean,
+    own: ModelAddress | undefined,
   ): Promise<CopilotRun> {
     const accountId = new Types.ObjectId(actor.accountId);
+    const provider = own
+      ? (providerOf(own.host) ?? CUSTOM)
+      : DEFAULT_MODEL_FACTS.provider.toLowerCase();
+    const custom = provider === CUSTOM;
     const run: CopilotRun = {
       _id: new Types.ObjectId(),
       accountId,
       entryId: target.entryId,
       task: dto.task ?? 'answers',
-      provider: own ? dto.choice : DEFAULT_MODEL_FACTS.provider.toLowerCase(),
+      provider,
       model: own ? dto.model! : health.defaultModel,
-      ownKey: own,
+      ...(own ? { host: own.host } : {}),
+      ownKey: own !== undefined,
       promptVersion: health.promptVersion,
       state: 'running',
       consentVersion: dto.consentVersion,
       startedAt: new Date(),
     };
     await this.runs.create(run);
-    const [running, today] = await Promise.all([
+    const [running, today, customToday] = await Promise.all([
       this.runs
         .countDocuments({
           accountId,
@@ -536,15 +589,19 @@ export class CopilotService {
         })
         .maxTimeMS(TIME),
       own ? 0 : this.defaultRunsToday(accountId),
+      custom ? this.customRunsToday(accountId) : 0,
     ]).catch(async (err: unknown) => {
       await this.runs.deleteOne({ _id: run._id }).maxTimeMS(TIME);
       throw err;
     });
-    if (running > 1 || today > this.config.copilot.dailyRunsPerUser) {
+    const over = today > this.config.copilot.dailyRunsPerUser || customToday > MAX_CUSTOM_RUNS;
+    if (running > 1 || over) {
       await this.runs.deleteOne({ _id: run._id }).maxTimeMS(TIME);
       if (running > 1) throw new ConflictException('You already have a run in progress.');
       throw new HttpException(
-        'You have used your runs on the default model for today, but you can use your own key.',
+        custom
+          ? 'You have used your runs on your own addresses for today, so try again tomorrow.'
+          : 'You have used your runs on the default model for today, but you can use your own key.',
         429,
       );
     }

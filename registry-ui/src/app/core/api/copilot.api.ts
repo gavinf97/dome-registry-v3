@@ -8,7 +8,9 @@ import { CopilotEvent, CopilotOptions, KeptRun, Task } from './types';
 export interface RunRequest {
   entryId: string;
   task: Task;
-  choice: string;
+  choice: 'default' | 'own';
+  /** The address of the API and the name of the model, both needed with `own`. */
+  baseUrl?: string;
   model?: string;
   consentVersion: string;
   pdfs: readonly File[];
@@ -54,12 +56,21 @@ export class CopilotApi {
     return this.http.post<void>('/api/copilot/runs/cancel', {});
   }
 
-  async *run(request: RunRequest, signal: AbortSignal): AsyncGenerator<CopilotEvent> {
+  /** Sends the request at once, so that the key is needed for this call only. */
+  run(request: RunRequest, signal: AbortSignal): AsyncGenerator<CopilotEvent> {
+    const response = this.send(request, signal);
+    // The reader may come later, on the next page. It still gets the error.
+    response.catch(() => undefined);
+    return events(response);
+  }
+
+  private send(request: RunRequest, signal: AbortSignal): Promise<Response> {
     const form = new FormData();
     form.set('entryId', request.entryId);
     form.set('task', request.task);
     form.set('choice', request.choice);
     form.set('consentVersion', request.consentVersion);
+    if (request.baseUrl) form.set('baseUrl', request.baseUrl);
     if (request.model) form.set('model', request.model);
     if (request.useOpenFullText) form.set('useOpenFullText', 'true');
     for (const pdf of request.pdfs) form.append('pdf', pdf, pdf.name);
@@ -67,21 +78,25 @@ export class CopilotApi {
     const headers = new Headers({ 'X-CSRF-Token': this.auth.csrfToken() });
     if (request.key) headers.set('X-Model-Key', request.key);
 
-    const response = await this.fetch('/api/copilot/runs', {
+    return this.fetch('/api/copilot/runs', {
       method: 'POST',
       body: form,
       headers,
       credentials: 'same-origin',
       signal,
     });
-    if (!response.ok || !response.body) {
-      const body = await response.json().catch(() => null);
-      const message =
-        typeof body?.message === 'string'
-          ? body.message
-          : 'DOME Copilot could not start and your draft is unchanged, please try again in a few minutes.';
-      throw new CopilotRequestError(message, response.status);
-    }
-    yield* readLines<CopilotEvent>(response.body);
   }
+}
+
+async function* events(sent: Promise<Response>): AsyncGenerator<CopilotEvent> {
+  const response = await sent;
+  if (!response.ok || !response.body) {
+    const body = await response.json().catch(() => null);
+    const message =
+      typeof body?.message === 'string'
+        ? body.message
+        : 'DOME Copilot could not start and your draft is unchanged, please try again in a few minutes.';
+    throw new CopilotRequestError(message, response.status);
+  }
+  yield* readLines<CopilotEvent>(response.body);
 }

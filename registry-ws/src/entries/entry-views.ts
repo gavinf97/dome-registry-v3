@@ -6,12 +6,15 @@ import { Actor, can } from '../permissions/permissions';
 import { SchemaValidator } from '../schema-document/schema-validator';
 import { needsAcceptance, Problem, submissionProblems } from '../schema-document/submission-rules';
 import { toSchemaDocument } from '../schema-document/to-schema-document';
-import { computeScore } from '../scoring/score';
+import { computeScore, unreported } from '../scoring/score';
 import { JournalDirectory, People } from '../seams';
 import { authorshipOf } from './authorship';
 import type { Authorship } from './authorship';
 import { factsOf, permissionsOn } from './entry-access';
 import { EntryStore, VersionRow } from './entry-store';
+import { doiUrl } from './doi';
+import { flagView, markedBy } from './marks';
+import { publicState, wireState } from './public-state';
 import type {
   AnswerDto,
   DuplicateDto,
@@ -20,7 +23,7 @@ import type {
   JournalRefDto,
   MessageDto,
   PersonDto,
-  PublicStatus,
+  ReturnedDto,
   ScoreDto,
   VersionSummaryDto,
   WorkingCopyDto,
@@ -28,11 +31,12 @@ import type {
 import { fullContent, fullPublication } from './text';
 
 export function answerView(p: AnswerProvenance): AnswerDto {
-  const { source, model, promptVersion, quote, page, quoteVerified, edited } = p;
+  const { source, model, host, promptVersion, quote, page, quoteVerified, edited } = p;
   return {
     source,
     accepted: !needsAcceptance(p),
     model,
+    host,
     promptVersion,
     quote,
     page,
@@ -51,23 +55,22 @@ export const detailsView = (
   detailsVersion: currentDetails().schema.version,
 });
 
-/** Where the entry stands. A published entry stays published while a new version is in progress. */
-export function statusOf(entry: Entry, working: Pick<Revision, 'state'> | null): PublicStatus {
-  if (entry.withdrawn) return 'withdrawn';
-  if (entry.publishedRevisionId) return 'published';
-  return working && working.state !== 'superseded' ? working.state : 'draft';
-}
-
 export interface SummarySource {
-  entry: Pick<Entry, 'shortid' | 'isAiGenerated' | 'publishedVersions'>;
+  entry: Pick<Entry, 'shortid' | 'isAiGenerated' | 'publishedVersions' | 'flag'>;
   revision: Pick<Revision, 'publication' | 'publishedAt' | 'versionNumber' | 'updatedAt'>;
   score: ScoreDto;
   authorship: Authorship;
 }
 
-export function summaryView(source: SummarySource, journalRef?: JournalRefDto): EntrySummaryDto {
+export function summaryView(
+  source: SummarySource,
+  names: Map<string, PersonDto>,
+  journalRef?: JournalRefDto,
+): EntrySummaryDto {
   const { entry, revision, score, authorship } = source;
+  const flag = flagView(entry.flag);
   const { title, authors, journal, year, doi } = fullPublication(revision.publication);
+  const link = doiUrl(doi);
   return {
     id: entry.shortid,
     title,
@@ -76,9 +79,11 @@ export function summaryView(source: SummarySource, journalRef?: JournalRefDto): 
     journalRef,
     year,
     doi,
+    ...(link ? { doiUrl: link } : {}),
     score,
     isAiGenerated: entry.isAiGenerated ?? null,
     authorship,
+    ...(flag ? { flag } : {}),
     publishedAt: revision.publishedAt ?? null,
     updatedAt: revision.updatedAt,
     version: revision.versionNumber ?? entry.publishedVersions,
@@ -107,7 +112,11 @@ export class EntryViews {
       this.journalRef(entry),
     ]);
     const [names, scoreOf] = await Promise.all([
-      this.people.publicNames([entry.ownerId, ...rows.map((r) => r.createdBy)]),
+      this.people.publicNames([
+        entry.ownerId,
+        markedBy(entry.flag),
+        ...rows.map((r) => r.createdBy),
+      ]),
       this.store.scores(rows, revision),
     ]);
     const content = fullContent(revision.content);
@@ -118,19 +127,18 @@ export class EntryViews {
         score: computeScore(content),
         authorship: authorshipOf(entry, revision),
       },
+      names,
       journalRef,
     );
     return {
       ...summary,
-      status: statusOf(entry, revision),
+      status: publicState(entry, entry.publishedRevisionId ? null : revision),
       publication: fullPublication(revision.publication),
       content,
+      unreported: unreported(content),
       ...detailsView(revision),
       provenance: answersView(revision.provenance),
       versions: rows.map((row) => this.version(row, scoreOf(row), names)),
-      withdrawn: entry.withdrawn
-        ? { at: entry.withdrawn.at, reason: entry.withdrawn.reason }
-        : undefined,
       schemaVersion: revision.schemaVersion,
       owner: entry.ownerId ? names.get(String(entry.ownerId)) : undefined,
       importedFromV1: Boolean(entry.legacy),
@@ -167,10 +175,12 @@ export class EntryViews {
     const isOpen = entry.workingRevisionId?.equals(revision._id) ?? false;
     const publication = fullPublication(revision.publication);
     const content = fullContent(revision.content);
+    const messages = await this.messages(entry);
+    const returned = isOpen ? returnedView(revision, messages) : undefined;
     return {
       id: entry.shortid,
       rev: isOpen ? revision.rev : entry.publishedVersions,
-      state: revision.state,
+      state: wireState(revision.state),
       publication,
       content,
       ...detailsView(revision),
@@ -183,7 +193,8 @@ export class EntryViews {
       publishedVersion: entry.publishedVersions || undefined,
       problems: isOpen ? this.problems(entry, revision) : [],
       can: permissionsOn(actor, entry),
-      messages: await this.messages(entry),
+      messages,
+      ...(returned ? { returned } : {}),
     };
   }
 
@@ -232,3 +243,17 @@ const messageView = (note: Note, names: Map<string, PersonDto>): MessageDto => (
   audience: note.audience,
   text: note.text,
 });
+
+/** Old rows wrote the message just after the decision. New ones use one time for both. */
+const RETURN_WINDOW_MS = 60_000;
+
+/** The message a reviewer sent with a copy that went back to draft. */
+function returnedView(revision: Revision, messages: MessageDto[]): ReturnedDto | undefined {
+  const { decidedAt, decidedBy } = revision;
+  if (wireState(revision.state) !== 'draft' || !decidedAt || !decidedBy) return undefined;
+  const message = messages.find((m) => {
+    const after = m.at.getTime() - decidedAt.getTime();
+    return m.from.id === String(decidedBy) && after >= 0 && after <= RETURN_WINDOW_MS;
+  });
+  return message && { at: decidedAt, from: message.from, text: message.text };
+}

@@ -7,8 +7,10 @@ Date: 2026-11-30. Status: accepted. The code is `registry-ws/src/permissions/per
 | Edit, submit, discard a draft | Own entries | Own entries | All |
 | See unpublished work | Own entries | Their journals, from the first time it is sent | All |
 | Approve, reject, correct | No | Yes, except their own entries | Yes |
-| Request changes, write notes | No | Yes | Yes |
-| Hide or restore a version, withdraw an entry | May request withdrawal | Yes | Yes |
+| Return to draft with a message, write notes | No | Yes | Yes |
+| Hide or restore a version | No | Yes | Yes |
+| Flag a released entry | May ask | Yes, except their own entries | Yes |
+| Remove or restore an entry | May ask | No | Yes |
 | Lock, transfer, change journal, assign | No | No | Yes |
 | Manage journals, grants and accounts | No | No | Yes |
 | Purge, with a tombstone | No | No | Yes |

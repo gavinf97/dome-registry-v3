@@ -1,20 +1,41 @@
+.band.part {
+  margin-bottom: var(--space-6);
+}
+
 .questions {
   margin: 0;
 
   > div {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1) var(--space-6);
-    padding: var(--space-3) 0;
-    border-top: 1px solid var(--dome-border);
+    gap: var(--space-1) var(--space-5);
+    align-items: center;
+    padding: var(--space-3) var(--space-4);
+    border-left: 4px solid var(--dome-border);
+
+    &:nth-child(odd) {
+      background: var(--dome-pale-tint);
+    }
+
+    &.is-required {
+      border-left-color: var(--dome-orange);
+    }
 
     @media (min-width: 768px) {
-      grid-template-columns: minmax(0, 1fr) 10rem;
+      grid-template-columns: minmax(0, 1fr) 9rem;
     }
   }
 
   dt {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
     color: var(--dome-navy);
+  }
+
+  .code-tile {
+    flex: none;
+    margin: 0;
   }
 
   dd {
@@ -29,10 +50,9 @@
 .level {
   color: var(--dome-muted);
   font-size: var(--text-sm);
-  text-align: left;
+}
 
-  &.is-required {
-    color: var(--dome-navy);
-    font-weight: 700;
-  }
+.is-required .level {
+  color: var(--dome-navy);
+  font-weight: 700;
 }

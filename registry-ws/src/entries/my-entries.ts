@@ -1,37 +1,23 @@
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, PipelineStage } from 'mongoose';
+import { Model, PipelineStage, Types } from 'mongoose';
 import { APP_CONFIG } from '../config/configuration';
 import type { AppConfig } from '../config/configuration';
 import { ENTRY_MODEL, REVISION_MODEL } from '../models';
 import type { Entry, Revision } from '../models';
 import { Actor, can } from '../permissions/permissions';
-import { JournalDirectory } from '../seams';
+import { JournalDirectory, People } from '../seams';
 import { authorshipAt } from './authorship';
 import type { Authorship } from './authorship';
 import type { MyEntriesDto } from './dto/inputs';
-import type { MyEntryPageDto, PublicStatus } from './dto/views';
+import type { MyEntryPageDto } from './dto/views';
 import { EntryStore } from './entry-store';
-import { statusOf, summaryView } from './entry-views';
+import { summaryView } from './entry-views';
+import { markedBy } from './marks';
+import { publicState, publicStateAt } from './public-state';
 import { idOf } from './writer-tools';
 
 type Row = Entry & { current: Revision; working?: Revision; authorship: Authorship };
-
-/** What the list shows for an entry: the open copy when there is one, else the published version. */
-function shownStatus(row: Row): PublicStatus {
-  if (row.withdrawn || !row.working) return statusOf(row, row.current);
-  return statusOf({ ...row, publishedRevisionId: null }, row.working);
-}
-
-const STATUS: PipelineStage.Set['$set'] = {
-  status: {
-    $cond: [
-      { $ifNull: ['$withdrawn', false] },
-      'withdrawn',
-      { $ifNull: ['$working.state', 'published'] },
-    ],
-  },
-};
 
 @Injectable()
 export class MyEntries {
@@ -40,6 +26,7 @@ export class MyEntries {
     @InjectModel(REVISION_MODEL) private readonly revisions: Model<Revision>,
     private readonly store: EntryStore,
     private readonly journals: JournalDirectory,
+    private readonly people: People,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -47,11 +34,19 @@ export class MyEntries {
     const own = { ownerId: actor.accountId, journalId: null, locked: false, sent: false };
     if (!can(actor, 'entry.readUnpublished', own))
       throw new ForbiddenException('This account cannot use this list.');
+    return this.ownedBy(idOf(actor), query);
+  }
+
+  /** The entries of one account. The caller has checked that the reader may see them all. */
+  async ownedBy(
+    ownerId: Types.ObjectId,
+    query: Pick<MyEntriesDto, 'state' | 'skip' | 'limit'>,
+  ): Promise<MyEntryPageDto> {
     const [result] = await this.entries
       .aggregate<{ items: Row[]; total: { n: number }[] }>([
         {
           $match: {
-            ownerId: idOf(actor),
+            ownerId,
             purgedAt: { $exists: false },
             $or: [
               { publishedRevisionId: { $type: 'objectId' } },
@@ -63,7 +58,7 @@ export class MyEntries {
         { $unwind: { path: '$working', preserveNullAndEmptyArrays: true } },
         {
           $set: {
-            ...STATUS,
+            status: publicStateAt('working'),
             currentId: { $ifNull: ['$workingRevisionId', '$publishedRevisionId'] },
           },
         },
@@ -95,7 +90,10 @@ export class MyEntries {
       .option({ maxTimeMS: this.config.mongo.maxTimeMs });
     const rows = result?.items ?? [];
     const scores = await this.store.scores(rows.map((r) => r.current));
-    const names = await this.journals.names([...new Set(rows.flatMap((r) => r.journalId ?? []))]);
+    const [names, people] = await Promise.all([
+      this.journals.names([...new Set(rows.flatMap((r) => r.journalId ?? []))]),
+      this.people.publicNames(rows.map((r) => markedBy(r.flag))),
+    ]);
     return {
       items: rows.map((row) => ({
         ...summaryView(
@@ -105,11 +103,12 @@ export class MyEntries {
             score: scores(row.current),
             authorship: row.authorship,
           },
+          people,
           row.journalId
             ? { id: row.journalId, name: names.get(row.journalId) ?? row.journalId }
             : undefined,
         ),
-        status: shownStatus(row),
+        status: publicState(row, row.working),
         rev: row.working ? row.working.rev : row.publishedVersions,
         owned: true as const,
       })),

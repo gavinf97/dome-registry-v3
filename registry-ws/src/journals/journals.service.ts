@@ -7,6 +7,8 @@ import { ACCOUNT_MODEL, ENTRY_MODEL, JOURNAL_MODEL } from '../models';
 import type { Account, Entry, Journal } from '../models';
 import { JournalDirectory } from '../seams';
 import { GrantReader } from './grant-reader.service';
+import { readObservatoryNames } from './observatory-names';
+import { usesRegistry } from './registry-journals';
 import { JournalClues, JournalIndex, ListedJournal } from './journal-index';
 
 export interface JournalItem {
@@ -18,6 +20,10 @@ export interface JournalItem {
   active: boolean;
   /** Entries anyone can read. */
   entries: number;
+  /** The journal asks for Registry entries when it publishes. */
+  usesRegistry: boolean;
+  /** The exact name in DOME Observatory, when it is there. */
+  observatoryName?: string;
 }
 
 const INDEX_MS = 6 * 60 * 60_000;
@@ -48,6 +54,7 @@ export class JournalsService extends JournalDirectory implements OnApplicationBo
   private index?: { value: JournalIndex; until: number };
   private loading?: Promise<JournalIndex>;
   private generation = 0;
+  private observatory?: ReadonlyMap<string, string>;
   private counts?: { value: ReadonlyMap<string, number>; until: number };
 
   constructor(
@@ -95,6 +102,10 @@ export class JournalsService extends JournalDirectory implements OnApplicationBo
     return this.grants.curatorsOf(journalId);
   }
 
+  curators(): Promise<Map<string, string[]>> {
+    return this.grants.curators();
+  }
+
   async alertMailbox(journalId: string): Promise<string | null> {
     const row = await this.journals
       .findOne({ _id: { $eq: journalId }, active: true })
@@ -109,20 +120,21 @@ export class JournalsService extends JournalDirectory implements OnApplicationBo
     return (await this.loaded()).match(clues);
   }
 
-  async search(q: string, limit: number): Promise<JournalItem[]> {
+  async search(q: string, limit: number, skip = 0): Promise<JournalItem[]> {
     const [index, counts] = await Promise.all([this.loaded(), this.entryCounts()]);
     const found = q.trim()
-      ? index.search(q, limit, counts)
+      ? index.search(q, skip + limit, counts).slice(skip)
       : index
           .all()
-          .filter((j) => j.active || counts.has(j._id))
+          .filter((j) => j.active || counts.has(j._id) || usesRegistry(j._id))
           .sort(
             (a, b) =>
+              Number(usesRegistry(b._id)) - Number(usesRegistry(a._id)) ||
               Number(b.active) - Number(a.active) ||
               (counts.get(b._id) ?? 0) - (counts.get(a._id) ?? 0) ||
               (a.name < b.name ? -1 : 1),
           )
-          .slice(0, limit);
+          .slice(skip, skip + limit);
     return found.map((j) => this.item(j, counts));
   }
 
@@ -234,7 +246,21 @@ export class JournalsService extends JournalDirectory implements OnApplicationBo
     return value;
   }
 
+  /** Read once. Without the file the pages work and leave out the links to the Observatory. */
+  private observatoryName(id: string): string | undefined {
+    if (!this.observatory) {
+      try {
+        this.observatory = readObservatoryNames();
+      } catch {
+        this.logger.error('The Observatory names could not be read');
+        this.observatory = new Map();
+      }
+    }
+    return this.observatory.get(id);
+  }
+
   private item(j: ListedJournal, counts: ReadonlyMap<string, number>): JournalItem {
+    const observatoryName = this.observatoryName(j._id);
     return {
       id: j._id,
       name: j.name,
@@ -243,6 +269,8 @@ export class JournalsService extends JournalDirectory implements OnApplicationBo
       kind: j.kind,
       active: j.active === true,
       entries: counts.get(j._id) ?? 0,
+      usesRegistry: usesRegistry(j._id),
+      ...(observatoryName ? { observatoryName } : {}),
     };
   }
 }

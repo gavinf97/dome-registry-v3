@@ -3,6 +3,7 @@ import { Details } from '../details/types';
 import { DomeContent } from '../scoring/fields';
 import { DomeScore } from '../scoring/score';
 
+/** `changes_requested` is on old rows only. It is read as a draft and never written again. */
 export const REVISION_STATES = [
   'draft',
   'submitted',
@@ -34,6 +35,8 @@ export interface AnswerProvenance {
   acceptedAt?: Date;
   runId?: Types.ObjectId;
   model?: string;
+  /** The host that drafted it, when a person used their own model. */
+  host?: string;
   promptVersion?: string;
   quote?: string;
   page?: number;
@@ -70,6 +73,17 @@ export interface Revision {
   rev: number;
 }
 
+export const FLAG_KINDS = ['retracted', 'concern', 'other'] as const;
+export type FlagKind = (typeof FLAG_KINDS)[number];
+
+/** Who made a change that the public sees, and why. `role` is missing on old rows. */
+export interface PublicMark {
+  by: Types.ObjectId;
+  at: Date;
+  reason: string;
+  role?: string;
+}
+
 export interface Entry {
   _id: Types.ObjectId;
   /** Public id in URLs and citations. Never changes. */
@@ -83,11 +97,17 @@ export interface Entry {
   publishedVersions: number;
   /** First time it was sent for review. Curators see it from then on. */
   sentAt?: Date;
-  withdrawn?: { by: Types.ObjectId; at: Date; reason: string };
+  /** Set while the entry is removed. Its answers are kept and not shown. */
+  withdrawn?: PublicMark;
+  /** A notice on a released entry. The answers stay public. */
+  flag?: PublicMark & { kind: FlagKind };
   purgedAt?: Date;
   locked: boolean;
   assignedTo?: Types.ObjectId;
+  /** The owner asked for the entry to be flagged or removed. */
   withdrawalRequested?: { by: Types.ObjectId; at: Date; reason: string };
+  /** What stays public of a purged entry. */
+  tombstone?: { publication?: Publication };
   isAiGenerated: boolean | null;
   normalised: { doi?: string; pmid?: string; pmcid?: string };
   legacy?: {
@@ -111,11 +131,18 @@ export const ENTRY_MODEL = 'Entry';
 export const REVISION_MODEL = 'Revision';
 
 const mixed = { type: Schema.Types.Mixed };
-const actorReason = new Schema(
+const actorReasonFields = {
+  by: { type: Schema.Types.ObjectId, required: true },
+  at: { type: Date, required: true },
+  reason: { type: String, required: true },
+};
+const actorReason = new Schema(actorReasonFields, { _id: false });
+const publicMark = new Schema({ ...actorReasonFields, role: String }, { _id: false });
+const flag = new Schema(
   {
-    by: { type: Schema.Types.ObjectId, required: true },
-    at: { type: Date, required: true },
-    reason: { type: String, required: true },
+    ...actorReasonFields,
+    role: String,
+    kind: { type: String, enum: FLAG_KINDS, required: true },
   },
   { _id: false },
 );
@@ -135,8 +162,10 @@ export const entrySchema = new Schema<Entry>(
     workingRevisionId: { type: Schema.Types.ObjectId, default: null },
     publishedVersions: { type: Number, default: 0 },
     sentAt: Date,
-    withdrawn: actorReason,
+    withdrawn: publicMark,
+    flag,
     withdrawalRequested: actorReason,
+    tombstone: { type: new Schema({ publication: mixed }, { _id: false }) },
     purgedAt: Date,
     locked: { type: Boolean, default: false },
     assignedTo: Schema.Types.ObjectId,

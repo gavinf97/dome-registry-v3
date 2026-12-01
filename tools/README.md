@@ -4,8 +4,9 @@ Commands run by a maintainer. Services never import them.
 
 - `clone/` copies the live Registry database into `dome_observatory_test_registry`, byte for byte.
 - `migrate/` turns that copy into the v3 collections `entries`, `revisions` and `audit_events`.
+- `archive/` exports the public entries and keeps the copy on Zenodo up to date. It opens no database.
 
-Both are dry run by default. Both need the maintainer's approval in the current conversation before they touch another machine. Follow the skills `db-clone` and `db-migrate`, which hold the steps and the stops.
+All are dry run by default. All need the maintainer's approval in the current conversation before they write to another machine, and the first two before they read from one. Follow the skills `db-clone`, `db-migrate` and `zenodo-archive`, which hold the steps and the stops.
 
 ## Set up
 
@@ -81,9 +82,45 @@ The signing key is the one the API uses on that database. It seals the audit eve
 
 Exit code 3 means it finished and some records need a decision. The report lists them.
 
+## Archive
+
+```
+npm run archive -- export
+npm run archive -- status
+npm run archive -- draft
+npm run archive -- draft --confirm
+npm run archive -- publish --draft <number> --confirm
+npm run archive -- refresh-site
+```
+
+`export` reads the public API and writes JSON, JSON Lines, CSV, a README and a manifest to `reports/archive`. `status` and `refresh-site` read the public record without a token. `refresh-site` writes `registry-ui/public/archive.json`, which the Download page shows.
+
+| Guard | Where |
+|---|---|
+| Only the one Registry origin, `zenodo.org` and `sandbox.zenodo.org`. Other redirects are refused | `archive/net.ts` |
+| Only concept 18301460, checked on every answer, before and after a new version | `archive/zenodo.ts` |
+| The token comes from a mode 600 file and is only sent in a header | `archive/token.ts`, `archive/net.ts` |
+| Two readings of the list must agree, and each entry must follow the schema | `archive/export.ts` |
+| A changed export file is never sent | `archive/manifest.ts` |
+| An open draft stops the command. Only a draft it made is discarded after a failure | `archive/draft.ts` |
+| A person types the number of the draft in a terminal, and no option takes its place | `archive/confirm.ts` |
+| Invented entries and fewer entries than before are refused | `archive/draft.ts` |
+
+- The content hash does not depend on the order or the day, so a copy with no changes makes no version without `--force`.
+- The name of the person who set a flag is left out. The authors of the paper are the only people in the files.
+- A write to Zenodo is never repeated, because it may have worked although its answer was lost.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Done, or nothing to do |
+| 1 | Refused or failed |
+| 2 | An argument was wrong |
+| 3 | Published, but Zenodo does not show it yet. Run `refresh-site` later |
+| 130 | Interrupted |
+
 ## Reports
 
-Reports go to `reports/`, which git ignores. Copy reports hold counts and hashes. Migration reports also hold short ids, DOIs, key names and journal names. Neither holds a person's name, an email address, an ORCID or an answer.
+Reports go to `reports/`, which git ignores. Copy reports hold counts and hashes. Migration reports also hold short ids, DOIs, key names and journal names. Neither holds a person's name, an email address, an ORCID or an answer. Archive exports hold the public entries.
 
 ## Tests
 
@@ -92,7 +129,7 @@ npm run typecheck
 npm test
 ```
 
-The tests need two throwaway MongoDB 4.2 servers on this machine, on ports 27155 and 27165. Change them with `REGISTRY_TOOLS_SOURCE_PORT` and `REGISTRY_TOOLS_TARGET_PORT`, within 27100 to 27199. The tests empty `dome_registry_v3_dev` and `dome_observatory_test_registry` on those two servers.
+`npm run test:archive` runs against stand-ins on this machine and needs no database. The other tests need two throwaway MongoDB 4.2 servers on this machine, on ports 27155 and 27165. Change them with `REGISTRY_TOOLS_SOURCE_PORT` and `REGISTRY_TOOLS_TARGET_PORT`, within 27100 to 27199. They empty `dome_registry_v3_dev` and `dome_observatory_test_registry` on those two servers.
 
 The migration reads the score rule, the field list and the signing helper from `registry-ws/src`. It holds its own copy of the audit seal and the schema projection, and tests compare them with `registry-ws`. Set `REGISTRY_WS_DIR` to compare with another checkout.
 

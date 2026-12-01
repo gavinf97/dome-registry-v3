@@ -1,6 +1,7 @@
 """Run with: python3 -m unittest discover -s tools/journals"""
 
 import csv
+import hashlib
 import io
 import json
 import os
@@ -92,6 +93,18 @@ class BuildTest(unittest.TestCase):
         self.assertNotIn("101680187", rows)
         self.assertIn("server:osf", rows)
         self.assertEqual(rows["9875661"][1:4], ["Newer journal", "", ["0020-0255"]])
+
+    def test_observatory_names(self):
+        lock = self.load("journals.lock.json")["observatoryNames"]
+        file = self.load(lock["file"])
+        self.assertEqual(file["version"], "v2026-01-01")
+        # The spelling with most screened papers, and only for journals that were matched.
+        self.assertEqual(file["names"]["101285081"], "PloS one")
+        self.assertEqual(file["names"]["101664569"], "Advanced Science")
+        self.assertNotIn("2985248R", file["names"])
+        self.assertEqual(lock["names"], len(file["names"]))
+        with open(self.path(lock["file"]), "rb") as handle:
+            self.assertEqual(hashlib.sha256(handle.read()).hexdigest(), lock["sha256"])
 
     def test_report(self):
         report = self.load("report.json")

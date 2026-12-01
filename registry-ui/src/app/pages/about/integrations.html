@@ -1,32 +1,37 @@
 <section class="band">
   <div>
-    <h1>Integrations</h1>
+    <h1 class="titled is-orange"><i class="icon icon-common icon-sitemap" aria-hidden="true"></i>Integrations</h1>
     <p class="lead">The services and standards the Registry works with.</p>
   </div>
 </section>
 
 @for (group of groups; track group.id) {
-  <section class="band" [attr.aria-labelledby]="group.id">
+  <section class="band is-plain" [attr.aria-labelledby]="group.id">
     <div>
-      <h2 [id]="group.id">{{ group.title }}</h2>
+      <h2 [id]="group.id" class="titled">
+        <i class="icon icon-common icon-{{ group.icon }}" aria-hidden="true"></i>{{ group.title }}
+      </h2>
       <p>{{ group.text }}</p>
       <ul class="card-grid">
         @for (item of group.items; track item.name) {
           <li>
-            <div class="card">
-              @if (item.logo; as logo) {
-                <p class="logo">
-                  <img [src]="'assets/logos/' + logo.file" alt="" [width]="logo.width" [height]="logo.height" loading="lazy" />
-                </p>
-              }
-              <h3>{{ item.name }}</h3>
-              
-              <p>{{ item.how }}</p>
-              <p class="links">
-                @for (link of item.links; track link.href) {
-                  <a [href]="link.href">{{ link.label }}</a>
-                }
+            <div class="service">
+              <p class="logo" [class.is-dome]="item.logo.file.startsWith('brand/')">
+                <img [src]="'assets/' + item.logo.file" alt="" [width]="item.logo.width" [height]="item.logo.height" loading="lazy" />
               </p>
+              <div class="about">
+                <h3>{{ item.name }}</h3>
+                <p>{{ item.how }}</p>
+                <p class="links">
+                  @for (link of item.links; track link.label) {
+                    @if (link.route) {
+                      <a [routerLink]="link.route">{{ link.label }}</a>
+                    } @else {
+                      <a [href]="link.href">{{ link.label }}</a>
+                    }
+                  }
+                </p>
+              </div>
             </div>
           </li>
         }

@@ -378,3 +378,71 @@ details > summary {
     margin-top: 0;
   }
 }
+
+// A heading with its icon on the left. <h2 class="titled"><i class="icon icon-common icon-book" aria-hidden="true"></i>Journals</h2>
+.titled {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+
+  > .icon,
+  > app-copilot-mark,
+  > img {
+    flex: none;
+  }
+
+  > .icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-card);
+    background: var(--dome-navy);
+    color: var(--dome-surface);
+    font-size: 1rem;
+    line-height: 1;
+  }
+
+  &.is-orange > .icon {
+    background: var(--dome-orange);
+    color: var(--dome-navy-deep);
+  }
+}
+
+// A white card with a pale head. The head holds a .titled heading.
+.tint-card {
+  overflow: hidden;
+  border: 1px solid var(--dome-border);
+  border-radius: var(--radius-card);
+  background: var(--dome-surface);
+}
+
+.tint-card-head {
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--dome-border);
+  border-left: 6px solid var(--dome-orange);
+  background: var(--dome-pale-tint);
+
+  h2,
+  h3 {
+    margin: 0;
+    font-size: var(--text-lg);
+  }
+}
+
+.tint-card-body {
+  padding: var(--space-5);
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+}
+
+// Figures with an icon in a circle, as on the Observatory. On navy by default.
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

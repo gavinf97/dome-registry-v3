@@ -15,14 +15,14 @@ import { YearRange, Years } from '../../shared/year-range';
 
 const LIMIT = 20;
 const SORTS = [
-  { id: 'newest', label: 'Newest first' },
-  { id: 'score', label: 'Most fields reported' },
-  { id: 'title', label: 'Title' },
+  { id: 'newest', label: 'Newest' },
+  { id: 'oldest', label: 'Oldest' },
+  { id: 'score_high', label: 'Highest fields reported' },
+  { id: 'score_low', label: 'Lowest fields reported' },
 ];
 const AUTHORSHIPS: Record<Authorship, string> = {
   ai: 'AI assisted (DOME Copilot)',
-  human: 'Manually written (Human)',
-  unknown: 'Not recorded',
+  human: 'Manual (human)',
 };
 
 /** A year from the address, or null when it is anything else. */
@@ -61,7 +61,7 @@ export class Browse {
   });
   protected readonly kind = computed<Authorship | ''>(() => {
     const value = this.authorship();
-    return value === 'ai' || value === 'human' || value === 'unknown' ? value : '';
+    return value === 'ai' || value === 'human' ? value : '';
   });
 
   private readonly query = computed(() => ({
@@ -96,13 +96,10 @@ export class Browse {
   protected readonly authorships = computed(() => {
     const counts = this.page()?.facets.authorship;
     const rows: { id: Authorship | ''; label: string; count: number | undefined }[] = [
-      { id: '', label: 'All', count: counts && counts.ai + counts.human + counts.unknown },
+      { id: '', label: 'All', count: counts && counts.ai + counts.human },
       { id: 'ai', label: AUTHORSHIPS.ai, count: counts?.ai },
       { id: 'human', label: AUTHORSHIPS.human, count: counts?.human },
     ];
-    // Shown while any entry lacks a record, so that none is passed off as written by a person.
-    if (counts?.unknown || this.kind() === 'unknown')
-      rows.push({ id: 'unknown', label: AUTHORSHIPS.unknown, count: counts?.unknown });
     return rows;
   });
 
@@ -114,21 +111,22 @@ export class Browse {
       from !== null && to !== null ? (from === to ? `Year: ${from}` : `Years: ${from} to ${to}`) : from !== null ? `From ${from}` : to !== null ? `Up to ${to}` : '';
     if (years) chips.push({ keys: ['yearFrom', 'yearTo'], label: years });
     const kind = this.kind();
-    if (kind) chips.push({ keys: ['authorship'], label: kind === 'unknown' ? 'AI use not recorded' : AUTHORSHIPS[kind] });
+    if (kind) chips.push({ keys: ['authorship'], label: AUTHORSHIPS[kind] });
     return chips;
   });
 
   protected readonly filterCount = computed(() => this.chips().filter((c) => c.keys[0] !== 'q').length);
 
-  protected readonly range = computed(() => {
+  protected readonly count = computed(() => {
     const page = this.page();
     if (!page) return this.results.error() ? 'Entries' : 'Loading entries';
-    if (!page.total) return 'No entries found';
-    const first = page.skip + 1;
+    return page.total ? plural(page.total, 'entry', 'entries') : 'No entries found';
+  });
+  protected readonly range = computed(() => {
+    const page = this.page();
+    if (!page || page.total <= page.limit) return '';
     const last = Math.min(page.skip + page.limit, page.total);
-    return page.total <= page.limit
-      ? plural(page.total, 'entry', 'entries')
-      : `${first} to ${last} of ${page.total.toLocaleString('en-GB')} entries`;
+    return `Showing ${(page.skip + 1).toLocaleString('en-GB')} to ${last.toLocaleString('en-GB')}`;
   });
 
   /** A changed filter starts again from the first page. */

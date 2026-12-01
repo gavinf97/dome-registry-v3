@@ -1,122 +1,70 @@
 import { DatePipe } from '@angular/common';
-import { Component, DOCUMENT, computed, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, firstValueFrom, of } from 'rxjs';
-import { errorMessage } from '../../core/api/api-error';
+import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { CopilotApi } from '../../core/api/copilot.api';
 import { EntriesApi } from '../../core/api/entries.api';
-import { Resolved } from '../../core/api/types';
-import { Announcer } from '../../core/announcer';
+import { MyEntry } from '../../core/api/types';
 import { AuthStore } from '../../core/auth/auth.store';
-import { val } from '../../core/dom';
+import { isUntouched } from '../../core/editor/draft-answers';
 import { AboutCopilot } from '../../shared/about-copilot';
 import { CopilotBanner } from '../../shared/copilot-banner';
-import { CopilotMark } from '../../shared/copilot-mark';
-import { JournalRequestForm } from './journal-request';
 import { InfoTip } from '../../shared/info-tip';
-import { PdfPicker } from './pdf-picker';
+import { Setup } from './setup';
 import { Steps } from './steps';
-import { SubmitSession } from './submit-session';
+import { StartedRun } from './submit-session';
 
-/** Step 1. Finds the paper, shows what will be filled in, and starts a draft. */
+const DRAFTS = 4;
+
+interface DraftRow {
+  entry: MyEntry;
+  returned: boolean;
+  /** Where to go on: the setup when it has no answer yet. */
+  link: string[];
+}
+
+/** The one page where a submission is set up. The entry is made when it starts. */
 @Component({
   selector: 'app-submit',
-  imports: [AboutCopilot, CopilotBanner, CopilotMark, DatePipe, InfoTip, JournalRequestForm, PdfPicker, RouterLink, Steps],
+  imports: [AboutCopilot, CopilotBanner, DatePipe, InfoTip, RouterLink, Setup, Steps],
   templateUrl: './submit.html',
   styleUrl: './submit.scss',
 })
 export class Submit {
   private readonly api = inject(EntriesApi);
-  private readonly router = inject(Router);
-  private readonly session = inject(SubmitSession);
-  private readonly announcer = inject(Announcer);
   private readonly copilot = inject(CopilotApi);
-  private readonly document = inject(DOCUMENT);
-  protected readonly auth = inject(AuthStore);
-
-  protected readonly val = val;
-  protected readonly identifier = signal('');
-  protected readonly resolved = signal<Resolved | null>(null);
-  protected readonly lookedUp = signal('');
-  protected readonly pdfs = signal<readonly File[]>([]);
-  protected readonly lookupProblem = signal('');
-  protected readonly startProblem = signal('');
-  protected readonly busy = signal<'' | 'lookup' | 'start'>('');
-
-  /** DOME Copilot needs something to read. By hand, a person can start with nothing. */
-  protected readonly ready = computed(() => this.pdfs().length > 0 || this.resolved() !== null);
+  private readonly router = inject(Router);
+  private readonly auth = inject(AuthStore);
 
   protected readonly drafts = rxResource({
     params: () => this.auth.signedIn(),
-    stream: ({ params }) => (params ? this.api.mine({ state: 'draft', limit: 3 }) : of(null)),
+    stream: ({ params }) => (params ? this.latestDrafts() : of([])),
   });
 
   /** Only to name the model. The page works without it. */
   protected readonly options = rxResource({
     params: () => this.auth.signedIn(),
-    stream: ({ params }) => (params ? this.copilot.options().pipe(catchError(() => of(null))) : of(null)),
+    stream: ({ params }) => (params ? this.copilot.options().pipe(catchError(() => of(undefined))) : of(undefined)),
   });
 
-  /** A paper that was found belongs to the identifier it was found by. */
-  protected change(identifier: string): void {
-    this.identifier.set(identifier);
-    this.resolved.set(null);
-    this.lookupProblem.set('');
-  }
-
-  protected async lookup(event?: Event): Promise<void> {
-    event?.preventDefault();
-    const identifier = this.identifier().trim();
-    if (!identifier) {
-      this.lookupProblem.set('Paste a DOI to look up, or continue without one.');
-      return;
-    }
-    this.busy.set('lookup');
-    this.lookupProblem.set('');
-    this.resolved.set(null);
-    try {
-      const found = await firstValueFrom(this.api.resolve(identifier));
-      this.resolved.set(found);
-      this.lookedUp.set(identifier);
-      this.announcer.say(`Found: ${found.publication.title}`);
-    } catch (error) {
-      this.lookupProblem.set(`${errorMessage(error)} To go on without it, empty the field.`);
-    } finally {
-      this.busy.set('');
-    }
-  }
-
-  protected async start(route: 'copilot' | 'manual'): Promise<void> {
-    if (this.busy()) return;
-    this.startProblem.set('');
-    // An identifier that was typed and not looked up yet is looked up now.
-    if (this.identifier().trim() && !this.resolved()) {
-      await this.lookup();
-      if (!this.resolved()) {
-        this.document.getElementById('identifier')?.focus();
-        return;
-      }
-    }
-    if (route === 'copilot' && !this.ready()) {
-      this.startProblem.set('Add the PDF of the paper or its DOI.');
-      this.document.getElementById('pdf')?.focus();
-      return;
-    }
-    this.busy.set('start');
-    try {
-      const body = this.resolved()
-        ? { identifier: this.lookedUp() }
-        : { publication: {} };
-      const working = await firstValueFrom(this.api.create(body));
-      this.session.start(working.id, this.resolved(), this.pdfs());
-      await this.router.navigate(
-        route === 'copilot' ? ['/submit', working.id, 'copilot'] : ['/submit', working.id],
+  /** The list does not say that a reviewer sent an entry back, so each of the few is asked. */
+  private latestDrafts(): Observable<DraftRow[]> {
+    const row = (entry: MyEntry): Observable<DraftRow> =>
+      this.api.working(entry.id).pipe(
+        map((copy) => ({
+          entry,
+          returned: !!copy.returned,
+          link: !copy.returned && isUntouched(copy) ? ['/submit', entry.id, 'copilot'] : ['/submit', entry.id],
+        })),
+        catchError(() => of({ entry, returned: false, link: ['/submit', entry.id] })),
       );
-    } catch (error) {
-      this.startProblem.set(errorMessage(error));
-    } finally {
-      this.busy.set('');
-    }
+    return this.api
+      .mine({ state: 'draft', limit: DRAFTS })
+      .pipe(switchMap(({ items }) => (items.length ? forkJoin(items.map(row)) : of([]))));
+  }
+
+  protected open(run: StartedRun): void {
+    void this.router.navigate(['/submit', run.entryId, 'copilot']);
   }
 }

@@ -1,6 +1,6 @@
 # API outline
 
-The agreed interface between `registry-ws` and `registry-ui`. `openapi.json` is generated from the code and replaces this file once every route exists. All paths start with `/api`. JSON only, except where stated. Dates are ISO strings. Ids are strings.
+The agreed interface between `registry-ws` and `registry-ui`. `npm run openapi` writes a full description at a release. All paths start with `/api`. JSON only, except where stated. Dates are ISO strings. Ids are strings.
 
 Errors: `{ statusCode, message, error? }`. `message` is a sentence a person can read. 409 on a stale save also carries `{ current: { rev, updatedAt, updatedByName } }`.
 
@@ -9,24 +9,29 @@ Cookie `registry_session` is httpOnly. Every write with a cookie needs header `X
 ## Types
 
 ```ts
-type RevisionState = 'draft'|'submitted'|'changes_requested'|'published'|'rejected'|'superseded';
-type PublicStatus = 'draft'|'submitted'|'changes_requested'|'published'|'rejected'|'withdrawn';
+type RevisionState = 'draft'|'submitted'|'published'|'rejected'|'superseded';   // stored 'changes_requested' is read as 'draft'
+type PublicStatus = 'draft'|'submitted'|'published'|'rejected'|'removed';       // shown as Draft, Awaiting review, Released, Declined, Removed
+type Authorship = 'ai'|'human';
+interface Flag { kind: 'retracted'|'concern'|'other'; at: string; reason: string; role: string; by?: Person }
+interface Removal { at: string; reason: string; role: string; by?: Person }
+interface Tombstone { id: string; publication?: Publication; removed: Removal }   // a purged entry may have no publication
 interface Person { id: string; name: string; orcid?: string }          // public name, or "A registered user"
 interface JournalRef { id: string; name: string }
 interface Publication { title; authors; journal; year; doi; pmid; pmcid: string; tags: string[] }
 type Content = { dataset: Record<string,string>; optimization: ...; model: ...; evaluation: ... } // 21 fields
 interface Score { version: number; total: number; max: 21; sections: Record<string,{done:number;skip:number}> }
 interface Answer { source: 'manual'|'copilot'|'agent_skill'|'curator'|'v1_import'|'wizard'; accepted: boolean;
-                   model?; promptVersion?; quote?; page?: number; quoteVerified?: boolean; edited?: boolean }
+                   model?; host? /* of an own model */; promptVersion?; quote?; page?: number; quoteVerified?: boolean; edited?: boolean }
 interface EntrySummary { id: string /* shortid */; title; authors; journal: string; journalRef?: JournalRef; year; doi;
-                         score: Score; isAiGenerated: boolean|null; publishedAt; updatedAt; version: number }
+                         score: Score; isAiGenerated: boolean|null; authorship: Authorship; flag?: Flag;
+                         publishedAt; updatedAt; version: number; doiUrl?: string /* only for a DOI that can be followed */ }
 interface VersionSummary { version: number; publishedAt; by?: Person; changeNote; score: Score; schemaVersion; hidden: boolean; hiddenReason?: string }
 interface EntryDetail extends EntrySummary { status: PublicStatus; publication: Publication; content: Content;
-                       provenance: Record<string, Answer>; versions: VersionSummary[]; withdrawn?: { at; reason };
+                       unreported: string[] /* paths the score does not count */; provenance: Record<string, Answer>; versions: VersionSummary[];
                        schemaVersion; owner?: Person; importedFromV1: boolean; can: Record<string, boolean> }
 interface WorkingCopy { id; rev: number; state: RevisionState; publication; content; provenance; score; changeNote; journalRef?: JournalRef;
                         journalSource; duplicates: {id;title}[]; publishedVersion?: number; problems: {path;message}[]; can: Record<string,boolean>;
-                        messages: Message[] }
+                        messages: Message[]; returned?: { at; from: Person; text } /* a reviewer sent it back to draft */ }
 interface Message { id; at; from: Person; audience: 'reviewers'|'owner'; text }
 interface TrailEvent { seq; at; actor: Person|null; role; action; version?; changedFields: string[]; reason?; scoreBefore?; scoreAfter?; detail? }
 interface Page<T> { items: T[]; total: number; skip: number; limit: number }
@@ -53,15 +58,16 @@ type Details = Record<string /* path */, Record<string /* key */, DetailValue>>;
 
 | Route | Returns |
 |---|---|
-| `GET /entries?q&journal&year&yearFrom&yearTo&authorship=ai|human|unknown&minScore&sort=newest|score|title&skip&limit` (limit up to 100) | `Page<EntrySummary> & { facets: { journals: {id,name,count}[], years: {year,count}[], authorship: {ai,human,unknown}, yearRange: {from,to} | null } }`. `years` and `authorship` are counted without their own filter. `yearRange` covers every published entry |
-| `GET /entries/:id` | `EntryDetail`. 410 with tombstone when purged |
+| `GET /entries?q&journal&year&yearFrom&yearTo&authorship=ai|human&minScore&sort=newest|oldest|score_high|score_low|title&skip&limit` (limit up to 100) | `Page<EntrySummary> & { facets: { journals: {id,name,count}[], years: {year,count}[], authorship: {ai,human}, yearRange: {from,to} | null } }`. `years` and `authorship` are counted without their own filter. `yearRange` covers every published entry |
+| `GET /entries/:id` | `EntryDetail`. 410 `{ tombstone: Tombstone }` when removed or purged |
 | `GET /entries/:id/versions/:n` | `EntryDetail` for that version. 410 `{ hiddenReason }` when hidden |
 | `GET /entries/:id/compare?from&to` | `{ from: VersionSummary, to: VersionSummary, fields: { path, before, after, changed }[] }` |
 | `GET /entries/:id/trail` | `TrailEvent[]`, public events only, plus `{ intact: boolean }` as `{ events, intact }` |
 | `GET /entries/:id/schema.json` | The DOME schema v1.0.0 document |
-| `GET /entries/:id/jsonld` | schema.org and Bioschemas JSON-LD |
-| `GET /stats` | `{ entries, journals, byYear: {year,count}[], byScore: {score,count}[], bySection: {section, meanDone, fields: {field, reportedShare}[]}[] , generated }` |
-| `GET /journals?q&limit` | `{ id, name, abbreviation?, issns, kind, active, entries }[]`, best match first |
+| `GET /entries/:id/jsonld` | schema.org and Bioschemas JSON-LD. For a removed entry the publication and the notice, with no answers |
+| `GET /stats` | `{ entries, journals, byYear: {year,count}[], byScore: {score,count}[], bySection: {section, meanDone, fields: {field, reportedShare}[]}[], meanScore, authorship: {ai,human}, authorshipByYear: {year,ai,human}[], meanByYear: {year,mean,entries}[], topJournals: {id,name,entries,meanScore,usesRegistry}[] (20), generated }` |
+| `GET /journals?q&limit&skip` | `{ id, name, abbreviation?, issns, kind, active, entries, usesRegistry, observatoryName? }[]`, best match first. Journals that use the Registry come first when `q` is empty. |
+| `GET /journals/:id/stats` | `{ entries, meanScore, authorship: {ai,human}, byYear: {year,ai,human}[], bySection: as in /stats, generated }`. 404 when there is no such journal |
 | `GET /journals/:id` | One of the above with `curators: Person[]` (only people who show their name) |
 
 ## Login and account
@@ -72,7 +78,7 @@ type Details = Record<string /* path */, Record<string /* key */, DetailValue>>;
 | `GET /auth/login/:provider?returnTo=/path` | 302 to the provider. `returnTo` is a local path only |
 | `GET /auth/callback/:provider` | 302 to `returnTo` |
 | `POST /auth/logout` | 204 |
-| `GET /auth/me` | `{ account: null }` or `{ account: { id, name, showName, orcid?, email?, emailConfirmed, alerts, identities: {provider, linkedAt}[], isAdmin, curatorOf: JournalRef[] }, csrfToken }` |
+| `GET /auth/me` | `{ account: null }` or `{ account: { id, name, showName, orcid?, email?, emailConfirmed, alerts, identities: {provider, linkedAt, issuer, subject}[] (the person's own), isAdmin, curatorOf: JournalRef[] }, csrfToken }` |
 | `PATCH /account` | `{ name?, showName?, alerts?, email? }`. A new email sends a confirmation link |
 | `POST /account/confirm-email` | `{ token }` |
 | `GET /auth/link/:provider` | Adds a login to the signed-in account |
@@ -92,42 +98,48 @@ type Details = Record<string /* path */, Record<string /* key */, DetailValue>>;
 | `GET /entries/:id/working` | `WorkingCopy`. Opens one from the published version on first save, not on read |
 | `PATCH /entries/:id/working` | `{ rev, publication?, answers?: { path, value, source?: 'manual'|'copilot'|'agent_skill', accepted?: boolean, runId?, quote?, page?, proof? }[], changeNote? }`. Returns `WorkingCopy`. 409 when stale |
 | `POST /entries/:id/submit` `{ rev, changeNote }` | 422 `{ problems }` when a rule fails. Refused while any drafted answer is not accepted |
-| `POST /entries/:id/unsubmit` `{ rev }` | Back to draft |
+| `POST /entries/:id/unsubmit` `{ rev }` | Back to draft. Reviewers are told |
 | `DELETE /entries/:id/working` `{ rev }` | Discards the working copy. An entry never published disappears from lists |
-| `POST /entries/:id/withdrawal-request` `{ reason }` | |
+| `POST /entries/:id/removal-request` `{ reason }` | The owner asks for a released entry to be flagged or removed |
 | `POST /journal-requests` `{ name, issn?, url?, entryId? }` | |
 
 ## Review and admin
 
 | Route | Notes |
 |---|---|
-| `GET /queue?journal&state&ai&duplicate&assigned=me|none&q&sort&skip&limit` | `Page<QueueItem>`; QueueItem = EntrySummary + `{ status, submittedAt, waitingDays, submitter: Person, assignedTo?: Person, duplicates: number, aiAnswers: number, withdrawalRequested?: {reason} }` |
+| `GET /queue?journal&state&ai&duplicate&assigned=me|none&q&sort&skip&limit` | `Page<QueueItem>`; QueueItem = EntrySummary + `{ status, submittedAt, waitingDays, submitter: Person, assignedTo?: Person, duplicates: number, aiAnswers: number, removalRequested?: {reason}, flag?: Flag }` |
 | `GET /reviewing/:id` | `{ working: WorkingCopy, published?: EntryDetail, diff: { path, before, after, changed }[], notes: Message[], trail: TrailEvent[], can }`. Full trail for reviewers |
 | `POST /reviewing/:id/approve` `{ rev, note? }` | Publishes the next version |
-| `POST /reviewing/:id/request-changes` `{ rev, message }` | |
+| `POST /reviewing/:id/return` `{ rev, message }` | Back to draft, with a message for the author |
 | `POST /reviewing/:id/reject` `{ rev, message }` | |
 | `PATCH /reviewing/:id/correct` `{ rev, publication?, answers?, reason }` | Reason required. Owner told |
-| `POST /reviewing/:id/withdraw` `{ reason }`, `POST /reviewing/:id/reinstate` `{ reason }` | |
+| `POST /reviewing/:id/flag` `{ kind, reason }`, `POST /reviewing/:id/unflag` `{ reason }` | Admins and curators of the journal. The entry and its answers stay |
+| `POST /reviewing/:id/remove` `{ reason }`, `POST /reviewing/:id/restore` `{ reason }` | Admins. The answers leave public view and the metadata stays |
 | `POST /reviewing/:id/versions/:n/hide` `{ reason }`, `POST .../unhide` `{ reason }` | |
 | `POST /reviewing/:id/versions/:n/restore` `{ reason }` | New working copy from that version |
 | `POST /reviewing/:id/notes` `{ audience, text }` | |
 | `POST /admin/entries/:id/lock` `{ locked, reason }`, `/transfer` `{ accountId, reason }`, `/journal` `{ journalId: string|null, reason }`, `/assign` `{ accountId: string|null }`, `/purge` `{ confirm: shortid, reason }` | Admin |
 | `POST /admin/entries/assign` `{ ids, accountId }` | Bulk |
-| `GET /admin/accounts?q&skip&limit`, `PATCH /admin/accounts/:id` `{ suspended, reason }` | |
+| `GET /admin/overview` | `{ entries: {draft,submitted,rejected,published,removed,flagged}, oldestWaitingDays: number|null, removalRequests, openJournalRequests, accounts, newAccounts30d, suspended, admins, curators, activity: (TrailEvent & {stream, entry?})[] (10), copilot: {runsToday, runs30d, failed30d, spentTodayUsd, capUsd}, mail: {waiting, failed, blocked, lastSentAt: string|null, mode}, generated }` |
+| `GET /admin/entries?q&state&journal&owner&flagged&sort&skip&limit` | `Page<QueueItem> & { counts }`. Every entry |
+| `GET /admin/accounts/:id` | `{ account: AdminAccount, logins: {provider, issuer, subject, linkedAt, valid}[], grants: (Grant & {journal: JournalRef})[], entries: MyEntry[] (50), activity: (TrailEvent & {stream, entry?})[] (20) }`. `curatorOf` lists only journals whose team is started |
+| `GET /admin/accounts?q&role=admin|curator&provider&suspended&sort=name|newest|last_login&skip&limit`, items gain `isAdmin`, `curatorOf: JournalRef[]`, `entries: number`. `PATCH /admin/accounts/:id` `{ suspended, reason }` | |
 | `GET /admin/journals?q&active`, `PATCH /admin/journals/:id` `{ active?, alertMailbox? }`, `POST /admin/journals` `{ name, issns, kind }` | |
 | `GET /admin/journals/:id/grants`, `POST` `{ accountId, endsAt? }`, `DELETE /admin/grants/:id` `{ reason }` | |
 | `GET /admin/journal-requests`, `PATCH /admin/journal-requests/:id` `{ state, journalId? }` | |
-| `GET /admin/audit?stream&actor&action&skip&limit` | `Page<TrailEvent & { stream, intact }>` |
+| `GET /admin/audit?stream&actor&action&from&to&skip&limit` | `Page<TrailEvent & { stream, intact }>` |
 
 ## Copilot
 
 | Route | Notes |
 |---|---|
-| `GET /copilot/options` | `{ default: { provider, model, company, country, disclosure: string[], consentVersion, runsLeftToday, runsPerDay, available, reason? }, ownKey: { id, label, keyUrl, modelsUrl }[], maxPdfMb }` |
-| `POST /copilot/runs` | multipart: `entryId`, `choice` = `default|<ownKey id>`, `model?` (needed with an own key), `consentVersion`, `pdf` (one or more), `useOpenFullText?`. Header `X-Model-Key` for an own key. Responds `application/x-ndjson`. See `copilot-events.md` |
+| `GET /copilot/options` | `{ default: { provider, model, company, country, disclosure: string[], consentVersion, runsLeftToday, runsPerDay, available, reason? }, ownModel: { presets: { id, label, baseUrl, keyUrl, modelsUrl }[], customHosts: boolean, disclosure: string[] }, maxPdfMb }` |
+| `POST /copilot/runs` | multipart: `entryId`, `choice` = `default|own`, `baseUrl?` and `model?` (both needed with `own`), `consentVersion`, `pdf` (one or more), `useOpenFullText?`. Header `X-Model-Key` for an own key. Responds `application/x-ndjson`. See `copilot-events.md` |
 
-| `GET /copilot/runs/latest?entryId` | `{ run: null }` or `{ run: { runId, state, model, startedAt, finishedAt?, expiresAt?, answers: [{ path, value, quote, page, document, quoteVerified, proof }] } }`. Own runs only |
+| `GET /copilot/runs/latest?entryId` | `{ run: null }` or `{ run: { runId, state, model, host?, startedAt, finishedAt?, expiresAt?, answers: [{ path, value, quote, page, document, quoteVerified, proof }] } }`. Own runs only |
 | `POST /copilot/runs/cancel` | 204. Stops the person's run. Closing the page does not stop it |
+
+`customHosts` is false when the relay is not running. Then only the hosts of the presets can be used.
 
 ## Old routes kept
 

@@ -31,7 +31,7 @@ snapshot() {
     return 0
   fi
   # Everything that is not on GitHub's main yet, so commits that were never pushed are scanned too.
-  if ! git -C "$dir" diff --no-color --diff-filter=d origin/main "$tree" | scan; then
+  if ! git -C "$dir" diff --no-color -U0 --diff-filter=d origin/main "$tree" | scan; then
     echo "$branch: NOT SAVED, the secret scan found something or could not run"
     return 1
   fi

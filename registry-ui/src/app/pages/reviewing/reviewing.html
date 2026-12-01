@@ -1,39 +1,56 @@
+@if (review.hasValue()) {
+  @let r = review.value();
+  @let w = r.working;
+  <app-page-band icon="reviewed-data" [heading]="plain(w.publication.title) || 'Untitled entry'">
+    <p above class="state-line">
+      <app-state-tag solid [state]="r.published?.status === 'removed' ? 'removed' : w.state" />
+      @if (r.published?.flag; as f) {
+        <span class="state is-danger on-navy"><i class="icon icon-common icon-flag" aria-hidden="true"></i> {{ flagLabel(f.kind) }}</span>
+      }
+      @if (r.locked) {
+        <span class="state is-caution on-navy"><i class="icon icon-common icon-lock" aria-hidden="true"></i> Locked</span>
+      }
+      <span class="small">{{ w.publishedVersion ? 'Version ' + w.publishedVersion + ' is released' : 'Not released yet' }}</span>
+    </p>
+    <p class="paper">
+      {{ plain(w.publication.authors) }}<br />
+      {{ w.journalRef?.name || w.publication.journal || 'No journal' }}{{ w.publication.year ? ', ' + w.publication.year : '' }}
+      @if (w.publication.doi) {
+        <br />
+        @if (doi(w.publication.doi); as address) {
+          <a [href]="address">{{ plainDoi(w.publication.doi) }}</a>
+        } @else {
+          {{ w.publication.doi }}
+        }
+      }
+    </p>
+  </app-page-band>
+}
 <div class="page">
   @if (review.hasValue()) {
     @let r = review.value();
     @let w = r.working;
-    <div class="work-head">
-      <p class="state-line">
-        <app-state-tag [state]="r.published?.status === 'withdrawn' ? 'withdrawn' : w.state" />
-        @if (r.locked) {
-          <span class="state is-caution">Locked</span>
-        }
-        <span class="muted small">
-          {{ w.publishedVersion ? 'Version ' + w.publishedVersion + ' is published' : 'Not published yet' }}
-        </span>
-      </p>
-      <h1>{{ plain(w.publication.title) }}</h1>
-      <p>
-        {{ plain(w.publication.authors) }}<br />
-        {{ w.journalRef?.name ?? w.publication.journal }}, {{ w.publication.year }}.
-        @if (w.publication.doi) {
-          <a [href]="'https://doi.org/' + w.publication.doi">{{ w.publication.doi }}</a>
-        }
-      </p>
-    </div>
-
     @if (!r.trailIntact) {
       <div class="notice is-danger" role="alert">
         <p>Check the History tab before you decide, because this history does not match its checks.</p>
       </div>
     }
     <app-run-notes heading="DOME Copilot found something odd in the paper" [warnings]="r.copilotWarnings ?? []" />
+    @if (request(); as ask) {
+      <section class="notice is-danger" aria-labelledby="asked">
+        <h2 class="titled" id="asked"><i class="icon icon-common icon-flag" aria-hidden="true"></i>The author asked for a notice or removal</h2>
+        @if (ask.reason) {
+          <p>{{ ask.reason }}</p>
+        }
+        <p class="small">{{ ask.at | date: 'd MMMM y' }}</p>
+      </section>
+    }
     @if (message()) {
       <div class="notice is-positive"><p>{{ message() }}</p></div>
     }
     @if (w.duplicates.length) {
       <div class="notice is-caution">
-        <h2>The same paper has another entry</h2>
+        <h2 class="titled"><i class="icon icon-common icon-copy" aria-hidden="true"></i>The same paper has another entry</h2>
         <ul>
           @for (d of w.duplicates; track d.id) {
             <li><a [routerLink]="['/review', d.id]">{{ d.title }}</a></li>
@@ -58,14 +75,14 @@
             @for (d of changes(); track d.path) {
               <section class="change" [attr.aria-label]="label(d.path)">
                 <h2><span class="code-tile">{{ code(d.path) }}</span> {{ label(d.path) }}</h2>
-                <app-diff-text [before]="d.before" [after]="d.after" beforeLabel="Published" afterLabel="Sent for review" />
+                <app-diff-text [before]="d.before" [after]="d.after" beforeLabel="Released" afterLabel="Sent for review" />
                 @if (answer(d.path); as a) {
                   <p class="muted small source"><app-source-line [answer]="a" /></p>
                   <app-evidence [answer]="a" />
                 }
               </section>
             } @empty {
-              <div class="empty"><p>Nothing differs from the published version.</p></div>
+              <div class="empty"><p>Nothing differs from the released version</p></div>
             }
           }
         </div>
@@ -78,8 +95,8 @@
 
         <div role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" tabindex="0" [hidden]="tab() !== 'notes'">
           <section class="conversation private" aria-labelledby="notes-heading">
-            <h2 id="notes-heading">Notes between reviewers</h2>
-            <p class="who"><i class="icon icon-common icon-lock" aria-hidden="true"></i>&ngsp;Hidden from the author</p>
+            <h2 class="titled" id="notes-heading"><i class="icon icon-common icon-lock" aria-hidden="true"></i>Notes between reviewers</h2>
+            <p class="who">Hidden from the author</p>
             @for (m of toReviewers(); track m.id) {
               <p class="entry"><strong>{{ m.from.name }}</strong>, {{ m.at | date: 'd MMM y, HH:mm' }}<br />{{ m.text }}</p>
             } @empty {
@@ -99,7 +116,7 @@
             }
           </section>
           <section class="conversation" aria-labelledby="messages-heading">
-            <h2 id="messages-heading">Messages to the author</h2>
+            <h2 class="titled" id="messages-heading"><i class="icon icon-common icon-envelope" aria-hidden="true"></i>Messages to the author</h2>
             <p class="who">The author sees these and gets an alert</p>
             @for (m of toOwner(); track m.id) {
               <p class="entry"><strong>{{ m.from.name }}</strong>, {{ m.at | date: 'd MMM y, HH:mm' }}<br />{{ m.text }}</p>
@@ -208,10 +225,10 @@
               }
               @if (can('entry.purge')) {
                 <div>
-                  <dt>Remove</dt>
+                  <dt>Delete</dt>
                   <dd>
-                    <p>For legal requests only, and a page stays here to say it was removed.</p>
-                    <button type="button" class="button button-small button-danger" (click)="purge()">Remove for good</button>
+                    <p>For legal requests only, and a page stays here to say it was deleted</p>
+                    <button type="button" class="button button-small button-danger" (click)="purge()">Delete for good</button>
                   </dd>
                 </div>
               }
@@ -234,7 +251,7 @@
           </div>
           @if (w.problems.length) {
             <div class="aside-block">
-              <h2>Problems</h2>
+              <h2 class="titled"><i class="icon icon-common icon-exclamation-circle" aria-hidden="true"></i>Problems</h2>
               <ul>
                 @for (p of w.problems; track $index) {
                   <li class="small">{{ p.message }}</li>
@@ -244,7 +261,7 @@
           }
           @if (corrections().size) {
             <div class="aside-block">
-              <h2>Corrections</h2>
+              <h2 class="titled"><i class="icon icon-common icon-pencil-alt" aria-hidden="true"></i>Corrections</h2>
               <p class="small">{{ plural(corrections().size, 'field') }} open for correction.</p>
               @if (correctionProblem()) {
                 <p class="field-error" role="alert">{{ correctionProblem() }}</p>
@@ -252,33 +269,60 @@
               <button type="button" class="button button-small button-primary" (click)="saveCorrections()">Save corrections</button>
             </div>
           }
-          <div class="aside-block decide">
-            <h2>Decision</h2>
-            @if (decidable() && (can('entry.approve') || can('entry.requestChanges') || can('entry.reject'))) {
-              @if (can('entry.approve')) {
-                <button type="button" class="button button-primary" (click)="approve()">Approve and publish</button>
-              }
-              @if (can('entry.requestChanges')) {
-                <button type="button" class="button" (click)="requestChanges()">Request changes</button>
-              }
-              @if (can('entry.reject')) {
-                <button type="button" class="button button-danger" (click)="reject()">Decline</button>
-              }
-            } @else if (decidable()) {
-              <p class="small">Someone else has to decide on this entry.</p>
-            } @else {
-              <p class="small">This entry is not waiting for a decision.</p>
-            }
-          </div>
-          @if (can('entry.withdraw') && r.published) {
-            <div class="aside-block decide">
-              <h2>Published entry</h2>
-              @if (r.published.status === 'withdrawn') {
-                <button type="button" class="button button-small" (click)="reinstate()">Reinstate entry</button>
+          <section class="banner-card decision" aria-labelledby="h-decision">
+            <div class="banner-card-head">
+              <h2 class="titled is-orange" id="h-decision"><i class="icon icon-common icon-balance-scale" aria-hidden="true"></i>Decision</h2>
+            </div>
+            <div class="banner-card-body decide">
+              @if (decidable() && (can('entry.approve') || can('entry.return') || can('entry.reject'))) {
+                @if (can('entry.approve')) {
+                  <button type="button" class="button button-primary" (click)="approve()">
+                    <i class="icon icon-common icon-check-circle" aria-hidden="true"></i> Approve and release
+                  </button>
+                }
+                @if (can('entry.return')) {
+                  <button type="button" class="button" (click)="returnToDraft()">
+                    <i class="icon icon-common icon-pencil-alt" aria-hidden="true"></i> Return to draft
+                  </button>
+                }
+                @if (can('entry.reject')) {
+                  <button type="button" class="button button-danger" (click)="reject()">
+                    <i class="icon icon-common icon-times-circle" aria-hidden="true"></i> Decline
+                  </button>
+                }
+              } @else if (decidable()) {
+                <p>Someone else has to decide on this entry</p>
               } @else {
-                <button type="button" class="button button-small button-danger" (click)="withdraw()">Withdraw entry</button>
+                <p>This entry is not waiting for a decision</p>
               }
             </div>
+          </section>
+          @if (r.published && (can('entry.flag') || can('entry.remove'))) {
+            <section class="tint-card decision" aria-labelledby="h-released">
+              <div class="tint-card-head">
+                <h2 class="titled" id="h-released"><i class="icon icon-common icon-flag" aria-hidden="true"></i>Released entry</h2>
+              </div>
+              <div class="tint-card-body decide">
+                @if (can('entry.flag') && r.published.status !== 'removed') {
+                  @if (r.published.flag; as f) {
+                    <p class="small"><strong>{{ flagLabel(f.kind) }}.</strong> {{ f.reason }}</p>
+                    <button type="button" class="button button-small" (click)="unflag()">Take away the notice</button>
+                  } @else {
+                    <p class="small">A notice stands on the page and its answers stay</p>
+                    <button type="button" class="button button-small" (click)="flag()">Add a notice</button>
+                  }
+                }
+                @if (can('entry.remove')) {
+                  @if (r.published.status === 'removed') {
+                    <p class="small">Restoring shows the answers to the public again</p>
+                    <button type="button" class="button button-small" (click)="restore()">Restore</button>
+                  } @else {
+                    <p class="small">Removing hides the answers and keeps the paper details, the address and your reason</p>
+                    <button type="button" class="button button-small button-danger" (click)="remove()">Remove from public view</button>
+                  }
+                }
+              </div>
+            </section>
           }
           <p class="small"><a routerLink="/queue">Back to the queue</a></p>
         </div>

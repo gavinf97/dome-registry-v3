@@ -14,10 +14,18 @@ export class Training {
   protected readonly citation =
     'Farrell, G. (2026). Publishing Reusable AI/ML Models in the Life Sciences (MAQC 2026 Technical Tutorial P06). Zenodo. https://doi.org/10.5281/zenodo.22900624';
 
+  protected readonly icons: Record<string, string> = {
+    Talk: 'comments',
+    Video: 'youtube',
+    Course: 'graduation-cap',
+    Webinar: 'users',
+  };
+
   protected readonly courseLinks = [
-    { label: 'Lesson website', href: LESSON },
-    { label: 'Slides on Zenodo', href: 'https://doi.org/10.5281/zenodo.22900624' },
+    { icon: 'globe', label: 'Lesson website', href: LESSON },
+    { icon: 'documentation', label: 'Slides on Zenodo', href: 'https://doi.org/10.5281/zenodo.22900624' },
     {
+      icon: 'training',
       label: 'Record on ELIXIR TeSS',
       href: 'https://tess.elixir-europe.org/materials/publishing-reusable-ai-ml-models-in-the-life-sciences-maqc-2026-technical-tutorial-p06',
     },

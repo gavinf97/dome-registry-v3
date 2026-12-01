@@ -63,18 +63,32 @@ const COPY: Record<Exclude<MailTemplate, 'confirm-email'>, (data: AlertData) => 
     linkLabel: 'Open your entry',
     path: ownerPath(d),
   }),
+  returned: (d) => ({
+    subject: named('Your entry is a draft again', d),
+    action: 'Open your entry and read the message from the reviewer.',
+    more: [...facts(d), 'You can change the entry and send it for review again.'],
+    linkLabel: 'Open your entry',
+    path: ownerPath(d),
+  }),
+  'taken-back': (d) => ({
+    subject: named('An author took an entry back', d),
+    action: 'You do not need to review this entry now.',
+    more: facts(d),
+    linkLabel: 'Open the entry',
+    path: reviewPath(d),
+  }),
   approved: (d) => ({
-    subject: named('Your entry is published', d),
-    action: 'Read the published entry and check that it is right.',
+    subject: named('Your entry is released', d),
+    action: 'Read the released entry and check that it is right.',
     more: [
       ...facts(d),
       'You can edit it at any time, and each change is reviewed before it appears.',
     ],
-    linkLabel: 'Read the published entry',
+    linkLabel: 'Read the released entry',
     path: publicPath(d),
   }),
   rejected: (d) => ({
-    subject: named('Your entry was not accepted', d),
+    subject: named('Your entry was declined', d),
     action: 'Open your entry to read the reason.',
     more: [...facts(d), 'You can change the entry and send it for review again.'],
     linkLabel: 'Open your entry',
@@ -87,10 +101,25 @@ const COPY: Record<Exclude<MailTemplate, 'confirm-email'>, (data: AlertData) => 
     linkLabel: 'Check the correction',
     path: publicPath(d),
   }),
+  /** Queued by an earlier version only, like changes-requested. */
   withdrawn: (d) => ({
     subject: named('Your entry was withdrawn', d),
     action: 'Open your entry to read the reason.',
     more: facts(d),
+    linkLabel: 'Open your entry',
+    path: publicPath(d),
+  }),
+  flagged: (d) => ({
+    subject: named('Your entry has a notice', d),
+    action: 'Open your entry to read the notice and the reason.',
+    more: [...facts(d), 'The entry and its answers stay public.'],
+    linkLabel: 'Open your entry',
+    path: publicPath(d),
+  }),
+  removed: (d) => ({
+    subject: named('Your entry was removed', d),
+    action: 'Open your entry to read the reason.',
+    more: [...facts(d), 'The answers are no longer public, and nothing was deleted.'],
     linkLabel: 'Open your entry',
     path: publicPath(d),
   }),
@@ -118,6 +147,20 @@ const COPY: Record<Exclude<MailTemplate, 'confirm-email'>, (data: AlertData) => 
     more: ['If this is a mistake, write to the DOME Registry team.'],
     linkLabel: 'Open DOME Registry',
     path: '/',
+  }),
+  'journal-requested': (d) => ({
+    subject: 'A journal was asked for',
+    action: 'Open the requests and answer this one.',
+    more: d.journal ? [`Journal: ${d.journal}`] : [],
+    linkLabel: 'Open the requests',
+    path: '/admin/requests',
+  }),
+  'account-created': () => ({
+    subject: 'A new account was made',
+    action: 'You do not need to do anything.',
+    more: ['This email is sent at most once an hour.'],
+    linkLabel: 'Open the accounts',
+    path: '/admin/accounts',
   }),
   'waiting-reminder': (d) => ({
     subject: named('An entry is waiting for review', d),
@@ -203,7 +246,7 @@ export function renderDigest(
   const lines = items.map((item) => cleanText(COPY[item.template](item.data).subject, 200));
   const rest = total > lines.length ? [`There are ${total - lines.length} more.`] : [];
   const reviewing = items.every((item) =>
-    /^\/(queue|reviewing)/.test(COPY[item.template](item.data).path),
+    /^\/(queue|reviewing|admin)/.test(COPY[item.template](item.data).path),
   );
   const path = reviewing ? '/queue' : '/my-entries';
   return build(

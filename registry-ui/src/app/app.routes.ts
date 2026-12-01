@@ -21,7 +21,8 @@ export const routes: Routes = [
   { path: 'intro', redirectTo: '/' },
   { path: 'review', pathMatch: 'full', redirectTo: to('/browse') },
   { path: 'search', redirectTo: to('/browse') },
-  { path: 'stats', redirectTo: '/statistics' },
+  { path: 'stats', redirectTo: '/trends' },
+  { path: 'statistics', redirectTo: to('/trends') },
   { path: 'DSW', redirectTo: '/submit' },
   { path: 'teams', redirectTo: to('/about/team') },
   { path: 'team', redirectTo: to('/about/team') },
@@ -51,7 +52,7 @@ export const routes: Routes = [
     canActivate: signedIn,
     loadComponent: () => import('./pages/journals/team').then((m) => m.Team),
   },
-  { path: 'statistics', title: 'Statistics', data: ahead, loadComponent: () => import('./pages/statistics/statistics').then((m) => m.Statistics) },
+  { path: 'trends', title: 'Reporting trends', data: ahead, loadComponent: () => import('./pages/trends/trends').then((m) => m.Trends) },
   { path: 'news', title: 'News & Events', loadComponent: () => import('./pages/news/news').then((m) => m.News) },
 
   // Pages with the links of their group beside them. Some keep short addresses of their own.
@@ -153,8 +154,11 @@ export const routes: Routes = [
     canActivate: signedIn,
     loadComponent: () => import('./pages/admin/admin').then((m) => m.Admin),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'accounts' },
+      { path: '', pathMatch: 'full', redirectTo: 'overview' },
+      { path: 'overview', title: 'Administration', loadComponent: () => import('./pages/admin/overview').then((m) => m.Overview) },
+      { path: 'entries', title: 'All entries', loadComponent: () => import('./pages/admin/entries').then((m) => m.AdminEntries) },
       { path: 'accounts', title: 'Accounts', loadComponent: () => import('./pages/admin/accounts').then((m) => m.Accounts) },
+      { path: 'accounts/:id', title: 'Manage account', loadComponent: () => import('./pages/admin/account').then((m) => m.AdminAccountPage) },
       { path: 'journals', title: 'Manage journals', loadComponent: () => import('./pages/admin/journals').then((m) => m.AdminJournals) },
       { path: 'journals/:id', title: 'Manage journal', loadComponent: () => import('./pages/admin/journal').then((m) => m.AdminJournalPage) },
       { path: 'requests', title: 'Journal requests', loadComponent: () => import('./pages/admin/requests').then((m) => m.Requests) },

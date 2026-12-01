@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/../secrets"
-for name in session_key signing_key copilot_shared_key oidc_keycloak_secret; do
+for name in session_key signing_key copilot_shared_key relay_key oidc_keycloak_secret; do
   if [ -s "$name" ]; then echo "kept    $name"; else openssl rand -hex 32 | tr -d '\n' > "$name"; echo "created $name"; fi
 done
 # Provider secrets are supplied by a maintainer. An empty file means the provider is off.

@@ -6,12 +6,13 @@ import { firstValueFrom } from 'rxjs';
 import { AdminApi } from '../../core/api/admin.api';
 import { errorMessage } from '../../core/api/api-error';
 import { ReviewApi } from '../../core/api/review.api';
-import { Answer, Journal, VersionSummary } from '../../core/api/types';
+import { Answer, FlagKind, Journal, VersionSummary } from '../../core/api/types';
 import { Announcer } from '../../core/announcer';
 import { DetailsLoader, LineProblem, isDetail, slotsOf, splitId, withDetailsInPlace } from '../../core/dome/details';
 import { DOME_SECTIONS, pathCode, pathLabel } from '../../core/dome/fields';
-import { plural } from '../../core/dome/labels';
-import { plainLine } from '../../core/dome/markdown';
+import { doiAddress } from '../../core/dome/doi';
+import { flagLabel, plural } from '../../core/dome/labels';
+import { plainDoi, plainLine } from '../../core/dome/markdown';
 import { checked, val } from '../../core/dom';
 import { readDetail, savedValue } from '../../core/editor/editor-state';
 import { RegistryTitle } from '../../core/title.strategy';
@@ -25,6 +26,7 @@ import { DetailList } from '../../shared/detail-list';
 import { DetailFields } from '../../shared/detail-fields';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
+import { PageBand } from '../../shared/page-band';
 import { ReasonDialog, ReasonRequest } from '../../shared/reason-dialog';
 import { RunNotes } from '../../shared/run-notes';
 import { ScoreBar } from '../../shared/score-bar';
@@ -32,6 +34,9 @@ import { StateTag } from '../../shared/state-tag';
 import { Tab, Tabs } from '../../shared/tabs';
 import { TrailList } from '../../shared/trail-list';
 import { AccountPicker } from '../admin/account-picker';
+
+const ASKED = ['removal-requested', 'withdrawal-requested'];
+const ANSWERED = ['flagged', 'removed', 'restored', 'withdrawn', 'reinstated', 'purged'];
 
 /** One entry as a reviewer sees it. Every control follows a `can` flag from the server. */
 @Component({
@@ -49,6 +54,7 @@ import { AccountPicker } from '../admin/account-picker';
     LoadError,
     Loading,
     NgTemplateOutlet,
+    PageBand,
     ReasonDialog,
     RouterLink,
     RunNotes,
@@ -81,6 +87,9 @@ export class ReviewingPage {
   protected readonly label = pathLabel;
   protected readonly code = pathCode;
   protected readonly plural = plural;
+  protected readonly flagLabel = flagLabel;
+  protected readonly doi = doiAddress;
+  protected readonly plainDoi = plainDoi;
 
   protected readonly tab = signal('changes');
   protected readonly message = signal('');
@@ -121,6 +130,13 @@ export class ReviewingPage {
     // `accepted` is true for anything a person wrote, so this counts drafted answers only.
     return w ? Object.values(w.provenance).filter((a) => !a.accepted).length : 0;
   });
+  /** A request of the author that nobody has answered yet. The trail says so. */
+  protected readonly request = computed(() => {
+    if (!this.review.hasValue()) return null;
+    const trail = [...this.review.value().trail].sort((a, b) => b.seq - a.seq);
+    const last = trail.find((e) => ASKED.includes(e.action) || ANSWERED.includes(e.action));
+    return last && ASKED.includes(last.action) ? last : null;
+  });
   /** Only a submitted copy can be approved, sent back or declined. */
   protected readonly decidable = computed(() => this.working()?.state === 'submitted');
   protected readonly hasControls = computed(() =>
@@ -156,11 +172,11 @@ export class ReviewingPage {
     return this.working()?.provenance[path];
   }
 
-  private request(request: Omit<ReasonRequest, 'run'>, run: (reason: string) => Promise<unknown>, done: string, leave = false): void {
+  private askFor(request: Omit<ReasonRequest, 'run'>, run: (reason: string, choice: string) => Promise<unknown>, done: string, leave = false): void {
     this.ask().ask({
       ...request,
-      run: async (reason) => {
-        await run(reason);
+      run: async (reason, choice) => {
+        await run(reason, choice);
         this.message.set(done);
         this.announcer.say(done);
         if (leave) await this.router.navigateByUrl('/queue');
@@ -175,46 +191,46 @@ export class ReviewingPage {
     const w = this.working();
     if (!w) return;
     const next = (w.publishedVersion ?? 0) + 1;
-    this.request(
+    this.askFor(
       {
-        heading: `Publish version ${next}`,
-        explain: `The entry becomes public as version ${next}. The author is told. A published version cannot be changed, but a newer one can replace it.`,
+        heading: `Release version ${next}`,
+        explain: `The entry becomes public as version ${next} and the author is told. A released version cannot be changed, but a newer one can replace it.`,
         reasonLabel: 'Message to the author',
-        reasonHelp: 'The author sees this.',
+        reasonHelp: 'The author sees this',
         reasonOptional: true,
-        confirm: 'Approve and publish',
+        confirm: 'Approve and release',
         tick: 'I have read the answers and compared the drafted ones with their evidence',
       },
       (note) => firstValueFrom(this.api.approve(w.id, w.rev, note || undefined)),
-      `Version ${next} is published.`,
+      `Version ${next} is released.`,
     );
   }
 
-  protected requestChanges(): void {
+  protected returnToDraft(): void {
     const w = this.working();
     if (!w) return;
-    this.request(
+    this.askFor(
       {
-        heading: 'Request changes',
-        explain: 'The entry goes back to the author with your message. It leaves the queue until they send it again.',
+        heading: 'Return to draft',
+        explain: 'The entry goes back to its author and leaves the queue until they send it again.',
         reasonLabel: 'Message to the author',
-        reasonHelp: 'Say which answers need work and why. The author sees this.',
-        confirm: 'Send to the author',
+        reasonHelp: 'Say which answers need work and why - the author sees this above the form',
+        confirm: 'Return to draft',
       },
-      (text) => firstValueFrom(this.api.requestChanges(w.id, w.rev, text)),
-      'The author was asked for changes.',
+      (text) => firstValueFrom(this.api.returnToDraft(w.id, w.rev, text)),
+      'The entry is a draft again.',
     );
   }
 
   protected reject(): void {
     const w = this.working();
     if (!w) return;
-    this.request(
+    this.askFor(
       {
         heading: 'Decline this submission',
-        explain: 'The submission is declined. The author can revise it and send it again. A version that is already published stays online.',
+        explain: 'The author can revise it and send it again, and a version that is already released stays online.',
         reasonLabel: 'Message to the author',
-        reasonHelp: 'Give the reason. The author sees this.',
+        reasonHelp: 'Give the reason - the author sees this',
         confirm: 'Decline',
         danger: true,
       },
@@ -223,29 +239,65 @@ export class ReviewingPage {
     );
   }
 
-  protected withdraw(): void {
-    this.request(
+  protected flag(): void {
+    this.askFor(
       {
-        heading: 'Withdraw this entry',
-        explain: 'The public page shows that the entry was withdrawn, with your reason. Its address keeps working. The author is told.',
+        heading: 'Add a notice',
+        explain: 'The page, its answers and its citation stay, and the notice stands above them with your reason, the date and your name if you show it.',
+        choices: {
+          label: 'What it says',
+          options: [
+            { value: 'retracted', label: flagLabel('retracted'), help: 'The paper was retracted' },
+            { value: 'concern', label: flagLabel('concern'), help: 'Something about the paper or the entry is in doubt' },
+            { value: 'other', label: flagLabel('other'), help: 'Anything else that readers should know' },
+          ],
+        },
         reasonLabel: 'Reason, shown to the public',
-        confirm: 'Withdraw entry',
+        confirm: 'Add the notice',
         danger: true,
       },
-      (reason) => firstValueFrom(this.api.withdraw(this.id(), reason)),
-      'The entry is withdrawn.',
+      (reason, kind) => firstValueFrom(this.api.flag(this.id(), kind as FlagKind, reason)),
+      'The notice is on the page.',
     );
   }
 
-  protected reinstate(): void {
-    this.request(
+  protected unflag(): void {
+    this.askFor(
       {
-        heading: 'Reinstate this entry',
-        explain: 'The entry returns to the public lists.',
+        heading: 'Take away the notice',
+        explain: 'The page shows no notice from now on, and the history keeps that there was one.',
         reasonLabel: 'Reason',
-        confirm: 'Reinstate entry',
+        confirm: 'Take away the notice',
       },
-      (reason) => firstValueFrom(this.api.reinstate(this.id(), reason)),
+      (reason) => firstValueFrom(this.api.unflag(this.id(), reason)),
+      'The notice is gone from the page.',
+    );
+  }
+
+  protected remove(): void {
+    this.askFor(
+      {
+        heading: 'Remove from public view',
+        explain:
+          'The answers leave public view. The title, the authors, the address and your reason stay for good, and an admin can restore the entry.',
+        reasonLabel: 'Reason, shown to the public',
+        confirm: 'Remove from public view',
+        danger: true,
+      },
+      (reason) => firstValueFrom(this.api.remove(this.id(), reason)),
+      'The entry is removed from public view.',
+    );
+  }
+
+  protected restore(): void {
+    this.askFor(
+      {
+        heading: 'Restore this entry',
+        explain: 'The answers are public again, and the history keeps that the entry was removed.',
+        reasonLabel: 'Reason',
+        confirm: 'Restore',
+      },
+      (reason) => firstValueFrom(this.api.restore(this.id(), reason)),
       'The entry is public again.',
     );
   }
@@ -305,7 +357,7 @@ export class ReviewingPage {
       this.endCorrections();
       return;
     }
-    this.request(
+    this.askFor(
       {
         heading: `Correct ${plural(changed.length, details.length ? 'field' : 'answer')}`,
         explain: 'Your change is recorded under your name as a curator edit. The author is told, with your reason.',
@@ -359,7 +411,7 @@ export class ReviewingPage {
         done: `A working copy was made from version ${v.version}.`,
       },
     }[action];
-    this.request(
+    this.askFor(
       {
         heading: texts.heading,
         explain: texts.explain,
@@ -396,7 +448,7 @@ export class ReviewingPage {
   // Entry controls
 
   protected lock(locked: boolean): void {
-    this.request(
+    this.askFor(
       {
         heading: locked ? 'Lock this entry' : 'Unlock this entry',
         explain: locked
@@ -489,18 +541,18 @@ export class ReviewingPage {
   }
 
   protected purge(): void {
-    this.request(
+    this.askFor(
       {
-        heading: 'Remove this entry for good',
+        heading: 'Delete this entry for good',
         explain:
-          'Every version, draft and note is deleted. A page at the same address says that the entry was removed. Use this for legal requests only. It cannot be undone.',
+          'Every version, draft and note is deleted, and a page at the same address says so. Use this for legal requests only, because it cannot be undone.',
         reasonLabel: 'Reason, shown to the public',
-        confirm: 'Remove for good',
+        confirm: 'Delete for good',
         danger: true,
         typed: this.id(),
       },
       (reason) => firstValueFrom(this.admin.purge(this.id(), this.id(), reason)),
-      'The entry was removed.',
+      'The entry was deleted.',
       true,
     );
   }

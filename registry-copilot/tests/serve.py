@@ -1,11 +1,14 @@
-"""Runs the real service with its providers pointed at a fake one. Arguments: PORT FAKE_URL."""
+"""Runs the real service with its providers and the relay pointed at a fake one.
+
+Arguments: PORT FAKE_URL.
+"""
 
 import sys
 from dataclasses import replace
 
-from copilot.__main__ import serve
 from copilot.app import create_app
-from copilot.providers import DEFAULT_PROVIDERS, OWN_KEY_PROVIDERS
+from copilot.providers import DEFAULT_PROVIDERS, KNOWN_PROVIDERS
+from copilot.server import serve
 from copilot.settings import Settings
 
 port, fake = int(sys.argv[1]), sys.argv[2]
@@ -19,8 +22,9 @@ settings = Settings(
 serve(
     create_app(
         settings,
-        own={k: replace(p, base_url=fake) for k, p in OWN_KEY_PROVIDERS.items()},
+        own={k: replace(p, base_url=fake) for k, p in KNOWN_PROVIDERS.items()},
         default=replace(DEFAULT_PROVIDERS["deepseek"], base_url=fake),
+        relay_url=fake,
     ),
     "127.0.0.1",
     port,

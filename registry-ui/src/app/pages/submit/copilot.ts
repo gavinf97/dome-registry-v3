@@ -1,14 +1,14 @@
 import { Component, DOCUMENT, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { errorMessage, errorStatus } from '../../core/api/api-error';
 import { CopilotApi, CopilotRequestError } from '../../core/api/copilot.api';
 import { EntriesApi } from '../../core/api/entries.api';
+import { CopilotEvent, KeptRun, WorkingCopy } from '../../core/api/types';
 import { Announcer } from '../../core/announcer';
-import { DetailsLoader, isDetail, slotCount, slotsOf } from '../../core/dome/details';
+import { DetailsLoader, slotCount, slotsOf } from '../../core/dome/details';
 import { DOME_SECTIONS } from '../../core/dome/fields';
-import { checked, val } from '../../core/dom';
 import {
   DraftPatch,
   RunState,
@@ -17,48 +17,36 @@ import {
   draftId,
   draftsToSave,
   fromKept,
+  isOpen,
+  isUntouched,
   keptDrafts,
   missingDrafts,
   newRun,
   questionState,
 } from '../../core/editor/draft-answers';
+import { FillOutcome, filledNames, planFill } from '../../core/editor/fill-publication';
 import { RunMemory } from '../../core/editor/run-memory';
+import { RunResults } from '../../core/editor/run-results';
 import { RunWatch } from '../../core/editor/run-watch';
-import { KeptRun, WorkingCopy } from '../../core/api/types';
-import { KeptAnswers } from '../../shared/kept-answers';
 import { CopilotBanner } from '../../shared/copilot-banner';
-import { CopilotMark } from '../../shared/copilot-mark';
 import { LoadError } from '../../shared/load-error';
-import { InfoTip } from '../../shared/info-tip';
 import { Loading } from '../../shared/loading';
-import { Fill, Plan, planFill } from '../../core/editor/fill-publication';
-import { PUBLICATION_LABELS } from '../../core/dome/fields';
 import { RunNotes } from '../../shared/run-notes';
-import { PdfPicker } from './pdf-picker';
+import { Setup } from './setup';
 import { Steps } from './steps';
-import { SubmitSession } from './submit-session';
+import { StartedRun, SubmitSession } from './submit-session';
 
 const SAVE_AFTER_MS = 1500;
-/** The same pattern as in the API. */
-const MODEL_ID = /^[A-Za-z0-9](?:[A-Za-z0-9._:-]{0,98}[A-Za-z0-9])?$/;
 
-type Phase = 'choose' | 'running' | 'saving' | 'finished' | 'stopped' | 'failed';
+type Phase = 'loading' | 'setup' | 'running' | 'saving' | 'opening' | 'stopped' | 'failed';
 
-/** Steps 2 and 3. Chooses a model, says where the paper goes, and shows the draft arriving. */
+/**
+ * Shows a draft arriving, and opens the editor when it is there. A draft that was never started
+ * shows the setup here.
+ */
 @Component({
   selector: 'app-copilot',
-  imports: [
-    CopilotBanner,
-    CopilotMark,
-    InfoTip,
-    KeptAnswers,
-    LoadError,
-    Loading,
-    PdfPicker,
-    RouterLink,
-    RunNotes,
-    Steps,
-  ],
+  imports: [CopilotBanner, LoadError, Loading, RunNotes, Setup, Steps],
   providers: [RunWatch],
   templateUrl: './copilot.html',
   styleUrl: './copilot.scss',
@@ -67,6 +55,7 @@ export class CopilotPage {
   private readonly copilot = inject(CopilotApi);
   private readonly entries = inject(EntriesApi);
   private readonly session = inject(SubmitSession);
+  private readonly results = inject(RunResults);
   private readonly router = inject(Router);
   private readonly announcer = inject(Announcer);
   private readonly memory = inject(RunMemory);
@@ -77,39 +66,33 @@ export class CopilotPage {
 
   readonly id = input.required<string>();
   protected readonly sections = DOME_SECTIONS;
-  protected readonly val = val;
-  protected readonly checked = checked;
 
-  protected readonly options = rxResource({ stream: () => this.copilot.options() });
   protected readonly working = rxResource({
     params: () => this.id(),
     stream: ({ params }) => this.entries.working(params),
   });
 
-  protected readonly phase = signal<Phase>('choose');
-  protected readonly choice = signal('');
-  protected readonly provider = signal('');
-  protected readonly model = signal('');
-  protected readonly key = signal('');
-  protected readonly consent = signal(false);
-  protected readonly pdfs = signal<readonly File[]>([]);
-  protected readonly useFullText = signal(false);
+  protected readonly phase = signal<Phase>('loading');
   protected readonly problem = signal('');
   protected readonly run = signal<RunState>(newRun());
   protected readonly heading = computed(() => {
     switch (this.phase()) {
-      case 'choose':
-        return 'Set up your draft';
-      case 'finished':
-        return 'Your draft is ready to check';
-      case 'stopped':
-      case 'failed':
+      case 'loading':
         return 'Your draft';
+      case 'setup':
+        return 'Set up your draft';
+      case 'stopped':
+        return 'Drafting stopped';
+      case 'failed':
+        return 'Drafting did not finish';
       default:
         return 'Drafting your answers';
     }
   });
-  protected readonly kept = signal(0);
+  protected readonly paper = computed(() =>
+    this.working.hasValue() ? this.working.value().publication.title || 'Untitled draft' : '',
+  );
+  private readonly kept = signal(0);
   private abort: AbortController | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
   private saving: Promise<void> = Promise.resolve();
@@ -120,137 +103,65 @@ export class CopilotPage {
   private ending: 'done' | 'failed' | 'cancelled' = 'done';
   protected readonly stopping = signal(false);
   protected readonly stopProblem = signal('');
-  protected readonly adding = signal(false);
-  protected readonly addProblem = signal('');
-  protected readonly added = signal(0);
-  /** Publication fields that were empty and were filled from the paper. */
-  protected readonly filled = signal<string[]>([]);
-  protected readonly unsure = signal<Plan['unsure']>(null);
+  /** True for a run that ended before this page was opened, and that this page saved nothing of. */
+  protected readonly endedBefore = signal(false);
+  protected readonly lostFiles = signal(false);
   private readonly keptPaths = new Set<string>();
 
-  protected readonly resolved = computed(() =>
-    this.session.entryId() === this.id() ? this.session.resolved() : this.found(),
-  );
-  private readonly found = signal<ReturnType<SubmitSession['resolved']>>(null);
-
-  protected readonly own = computed(() =>
-    this.options.hasValue()
-      ? (this.options.value().ownKey.find((o) => o.id === this.provider()) ?? this.options.value().ownKey[0])
-      : undefined,
-  );
-  protected readonly modelReady = computed(() => MODEL_ID.test(this.model().trim()));
-  protected readonly modelProblem = computed(() =>
-    this.model().trim() && !this.modelReady() ? 'Write only the model name, without spaces or slashes.' : '',
-  );
-  protected readonly hasSource = computed(() => this.pdfs().length > 0 || this.useFullText());
-  /** What is still needed before a run can start, in words. */
-  protected readonly missing = computed(() => {
-    const missing: string[] = [];
-    if (!this.hasSource()) missing.push(this.resolved()?.fullText ? 'add a PDF or use the open full text' : 'add a PDF');
-    if (!this.choice()) missing.push('choose a model');
-    if (this.choice() === 'own' && !this.modelReady()) missing.push('give the model name');
-    if (this.choice() === 'own' && !this.key().trim()) missing.push('give your API key');
-    if (!this.consent()) missing.push('agree to send the text');
-    return missing;
-  });
-  protected readonly canStart = computed(() => this.missing().length === 0);
   /** A run of the details, started in an earlier version of the site, may still be shown. */
-  protected readonly isDetails = computed(() => this.phase() !== 'choose' && this.run().task === 'details');
+  protected readonly isDetails = computed(() => this.run().task === 'details');
   protected readonly noun = computed(() => (this.isDetails() ? 'detail' : 'answer'));
   protected readonly draftCount = computed(() => this.run().drafts.size);
-  protected readonly total = computed(() =>
-    this.isDetails() ? this.run().total || slotCount() || 1 : 21,
-  );
+  protected readonly total = computed(() => (this.isDetails() ? this.run().total || slotCount() || 1 : 21));
   protected readonly doneCount = computed(() =>
-    this.phase() === 'finished' ? this.total() : Math.min(this.total(), this.run().done),
+    this.phase() === 'opening' ? this.total() : Math.min(this.total(), this.run().done),
   );
-  protected readonly missingCount = computed(
-    () => [...this.run().drafts.values()].filter((a) => a.quote === null).length,
-  );
-
-  /** Answers of an ended run that are not in the entry and were not cleared. */
-  protected readonly offer = computed<DraftPatch[]>(() => {
-    const run = this.watch.run();
-    if (!run || run.state === 'running' || this.memory.isPutOff(run.runId)) return [];
-    if (!this.working.hasValue() || !isOpen(this.working.value())) return [];
-    return missingDrafts(run, this.working.value(), this.memory.handled(run.runId));
-  });
 
   constructor() {
-    // A run may still be going on from an earlier visit.
     effect(() => {
       const id = this.id();
-      untracked(() => void this.watch.start(id).then((run) => this.resume(run)));
+      untracked(() => {
+        this.abort?.abort();
+        this.phase.set('loading');
+        void this.open(id);
+      });
     });
     effect(() => {
       const run = this.watch.run();
       if (run) untracked(() => this.readBack(run));
     });
-    effect(() => {
-      const run = this.watch.run();
-      if (run && this.working.hasValue()) {
-        const copy = this.working.value();
-        untracked(() => this.memory.note(run, copy));
-      }
-    });
-    effect(() => {
-      if (this.session.entryId() === this.id()) this.pdfs.set(this.session.pdfs());
-    });
-    effect(() => {
-      if (this.options.hasValue() && !this.choice()) {
-        this.choice.set(this.options.value().default.available ? 'default' : 'own');
-      }
-    });
-    effect(() => {
-      if (this.resolved()?.fullText) this.useFullText.set(true);
-    });
-    // After a reload the details of the paper are gone, so look them up again.
-    effect(() => {
-      if (this.session.entryId() === this.id() || !this.working.hasValue()) return;
-      const { doi, pmid, pmcid } = this.working.value().publication;
-      const identifier = doi || pmid || pmcid;
-      if (identifier) void this.lookAgain(identifier);
-    });
     inject(DestroyRef).onDestroy(() => {
       this.abort?.abort();
       clearTimeout(this.saveTimer);
-      this.forgetKey();
     });
   }
 
-  private async lookAgain(identifier: string): Promise<void> {
-    try {
-      this.found.set(await firstValueFrom(this.entries.resolve(identifier)));
-    } catch {
-      // Only means that open full text is not offered.
+  /** A run handed over by the setup, a run from an earlier visit, the editor, or the setup. */
+  private async open(id: string): Promise<void> {
+    const started = this.session.take(id);
+    if (started) return this.consume(started);
+    const run = await this.watch.start(id);
+    if (id !== this.id() || this.phase() !== 'loading') return;
+    if (run?.state === 'running') return this.follow(run);
+    if (run?.state === 'done') return this.toEditor();
+    const copy = await firstValueFrom(this.entries.working(id)).catch(() => null);
+    if (!copy || id !== this.id() || this.phase() !== 'loading') return;
+    if (!isOpen(copy)) return this.toEditor();
+    if (run) {
+      this.run.set({ ...fromKept(run), failed: run.state === 'failed' ? 'Drafting ended early.' : '' });
+      this.endedBefore.set(missingDrafts(run, copy, this.memory.handled(run.runId)).length > 0);
+      this.phase.set(run.state === 'failed' ? 'failed' : 'stopped');
+      return;
     }
+    if (isUntouched(copy) && !copy.returned) this.phase.set('setup');
+    else await this.toEditor();
   }
 
-  private forgetKey(): void {
-    this.key.set('');
+  protected retry(): void {
+    this.working.reload();
+    this.phase.set('loading');
+    void this.open(this.id());
   }
-
-  /** Agreeing to one company does not carry over to another. */
-  protected choose(choice: 'default' | 'own'): void {
-    this.choice.set(choice);
-    this.consent.set(false);
-    if (choice === 'default') this.forgetKey();
-  }
-
-  protected chooseProvider(id: string): void {
-    this.provider.set(id);
-    this.model.set('');
-    this.consent.set(false);
-    this.forgetKey();
-  }
-
-  protected readonly hasAnswers = computed(
-    () =>
-      this.working.hasValue() &&
-      Object.entries(this.working.value().provenance).some(([id, a]) => !isDetail(id) && a.source === 'copilot'),
-  );
-  /** True after the person asked for a second draft. */
-  protected readonly redo = signal(false);
 
   protected state(path: string): { text: string; tone: string } {
     switch (questionState(this.run(), path)) {
@@ -265,59 +176,47 @@ export class CopilotPage {
     }
   }
 
-  protected async start(event: Event): Promise<void> {
-    event.preventDefault();
-    if (!this.canStart() || !this.options.hasValue()) return;
-    const own = this.choice() === 'own' ? this.own() : undefined;
+  /** The setup on this page has sent a run. */
+  protected begin(): void {
+    const started = this.session.take(this.id());
+    if (started) void this.consume(started);
+  }
+
+  protected readonly icon = computed(() => {
+    switch (this.phase()) {
+      case 'stopped':
+        return 'exclamation-circle';
+      case 'failed':
+        return 'exclamation-triangle';
+      case 'opening':
+        return 'check';
+      default:
+        return 'file-signature';
+    }
+  });
+
+  /** Shows a run that was just sent, from the setup or from "Try again". */
+  protected async consume(started: StartedRun): Promise<void> {
     this.problem.set('');
     this.run.set(newRun());
     this.watch.stop();
     this.following = false;
-    this.added.set(0);
+    this.endedBefore.set(false);
     this.stopping.set(false);
+    this.stopProblem.set('');
     this.keptPaths.clear();
     this.kept.set(0);
-    this.filled.set([]);
-    this.unsure.set(null);
     this.phase.set('running');
     this.streaming = true;
-    this.abort = new AbortController();
-    // The form is gone, so start reading at the progress.
-    setTimeout(() => {
-      this.document.getElementById('progress')?.focus({ preventScroll: true });
-      this.document.defaultView?.scrollTo({ top: 0 });
-    });
-    const key = this.key().trim();
+    this.abort = started.abort;
+    this.focusProgress();
     try {
-      const events = this.copilot.run(
-        {
-          entryId: this.id(),
-          task: 'answers',
-          choice: own ? own.id : 'default',
-          model: own ? this.model().trim() : undefined,
-          consentVersion: this.options.value().default.consentVersion,
-          pdfs: this.pdfs(),
-          useOpenFullText: this.useFullText() && !this.pdfs().length,
-          key: own ? key : undefined,
-        },
-        this.abort.signal,
-      );
-      // The run holds its own copy for one request. The field is emptied now.
-      this.forgetKey();
-      let announced = 0;
-      for await (const e of events) {
-        this.run.update((run) => applyEvent(run, e));
-        if (e.type === 'answer' || e.type === 'detail') this.scheduleSave();
-        if (this.doneCount() >= announced + 7) {
-          announced = this.doneCount();
-          this.announcer.say(`${announced} of ${this.total()} ${this.isDetails() ? 'details' : 'questions'} done`);
-        }
-        if (this.run().failed) break;
-      }
+      await this.read(started.events);
     } catch (error) {
       if (this.abort.signal.aborted) return;
       // Refused before it began: nothing runs, and the server says why.
       if (error instanceof CopilotRequestError) {
+        this.streaming = false;
         this.run.update((run) => ({ ...run, failed: error.message }));
         return this.finish('failed');
       }
@@ -326,6 +225,27 @@ export class CopilotPage {
     // The page was left, or `cancel` is at work and will finish.
     if (this.abort.signal.aborted || this.stopping()) return;
     await this.afterStream();
+  }
+
+  private async read(events: AsyncIterable<CopilotEvent>): Promise<void> {
+    let announced = 0;
+    for await (const e of events) {
+      this.run.update((run) => applyEvent(run, e));
+      if (e.type === 'answer' || e.type === 'detail') this.scheduleSave();
+      if (this.doneCount() >= announced + 7) {
+        announced = this.doneCount();
+        this.announcer.say(`${announced} of ${this.total()} ${this.isDetails() ? 'details' : 'questions'} done`);
+      }
+      if (this.run().failed) break;
+    }
+  }
+
+  /** The form is gone, so reading starts at the progress. */
+  private focusProgress(): void {
+    setTimeout(() => {
+      this.document.getElementById('progress')?.focus({ preventScroll: true });
+      this.document.defaultView?.scrollTo({ top: 0 });
+    });
   }
 
   /** The stream is over. When it broke, the run itself may still be going on. */
@@ -348,9 +268,8 @@ export class CopilotPage {
     await this.finish('failed');
   }
 
-  /** On opening the page: shows a run that is still going on. */
-  private resume(run: KeptRun | null): void {
-    if (run?.state !== 'running' || this.phase() !== 'choose') return;
+  /** Shows a run that is still going on from an earlier visit. */
+  private follow(run: KeptRun): void {
     this.run.set(newRun());
     this.keptPaths.clear();
     this.phase.set('running');
@@ -456,30 +375,6 @@ export class CopilotPage {
     }
   }
 
-  protected async addKept(): Promise<void> {
-    const run = this.watch.run();
-    if (!run) return;
-    this.adding.set(true);
-    this.addProblem.set('');
-    try {
-      const count = await this.saveDrafted(run.runId, (latest) =>
-        missingDrafts(run, latest, this.memory.handled(run.runId)),
-      );
-      this.added.set(count);
-      this.working.reload();
-      this.announcer.say(`${count} ${run.task} added`);
-    } catch (error) {
-      this.addProblem.set(errorMessage(error));
-    } finally {
-      this.adding.set(false);
-    }
-  }
-
-  protected notNow(): void {
-    const run = this.watch.run();
-    if (run) this.memory.later(run.runId);
-  }
-
   private async finish(state: 'done' | 'failed' | 'cancelled'): Promise<void> {
     const run = this.run();
     clearTimeout(this.saveTimer);
@@ -495,47 +390,47 @@ export class CopilotPage {
         return;
       }
     }
-    await this.fillPublication().catch(() => undefined);
-    this.session.clear();
-    this.phase.set(state === 'done' ? 'finished' : state === 'cancelled' ? 'stopped' : 'failed');
+    const filled = await this.fillPublication().catch((): FillOutcome => ({ filled: [], unsure: null }));
+    // Told where the answers are checked.
+    this.results.put(this.id(), {
+      ...filled,
+      notMachineLearning: run.notMachineLearning,
+      problems: run.problems,
+      kept: this.kept(),
+      noun: this.noun(),
+    });
+    if (state === 'done') {
+      this.session.clear();
+      return this.toEditor();
+    }
+    this.phase.set(state === 'cancelled' ? 'stopped' : 'failed');
     this.announcer.say(
-      state === 'done'
-        ? `Drafting finished. ${run.drafts.size} ${run.task} are ready to check.`
-        : state === 'cancelled'
-          ? `Drafting stopped. The ${run.task} so far are saved.`
-          : run.failed,
+      state === 'cancelled'
+        ? `Drafting stopped. The ${this.noun()}s so far are saved.`
+        : run.failed,
     );
+    this.focusProgress();
+  }
+
+  /** The human check. The progress page is not kept in the history, so "back" does not return to it. */
+  protected async toEditor(): Promise<void> {
+    this.phase.set('opening');
+    await this.router.navigate(['/submit', this.id()], { replaceUrl: true });
   }
 
   /** Fills empty publication fields. A fault here costs nothing: the person can type them. */
-  private async fillPublication(): Promise<void> {
+  private async fillPublication(): Promise<FillOutcome> {
     const found = this.run().publication;
-    if (!found.length) return;
+    if (!found.length) return { filled: [], unsure: null };
     const latest = await firstValueFrom(this.entries.working(this.id()));
-    if (!isOpen(latest)) return;
+    if (!isOpen(latest)) return { filled: [], unsure: null };
     const { fill, unsure } = await planFill(found, latest.publication, (identifier) =>
       firstValueFrom(this.entries.resolve(identifier)).catch(() => null),
     );
     if (Object.keys(fill).length) {
       await firstValueFrom(this.entries.save(this.id(), { rev: latest.rev, publication: fill }));
-      this.filled.set(Object.keys(fill).map((key) => PUBLICATION_LABELS[key] ?? key));
     }
-    this.unsure.set(unsure);
-  }
-
-  protected async useUnsure(): Promise<void> {
-    const id = this.unsure();
-    if (!id) return;
-    this.problem.set('');
-    try {
-      const latest = await firstValueFrom(this.entries.working(this.id()));
-      const fill: Fill = { [id.field]: id.value };
-      await firstValueFrom(this.entries.save(this.id(), { rev: latest.rev, publication: fill }));
-      this.filled.update((list) => [...list, PUBLICATION_LABELS[id.field] ?? id.field]);
-      this.unsure.set(null);
-    } catch (error) {
-      this.problem.set(errorMessage(error));
-    }
+    return { filled: filledNames(fill), unsure };
   }
 
   /** Tries again to save answers that arrived but could not be stored. */
@@ -544,11 +439,58 @@ export class CopilotPage {
     void this.finish(this.ending);
   }
 
+  /** The paper itself was the trouble, so another one is the first thing to offer. */
+  protected readonly wrongPaper = computed(() => !!this.run().notMachineLearning && !this.draftCount());
+
+  /**
+   * Back to the first step with the model as it was. A draft that knows nothing of the paper is used
+   * again. One that does stays in My entries, so that two papers never mix in one entry.
+   */
+  protected async useAnotherPaper(): Promise<void> {
+    const copy = await firstValueFrom(this.entries.working(this.id())).catch(() => null);
+    const { title, doi, pmid, pmcid } = copy?.publication ?? {};
+    const blank = !!copy && isOpen(copy) && isUntouched(copy) && !title && !doi && !pmid && !pmcid;
+    const here = this.session.entryId() === this.id();
+    if (!here) this.session.clear();
+    this.session.changePaper(blank ? this.id() : '');
+    if (!blank) return void (await this.router.navigate(['/submit']));
+    this.lostFiles.set(false);
+    this.working.reload();
+    this.phase.set('setup');
+    setTimeout(() => {
+      this.document.getElementById('h-paper')?.scrollIntoView();
+      this.document.getElementById('pdf')?.focus({ preventScroll: true });
+    });
+  }
+
+  /**
+   * Starts once more with the same files and model. A key is never kept, and files are lost with the
+   * page, so then the setup opens with what is known.
+   */
   protected again(): void {
-    this.redo.set(true);
-    this.phase.set('choose');
-    this.consent.set(false);
-    void this.watch.start(this.id());
+    const here = this.session.entryId() === this.id();
+    const model = here ? this.session.model() : null;
+    const pdfs = here ? this.session.pdfs() : [];
+    const fullText = here && !!this.session.resolved()?.fullText;
+    if (model?.choice !== 'default' || (!pdfs.length && !fullText)) {
+      this.lostFiles.set(!pdfs.length);
+      this.phase.set('setup');
+      setTimeout(() => this.document.getElementById('h-paper')?.scrollIntoView());
+      return;
+    }
+    const abort = new AbortController();
+    const events = this.copilot.run(
+      {
+        entryId: this.id(),
+        task: 'answers',
+        choice: 'default',
+        consentVersion: model.consentVersion,
+        pdfs,
+        useOpenFullText: !pdfs.length,
+      },
+      abort.signal,
+    );
+    void this.consume({ entryId: this.id(), events, abort });
   }
 
   /** How many details of one answer were drafted. */
@@ -558,15 +500,4 @@ export class CopilotPage {
     if (drafted) return { text: `${drafted} of ${slots.length} details drafted`, tone: 'is-done' };
     return { text: this.phase() === 'running' ? 'Waiting' : 'No detail drafted', tone: '' };
   }
-
-  protected readonly watchedNoun = computed(() => (this.watch.run()?.task === 'details' ? 'detail' : 'answer'));
-
-  protected open(): void {
-    void this.router.navigate(['/submit', this.id()]);
-  }
-}
-
-/** A copy that is with the reviewers is not changed. */
-function isOpen(copy: WorkingCopy): boolean {
-  return copy.state !== 'submitted' && !!copy.can['entry.edit'];
 }

@@ -17,6 +17,7 @@ import type { Account } from '../models';
 import type { Actor } from '../permissions/permissions';
 import { Alerts, AuditLog, JournalDirectory } from '../seams';
 import type { AccountDto, UpdateAccountDto } from './dto';
+import { isOwnIdentity } from './identity-signature';
 import { ConfirmationLimit } from './mail-limit';
 import { escapeRegex, FORMER } from './text';
 
@@ -62,10 +63,15 @@ export class AccountsService {
       ...(account.email ? { email: account.email } : {}),
       emailConfirmed: Boolean(account.email && account.emailConfirmedAt),
       alerts: account.alerts,
-      identities: account.identities.map((i) => ({
-        provider: i.provider,
-        linkedAt: i.linkedAt.toISOString(),
-      })),
+      // A login that was added by editing the database is never shown as the person's own.
+      identities: account.identities
+        .filter((i) => isOwnIdentity(this.config.signingKey, account._id, i))
+        .map(({ provider, linkedAt, issuer, subject }) => ({
+          provider,
+          linkedAt: linkedAt.toISOString(),
+          issuer,
+          subject,
+        })),
       isAdmin: actor.isAdmin,
       curatorOf: actor.curatorOf.map((id) => ({ id, name: names.get(id) ?? id })),
     };
@@ -229,7 +235,7 @@ export class AccountsService {
       copilotRuns: await list(
         this.runs,
         { accountId: id },
-        { _id: 0, provider: 1, model: 1, state: 1, startedAt: 1, finishedAt: 1 },
+        { _id: 0, provider: 1, model: 1, host: 1, state: 1, startedAt: 1, finishedAt: 1 },
       ),
       actions: await list(
         this.events,

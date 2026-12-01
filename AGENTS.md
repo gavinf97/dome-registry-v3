@@ -12,7 +12,7 @@ DOME Registry v3. A public database of reports on machine learning methods in bi
 | `registry-ui` | Angular site served by nginx. Calls `/api` on the same origin | `registry-ui/AGENTS.md` |
 | `registry-copilot` | Python service that drafts answers from a paper | `registry-copilot/AGENTS.md` |
 | `schema` | Pinned copy of DOME schema v1.0.0. The only copy in the project | `schema/README.md` |
-| `contracts` | `openapi.json` and the Copilot event format. The interface between services | Lead only |
+| `contracts` | API outline and the Copilot event format. The interface between services | Lead only |
 | `tools` | Database copy and migration. Never imported by a service | `tools/README.md` |
 
 The services share no code package. A type needed on both sides is written on both sides and checked against the contract.
@@ -40,6 +40,7 @@ The lab database has no login and shares its host with other services. Anyone on
 - Journal grants, linked logins, sessions and API tokens carry an HMAC made with a server key. A row with a bad HMAC is ignored and logged.
 - Audit events are hash chained for each entry.
 - The Copilot container sits on an internal network. Its only way out is the egress proxy, which allows named providers on port 443.
+- A model address that a person types is called by `model-relay`, which reads no PDF and has a proxy of its own. The API signs which host a run may call, so Copilot cannot choose one. HTTPS on port 443 only, no addresses in numbers, no private, lab or university ranges. Decision 0006.
 - Accounts are matched by issuer and subject. Never by email.
 - Every permission decision goes through `registry-ws/src/permissions`. Controllers do not check roles themselves.
 - Request bodies are DTOs with unknown fields refused. Never spread a body into a document.
@@ -72,6 +73,10 @@ One agent owns one folder at a time, in its own git worktree. Only the lead edit
 ## Save often
 
 The development computer crashes. Commit each small working step. `scripts/checkpoint.sh --loop` saves every worktree to `checkpoint/*` branches on GitHub every five minutes and changes nothing locally. To recover a lane: `git fetch origin` and `git diff HEAD origin/checkpoint/<branch>`. These branches are snapshots. Never merge one.
+
+## Memory
+
+The development computer has 15 GB of memory, and it has frozen when builds ran together. Run every build, test, lint, type check and browser through `scripts/heavy.sh`, which takes one at a time under a limit. Run tests with few workers: Jest `--runInBand`, Playwright `--workers=1`. Do not start the Docker stack or `ng serve` while other lanes work, and stop what you started.
 
 ## Before you finish
 

@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { CopilotMark } from '../../shared/copilot-mark';
 
 /**
  * Follows the Observatory's privacy notice, with what the Registry does differently: accounts,
@@ -7,7 +8,7 @@ import { RouterLink } from '@angular/router';
  */
 @Component({
   selector: 'app-about-privacy',
-  imports: [RouterLink],
+  imports: [CopilotMark, RouterLink],
   templateUrl: './privacy.html',
   styleUrl: './privacy.scss',
 })

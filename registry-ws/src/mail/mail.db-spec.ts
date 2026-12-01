@@ -136,6 +136,87 @@ describe('mail', () => {
     ]);
   });
 
+  describe('the mailbox of the admins', () => {
+    const boxed = (allowed = true) => {
+      config = {
+        ...config,
+        mail: {
+          ...config.mail,
+          adminMailbox: 'team@example.org',
+          allowlist: [...config.mail.allowlist, ...(allowed ? ['team@example.org'] : [])],
+        },
+      };
+      alerts = new MailAlerts(config, settings, jobs, people, journals);
+    };
+    const sentTo = () => transport.sent.map((m) => m.to).sort();
+
+    it('gets new submissions, once for a key, and the row holds no address', async () => {
+      boxed();
+      for (let i = 0; i < 2; i++)
+        await alerts.toReviewers(null, 'new-submission', { entry: 'abc' }, 'k');
+      expect(JSON.stringify(await rows())).not.toContain('example.org');
+      await worker().drain();
+      expect(sentTo()).toEqual(['admin@example.org', 'team@example.org']);
+    });
+
+    it('gets what is for admins only, and curators do not', async () => {
+      boxed();
+      await alerts.toAdmins('journal-requested', { journal: 'Asked' }, 'r');
+      await alerts.toAdmins('account-created', {}, 'account-created:2026-12-01T10');
+      await alerts.toAdmins('account-created', {}, 'account-created:2026-12-01T10');
+      await worker().drain();
+      expect(sentTo()).toEqual([
+        'admin@example.org',
+        'admin@example.org',
+        'team@example.org',
+        'team@example.org',
+      ]);
+      expect(transport.sent[0]!.text).toContain('Asked');
+    });
+
+    it('follows the allow list and the setting at the time it is sent', async () => {
+      boxed(false);
+      await alerts.toReviewers(null, 'new-submission', { entry: 'abc' }, 'k');
+      await worker().drain();
+      expect(sentTo()).toEqual(['admin@example.org']);
+      boxed();
+      await alerts.toReviewers(null, 'new-submission', { entry: 'abc' }, 'k2');
+      config = { ...config, mail: { ...config.mail, adminMailbox: undefined } };
+      await worker().drain();
+      expect(sentTo()).not.toContain('team@example.org');
+      expect((await rows()).filter((r) => r.to === 'mailbox:admin').map((r) => r.state)).toEqual([
+        'blocked',
+        'blocked',
+      ]);
+    });
+
+    it('refuses a row for it that somebody added', async () => {
+      boxed();
+      await jobs.create({
+        key: 'forged',
+        to: 'mailbox:admin',
+        template: 'message',
+        data: { entry: 'abc', sig: '0'.repeat(64) },
+        nextAttemptAt: new Date(0),
+        createdAt: new Date(),
+      });
+      await worker().drain();
+      expect(transport.sent).toEqual([]);
+    });
+
+    it('is not used when it is not set', async () => {
+      await alerts.toAdmins('journal-requested', {}, 'r');
+      expect((await rows()).map((r) => r.to)).toEqual([`account:${String(ADMIN)}`]);
+    });
+
+    it('still sends alerts that an earlier version queued', async () => {
+      await alerts.toAccount(OWNER, 'changes-requested', { entry: 'abc' }, 'old1');
+      await alerts.toAccount(OWNER, 'withdrawn', { entry: 'abc' }, 'old2');
+      await worker().drain();
+      expect(transport.sent).toHaveLength(2);
+    });
+  });
+
   it.each([['closed'], [null]])('writes to admins only for the journal %p', async (journal) => {
     await alerts.toReviewers(journal, 'new-submission', { entry: 'abc' }, 'k');
     await worker().drain();
@@ -338,7 +419,7 @@ describe('mail', () => {
 
   describe('waiting reminder', () => {
     const DAY = 86_400_000;
-    async function entry(days: number, state = 'submitted'): Promise<void> {
+    async function entry(days: number, state = 'submitted', over: object = {}): Promise<void> {
       const _id = new Types.ObjectId();
       const rev = new Types.ObjectId();
       const at = new Date(Date.now() - days * DAY);
@@ -350,6 +431,7 @@ describe('mail', () => {
         workingRevisionId: rev,
         createdAt: at,
         updatedAt: at,
+        ...over,
       });
       await db.model(REVISION_MODEL).create({
         _id: rev,
@@ -369,6 +451,7 @@ describe('mail', () => {
       await entry(9);
       await entry(2);
       await entry(9, 'draft');
+      await entry(9, 'submitted', { withdrawn: { by: ADMIN, at: new Date(), reason: 'x' } });
       await Promise.all([reminders.run(), reminders.run()]);
       await worker().drain();
       const sent = transport.sent.length;

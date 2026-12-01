@@ -8,6 +8,12 @@ import { computeScore } from '../../registry-ws/src/scoring/score';
 const SCHEMA = join(__dirname, '../../schema/vendor/v1.0.0/dome-registry-schema.json');
 const PUBLICATION_TEXT = ['title', 'authors', 'journal', 'year', 'doi', 'pmid', 'pmcid'];
 
+/** Old rows hold `changes_requested`, which is a draft now. */
+function reviewState(entry: Document, { state }: Document): string {
+  if (entry.withdrawn) return 'removed';
+  return state === 'changes_requested' ? 'draft' : state;
+}
+
 /** The same form as registry-ws/src/schema-document. verify.test.ts compares both when it is present. */
 export function toSchemaDocument(entry: Document, revision: Document): Document {
   const score = computeScore(revision.content);
@@ -23,7 +29,7 @@ export function toSchemaDocument(entry: Document, revision: Document): Document 
     shortid: entry.shortid,
     update: Math.max(0, (revision.versionNumber ?? 1) - 1),
     score: score.total,
-    reviewState: entry.withdrawn ? 'withdrawn' : revision.state,
+    reviewState: reviewState(entry, revision),
     public: Boolean(revision.versionNumber) && !entry.withdrawn,
     isAiGenerated: entry.isAiGenerated,
     tags,

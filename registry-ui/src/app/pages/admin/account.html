@@ -1,0 +1,225 @@
+@if (record(); as r) {
+  @let a = r.account;
+  <app-page-band icon="user" [heading]="a.name">
+    <p above class="small up"><a routerLink="/admin/accounts">Accounts</a></p>
+    <div class="marks">
+      <app-role-marks class="on-navy" [admin]="a.isAdmin" [curatorOf]="a.curatorOf" none="No role" />
+      @if (a.suspended) {
+        <span class="state is-danger"><i class="icon icon-common icon-lock" aria-hidden="true"></i> Suspended</span>
+      }
+    </div>
+  </app-page-band>
+  <div class="page">
+    @if (message()) {
+      <div class="notice is-positive"><p>{{ message() }}</p></div>
+    }
+    @if (account.error()) {
+      <app-load-error [error]="account.error()" (retry)="account.reload()" />
+    }
+
+    <div class="grid">
+      <div class="stack">
+        <section class="tint-card" aria-labelledby="details">
+          <div class="tint-card-head">
+            <h2 id="details" class="titled"><i class="icon icon-common icon-info" aria-hidden="true"></i>Details</h2>
+          </div>
+          <div class="tint-card-body">
+            <dl class="facts">
+              <dt>ORCID iD</dt>
+              <dd>
+                @if (a.orcid) {
+                  <a [href]="'https://orcid.org/' + a.orcid">{{ a.orcid }}</a>
+                } @else {
+                  Not linked
+                }
+              </dd>
+              <dt>Email</dt>
+              <dd>{{ a.email ?? 'None' }}{{ a.email && !a.emailConfirmed ? ', not confirmed' : '' }}</dd>
+              <dt>Joined</dt>
+              <dd>{{ a.createdAt | date: 'd MMM y' }}</dd>
+              <dt>Last sign in</dt>
+              <dd>{{ a.lastLoginAt ? (a.lastLoginAt | date: 'd MMM y, HH:mm') : 'Never' }}</dd>
+              <dt>Account id</dt>
+              <dd><code>{{ a.id }}</code></dd>
+            </dl>
+            <h3>Access</h3>
+            @if (isSelf()) {
+              <p class="muted">This is your own account, so another admin would have to suspend it.</p>
+            } @else {
+              <p>
+                <button type="button" class="button button-small" [class.button-danger]="!a.suspended" (click)="suspend(a)">
+                  {{ a.suspended ? 'Restore account' : 'Suspend account' }}
+                </button>
+              </p>
+            }
+          </div>
+        </section>
+
+        <section class="tint-card" aria-labelledby="entries">
+          <div class="tint-card-head">
+            <h2 id="entries" class="titled"><i class="icon icon-common icon-list" aria-hidden="true"></i>Entries ({{ a.entries }})</h2>
+          </div>
+          <div class="tint-card-body">
+            @if (r.entries.length) {
+              <ul class="plain-list entries">
+                @for (e of r.entries; track e.id) {
+                  <li>
+                    <app-state-tag [state]="e.status" />
+                    <a [routerLink]="['/reviewing', e.id]">{{ plain(e.title) || 'Untitled entry' }}</a>
+                  </li>
+                }
+              </ul>
+              <p><a routerLink="/admin/entries" [queryParams]="{ owner: a.id }">See them in the list of entries</a></p>
+            } @else {
+              <p class="muted">This person owns no entry.</p>
+            }
+          </div>
+        </section>
+      </div>
+
+      <section class="tint-card" aria-labelledby="logins">
+        <div class="tint-card-head">
+          <h2 id="logins" class="titled"><i class="icon icon-common icon-key" aria-hidden="true"></i>Logins</h2>
+        </div>
+        <div class="tint-card-body">
+          <p>
+            @if (a.isAdmin) {
+              This person is a DOME admin, which is set in the server settings and cannot be changed on the site.
+            } @else {
+              Admins are set in the server settings and cannot be made on the site, so to appoint this person add the value of a login to
+              <code>REGISTRY_ADMINS</code>.
+            }
+          </p>
+          @if (r.logins.length) {
+            <app-sign-in-ids [logins]="r.logins" />
+          } @else {
+            <p class="muted">This account has no login.</p>
+          }
+        </div>
+      </section>
+
+      <section class="tint-card wide" aria-labelledby="roles">
+        <div class="tint-card-head">
+          <h2 id="roles" class="titled"><i class="icon icon-common icon-file-signature" aria-hidden="true"></i>Curator roles</h2>
+        </div>
+        <div class="tint-card-body roles">
+          <div>
+            @if (grants().length) {
+              <ul class="plain-list rows">
+                @for (g of grants(); track g.id) {
+                  <li>
+                    <div>
+                      <strong><a [routerLink]="['/admin/journals', g.journalId]">{{ g.journal.name || g.journalId }}</a></strong>
+                      <p class="state-line">
+                        @switch (g.state) {
+                          @case ('live') {
+                            @if (works(g)) {
+                              <span class="state is-positive"><i class="icon icon-common icon-check-circle" aria-hidden="true"></i> Working</span>
+                            } @else {
+                              <span class="state is-caution"><i class="icon icon-common icon-clock" aria-hidden="true"></i> Not working yet</span>
+                            }
+                          }
+                          @case ('ended') {
+                            <span class="state"><i class="icon icon-common icon-calendar" aria-hidden="true"></i> Ended</span>
+                          }
+                          @case ('revoked') {
+                            <span class="state"><i class="icon icon-common icon-times-circle" aria-hidden="true"></i> Taken away</span>
+                          }
+                          @default {
+                            <span class="state is-danger"><i class="icon icon-common icon-exclamation-triangle" aria-hidden="true"></i> Fails its check</span>
+                          }
+                        }
+                        <span class="muted small">
+                          Since {{ g.grantedAt | date: 'd MMM y' }},
+                          @switch (g.state) {
+                            @case ('live') { {{ g.endsAt ? 'ends on ' + (g.endsAt | date: 'd MMM y') : 'no end date' }} }
+                            @case ('ended') { ended on {{ g.endsAt | date: 'd MMM y' }} }
+                            @case ('revoked') { taken away{{ g.revokedAt ? ' on ' + (g.revokedAt | date: 'd MMM y') : '' }} }
+                            @default { gives no access, so tell the maintainer }
+                          }
+                        </span>
+                      </p>
+                      @if (g.state === 'live' && !works(g)) {
+                        <p class="small">
+                          It works only while the journal has a team, so
+                          <a [routerLink]="['/admin/journals', g.journalId]">start the team of {{ g.journal.name || 'this journal' }}</a>.
+                        </p>
+                      }
+                    </div>
+                    @if (g.state === 'live') {
+                      <button type="button" class="button button-small button-danger" (click)="end(g, a)">
+                        End role<span class="visually-hidden"> for {{ g.journal.name }}</span>
+                      </button>
+                    }
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="muted">This person has never been a curator.</p>
+            }
+          </div>
+
+          <div class="give">
+            <h3>Give a curator role</h3>
+            @if (a.suspended) {
+              <p class="muted">Restore the account before you give it a role.</p>
+            } @else {
+              @for (n of [form()]; track n) {
+                <form (submit)="give($event, a)">
+                  <div class="field">
+                    <label for="role-journal">Journal</label>
+                    <p class="field-help" id="role-help">A role works only while the journal has its team started</p>
+                    <app-journal-picker inputId="role-journal" describedBy="role-help" (picked)="journal.set($event)" />
+                    @if (journal(); as j) {
+                      @if (!j.active) {
+                        <p class="small waiting">
+                          {{ j.name }} has no team yet - <a [routerLink]="['/admin/journals', j.id]">start it here</a>
+                        </p>
+                      }
+                    }
+                  </div>
+                  <div class="field">
+                    <label for="role-ends">Last day (optional)</label>
+                    <input id="role-ends" type="date" class="input input-narrow" [min]="today" [value]="endsAt()" (input)="endsAt.set(val($event))" />
+                  </div>
+                  @if (problem()) {
+                    <p class="field-error" role="alert">{{ problem() }}</p>
+                  }
+                  <button type="submit" class="button button-primary">Give the role</button>
+                </form>
+              }
+            }
+          </div>
+        </div>
+      </section>
+
+      <section class="tint-card wide" aria-labelledby="activity">
+        <div class="tint-card-head">
+          <h2 id="activity" class="titled"><i class="icon icon-common icon-history" aria-hidden="true"></i>Activity</h2>
+        </div>
+        <div class="tint-card-body">
+          @if (r.activity.length) {
+            <app-activity-list [events]="r.activity" [people]="false" />
+          } @else {
+            <p class="muted">This person has not done anything yet.</p>
+          }
+          <p class="more">
+            <a routerLink="/admin/audit" [queryParams]="{ actor: a.id }">Everything they did</a>
+            <a routerLink="/admin/audit" [queryParams]="{ stream: 'account:' + a.id }">Changes to this account</a>
+          </p>
+        </div>
+      </section>
+    </div>
+  </div>
+} @else {
+  <div class="page">
+    @if (account.error()) {
+      <h1>Account</h1>
+      <app-load-error [error]="account.error()" (retry)="account.reload()" />
+    } @else {
+      <h1 class="visually-hidden">Account</h1>
+      <app-loading label="Loading the account" />
+    }
+  </div>
+}
+<app-reason-dialog />
