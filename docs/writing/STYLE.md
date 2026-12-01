@@ -7,7 +7,7 @@ People read these pages between other tasks. Help them find the point and move o
 - Start with what the reader needs. Put background after it.
 - One sentence is the default, under a title, in a card or in an info mark. Add a second only when the reader cannot act without it.
 - Say it the way you would to a colleague. Do not add a second clause that defends or qualifies the first, such as "counted from the Registry itself".
-- Do not chain short flat sentences. Join them, or cut to the one that matters.
+- Do not chain short flat sentences. Join them, or cut to the one that matters. A hint or field help is one line with no full stop, and a spaced hyphen can hold the limits.
 - Leave out how the system works unless the reader needs it on that page.
 - Use the everyday word: use, show, start, about, because.
 - Say who does what: "A curator reviews the entry" is clearer than "the entry is reviewed".

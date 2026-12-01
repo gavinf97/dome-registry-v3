@@ -16,7 +16,7 @@ import { Fold } from './fold';
           @if (o.default.model) {
             The default here is {{ o.default.model }}, run by {{ o.default.provider }} in {{ o.default.country }}.
           } @else {
-            It is run by {{ o.default.provider }} in {{ o.default.country }}.
+            The default here is run by {{ o.default.provider }} in {{ o.default.country }}.
           }
         } @else {
           The model is named before each run.
