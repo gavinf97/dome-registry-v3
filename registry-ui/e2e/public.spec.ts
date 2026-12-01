@@ -68,7 +68,7 @@ test.describe('the journal search', () => {
   });
 
   test('offers the largest journals, then matches, and opens the marked one', async ({ page }) => {
-    const box = page.getByRole('combobox');
+    const box = page.getByRole('combobox', { name: 'Search journals' });
     await expect(page.getByRole('heading', { name: 'Where the entries are' })).toBeVisible();
     await box.focus();
     await expect(page.getByRole('listbox', { name: 'Journals with most entries' }).getByRole('option').first()).toContainText('entries');
@@ -91,7 +91,7 @@ test.describe('the journal search', () => {
   });
 
   test('searches with Enter when no journal is marked', async ({ page }) => {
-    const box = page.getByRole('combobox');
+    const box = page.getByRole('combobox', { name: 'Search journals' });
     await box.fill('proteomics');
     await box.press('Enter');
     await expect(page).toHaveURL(/\/journals\?q=proteomics$/);
@@ -103,9 +103,9 @@ test.describe('the journal search', () => {
   });
 
   test('says when nothing matches', async ({ page }) => {
-    await page.getByRole('combobox').fill('zzzz');
+    await page.getByRole('combobox', { name: 'Search journals' }).fill('zzzz');
     await expect(page.locator('app-journal-search .none')).toHaveText('No journal in the list matches');
-    await page.getByRole('combobox').press('Enter');
+    await page.getByRole('combobox', { name: 'Search journals' }).press('Enter');
     await expect(page.getByRole('heading', { name: 'No journal matches' })).toBeVisible();
   });
 });
