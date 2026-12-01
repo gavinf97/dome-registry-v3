@@ -1,4 +1,4 @@
-import { Component, input, model, signal } from '@angular/core';
+import { Component, computed, input, model, signal } from '@angular/core';
 import { fileSize, pdfProblem } from './submit-session';
 
 @Component({
@@ -15,13 +15,11 @@ import { fileSize, pdfProblem } from './submit-session';
         accept="application/pdf,.pdf"
         multiple
         [id]="inputId()"
-        [attr.aria-describedby]="inputId() + '-help'"
-        [attr.aria-invalid]="problem() ? true : null"
+        [attr.aria-describedby]="inputId() + '-help ' + inputId() + '-problem'"
+        [attr.aria-invalid]="shown() ? true : null"
         (change)="add($event)"
       />
-      @if (problem()) {
-        <p class="field-error" role="alert">{{ problem() }}</p>
-      }
+      <p class="field-error" role="alert" [id]="inputId() + '-problem'">{{ shown() }}</p>
       @if (files().length) {
         <ol class="files">
           @for (file of files(); track $index; let i = $index) {
@@ -50,6 +48,9 @@ import { fileSize, pdfProblem } from './submit-session';
       padding: var(--space-2) 0;
       border-bottom: 1px solid var(--dome-border);
     }
+    .field-error:empty {
+      display: none;
+    }
     input[type='file'] {
       padding: var(--space-2);
     }
@@ -60,7 +61,10 @@ export class PdfPicker {
   readonly label = input('PDF of the paper');
   readonly maxMb = input(20);
   readonly files = model.required<readonly File[]>();
+  /** A problem the page has found, such as no file at all. */
+  readonly error = input('');
   protected readonly problem = signal('');
+  protected readonly shown = computed(() => this.problem() || this.error());
   protected readonly size = fileSize;
 
   protected add(event: Event): void {

@@ -1,0 +1,322 @@
+<section class="tint-card" aria-labelledby="h-paper">
+  <div class="tint-card-head">
+    <h2 class="titled" id="h-paper"><i class="icon icon-common icon-publication" aria-hidden="true"></i>Your paper</h2>
+  </div>
+  <div class="tint-card-body">
+    @if (lostFiles() && !pdfs().length && !fullText()) {
+      <p class="lost"><strong>Add the PDF again</strong>, because files are only held while the page is open.</p>
+    }
+    <app-pdf-picker
+      inputId="pdf"
+      label="PDF of the paper and any supplements"
+      [maxMb]="options.hasValue() ? options.value().maxPdfMb : 20"
+      [error]="problem('pdf')"
+      [(files)]="pdfs"
+    />
+    @if (!entry()) {
+      <div class="field">
+        <div class="label-row">
+          <label for="identifier">DOI <span class="optional">optional</span></label>
+          <app-info-tip about="the DOI">A DOI fills in the paper details and sends the entry to curators of its journal.</app-info-tip>
+        </div>
+        <div class="input-row">
+          <input
+            id="identifier"
+            class="input"
+            autocomplete="off"
+            spellcheck="false"
+            aria-describedby="identifier-problem"
+            [attr.aria-invalid]="problem('identifier') ? true : null"
+            [value]="identifier()"
+            (input)="change(val($event))"
+            (keydown.enter)="lookup($event)"
+          />
+          <button type="button" class="button button-search" [disabled]="busy() === 'lookup'" (click)="lookup()">
+            <i class="icon icon-common icon-search" aria-hidden="true"></i>
+            {{ busy() === 'lookup' ? 'Looking' : 'Find paper' }}
+          </button>
+        </div>
+        <p class="field-error" id="identifier-problem" role="alert">{{ problem('identifier') }}</p>
+      </div>
+    }
+    @if (resolved(); as r) {
+      @if (entry()) {
+        @if (r.fullText) {
+          <p class="found-line">
+            <i class="icon icon-common icon-check-circle" aria-hidden="true"></i>
+            Open full text is available{{ r.licence ? ' (' + r.licence + ')' : '' }}, so you do not need a PDF
+          </p>
+        }
+      } @else {
+        <div class="found">
+          <h3>{{ r.publication.title }}</h3>
+          <p>{{ r.publication.authors }}</p>
+          <dl class="facts">
+            <dt>Year</dt>
+            <dd>{{ r.publication.year || 'Not given' }}</dd>
+            @if (r.publication.doi) {
+              <dt>DOI</dt>
+              <dd>{{ r.publication.doi }}</dd>
+            }
+            <dt>Journal</dt>
+            <dd>
+              @switch (r.journalStatus) {
+                @case ('resolved') {
+                  <strong>{{ r.journalRef?.name }}</strong>
+                  <p class="muted small">Set from the identifier, and reviews the entry</p>
+                }
+                @case ('preprint') {
+                  <strong>{{ r.publication.journal || 'Preprint' }}</strong>
+                  <p class="muted small">DOME admins review preprints</p>
+                }
+                @case ('unlisted') {
+                  <strong>{{ r.publication.journal }}</strong>
+                  <p class="muted small">This journal is not in our list, so DOME admins will review the entry</p>
+                  <app-journal-request [suggested]="r.publication.journal" />
+                }
+                @default {
+                  No journal found
+                  <p class="muted small">DOME admins review the entry</p>
+                  <app-journal-request />
+                }
+              }
+            </dd>
+            <dt>Full text</dt>
+            <dd>
+              @if (r.fullText) {
+                Open full text is available{{ r.licence ? ' (' + r.licence + ')' : '' }}, so you do not need a PDF
+              } @else {
+                No open full text was found, so DOME Copilot needs a PDF
+              }
+            </dd>
+          </dl>
+          @if (r.duplicates.length) {
+            <div class="notice is-caution">
+              <h3>This paper may already have an entry</h3>
+              <ul>
+                @for (d of r.duplicates; track d.id) {
+                  <li><a [routerLink]="['/review', d.id]">{{ d.title }}</a></li>
+                }
+              </ul>
+              <p>Continue if yours describes a different method from the same paper.</p>
+            </div>
+          }
+        </div>
+      }
+    }
+  </div>
+</section>
+
+<section class="tint-card" aria-labelledby="h-model">
+  <div class="tint-card-head">
+    <h2 class="titled" id="h-model"><i class="icon icon-common icon-cogs" aria-hidden="true"></i>The model</h2>
+  </div>
+  <div class="tint-card-body">
+    @if (options.hasValue()) {
+      @let o = options.value();
+      <fieldset class="field" [attr.aria-describedby]="'model-choice-problem'">
+        <legend class="visually-hidden">Model</legend>
+        <div class="options">
+          <div class="option" [class.is-chosen]="choice() === 'default'">
+            <div class="choice">
+              <input
+                type="radio"
+                name="choice"
+                id="choice-default"
+                [disabled]="!o.default.available"
+                [checked]="choice() === 'default'"
+                (change)="choose('default')"
+              />
+              <label for="choice-default"><strong>Default model</strong>, no charge</label>
+              <p class="field-help">
+                {{ o.default.model ? o.default.model + ', run' : 'Run' }} by {{ o.default.provider }} in {{ o.default.country }}
+              </p>
+              @if (o.default.available) {
+                <p class="usage" [class.is-low]="o.default.runsLeftToday <= 1">
+                  <i class="icon icon-common icon-chart-bar" aria-hidden="true"></i>
+                  {{ o.default.runsLeftToday }} of {{ o.default.runsPerDay }} runs left today
+                </p>
+              } @else {
+                <p class="field-error">Not available now: {{ o.default.reason }}</p>
+              }
+            </div>
+          </div>
+          <div class="option" [class.is-chosen]="choice() === 'own'">
+            <div class="choice">
+              <input type="radio" name="choice" id="choice-own" [checked]="choice() === 'own'" (change)="choose('own')" />
+              <label for="choice-own"><strong>Your own model</strong>, charged to your account</label>
+              <p class="field-help">Any OpenAI-compatible API, with your key</p>
+            </div>
+          </div>
+        </div>
+        <p class="field-error" id="model-choice-problem" role="alert">{{ problem('model') }}</p>
+      </fieldset>
+      @if (choice() === 'own') {
+        <div class="own">
+          <div class="field">
+            <label for="own-address">API address</label>
+            <p class="field-help" id="address-help">
+              {{ o.ownModel.customHosts ? 'The address of any OpenAI-compatible API, starting with https://' : 'For now only the hosts of these companies work: ' + hostNames() }}
+            </p>
+            <input
+              id="own-address"
+              type="url"
+              inputmode="url"
+              class="input"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              maxlength="200"
+              placeholder="https://api.example.org/v1"
+              aria-describedby="address-help address-problem"
+              [attr.aria-invalid]="problem('address') ? true : null"
+              [value]="address()"
+              (input)="setAddress(val($event))"
+              (blur)="leave('address')"
+            />
+            <p class="field-error" id="address-problem" role="alert">{{ problem('address') }}</p>
+            <ul class="chips" aria-label="Fill in the address of a company">
+              @for (p of o.ownModel.presets; track p.id) {
+                <li>
+                  <button type="button" class="chip" [class.is-chosen]="preset()?.id === p.id" [attr.aria-pressed]="preset()?.id === p.id" (click)="usePreset(p.baseUrl)">
+                    @if (preset()?.id === p.id) {
+                      <i class="icon icon-common icon-check" aria-hidden="true"></i>
+                    }
+                    {{ p.label }}
+                  </button>
+                </li>
+              }
+            </ul>
+          </div>
+          <div class="field">
+            <label for="own-model">Model name</label>
+            <p class="field-help" id="model-help">
+              Written as your provider does, and recorded with your answers
+              @if (preset(); as p) {
+                - <a [href]="p.modelsUrl" rel="noopener">{{ p.label }} model names</a>
+              }
+            </p>
+            <input
+              id="own-model"
+              class="input"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              maxlength="200"
+              aria-describedby="model-help model-problem"
+              [attr.aria-invalid]="problem('name') ? true : null"
+              [value]="model()"
+              (input)="model.set(val($event))"
+              (blur)="leave('name')"
+            />
+            <p class="field-error" id="model-problem" role="alert">{{ problem('name') }}</p>
+          </div>
+          <div class="field">
+            <label for="own-key">API key</label>
+            <p class="field-help" id="key-help">
+              Used for one run and never stored
+              @if (preset(); as p) {
+                - <a [href]="p.keyUrl" rel="noopener">{{ p.label }} API keys</a>
+              }
+            </p>
+            <input
+              id="own-key"
+              type="password"
+              class="input"
+              autocomplete="off"
+              spellcheck="false"
+              data-1p-ignore
+              data-lpignore="true"
+              aria-describedby="key-help key-problem"
+              [attr.aria-invalid]="problem('key') ? true : null"
+              [value]="key()"
+              (input)="key.set(val($event))"
+              (blur)="leave('key')"
+            />
+            <p class="field-error" id="key-problem" role="alert">{{ problem('key') }}</p>
+          </div>
+        </div>
+      }
+    } @else if (options.error()) {
+      <div class="notice is-caution" role="alert">
+        <p>The models could not be loaded, but you can answer by hand.</p>
+        <p><button type="button" class="button button-small" (click)="options.reload()">Try again</button></p>
+      </div>
+    } @else {
+      <p role="status" class="muted">Loading the models</p>
+    }
+  </div>
+</section>
+
+@if (options.hasValue()) {
+  @let o = options.value();
+  <section class="tint-card" aria-labelledby="h-agree">
+    <div class="tint-card-head">
+      <h2 class="titled" id="h-agree"><i class="icon icon-common icon-shield-alt" aria-hidden="true"></i>Where your paper goes</h2>
+    </div>
+    <div class="tint-card-body">
+      <p>
+        @if (choice() === 'default') {
+          The text of your paper goes to {{ o.default.provider }} in {{ o.default.country }}, so do not send a confidential paper.
+        } @else {
+          The text of your paper goes to <strong>{{ recipient() }}</strong>, under your own agreement with the company that runs it.
+        }
+      </p>
+      <details class="full">
+        <summary>Read the full notice</summary>
+        @if (choice() === 'default') {
+          <dl class="facts">
+            <dt>Company</dt>
+            <dd>{{ o.default.company }}</dd>
+            <dt>Processed in</dt>
+            <dd>{{ o.default.country }}</dd>
+            @if (o.default.model) {
+              <dt>Model</dt>
+              <dd>{{ o.default.model }}</dd>
+            }
+          </dl>
+          <ul>
+            @for (line of o.default.disclosure; track line) {
+              <li>{{ line }}</li>
+            }
+          </ul>
+        } @else {
+          <ul>
+            @for (line of o.ownModel.disclosure; track line) {
+              <li>{{ line }}</li>
+            }
+            <li>Your account is charged, and a long paper with supplements costs more.</li>
+            <li>Answers can differ from those of the default model, and neither has been shown to be better.</li>
+          </ul>
+        }
+        <p><a routerLink="/about/privacy" fragment="copilot">More about DOME Copilot and privacy</a></p>
+      </details>
+      <div class="choice agree">
+        <input
+          type="checkbox"
+          id="consent"
+          aria-describedby="consent-problem"
+          [attr.aria-invalid]="problem('consent') ? true : null"
+          [checked]="consent()"
+          (change)="consent.set(checked($event))"
+        />
+        <label for="consent">I am allowed to share this paper, and I agree to send its text to {{ recipient() }}</label>
+      </div>
+      <p class="field-error" id="consent-problem" role="alert">{{ problem('consent') }}</p>
+    </div>
+  </section>
+}
+
+@if (startProblem()) {
+  <div class="notice is-danger" role="alert"><p>{{ startProblem() }}</p></div>
+}
+<p class="by-hand">
+  Without DOME Copilot you can
+  <button type="button" class="link-button" [disabled]="!!busy()" (click)="byHand()">answer by hand</button>
+  or use the <a routerLink="/agent-skill">agent skill</a>
+</p>
+<div class="begin">
+  <button type="button" class="button button-draft" (click)="draft()">
+    <app-copilot-mark [size]="28" /> {{ busy() === 'start' ? 'Starting the draft' : 'Draft with DOME Copilot' }}
+  </button>
+</div>

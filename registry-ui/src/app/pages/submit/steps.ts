@@ -2,8 +2,8 @@ import { Component, computed, input } from '@angular/core';
 import { CopilotMark } from '../../shared/copilot-mark';
 
 /**
- * Where the person is in the submission, and who does each step. The manual route skips the two
- * steps of DOME Copilot.
+ * Where the person is in the submission, and who does each step. The manual route has no step of
+ * DOME Copilot.
  */
 @Component({
   selector: 'app-steps',
@@ -42,19 +42,30 @@ import { CopilotMark } from '../../shared/copilot-mark';
   `,
   styles: `
     ol {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-3) var(--space-5);
-      margin: 0 0 var(--space-6);
-      padding: 0 0 var(--space-4);
-      border-bottom: 3px solid var(--dome-navy);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+      gap: var(--space-2);
+      margin: 0 0 var(--space-5);
+      padding: 0;
       list-style: none;
     }
     li {
       display: flex;
       align-items: center;
-      gap: var(--space-2);
+      gap: var(--space-3);
+      padding: var(--space-2) var(--space-3);
+      border: 1px solid var(--dome-border);
+      border-bottom: 4px solid var(--dome-border);
+      border-radius: var(--radius-card);
+      background: var(--dome-surface);
       color: var(--dome-muted);
+    }
+    li.is-done {
+      border-bottom-color: var(--dome-navy);
+    }
+    li[aria-current] {
+      border-bottom-color: var(--dome-orange);
+      background: var(--dome-pale-tint);
     }
     li[aria-current] .label {
       color: var(--dome-navy);
@@ -78,6 +89,7 @@ import { CopilotMark } from '../../shared/copilot-mark';
     }
     .number {
       display: inline-flex;
+      flex: none;
       align-items: center;
       justify-content: center;
       width: 28px;
@@ -98,22 +110,20 @@ import { CopilotMark } from '../../shared/copilot-mark';
   `,
 })
 export class Steps {
-  /** `none` shows the steps before anything has started. */
-  readonly current = input.required<'none' | 'paper' | 'model' | 'draft' | 'check' | 'send'>();
+  readonly current = input.required<'setup' | 'draft' | 'check' | 'send'>();
   readonly manual = input(false);
   protected readonly steps = computed<{ key: string; label: string; who?: string }[]>(() =>
     this.manual()
       ? [
-          { key: 'paper', label: 'Paper' },
+          { key: 'setup', label: 'Paper' },
           { key: 'check', label: 'Answers' },
-          { key: 'send', label: 'Review' },
+          { key: 'send', label: 'Send for review' },
         ]
       : [
-          { key: 'paper', label: 'Paper', who: 'You' },
-          { key: 'model', label: 'Model', who: 'DOME Copilot' },
+          { key: 'setup', label: 'Paper and model', who: 'You' },
           { key: 'draft', label: 'Draft', who: 'DOME Copilot' },
           { key: 'check', label: 'Check', who: 'You' },
-          { key: 'send', label: 'Review', who: 'You send it' },
+          { key: 'send', label: 'Send for review', who: 'You' },
         ],
   );
   protected readonly index = computed(() => this.steps().findIndex((s) => s.key === this.current()));
