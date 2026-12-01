@@ -75,7 +75,7 @@ export class Trends {
   protected readonly scoreWords = computed(() => scoresSummary(this.scores()));
   protected readonly lowest = computed(() => Number(this.scores()[0]?.label ?? 0));
 
-  protected readonly means = computed(() => this.figures()?.meanByYear ?? []);
+  protected readonly means = computed(() => [...(this.figures()?.meanByYear ?? [])].sort((a, b) => (a.year < b.year ? -1 : 1)));
   protected readonly meanWords = computed(() => {
     const years = this.means().filter((y) => /^\d{4}$/.test(y.year) && y.entries > 0);
     if (!years.length) return 'No entry has a year.';
