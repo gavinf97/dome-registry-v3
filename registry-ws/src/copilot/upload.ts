@@ -19,8 +19,9 @@ import { finalize, Observable } from 'rxjs';
 import { ActorRequest } from '../seams';
 
 export const MAX_PDF_MB = 20;
-export const MAX_FILES = 4;
-export const MAX_BODY = MAX_FILES * MAX_PDF_MB * 1024 * 1024 + 64 * 1024;
+/** Any number of files. Together they have to fit the disk and memory of one run. */
+export const MAX_TOTAL_MB = 200;
+export const MAX_BODY = MAX_TOTAL_MB * 1024 * 1024 + 1024 * 1024;
 const MAX_UPLOADS = 4;
 /** Where uploads wait while a run reads them. Tests point it at a folder of their own. */
 export const uploads = { root: tmpdir() };
@@ -31,6 +32,8 @@ export interface StoredPdf {
 }
 export interface UploadRequest extends ActorRequest {
   copilotFolder?: Promise<string>;
+  /** Bytes of all files so far. The declared length can be missing. */
+  copilotBytes?: number;
   /** The person's own key, moved here from the headers. */
   modelKey?: string;
 }
@@ -54,7 +57,11 @@ function pdfOnly(seen: (bytes: number) => void): Transform {
   const good = (): boolean => head.includes('%PDF-');
   return new Transform({
     transform(chunk: Buffer, _encoding, done) {
-      seen(chunk.length);
+      try {
+        seen(chunk.length);
+      } catch (err) {
+        return done(err as Error);
+      }
       if (!checked) {
         head = Buffer.concat([head, chunk.subarray(0, 1024 - head.length)]);
         if (head.length >= 1024) {
@@ -85,7 +92,11 @@ export const pdfStorage = {
       let size = 0;
       await pipeline(
         file.stream,
-        pdfOnly((n) => (size += n)),
+        pdfOnly((n) => {
+          size += n;
+          req.copilotBytes = (req.copilotBytes ?? 0) + n;
+          if (req.copilotBytes > MAX_BODY) throw new PayloadTooLargeException();
+        }),
         createWriteStream(path, { flags: 'wx', mode: 0o600 }),
       );
       return { path, size };
@@ -108,15 +119,13 @@ export async function removeFolder(req: UploadRequest): Promise<void> {
   if (folder) await rm(folder, { recursive: true, force: true });
 }
 
-const Files = FilesInterceptor('pdf', MAX_FILES, {
+const Files = FilesInterceptor('pdf', undefined, {
   storage: pdfStorage,
   limits: {
     fieldNameSize: 32,
     fieldSize: 1024,
     fields: 6,
     fileSize: MAX_PDF_MB * 1024 * 1024,
-    files: MAX_FILES,
-    parts: MAX_FILES + 6,
     headerPairs: 10,
   },
 });
@@ -155,9 +164,9 @@ function plainFault(err: unknown): HttpException {
     return new UnsupportedMediaTypeException('One of the files is not a PDF.');
   if (status === 413)
     return new PayloadTooLargeException(
-      `Add up to ${MAX_FILES} PDF files of at most ${MAX_PDF_MB} MB each.`,
+      `Add PDF files of at most ${MAX_PDF_MB} MB each and ${MAX_TOTAL_MB} MB together.`,
     );
   return new BadRequestException(
-    `The upload could not be read. Add up to ${MAX_FILES} PDF files of at most ${MAX_PDF_MB} MB each.`,
+    `The upload could not be read. Add PDF files of at most ${MAX_PDF_MB} MB each.`,
   );
 }

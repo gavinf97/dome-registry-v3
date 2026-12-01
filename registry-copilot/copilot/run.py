@@ -35,6 +35,9 @@ LEAST_SHORT = 2_000
 # so a provider cache serves it.
 LONG_PAPER = 60_000
 PAPER_START = 30_000
+# With less room than this, more supplements are not worth reading.
+ROOM = 2_000
+MAX_NOTES = 20
 
 
 @dataclass
@@ -47,6 +50,8 @@ class Job:
     title: str | None = field(default=None, repr=False)
     thinking: bool = False
     task: str = "answers"
+    # True when the entry has no title or identifier yet.
+    publication: bool = False
 
 
 class Run:
@@ -67,6 +72,7 @@ class Run:
         self._paper = ""
         self._paper_tokens = 0
         self._findings = hostile.Findings()
+        self._left_out = 0
         short = job.ledger.priced and not job.thinking
         self._wanted = SHORT_SECTION if short else SECTION_TOKENS
         self._least = LEAST_SHORT if short else LEAST_SECTION
@@ -132,35 +138,9 @@ class Run:
                 raise fault("too_long")
             if len("".join(text.split())) < 200:
                 raise RunError("no_text", "The open full text is empty. Add the PDF instead.")
-            raw = [[text]]
+            self._documents.append(await self._made_safe(0, [text]))
         else:
-            raw = []
-            for number, path in enumerate(job.pdfs):
-                pages: list[str] = []
-                try:
-                    async with job.pdf_gate:
-                        paper = await read_paper(path)
-                    pages = paper.pages
-                    self._findings.hidden(paper.hidden, number)
-                    if paper.scans:
-                        self._findings.add("scan", number)
-                    if paper.unchecked:
-                        self._findings.add("not_drawn", number)
-                except RunError as error:
-                    if number == 0:
-                        raise
-                    await self._leave_out(number, error)
-                finally:
-                    path.unlink(missing_ok=True)
-                raw.append(pages)
-        for number, pages in enumerate(raw):
-            self._documents.append(await self._made_safe(number, pages))
-        if sum(len(p) for d in self._documents for p in d) > MAX_CHARACTERS:
-            raise RunError(
-                "too_long",
-                f"The files together are longer than {MAX_CHARACTERS:,} characters. "
-                "Remove a supplementary file.",
-            )
+            await self._read_files()
         title = strip_emails(hostile.tidy(clean(job.title))[0]) if job.title else None
         self._paper = prompts.paper_block(self._documents, title, pages=self._has_pages)
         self._paper_tokens = estimate_tokens(self._system + self._paper)
@@ -169,7 +149,52 @@ class Run:
         if self._details:
             self._evidence = detail_values.Evidence(self._documents)
 
+    async def _read_files(self) -> None:
+        """The paper, then the supplements as long as there is room for their text."""
+        used = full = 0
+        for number, path in enumerate(self._job.pdfs):
+            pages: list[str] = []
+            try:
+                if used < MAX_CHARACTERS - ROOM:
+                    pages = await self._read_file(number, path)
+                else:
+                    full += 1
+            except RunError as error:
+                if number == 0:
+                    raise
+                await self._leave_out(number, error)
+            finally:
+                path.unlink(missing_ok=True)
+            size = sum(len(p) for p in pages)
+            if used + size > MAX_CHARACTERS:
+                if number == 0:
+                    raise fault("too_long")
+                full += 1
+                pages, size = [], 0
+            used += size
+            # Left out files keep their number, because answers name a document by it.
+            self._documents.append(pages)
+        if full:
+            files = "supplementary file was" if full == 1 else "supplementary files were"
+            note = f"{full} {files} left out, because the text is as long as a run can take."
+            await self._error(RunError("too_long", note), fatal=False)
+
+    async def _read_file(self, number: int, path: Path) -> list[str]:
+        async with self._job.pdf_gate:
+            paper = await read_paper(path)
+        pages = await self._made_safe(number, paper.pages)
+        if pages:
+            self._findings.hidden(paper.hidden, number)
+            if paper.scans:
+                self._findings.add("scan", number)
+            if paper.unchecked:
+                self._findings.add("not_drawn", number)
+        return pages
+
     async def _leave_out(self, number: int, error: RunError) -> None:
+        self._left_out += 1
+        if self._left_out > MAX_NOTES:
+            return
         note = f"Supplementary file {number} was left out. {error.message}"
         await self._error(RunError(error.code, note), fatal=False)
 
@@ -187,10 +212,7 @@ class Run:
             problem = "It has very few words."
         if problem:
             error = RunError("bad_pdf", f"This file was not sent to the model. {problem}")
-            if number == 0:
-                raise error
-            await self._leave_out(number, error)
-            return []
+            raise error
         for item in found.warnings:
             self._findings.add(**item)
         self._findings.flagged += found.flagged
@@ -264,14 +286,7 @@ class Run:
         raise RunError("internal", "The model did not give answers in a usable form. Try again.")
 
     async def _check(self) -> None:
-        answer, reason = await self._ask_json(
-            prompts.gate_task(),
-            prompts.gate_schema(),
-            GATE_TOKENS,
-            LEAST_GATE,
-            parse.gate,
-            self._start_of_paper(),
-        )
+        answer, reason = await self._ask_gate()
         reason = self._guard.links(reason)
         await self._emit({"type": "gate", "isMachineLearning": answer, "reason": reason})
         if not answer:
@@ -280,6 +295,16 @@ class Run:
                 "Copilot found no machine learning method in this paper. If that is wrong, fill in "
                 "the form by hand.",
             )
+
+    async def _ask_gate(self) -> tuple[bool, str]:
+        return await self._ask_json(
+            prompts.gate_task(),
+            prompts.gate_schema(),
+            GATE_TOKENS,
+            LEAST_GATE,
+            parse.gate,
+            self._start_of_paper(),
+        )
 
     def _start_of_paper(self) -> str | None:
         """Only for our own model and a long paper."""

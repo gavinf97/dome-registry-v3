@@ -95,6 +95,12 @@ export class KeptRunDto {
     description: 'What the final check found. Each one has kind, paths, reason and changed.',
   })
   reviews!: Record<string, unknown>[];
+  @ApiProperty({
+    type: 'array',
+    items: { type: 'object', additionalProperties: true },
+    description: 'Publication details printed in the paper. Each one has field, value and page.',
+  })
+  publication!: Record<string, unknown>[];
   @ApiPropertyOptional() finishedAt?: Date;
   @ApiPropertyOptional({ description: 'When the kept answers are deleted.' }) expiresAt?: Date;
   @ApiProperty({ enum: TASKS, description: 'What the run drafted.' }) task!: Task;

@@ -298,6 +298,15 @@ describe('Copilot routes', () => {
     await until(() => leftovers().length === 0);
   });
 
+  it('takes any number of files', async () => {
+    const res = await post(
+      {},
+      Array.from({ length: 40 }, () => PDF),
+    ).expect(200);
+    expect(events(res).at(-1)).toEqual({ type: 'done', answers: 1 });
+    expect(seen[0]!.body.split('%PDF-1.4').length - 1).toBe(40);
+  });
+
   it('sends several files in order', async () => {
     const other = Buffer.from(`%PDF-1.4 second ${'y'.repeat(2000)}`);
     await post({}, [PDF, other]).expect(200);
@@ -414,7 +423,6 @@ describe('Copilot routes', () => {
     ['no open text', { useOpenFullText: 'true' }, [], 422],
     ['a file that is not a PDF', {}, [Buffer.from('<html>')], 415],
     ['a large file that is not a PDF', {}, [Buffer.alloc(3_000_000, 65)], 415],
-    ['five files', {}, [PDF, PDF, PDF, PDF, PDF], 400],
     ['a file over the limit', {}, [Buffer.concat([PDF, Buffer.alloc(20 * 1024 * 1024)])], 413],
     ['a long field', { consentVersion: 'x'.repeat(2000) }, [PDF], 413],
   ])('refuses %s', async (_name, fields, files, status) => {

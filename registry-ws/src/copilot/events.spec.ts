@@ -25,6 +25,7 @@ describe('Copilot events', () => {
     { type: 'warning', code: 'hidden_text', message: 'm', document: 0, page: null },
     { type: 'warning', code: 'ai_instructions', message: 'm', document: 1, page: 4 },
     { type: 'review', kind: 'missed', paths: ['dataset/splits'], reason: '', changed: true },
+    { type: 'publication', field: 'doi', value: '10.5555/x', page: 1 },
   ])('keeps $type unchanged', (event) => {
     expect(parseEvent(JSON.stringify(event), 'answers')).toEqual(event);
   });
@@ -44,6 +45,7 @@ describe('Copilot events', () => {
     JSON.stringify({ type: 'error', code: 'other', message: 'm', fatal: true }),
     JSON.stringify({ type: 'usage', inputTokens: 1, outputTokens: 2, costUsd: -5 }),
     JSON.stringify({ type: 'done' }),
+    JSON.stringify({ type: 'publication', field: 'journal', value: 'x', page: 1 }),
     JSON.stringify({ type: 'warning', code: 'other', message: 'm', document: 0, page: 1 }),
     JSON.stringify({ type: 'warning', code: 'scan', message: 'm', document: 0, page: 'x' }),
     JSON.stringify({

@@ -454,7 +454,6 @@ const routes: [string, RegExp, Handler][] = [
     const b = body<{ rev: number; changeNote: string }>(r);
     checkRev(w, b.rev);
     const problems = [];
-    if (!w.copy.publication.doi && !b.changeNote) problems.push({ path: 'publication/doi', message: 'Enter a DOI or PMID. If the paper has none, say why in the change note.' });
     if (w.copy.publishedVersion && !b.changeNote) problems.push({ path: 'changeNote', message: 'Say what changed in this version.' });
     if (!w.copy.score.total) problems.push({ path: 'content', message: 'Answer at least one question.' });
     if (problems.length) throw new Fail(422, 'This entry is not ready to send. Fix the points listed and try again.', { problems });
@@ -673,6 +672,11 @@ export const mockStream: typeof fetch = async (_input, init) => {
         }
         if (stateOf(now) === 'cancelled') return controller.close();
         if (stateOf(now) === 'done') {
+          if (now.task !== 'details' && !findWorking(now.entryId).copy.publication.doi) {
+            send({ type: 'publication', field: 'title', value: 'Counting invented marbles with a small model', page: 1 });
+            send({ type: 'publication', field: 'year', value: '2024', page: 1 });
+            send({ type: 'publication', field: 'doi', value: '10.5555/example.nothing', page: 1 });
+          }
           if (now.task !== 'details') {
             send({ type: 'review', kind: 'contradiction', paths: ['dataset/splits', 'evaluation/method'], reason: 'The two answers give different numbers of test points.', changed: false });
             send({ type: 'review', kind: 'missed', paths: ['optimization/regularization'], reason: 'The methods name a weight penalty.', changed: true });

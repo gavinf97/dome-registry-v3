@@ -338,7 +338,6 @@ describe('EntryWriter', () => {
       const { problems } = err.getResponse() as { problems: { path: string }[] };
       expect(problems.map((p) => p.path).sort()).toEqual([
         'content',
-        'publication/doi',
         'publication/title',
         'publication/year',
       ]);

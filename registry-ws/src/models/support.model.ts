@@ -110,6 +110,8 @@ export interface CopilotAnswers {
   details?: Record<string, unknown>[];
   /** What the final check of pipeline 2 found. */
   reviews?: Record<string, unknown>[];
+  /** Title, authors, year and identifiers that are printed in the paper. */
+  publication?: Record<string, unknown>[];
   expiresAt: Date;
 }
 
@@ -248,6 +250,7 @@ export const copilotAnswersSchema = new Schema<CopilotAnswers>(
     answers: { type: [Schema.Types.Mixed], default: [] },
     details: { type: [Schema.Types.Mixed], default: undefined },
     reviews: { type: [Schema.Types.Mixed], default: undefined },
+    publication: { type: [Schema.Types.Mixed], default: undefined },
     expiresAt: { type: Date, required: true },
   } as never,
   opts('copilot_answers'),

@@ -9,10 +9,10 @@ import json
 from functools import lru_cache
 from typing import Any
 
-from . import prompts
+from . import prompts, publication
 from .fields import NULL_TEXT, PATHS, SECTION_LABELS, SECTIONS
 
-PROMPT_VERSION = "ifca-e157c7b/p2.3"
+PROMPT_VERSION = "ifca-e157c7b/p2.4"
 KINDS = ("wrong", "unsupported", "contradiction", "repeated", "wrong_field", "missed")
 NOTE_KINDS = ("contradiction", "repeated")
 
@@ -129,6 +129,35 @@ def review_task(drafts: list[dict[str, Any]]) -> str:
     text = json.dumps(drafts, ensure_ascii=False, indent=0)
     task = _REVIEW.format(rules=_RULES, drafts=text, reminder=REMINDER, null=NULL_TEXT)
     return f"{all_questions()}\n\n{task}"
+
+
+_PUBLICATION = """
+Also copy these from the first pages of the paper, as they are printed there. They are for the paper
+itself and never for a paper it cites. Copy letter by letter. Do not complete, correct, translate or
+guess, and do not use what you know of the paper. When one is not printed, its value is "".
+
+* title: the title of the paper.
+* authors: the full names as printed, separated by "; ". All of them, or "" when you cannot give
+  all.
+* year: the year of publication, four digits.
+* doi: the DOI of this paper, starting with 10.
+* pmid: the digits after "PMID".
+* pmcid: the id that starts with PMC.
+
+Return one json object in this form, and nothing else. The values are examples:
+{"isMachineLearning": true, "reason": "One short sentence on the methods in the paper.",
+"publication": {"title": "", "authors": "", "year": "", "doi": "", "pmid": "", "pmcid": ""}}
+""".strip()
+
+
+@lru_cache(maxsize=1)
+def gate_task() -> str:
+    return f"{prompts.gate_task()}\n\n{_PUBLICATION}\n\n{REMINDER}"
+
+
+def gate_schema() -> dict[str, Any]:
+    fields = prompts.object_schema({key: {"type": "string"} for key in publication.FIELDS})
+    return prompts.object_schema({**prompts.gate_schema()["properties"], "publication": fields})
 
 
 def draft_all_schema() -> dict[str, Any]:

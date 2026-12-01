@@ -31,7 +31,7 @@ export const needsAcceptance = (p: AnswerProvenance | undefined): boolean =>
 export const isDrafted = (p: AnswerProvenance | undefined): boolean =>
   p !== undefined && DRAFTED.has(p.source);
 
-function publicationProblems({ publication, changeNote }: SubmissionInput): Problem[] {
+function publicationProblems({ publication }: SubmissionInput): Problem[] {
   const problems: Problem[] = [];
   const add = (field: string, message: string): number =>
     problems.push({ path: `publication/${field}`, message });
@@ -42,8 +42,6 @@ function publicationProblems({ publication, changeNote }: SubmissionInput): Prob
     add('year', 'Check the year of publication.');
   if (publication.doi && !DOI.test(publication.doi))
     add('doi', 'This is not a DOI. A DOI starts with 10 and has a slash, such as 10.1000/example.');
-  if (!publication.doi && !publication.pmid && !changeNote.trim())
-    add('doi', 'Enter a DOI or PMID. If the paper has none, say why in the change note.');
   return problems;
 }
 

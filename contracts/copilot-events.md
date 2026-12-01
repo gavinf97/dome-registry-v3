@@ -6,8 +6,8 @@
 
 | Part | Content |
 |---|---|
-| `request` | `{ runId, provider: 'default'|'openai'|'anthropic'|'gemini'|'mistral', model?, title?, maxCostUsd, pipeline? }`. `pipeline` is for evaluation and `registry-ws` never sends it |
-| `pdf` | 1 to 4 files. The first is the paper. 20 MB each, checked by content |
+| `request` | `{ runId, provider: 'default'|'openai'|'anthropic'|'gemini'|'mistral', model?, title?, maxCostUsd, publication?, pipeline? }`. `pipeline` is for evaluation and `registry-ws` never sends it |
+| `pdf` | One file or more, with no limit on the number. The first is the paper. 20 MB each, 200 MB together, checked by content. A supplement that would take the text over 600,000 characters is left out, with an `error` that is not fatal |
 | `text` | Optional. Open full text as plain text, in place of `pdf` |
 
 `GET /health` returns `{ status, defaultModel, defaultAvailable, promptVersion }`.
@@ -26,6 +26,7 @@ One JSON object on each line, `application/x-ndjson`. `registry-ws` passes these
 | `gate` | `isMachineLearning`: boolean, `reason` |
 | `answer` | `path` such as `dataset/provenance`, `value`, `quote` or null, `page` or null, `document`: 0 for the paper, `quoteVerified`: boolean |
 | `review` | Pipeline 2, after the answers. `kind`: `wrong`, `unsupported`, `contradiction`, `repeated`, `wrong_field`, `missed`; `paths`; `reason`; `changed`: true when the answer was replaced |
+| `publication` | Only when asked for with `publication: true`, in pipeline 2. `field`: `title`, `authors`, `year`, `doi`, `pmid`, `pmcid`; `value`; `page` or null. Printed word for word on the first two pages, or left out. A DOI is added to an entry only when its record has the same title |
 | `progress` | `done`, `total` |
 | `usage` | `inputTokens`, `outputTokens`, `costUsd` or null |
 | `error` | `code`: `bad_pdf`, `no_text`, `not_ml`, `key_refused`, `quota`, `provider_down`, `too_long`, `cost_cap`, `internal`; `message`; `fatal`: boolean |

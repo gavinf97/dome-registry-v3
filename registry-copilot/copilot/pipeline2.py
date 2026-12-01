@@ -9,10 +9,11 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
-from . import hostile, parse, prompts, prompts2
+from . import hostile, parse, prompts, prompts2, publication
+from .cost import now_utc
 from .errors import RunError
 from .fields import NULL_TEXT, PATHS, SECTIONS
-from .run import Run
+from .run import GATE_TOKENS, LEAST_GATE, Run
 from .textutil import fold
 
 log = logging.getLogger("copilot.run")
@@ -62,6 +63,12 @@ def read_review(text: str) -> tuple[list[Change], list[Note]]:
     return list(changes.values()), notes
 
 
+def read_gate(text: str) -> tuple[bool, str, dict[str, Any]]:
+    answer, reason = parse.gate(text)
+    given = parse.load_object(text).get("publication")
+    return answer, reason, given if isinstance(given, dict) else {}
+
+
 def _items(value: Any, most: int) -> list[dict[str, Any]]:
     rows = value[:most] if isinstance(value, list) else []
     return [row for row in rows if isinstance(row, dict)]
@@ -79,6 +86,25 @@ class Run2(Run):
     def __init__(self, *args: Any) -> None:
         super().__init__(*args)
         self._drafts: dict[str, parse.Answer] = {}
+
+    async def _ask_gate(self) -> tuple[bool, str]:
+        if not self._job.publication:
+            return await super()._ask_gate()
+        answer, reason, proposed = await self._ask_json(
+            prompts2.gate_task(),
+            prompts2.gate_schema(),
+            GATE_TOKENS,
+            LEAST_GATE,
+            read_gate,
+            self._start_of_paper(),
+        )
+        found = publication.check(
+            proposed, self._documents, pages=self._has_pages, newest_year=now_utc().year
+        )
+        for item in found:
+            if not self._guard.refuses(item["value"], item["value"]):
+                await self._emit({"type": "publication", **item})
+        return answer, reason
 
     async def _draft(self) -> None:
         try:

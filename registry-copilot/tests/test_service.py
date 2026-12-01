@@ -80,6 +80,57 @@ def test_open_full_text(service, fake):
     assert "@example.org" not in json.dumps([r["body"] for r in fake.requests])
 
 
+def test_any_number_of_supplements(service, fake):
+    def note(i):
+        return [
+            f"Supplementary note {i} tells of marble {i} and its glaze in full words.",
+            f"The workshop of potter {i} made it in {1900 + i}, and it was round and small.",
+            f"More on marble {i} can be read in the book of the workshop, page {i}.",
+            f"The kiln of potter {i} was hot and the glaze of marble {i} was blue.",
+        ]
+
+    extra = [make_pdf([note(i)]) for i in range(1, 26)]
+    events = service.run([paper(), *extra])
+    assert events[-1] == {"type": "done", "answers": 21}
+    assert of(events, "error") == []
+    assert of(events, "started")[0]["pages"] == 27
+    assert "[Document 25: supplementary material]" in fake.task(fake.requests[0]) + fake.task(
+        fake.requests[1]
+    )
+
+
+def test_supplements_past_the_room_for_text_are_left_out(service, fake):
+    def long(seed):
+        stems = [
+            "marble",
+            "glaze",
+            "kiln",
+            "potter",
+            "forest",
+            "tree",
+            "depth",
+            "score",
+            "split",
+            "median",
+            "feature",
+            "value",
+        ]
+
+        def line(n):
+            picks = [(n * 7919 + k * 104729 + seed * 1299709) % 999983 for k in range(8)]
+            return " ".join(f"{stems[p % 12]}{stems[p % 11]} {p % 97}" for p in picks)[:95]
+
+        return make_pdf([[line(p * 58 + i) for i in range(58)] for p in range(40)])
+
+    events = service.run([paper(), *(long(i) for i in range(1, 5))])
+    assert events[-1] == {"type": "done", "answers": 21}
+    notes = [e for e in of(events, "error") if e["code"] == "too_long"]
+    assert len(notes) == 1
+    assert notes[0]["fatal"] is False
+    assert of(events, "started")[0]["characters"] <= 600_000
+    assert empty(service.tmp)
+
+
 def test_supplementary_file_that_cannot_be_read_is_left_out(service):
     events = service.run([paper(), make_pdf([[]]), b"%PDF-1.4 broken" + b" " * 2000])
     errors = of(events, "error")
@@ -280,7 +331,6 @@ def test_a_refused_key_ends_the_run_once(service, fake):
         ({"task": None, "role": "details"}, 400),
         ({"pdfs": [b"hello"]}, 415),
         ({"pdfs": [b"x" * 5000]}, 415),
-        ({"pdfs": [paper()] * 5}, 400),
         ({"pdfs": [paper()], "text": "both"}, 400),
         ({"pdfs": [b"%PDF-" + b"0" * (20 * 1024 * 1024)]}, 413),
         ({"text": "x" * (4 * 1024 * 1024 + 1)}, 413),

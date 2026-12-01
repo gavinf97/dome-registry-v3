@@ -130,7 +130,6 @@ describe('submission rules', () => {
     ['year', pub({ year: '' }), 'publication/year'],
     ['year in words', pub({ year: 'in press' }), 'publication/year'],
     ['year far off', pub({ year: '3024' }), 'publication/year'],
-    ['no identifier', pub({ doi: '' }), 'publication/doi'],
     ['bad DOI', pub({ doi: 'doi.org/example' }), 'publication/doi'],
     ['no answers', { content: emptyContent() }, 'content'],
     ['long title', pub({ title: 'x'.repeat(LIMITS.title + 1) }), 'publication/title'],
@@ -146,11 +145,8 @@ describe('submission rules', () => {
     expect(paths(over)).toEqual([path]);
   });
 
-  it('accepts a PMID or a reason in place of a DOI', () => {
-    expect(paths(pub({ doi: '', pmid: '12345' }))).toEqual([]);
-    expect(paths({ ...pub({ doi: '' }), changeNote: 'A conference paper with no DOI' })).toEqual(
-      [],
-    );
+  it('accepts a paper without any identifier', () => {
+    expect(paths(pub({ doi: '', pmid: '', pmcid: '' }))).toEqual([]);
   });
 
   it.each(['copilot', 'agent_skill'] as const)('needs a person to accept a %s answer', (source) => {

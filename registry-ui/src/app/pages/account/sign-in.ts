@@ -13,8 +13,14 @@ import { Loading } from '../../shared/loading';
   template: `
     <div class="page">
       <div class="page-head">
-        <h1>Sign in</h1>
-        <p>You need an account to write or review entries. Reading is open to everyone.</p>
+        <h1>{{ toSubmit() ? 'Sign in to submit' : 'Sign in' }}</h1>
+        <p>
+          {{
+            toSubmit()
+              ? 'Sign in first, then add your paper. Your draft is kept in your account.'
+              : 'You need an account to write or review entries. Reading is open to everyone.'
+          }}
+        </p>
       </div>
       <div class="box">
         @if (problem()) {
@@ -82,5 +88,6 @@ export class SignIn {
   protected readonly target = computed(() =>
     localPath(this.returnTo() ?? (this.error() === 'sign_in_again' ? '/account' : '/')),
   );
+  protected readonly toSubmit = computed(() => /^\/submit(?:[/?#]|$)/.test(this.target()));
   protected readonly providers = rxResource({ stream: () => this.api.providers() });
 }

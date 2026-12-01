@@ -50,6 +50,11 @@ const EVENTS: Record<string, Record<string, Check>> = {
     reason: text(300),
     changed: bool,
   },
+  publication: {
+    field: oneOf('title', 'authors', 'year', 'doi', 'pmid', 'pmcid'),
+    value: text(20_000),
+    page: orNull(count),
+  },
   // The value is checked against schema/details below, with its path and key.
   detail: {
     path: text(100),

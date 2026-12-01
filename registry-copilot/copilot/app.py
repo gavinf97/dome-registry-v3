@@ -219,5 +219,6 @@ def _job(
         text=upload.text,
         title=upload.request.get("title"),
         task=upload.request.get("task", "answers"),
+        publication=upload.request.get("publication", False),
         thinking=priced and settings.default_thinking,
     )

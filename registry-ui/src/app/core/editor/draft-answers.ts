@@ -1,4 +1,4 @@
-import { AnswerPatch, CopilotEvent, CopilotReview, CopilotWarning, DetailPatch, KeptAnswer, KeptDetail, KeptRun, Origin, Task, WorkingCopy } from '../api/types';
+import { AnswerPatch, CopilotEvent, CopilotReview, CopilotWarning, FoundPublication, DetailPatch, KeptAnswer, KeptDetail, KeptRun, Origin, Task, WorkingCopy } from '../api/types';
 import { asText, detailId } from '../dome/details';
 import { DOME_FIELDS } from '../dome/fields';
 import { isDrafted } from '../dome/labels';
@@ -35,6 +35,7 @@ export interface RunState {
   problems: string[];
   warnings: CopilotWarning[];
   reviews: CopilotReview[];
+  publication: FoundPublication[];
   failed: string;
   finished: boolean;
 }
@@ -52,6 +53,7 @@ export function newRun(task: Task = 'answers'): RunState {
     problems: [],
     warnings: [],
     reviews: [],
+    publication: [],
     failed: '',
     finished: false,
   };
@@ -78,6 +80,10 @@ export function applyEvent(run: RunState, event: CopilotEvent): RunState {
     case 'review': {
       const { kind, paths, reason, changed } = event;
       return { ...run, reviews: [...run.reviews, { kind, paths, reason, changed }] };
+    }
+    case 'publication': {
+      const { field, value, page } = event;
+      return { ...run, publication: [...run.publication, { field, value, page }] };
     }
     case 'progress':
       return { ...run, done: Math.max(run.done, event.done), total: event.total };
@@ -122,6 +128,7 @@ export function fromKept(kept: KeptRun): RunState {
     done: drafts.size,
     warnings: kept.warnings ?? [],
     reviews: kept.reviews ?? [],
+    publication: kept.publication ?? [],
     finished: kept.state !== 'running',
   };
 }

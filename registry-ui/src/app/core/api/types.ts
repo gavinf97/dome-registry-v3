@@ -451,6 +451,13 @@ export interface CopilotReview {
   changed: boolean;
 }
 
+/** Something printed in the paper about the paper itself. */
+export interface FoundPublication {
+  field: 'title' | 'authors' | 'year' | 'doi' | 'pmid' | 'pmcid';
+  value: string;
+  page: number | null;
+}
+
 export interface KeptRun {
   runId: string;
   state: 'running' | 'done' | 'failed' | 'cancelled';
@@ -466,6 +473,7 @@ export interface KeptRun {
   details?: KeptDetail[];
   warnings?: CopilotWarning[];
   reviews?: CopilotReview[];
+  publication?: FoundPublication[];
 }
 
 export type CopilotEvent =
@@ -486,6 +494,7 @@ export type CopilotEvent =
   | ({ type: 'detail' } & KeptDetail)
   | { type: 'warning'; code: string; message: string; document: number; page: number | null }
   | ({ type: 'review' } & CopilotReview)
+  | ({ type: 'publication' } & FoundPublication)
   | { type: 'progress'; done: number; total: number }
   | { type: 'usage'; inputTokens: number; outputTokens: number; costUsd: number | null }
   | { type: 'error'; code: string; message: string; fatal: boolean }

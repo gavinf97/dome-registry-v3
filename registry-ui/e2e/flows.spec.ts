@@ -38,7 +38,7 @@ test.describe('finding entries', () => {
     ['/review', '/browse'],
     ['/search', '/browse'],
     ['/stats', '/statistics'],
-    ['/DSW', '/submit'],
+    ['/DSW', '/sign-in\\?returnTo=%2Fsubmit'],
     ['/teams', '/about/team'],
     ['/governance', '/about/governance'],
     ['/policies', '/about/policies'],
@@ -163,12 +163,51 @@ test.describe('writing an entry', () => {
     await expect(page.getByRole('heading', { name: 'My entries' })).toBeVisible();
   });
 
+  test('Submit shows nothing but the sign-in to a visitor', async ({ page }) => {
+    await page.goto('/submit');
+    await expect(page.getByRole('heading', { name: 'Sign in to submit' })).toBeVisible();
+    await expect(page.locator('main').getByText(/copilot/i)).toHaveCount(0);
+    await expect(page.locator('main input')).toHaveCount(0);
+    await expectAccessible(page);
+    await page.getByRole('button', { name: 'Continue with ORCID' }).click();
+    await expect(page.getByRole('heading', { name: 'Your paper' })).toBeVisible();
+  });
+
+  test('a paper needs no DOI and can have many supplements', async ({ page }) => {
+    await page.goto(url('/submit', 'author'));
+    const pdf = (name: string) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+    await page.getByLabel(/PDF of the paper and any supplements/).setInputFiles(
+      ['paper.pdf', ...Array.from({ length: 30 }, (_, i) => `s${i + 1}.pdf`)].map(pdf),
+    );
+    await expect(page.getByRole('button', { name: 'Remove s30.pdf' })).toBeVisible();
+    await expectAccessible(page);
+    await page.getByRole('button', { name: 'Draft with DOME Copilot' }).click();
+    await expect(page.getByRole('heading', { name: 'What DOME Copilot reads' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remove s30.pdf' })).toBeVisible();
+    await page.getByLabel(/I am allowed to share this paper/).check();
+    await page.getByRole('button', { name: 'Draft with DOME Copilot' }).click();
+    await expect(page.getByRole('heading', { name: 'Draft ready' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Filled in from the paper:.*Title, Year/)).toBeVisible();
+    await expect(page.getByText(/We could not confirm that it is for this paper/)).toBeVisible();
+    await expectAccessible(page);
+  });
+
+  test('an entry can be started by hand with nothing, and a wrong DOI says how to go on', async ({ page }) => {
+    await page.goto(url('/submit', 'author'));
+    await page.getByLabel(/DOI, PubMed ID/).fill('10.5555/nothing');
+    await page.getByRole('button', { name: 'Answer by hand' }).click();
+    await expect(page.locator('#identifier-problem')).toContainText('empty the field');
+    await page.getByLabel(/DOI, PubMed ID/).fill('');
+    await page.getByRole('button', { name: 'Answer by hand' }).click();
+    await expect(page.getByRole('heading', { name: 'Untitled draft' })).toBeVisible();
+  });
+
   test('from a DOI through Copilot to review', async ({ page }) => {
     await page.goto(url('/submit', 'author'));
     await expect(page.getByRole('img', { name: 'DOME Copilot' })).toBeVisible();
     await page.getByRole('button', { name: 'Draft with DOME Copilot' }).click();
-    await expect(page.getByText('Find the paper first. Enter its identifier')).toBeVisible();
-    await expect(page.getByLabel(/DOI, PubMed ID/)).toBeFocused();
+    await expect(page.getByRole('alert').filter({ hasText: 'Add the PDF of the paper' })).toBeVisible();
+    await expect(page.getByLabel(/PDF of the paper and any supplements/)).toBeFocused();
     await page.getByLabel(/DOI, PubMed ID/).fill('10.5555/example.4499');
     await page.getByRole('button', { name: 'Find paper' }).click();
     await expect(page.getByText('Set from the identifier').first()).toBeVisible();

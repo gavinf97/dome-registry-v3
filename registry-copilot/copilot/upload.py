@@ -12,16 +12,17 @@ from python_multipart.multipart import MultipartParser, parse_options_header
 from .pdf import has_magic
 from .providers import MODEL_ID, OWN_KEY_PROVIDERS
 
-MAX_FILES = 4
 MAX_FILE = 20 * 1024 * 1024
 MAX_TEXT = 4 * 1024 * 1024
 MAX_REQUEST = 8 * 1024
 MAX_HEADERS = 4 * 1024
-MAX_BODY = MAX_FILES * MAX_FILE + MAX_TEXT + 64 * 1024
+# Any number of files. They wait in memory, so together they have a limit.
+MAX_TOTAL = 200 * 1024 * 1024
+MAX_BODY = MAX_TOTAL + MAX_TEXT + 1024 * 1024
 UPLOAD_SECONDS = 120
 TASKS = ("answers", "details")
 PIPELINES = ("1", "2")
-_FIELDS = {"runId", "task", "provider", "model", "title", "maxCostUsd", "pipeline"}
+_FIELDS = {"runId", "task", "provider", "model", "title", "maxCostUsd", "pipeline", "publication"}
 
 
 class BadUpload(Exception):
@@ -94,8 +95,6 @@ class _Reader:
 
     def _ready(self) -> None:
         if self._kind == "pdf":
-            if len(self.pdfs) >= MAX_FILES:
-                raise BadUpload(400, f"Add at most {MAX_FILES} files.")
             path = self._folder / f"{len(self.pdfs)}.pdf"
             self._handle = path.open("xb")
             self.pdfs.append(path)
@@ -149,6 +148,7 @@ def _check_request(raw: bytes | None) -> dict[str, Any]:
         not isinstance(data.get("runId"), str)
         or not 1 <= len(data["runId"]) <= 64
         or data.get("task", "answers") not in TASKS
+        or not isinstance(data.get("publication", False), bool)
         or data.get("pipeline") not in (None, *PIPELINES)
         or data.get("provider") not in ("default", *OWN_KEY_PROVIDERS)
         or isinstance(cost, bool)

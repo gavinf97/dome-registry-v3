@@ -268,6 +268,20 @@
           <p>{{ run().notMachineLearning }} Check that you chose the right paper.</p>
         </div>
       }
+      @if (filled().length) {
+        <div class="notice is-positive">
+          <p><strong>Filled in from the paper:</strong> {{ filled().join(', ') }}. Check them in the entry.</p>
+        </div>
+      }
+      @if (unsure(); as id) {
+        <div class="notice is-caution">
+          <p>
+            The paper shows the identifier {{ id.value }}. We could not confirm that it is for this paper, so it was
+            not added.
+            <button type="button" class="link-button" (click)="useUnsure()">Add it</button>
+          </p>
+        </div>
+      }
       <app-run-notes [level]="3" [warnings]="run().warnings" [reviews]="run().reviews" />
       @for (text of run().problems; track $index) {
         <div class="notice is-caution"><p>{{ text }}</p></div>

@@ -118,7 +118,12 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/my-entries/my-entries').then((m) => m.MyEntries),
   },
 
-  { path: 'submit', title: 'Submit', loadComponent: () => import('./pages/submit/submit').then((m) => m.Submit) },
+  {
+    path: 'submit',
+    title: 'Submit',
+    canActivate: signedIn,
+    loadComponent: () => import('./pages/submit/submit').then((m) => m.Submit),
+  },
   {
     path: 'submit/:id/copilot',
     title: 'Draft with DOME Copilot',

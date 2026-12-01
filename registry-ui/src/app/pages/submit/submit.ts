@@ -38,7 +38,6 @@ export class Submit {
   protected readonly val = val;
   protected readonly identifier = signal('');
   protected readonly title = signal('');
-  protected readonly byTitle = signal(false);
   protected readonly resolved = signal<Resolved | null>(null);
   protected readonly lookedUp = signal('');
   protected readonly pdfs = signal<readonly File[]>([]);
@@ -46,9 +45,8 @@ export class Submit {
   protected readonly startProblem = signal('');
   protected readonly busy = signal<'' | 'lookup' | 'start'>('');
 
-  protected readonly ready = computed(() =>
-    this.byTitle() ? this.title().trim() !== '' : this.resolved() !== null,
-  );
+  /** DOME Copilot needs something to read. By hand, a person can start with nothing. */
+  protected readonly ready = computed(() => this.pdfs().length > 0 || this.resolved() !== null);
 
   protected readonly drafts = rxResource({
     params: () => this.auth.signedIn(),
@@ -61,11 +59,18 @@ export class Submit {
     stream: ({ params }) => (params ? this.copilot.options().pipe(catchError(() => of(null))) : of(null)),
   });
 
-  protected async lookup(event: Event): Promise<void> {
-    event.preventDefault();
+  /** A paper that was found belongs to the identifier it was found by. */
+  protected change(identifier: string): void {
+    this.identifier.set(identifier);
+    this.resolved.set(null);
+    this.lookupProblem.set('');
+  }
+
+  protected async lookup(event?: Event): Promise<void> {
+    event?.preventDefault();
     const identifier = this.identifier().trim();
     if (!identifier) {
-      this.lookupProblem.set('Enter a DOI, a PubMed ID, a PubMed Central ID or a web address.');
+      this.lookupProblem.set('Enter an identifier to look up. You can also go on without one.');
       return;
     }
     this.busy.set('lookup');
@@ -77,7 +82,7 @@ export class Submit {
       this.lookedUp.set(identifier);
       this.announcer.say(`Found: ${found.publication.title}`);
     } catch (error) {
-      this.lookupProblem.set(errorMessage(error));
+      this.lookupProblem.set(`${errorMessage(error)} To go on without it, empty the field.`);
     } finally {
       this.busy.set('');
     }
@@ -85,16 +90,26 @@ export class Submit {
 
   protected async start(route: 'copilot' | 'manual'): Promise<void> {
     if (this.busy()) return;
-    if (!this.ready()) {
-      this.askForPaper();
+    this.startProblem.set('');
+    // An identifier that was typed and not looked up yet is looked up now.
+    if (this.identifier().trim() && !this.resolved()) {
+      await this.lookup();
+      if (!this.resolved()) {
+        this.document.getElementById('identifier')?.focus();
+        return;
+      }
+    }
+    if (route === 'copilot' && !this.ready()) {
+      this.startProblem.set('Add the PDF of the paper, or find the paper by its DOI.');
+      this.document.getElementById('pdf')?.focus();
       return;
     }
     this.busy.set('start');
-    this.startProblem.set('');
     try {
-      const body = this.byTitle()
-        ? { publication: { title: this.title().trim() } }
-        : { identifier: this.lookedUp() };
+      const title = this.title().trim();
+      const body = this.resolved()
+        ? { identifier: this.lookedUp() }
+        : { publication: title ? { title } : {} };
       const working = await firstValueFrom(this.api.create(body));
       this.session.start(working.id, this.resolved(), this.pdfs());
       await this.router.navigate(
@@ -105,13 +120,5 @@ export class Submit {
     } finally {
       this.busy.set('');
     }
-  }
-
-  /** Says what is missing at the field that needs it. */
-  private askForPaper(): void {
-    const field = this.byTitle() ? 'title' : 'identifier';
-    if (this.byTitle()) this.startProblem.set('Give the title of the paper first.');
-    else this.lookupProblem.set('Find the paper first. Enter its identifier and choose "Find paper".');
-    this.document.getElementById(field)?.focus();
   }
 }

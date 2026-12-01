@@ -172,6 +172,9 @@ export class CopilotService {
           provider: own ? own.id : 'default',
           ...(own ? { model: run.model } : {}),
           ...(target.title ? { title: target.title } : {}),
+          ...(dto.task !== 'details' && !(target.title && (target.pmcid ?? target.identifier))
+            ? { publication: true }
+            : {}),
           maxCostUsd: own ? 0 : MAX_RUN_USD,
         },
         pdfs,
@@ -239,6 +242,7 @@ export class CopilotService {
           await this.keep(run, event, 'details');
         }
         if (event.type === 'review') await this.keep(run, event, 'reviews');
+        if (event.type === 'publication') await this.keep(run, event, 'publication');
         if (event.type === 'warning') await this.warn(run, event, ++warned);
         if (event.type === 'started' && event.promptVersion !== run.promptVersion)
           await this.setPromptVersion(run, event.promptVersion as string);
@@ -286,7 +290,11 @@ export class CopilotService {
     ]).finally(() => stop.abort());
   }
 
-  private async keep(run: CopilotRun, event: CopilotEvent, field: Task | 'reviews'): Promise<void> {
+  private async keep(
+    run: CopilotRun,
+    event: CopilotEvent,
+    field: Task | 'reviews' | 'publication',
+  ): Promise<void> {
     const draft: Record<string, unknown> = { ...event };
     delete draft.type;
     await this.kept
@@ -349,6 +357,7 @@ export class CopilotService {
         startedAt: run.startedAt,
         warnings: explain(run.warnings ?? []),
         reviews: kept?.reviews ?? [],
+        publication: kept?.publication ?? [],
         ...(run.finishedAt ? { finishedAt: run.finishedAt } : {}),
         ...(kept ? { expiresAt: kept.expiresAt } : {}),
         ...(task === 'details'

@@ -31,6 +31,8 @@ import { AboutCopilot } from '../../shared/about-copilot';
 import { CopilotMark } from '../../shared/copilot-mark';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
+import { Fill, Plan, planFill } from '../../core/editor/fill-publication';
+import { PUBLICATION_LABELS } from '../../core/dome/fields';
 import { RunNotes } from '../../shared/run-notes';
 import { PdfPicker } from './pdf-picker';
 import { Steps } from './steps';
@@ -110,6 +112,9 @@ export class CopilotPage {
   protected readonly adding = signal(false);
   protected readonly addProblem = signal('');
   protected readonly added = signal(0);
+  /** Publication fields that were empty and were filled from the paper. */
+  protected readonly filled = signal<string[]>([]);
+  protected readonly unsure = signal<Plan['unsure']>(null);
   private readonly keptPaths = new Set<string>();
 
   protected readonly resolved = computed(() =>
@@ -257,6 +262,8 @@ export class CopilotPage {
     this.stopping.set(false);
     this.keptPaths.clear();
     this.kept.set(0);
+    this.filled.set([]);
+    this.unsure.set(null);
     this.phase.set('running');
     this.streaming = true;
     this.abort = new AbortController();
@@ -344,6 +351,7 @@ export class CopilotPage {
       model: read.model,
       task: read.task,
       drafts: new Map([...run.drafts, ...read.drafts]),
+      publication: run.publication.length ? run.publication : read.publication,
       done: Math.max(run.done, read.done),
     }));
   }
@@ -472,6 +480,7 @@ export class CopilotPage {
         return;
       }
     }
+    await this.fillPublication().catch(() => undefined);
     this.session.clear();
     this.phase.set(state === 'done' ? 'finished' : state === 'cancelled' ? 'stopped' : 'failed');
     this.announcer.say(
@@ -481,6 +490,37 @@ export class CopilotPage {
           ? `Drafting stopped. The ${run.task} so far are saved.`
           : run.failed,
     );
+  }
+
+  /** Fills empty publication fields. A fault here costs nothing: the person can type them. */
+  private async fillPublication(): Promise<void> {
+    const found = this.run().publication;
+    if (!found.length) return;
+    const latest = await firstValueFrom(this.entries.working(this.id()));
+    if (!isOpen(latest)) return;
+    const { fill, unsure } = await planFill(found, latest.publication, (identifier) =>
+      firstValueFrom(this.entries.resolve(identifier)).catch(() => null),
+    );
+    if (Object.keys(fill).length) {
+      await firstValueFrom(this.entries.save(this.id(), { rev: latest.rev, publication: fill }));
+      this.filled.set(Object.keys(fill).map((key) => PUBLICATION_LABELS[key] ?? key));
+    }
+    this.unsure.set(unsure);
+  }
+
+  protected async useUnsure(): Promise<void> {
+    const id = this.unsure();
+    if (!id) return;
+    this.problem.set('');
+    try {
+      const latest = await firstValueFrom(this.entries.working(this.id()));
+      const fill: Fill = { [id.field]: id.value };
+      await firstValueFrom(this.entries.save(this.id(), { rev: latest.rev, publication: fill }));
+      this.filled.update((list) => [...list, PUBLICATION_LABELS[id.field] ?? id.field]);
+      this.unsure.set(null);
+    } catch (error) {
+      this.problem.set(errorMessage(error));
+    }
   }
 
   /** Tries again to save answers that arrived but could not be stored. */

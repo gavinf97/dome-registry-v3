@@ -1,97 +1,47 @@
 <app-copilot-banner heading="Submit with DOME Copilot" />
 <div class="page">
-  @if (!auth.loaded()) {
-    <p role="status">Checking your sign-in</p>
-  } @else if (!auth.signedIn()) {
-    @if (auth.unavailable()) {
-      <div class="notice is-caution" role="alert">
-        <p>We could not check whether you are signed in. <button type="button" class="link-button" (click)="auth.refresh()">Try again</button></p>
-      </div>
-    }
-    <div class="card start-card">
-      <a class="button button-primary" routerLink="/sign-in" [queryParams]="{ returnTo: '/submit' }">
-        <app-copilot-mark /> Sign in to draft with DOME Copilot
-      </a>
-      <p>
-        An account keeps your draft
-        <app-info-tip about="signing in">You sign in with a service you already use, such as ORCID.</app-info-tip>
-      </p>
-    </div>
-    <section class="card" aria-labelledby="happens">
-      <h2 id="happens">What happens</h2>
-      <ol class="how">
-        <li>
-          <strong>Paper</strong>
-          <span>You give its DOI or PDF.</span>
-        </li>
-        <li>
-          <strong>Model</strong>
-          <span>You see which model is used and agree.</span>
-        </li>
-        <li>
-          <strong>Draft</strong>
-          <span>DOME Copilot drafts the 21 answers.</span>
-        </li>
-        <li>
-          <strong>Check</strong>
-          <span>You accept, edit or clear each one.</span>
-        </li>
-        <li>
-          <strong>Review</strong>
-          <span>A curator or DOME admin reviews it.</span>
-        </li>
-      </ol>
-      <p class="muted small">
-        You can also answer by hand after you sign in, or use the
-        <a routerLink="/agent-skill">DOME agent skill</a>, which is a prototype.
-      </p>
-    </section>
-    <app-about-copilot />
-  } @else {
     <app-steps current="paper" />
     <div class="with-aside">
       <div>
+        <section aria-labelledby="file">
+          <h2 id="file">Your paper</h2>
+          <app-pdf-picker inputId="pdf" label="PDF of the paper and any supplements" [(files)]="pdfs" />
+        </section>
+
         <section aria-labelledby="which">
-          <h2 id="which">Which paper?</h2>
-          @if (!byTitle()) {
-            <form (submit)="lookup($event)" novalidate>
-              <div class="field">
-                <label for="identifier">DOI, PubMed ID, PubMed Central ID or web address</label>
-                <p class="field-help" id="identifier-help">For example 10.5555/example.2031</p>
-                <div class="input-row">
-                  <input
-                    id="identifier"
-                    class="input"
-                    autocomplete="off"
-                    spellcheck="false"
-                    aria-describedby="identifier-help identifier-problem"
-                    [attr.aria-invalid]="lookupProblem() ? true : null"
-                    [value]="identifier()"
-                    (input)="identifier.set(val($event))"
-                  />
-                  <button type="submit" class="button" [class.button-primary]="!resolved()" [disabled]="busy() === 'lookup'">
-                    {{ busy() === 'lookup' ? 'Looking' : 'Find paper' }}
-                  </button>
-                </div>
-                <p class="field-error" id="identifier-problem" role="alert">{{ lookupProblem() }}</p>
-              </div>
-            </form>
-            <p>
-              <button type="button" class="link-button" (click)="byTitle.set(true); resolved.set(null)">
-                The paper has no identifier yet
-              </button>
-            </p>
-          } @else {
+          <h2 id="which">
+            DOI <span class="optional">optional</span>
+            <app-info-tip about="the DOI"
+              >It fills in the title, authors and journal for you, and sends the entry to the curators of that journal.
+              Without it, DOME admins review the entry.</app-info-tip
+            >
+          </h2>
+          <form (submit)="lookup($event)" novalidate>
             <div class="field">
-              <label for="title">Title of the paper</label>
-              <p class="field-help" id="title-help">
-                You can add the other details later. Sending for review needs a DOI, or a reason why there is none.
-              </p>
-              <input id="title" class="input" aria-describedby="title-help" [value]="title()" (input)="title.set(val($event))" />
+              <label for="identifier">DOI, PubMed ID, PubMed Central ID or web address</label>
+              <div class="input-row">
+                <input
+                  id="identifier"
+                  class="input"
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-describedby="identifier-problem"
+                  [attr.aria-invalid]="lookupProblem() ? true : null"
+                  [value]="identifier()"
+                  (input)="change(val($event))"
+                />
+                <button type="submit" class="button" [disabled]="busy() === 'lookup'">
+                  {{ busy() === 'lookup' ? 'Looking' : 'Find paper' }}
+                </button>
+              </div>
+              <p class="field-error" id="identifier-problem" role="alert">{{ lookupProblem() }}</p>
             </div>
-            <p>
-              <button type="button" class="link-button" (click)="byTitle.set(false)">I have an identifier</button>
-            </p>
+          </form>
+          @if (!resolved()) {
+            <div class="field">
+              <label for="title">Title of the paper <span class="optional">optional</span></label>
+              <input id="title" class="input" [value]="title()" (input)="title.set(val($event))" />
+            </div>
           }
 
           @if (resolved(); as r) {
@@ -154,11 +104,6 @@
           }
         </section>
 
-        <section aria-labelledby="file">
-          <h2 id="file">PDF</h2>
-          <app-pdf-picker inputId="pdf" label="PDF of the paper (only for DOME Copilot)" [(files)]="pdfs" />
-        </section>
-
         @if (startProblem()) {
           <div class="notice is-danger" role="alert"><p>{{ startProblem() }}</p></div>
         }
@@ -176,10 +121,8 @@
           <p id="start-help">
             @if (ready()) {
               The next page shows which model DOME Copilot uses. Nothing is sent to it before you agree.
-            } @else if (byTitle()) {
-              <strong>Give the title of the paper first.</strong> Then DOME Copilot can start.
             } @else {
-              <strong>Find the paper first.</strong> Then DOME Copilot can start.
+              <strong>Add the PDF, or find the paper by its DOI.</strong> Then DOME Copilot can start.
             }
           </p>
         </div>
@@ -217,5 +160,4 @@
       </aside>
     </div>
     <app-about-copilot [options]="options.hasValue() ? options.value() ?? undefined : undefined" />
-  }
 </div>

@@ -19,6 +19,8 @@ export interface ExtractInput {
     provider: string;
     model?: string;
     title?: string;
+    /** Asks for the title, authors, year and identifiers too. */
+    publication?: boolean;
     maxCostUsd: number;
   };
   pdfs: StoredPdf[];

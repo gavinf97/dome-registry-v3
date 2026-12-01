@@ -17,7 +17,9 @@ describe('pdfProblem', () => {
     expect(pdfProblem([file('notes.docx', 10, 'application/msword')], 20)).toContain('notes.docx');
     expect(pdfProblem([file('big.pdf', 20 * 1024 * 1024 + 1)], 20)).toContain('larger than 20 MB');
     expect(pdfProblem([file('empty.pdf', 0)], 20)).toContain('empty');
-    expect(pdfProblem(Array.from({ length: 5 }, (_, i) => file(`${i}.pdf`, 1)), 20)).toContain('at most 4');
+    expect(pdfProblem(Array.from({ length: 60 }, (_, i) => file(`${i}.pdf`, 1)), 20)).toBe('');
+    const big = { name: 'a.pdf', type: 'application/pdf', size: 19 * 1024 * 1024 } as File;
+    expect(pdfProblem(Array.from({ length: 11 }, () => big), 20)).toContain('200 MB');
   });
 
   it('writes sizes for people', () => {
