@@ -477,12 +477,17 @@ describe('Copilot routes', () => {
     });
 
     it.each<[string, () => void, number, string]>([
-      ['nothing is found', () => undefined, 422, 'No open full text was found for this paper. Add'],
+      [
+        'nothing is found',
+        () => undefined,
+        422,
+        'No open full text was found for this paper, please add',
+      ],
       [
         'the paper is in PubMed and has no PMCID',
         () => (resolve = answer({ pmid: '7' }, false)),
         422,
-        'No open full text was found for this paper. Add',
+        'No open full text was found for this paper, please add',
       ],
       [
         'only Crossref answered',
@@ -494,13 +499,13 @@ describe('Copilot routes', () => {
         'the source is down',
         () => (resolve = () => Promise.reject(new ServiceUnavailableException('other words'))),
         503,
-        'could not be fetched just now',
+        'could not be fetched',
       ],
       [
         'the text is listed and does not come',
         () => (resolve = answer({ pmid: '7', pmcid: 'PMC7' }, true)),
         503,
-        'could not be fetched just now',
+        'could not be fetched',
       ],
     ])('says so when %s, and starts no run', async (_name, prepare, status, words) => {
       prepare();

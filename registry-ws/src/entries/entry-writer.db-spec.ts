@@ -156,7 +156,7 @@ describe('EntryWriter', () => {
     it('refuses changes while the entry is with the reviewers', async () => {
       const { id, rev } = await h.submitted();
       const err = await refused(h.writer.save(h.actors.owner, id, { rev, changeNote: 'x' }), 409);
-      expect(err.message).toContain('with the reviewers');
+      expect(err.message).toContain('back from the reviewers');
     });
 
     it('moves an unpublished entry with its identifier, and not a published one', async () => {
