@@ -52,3 +52,14 @@ summary {
 .source {
   margin-top: var(--space-6);
 }
+
+// The room that the charts will take.
+.wait-title {
+  color: var(--dome-navy);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.wait-chart {
+  height: 290px;
+}

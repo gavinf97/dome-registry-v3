@@ -84,6 +84,8 @@ export class AccountPicker {
   protected readonly open = signal(false);
   protected readonly index = signal(-1);
   protected readonly val = val;
+  /** An answer to older words is dropped. */
+  private asked = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   protected search(text: string): void {
@@ -94,9 +96,11 @@ export class AccountPicker {
       this.open.set(false);
       return;
     }
+    const asked = ++this.asked;
     this.timer = setTimeout(async () => {
       try {
         const page = await firstValueFrom(this.api.accounts({ q: text.trim(), limit: 8 }));
+        if (asked !== this.asked) return;
         this.results.set(page.items.filter((a) => !a.suspended));
         this.index.set(-1);
         this.open.set(true);

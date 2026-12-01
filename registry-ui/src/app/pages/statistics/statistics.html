@@ -95,6 +95,19 @@
   } @else if (stats.error()) {
     <app-load-error [error]="stats.error()" (retry)="stats.reload()" />
   } @else {
-    <app-loading label="Loading the statistics" [count]="4" />
+    <p class="centre muted" role="status">Loading the figures</p>
+    <hr class="section-divider" />
+    <h2 class="section-heading centre">Which fields are reported</h2>
+    <div class="section-grid" aria-hidden="true">
+      @for (section of waiting; track section.key) {
+        <div class="card" [style.min-height.px]="150 + 46 * section.fields.length"><p class="wait-title">{{ section.label }}</p></div>
+      }
+    </div>
+    <hr class="section-divider" />
+    <h2 class="section-heading centre">Fields reported in each entry</h2>
+    <div class="wait-chart" aria-hidden="true"></div>
+    <hr class="section-divider" />
+    <h2 class="section-heading centre">Entries by year of the paper</h2>
+    <div class="wait-chart" aria-hidden="true"></div>
   }
 </div>

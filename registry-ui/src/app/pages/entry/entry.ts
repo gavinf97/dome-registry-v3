@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { errorBody, errorMessage, errorStatus } from '../../core/api/api-error';
 import { EntriesApi } from '../../core/api/entries.api';
 import { Answer } from '../../core/api/types';
+import { AuthStore } from '../../core/auth/auth.store';
 import { citation } from '../../core/dome/cite';
 import { DOME_FIELDS, DOME_SECTIONS, contentValue } from '../../core/dome/fields';
 import { plainDoi, plainLine } from '../../core/dome/markdown';
@@ -53,6 +54,7 @@ interface GoneBody {
 })
 export class Entry {
   private readonly api = inject(EntriesApi);
+  private readonly auth = inject(AuthStore);
   private readonly title = inject(RegistryTitle);
   private readonly document = inject(DOCUMENT);
 
@@ -75,9 +77,13 @@ export class Entry {
   protected readonly isPublic = computed(
     () => this.entry.hasValue() && this.entry.value().versions.length > 0,
   );
+  /** A reader who is signed out can only open a published entry, so its trail need not wait for it. */
+  private readonly isReader = computed(() => this.auth.loaded() && !this.auth.signedIn());
+  /** The card the reader came from, shown until the entry arrives. */
+  protected readonly card = computed(() => (this.n() ? undefined : this.api.seen(this.id())));
   /** Only a published entry has a public trail. */
   protected readonly trail = rxResource({
-    params: () => (this.isPublic() ? this.id() : undefined),
+    params: () => (this.isReader() || this.isPublic() ? this.id() : undefined),
     stream: ({ params }) => this.api.trail(params),
   });
 

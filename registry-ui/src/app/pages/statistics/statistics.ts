@@ -7,7 +7,6 @@ import { DOME_SECTIONS, fieldByPath } from '../../core/dome/fields';
 import { plural } from '../../core/dome/labels';
 import { InfoTip } from '../../shared/info-tip';
 import { LoadError } from '../../shared/load-error';
-import { Loading } from '../../shared/loading';
 import { Column, ColumnChart } from './column-chart';
 import { ShareChart } from './share-chart';
 
@@ -26,12 +25,13 @@ export function everyYear(rows: { year: string; count: number }[]): Column[] {
 
 @Component({
   selector: 'app-statistics',
-  imports: [InfoTip, ColumnChart, DatePipe, DecimalPipe, LoadError, Loading, PercentPipe, RouterLink, ShareChart],
+  imports: [InfoTip, ColumnChart, DatePipe, DecimalPipe, LoadError, PercentPipe, RouterLink, ShareChart],
   templateUrl: './statistics.html',
   styleUrl: './statistics.scss',
 })
 export class Statistics {
   private readonly api = inject(EntriesApi);
+  protected readonly waiting = DOME_SECTIONS;
   protected readonly stats = rxResource({ stream: () => this.api.stats() });
 
   protected readonly years = computed(() =>

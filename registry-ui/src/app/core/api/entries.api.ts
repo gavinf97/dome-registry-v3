@@ -1,11 +1,15 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { tap } from 'rxjs';
+import { AuthStore } from '../auth/auth.store';
+import { PublicCache } from './public-cache';
 import { toParams } from './query';
 import {
   Comparison,
   DetailsSchema,
   EntryDetail,
   EntryPage,
+  EntrySummary,
   Journal,
   MyEntry,
   Page,
@@ -32,12 +36,29 @@ export interface EntryQuery {
 @Injectable({ providedIn: 'root' })
 export class EntriesApi {
   private readonly http = inject(HttpClient);
+  private readonly cache = inject(PublicCache);
+  private readonly auth = inject(AuthStore);
+  /** The entries of the last list, so that a page can show a title before the entry arrives. */
+  private last: readonly EntrySummary[] = [];
 
   list(query: EntryQuery) {
-    return this.http.get<EntryPage>('/api/entries', { params: toParams({ ...query }) });
+    return this.cache.get<EntryPage>('/api/entries', { ...query }).pipe(tap((page) => (this.last = page.items)));
   }
+  seen(id: string): EntrySummary | undefined {
+    return this.last.find((e) => e.id === id);
+  }
+  /** What a signed-in person may do, and their drafts, come with an entry. Those are never kept. */
   get(id: string) {
-    return this.http.get<EntryDetail>(`/api/entries/${id}`);
+    const url = `/api/entries/${id}`;
+    return this.isReader() ? this.cache.get<EntryDetail>(url) : this.http.get<EntryDetail>(url);
+  }
+  prefetch(id: string): void {
+    if (!this.isReader()) return;
+    this.cache.prefetch(`/api/entries/${id}`);
+    this.cache.prefetch(`/api/entries/${id}/trail`);
+  }
+  private isReader(): boolean {
+    return this.auth.loaded() && !this.auth.unavailable() && !this.auth.signedIn();
   }
   version(id: string, n: number | string) {
     return this.http.get<EntryDetail>(`/api/entries/${id}/versions/${n}`);
@@ -46,7 +67,7 @@ export class EntriesApi {
     return this.http.get<Comparison>(`/api/entries/${id}/compare`, { params: toParams({ from, to }) });
   }
   trail(id: string) {
-    return this.http.get<Trail>(`/api/entries/${id}/trail`);
+    return this.cache.get<Trail>(`/api/entries/${id}/trail`);
   }
   /** The definition of the optional details. */
   detailsSchema() {
@@ -54,13 +75,13 @@ export class EntriesApi {
   }
 
   stats() {
-    return this.http.get<Stats>('/api/stats');
+    return this.cache.get<Stats>('/api/stats');
   }
   journals(q = '', limit = 25) {
-    return this.http.get<Journal[]>('/api/journals', { params: toParams({ q, limit }) });
+    return this.cache.get<Journal[]>('/api/journals', { q, limit });
   }
   journal(id: string) {
-    return this.http.get<Journal>(`/api/journals/${id}`);
+    return this.cache.get<Journal>(`/api/journals/${id}`);
   }
 
   resolve(identifier: string) {

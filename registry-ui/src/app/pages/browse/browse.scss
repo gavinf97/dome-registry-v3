@@ -58,10 +58,6 @@
   min-height: 34px;
 }
 
-.is-loading {
-  opacity: 0.6;
-}
-
 legend {
   display: flex;
   align-items: center;
@@ -82,4 +78,9 @@ legend {
 .reset {
   width: 100%;
   margin-bottom: var(--space-2);
+}
+
+// The room that the year filter will take.
+.years-wait {
+  height: 206px;
 }

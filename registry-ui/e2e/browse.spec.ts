@@ -107,3 +107,63 @@ test.describe('an entry says how it was written', () => {
     await expect(page.locator(banner)).toContainText('Manually written entry');
   });
 });
+
+test.describe('moving around', () => {
+  test('never says that nothing was found while it loads', async ({ page }) => {
+    const said: string[] = [];
+    await page.exposeFunction('heard', (text: string) => said.push(text));
+    await page.addInitScript(() => {
+      new MutationObserver(() => {
+        const heading = document.querySelector('#results-heading')?.textContent;
+        if (heading) void (window as unknown as { heard: (t: string) => void }).heard(heading);
+      }).observe(document, { childList: true, subtree: true, characterData: true });
+    });
+    await page.goto('/browse');
+    await expect(page.locator('app-entry-list li').first()).toBeVisible();
+    expect(said).toContain('Loading entries');
+    expect(said).not.toContain('No entries found');
+  });
+
+  test('going back shows the list at once, where the reader left it', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 700 });
+    await page.goto('/browse');
+    const card = page.locator('app-entry-list a').nth(9);
+    await card.scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => scrollY);
+    expect(before).toBeGreaterThan(200);
+    await card.click();
+    await expect(page.locator('.field-card').first()).toBeVisible();
+    await page.evaluate(() => history.back());
+    // The example server takes longer than this to answer.
+    await expect(page.locator('app-entry-list li').first()).toBeVisible({ timeout: 150 });
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(before);
+  });
+
+  test('an entry shows its title at once from the card', async ({ page }) => {
+    await page.goto('/browse');
+    const link = page.locator('app-entry-list a').nth(2);
+    const title = (await link.textContent())!;
+    await link.evaluate((a: HTMLElement) => a.click());
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    await expect(page.locator('.field-card')).toHaveCount(21);
+  });
+
+  test('a filter keeps the scroll place, and a held arrow key makes one search', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 500 });
+    await page.goto('/browse');
+    const first = page.getByLabel('First year');
+    await expect(first).toBeVisible();
+    const radio = page.getByRole('radio', { name: /Manually written/ });
+    await radio.scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => scrollY);
+    const length = await page.evaluate(() => history.length);
+    await radio.check();
+    await expect(page).toHaveURL(/authorship=human/);
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+    await first.focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+    await expect(page).toHaveURL(/yearFrom=2022/);
+    expect(await page.evaluate(() => history.length)).toBe(length + 2);
+  });
+});
