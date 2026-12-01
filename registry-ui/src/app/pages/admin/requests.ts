@@ -28,7 +28,7 @@ import { AdminDesk } from './desk';
             </div>
             <div class="tint-card-body">
               <p>
-                Asked by {{ r.requestedBy.name }} on {{ r.createdAt | date: 'd MMM y' }}.
+                Asked by <a [routerLink]="['/admin/accounts', r.requestedBy.id]">{{ r.requestedBy.name }}</a> on {{ r.createdAt | date: 'd MMM y' }}.
                 {{ r.issn ? 'ISSN ' + r.issn + '.' : 'No ISSN given.' }}
                 @if (r.url) {
                   <a [href]="r.url" rel="noopener nofollow">{{ r.url }}</a>.&ngsp;

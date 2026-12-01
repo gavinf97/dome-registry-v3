@@ -79,31 +79,35 @@ import { streamLink } from './activity-list';
           <p><span class="state is-positive"><i class="icon icon-common icon-check-circle" aria-hidden="true"></i> Chain intact</span> for every event on this page.</p>
         }
         @if (p.items.length) {
-          <div class="table-wrap" tabindex="0" role="region" aria-label="Audit events">
-            <table class="table">
-              <thead>
-                <tr>
-                  <th scope="col">Time</th>
-                  <th scope="col">Action</th>
-                  <th scope="col">By</th>
-                  <th scope="col">About</th>
-                  <th scope="col">Details</th>
-                  <th scope="col">Chain</th>
+          <div class="rows-wrap" [class.is-loading]="audit.isLoading()">
+            <table class="table rows" role="table">
+              <caption class="visually-hidden">Audit events</caption>
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Time</th>
+                  <th role="columnheader" scope="col">Action</th>
+                  <th role="columnheader" scope="col">By</th>
+                  <th role="columnheader" scope="col">About</th>
+                  <th role="columnheader" scope="col">Details</th>
+                  <th role="columnheader" scope="col">Chain</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 @for (e of p.items; track e.stream + e.seq) {
-                  <tr>
-                    <td class="nowrap">{{ e.at | date: 'd MMM y, HH:mm' }}</td>
-                    <td>{{ label(e.action) }}</td>
-                    <td>
-                      @if (e.actor; as person) {
-                        <a [routerLink]="['/admin/accounts', person.id]">{{ person.name }}</a>
-                      } @else {
-                        The Registry
-                      }
-                      <br /><span class="muted">{{ role(e.role) }}</span></td>
-                    <td>
+                  <tr role="row">
+                    <td role="cell" data-label="Time" class="nowrap"><time [attr.datetime]="e.at">{{ e.at | date: 'd MMM y, HH:mm' }}</time></td>
+                    <td role="cell" data-label="Action"><strong>{{ label(e.action) }}</strong></td>
+                    <td role="cell" data-label="By">
+                      <span>
+                        @if (e.actor; as person) {
+                          <a [routerLink]="['/admin/accounts', person.id]">{{ person.name }}</a>
+                        } @else {
+                          The Registry
+                        }
+                        <br /><span class="muted">{{ role(e.role) }}</span>
+                      </span>
+                    </td>
+                    <td role="cell" data-label="About">
                       @let place = about(e);
                       @if (place.link; as link) {
                         <a [routerLink]="link">{{ place.text }}</a>
@@ -111,14 +115,16 @@ import { streamLink } from './activity-list';
                         <code>{{ place.text }}</code>
                       }
                     </td>
-                    <td class="details">
-                      {{ e.reason ?? detail(e.detail) }}
-                      @if (e.changedFields.length) {
-                        <span class="muted">{{ fields(e) }}</span>
-                      }
+                    <td role="cell" data-label="Details" class="details">
+                      <span>
+                        {{ e.reason ?? detail(e.detail) }}
+                        @if (e.changedFields.length) {
+                          <span class="muted">{{ fields(e) }}</span>
+                        }
+                      </span>
                     </td>
-                    <td>
-                      <span class="state" [class.is-positive]="e.intact" [class.is-danger]="!e.intact">
+                    <td role="cell" data-label="Chain">
+                      <span class="state chain" [class.is-positive]="e.intact" [class.is-danger]="!e.intact">
                         <i class="icon icon-common" [class]="e.intact ? 'icon-check-circle' : 'icon-exclamation-triangle'" aria-hidden="true"></i>
                         {{ e.intact ? 'Intact' : 'Broken' }}
                       </span>
@@ -139,13 +145,13 @@ import { streamLink } from './activity-list';
   `,
   styleUrl: './rows.scss',
   styles: `
-    thead th {
-      border-bottom: 3px solid var(--dome-orange);
-      background: var(--dome-navy);
-      color: var(--dome-surface);
+    .chain {
+      justify-self: start;
     }
-    .details {
-      min-width: 14rem;
+    @media (min-width: 992px) {
+      .details {
+        min-width: 14rem;
+      }
     }
   `,
 })

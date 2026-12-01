@@ -26,7 +26,7 @@ import { PageBand } from '../../shared/page-band';
         <div class="field">
           <label for="journal-team">Team</label>
           <select id="journal-team" class="input" (change)="set({ active: val($event) || null })">
-            <option value="" [selected]="!active()">With or without a team</option>
+            <option value="" [selected]="!active()">Any</option>
             <option value="true" [selected]="active() === 'true'">Team started</option>
             <option value="false" [selected]="active() === 'false'">No team</option>
           </select>
@@ -110,6 +110,7 @@ import { PageBand } from '../../shared/page-band';
     .team {
       color: var(--dome-positive);
       font-weight: 700;
+      white-space: nowrap;
     }
   `,
 })
