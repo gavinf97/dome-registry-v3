@@ -102,6 +102,10 @@ export class JournalsService extends JournalDirectory implements OnApplicationBo
     return this.grants.curatorsOf(journalId);
   }
 
+  curators(): Promise<Map<string, string[]>> {
+    return this.grants.curators();
+  }
+
   async alertMailbox(journalId: string): Promise<string | null> {
     const row = await this.journals
       .findOne({ _id: { $eq: journalId }, active: true })

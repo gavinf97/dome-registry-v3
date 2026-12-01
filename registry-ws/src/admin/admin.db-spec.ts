@@ -8,13 +8,24 @@ import { Connection, Types } from 'mongoose';
 import request from 'supertest';
 import { APP_CONFIG } from '../config/configuration';
 import { MODELS } from '../database/database.module';
-import { AUDIT_MODEL, ENTRY_MODEL } from '../models';
+import {
+  ACCOUNT_MODEL,
+  AUDIT_MODEL,
+  COPILOT_RUN_MODEL,
+  ENTRY_MODEL,
+  JOURNAL_REQUEST_MODEL,
+  MAIL_MODEL,
+  REVISION_MODEL,
+  SPEND_DAY_MODEL,
+} from '../models';
 import { ActorRequest, AuditLog, Alerts, JournalDirectory, People } from '../seams';
 import { ReviewViews, ReviewActions } from '../review/ports';
 import { buildOpenApi, setupApp } from '../setup';
 import { clearTestDb, openTestDb } from '../testing/db';
 import { AdminModule } from './admin.module';
+import { OverviewService } from './overview.service';
 import {
+  AccountEntries,
   AccountsAdmin,
   AdminEntryWriter,
   GrantsAdmin,
@@ -29,18 +40,24 @@ const ACCOUNT = String(new Types.ObjectId());
 
 const fn = () => jest.fn().mockResolvedValue({ ok: true });
 const writer = { lock: fn(), transfer: fn(), setJournal: fn(), assign: fn(), purge: fn() };
-const accounts = { search: fn(), setSuspended: fn() };
+const accounts = { search: fn(), detail: fn(), setSuspended: fn() };
+const owned = { ownedBy: jest.fn().mockResolvedValue({ items: [] }) };
 const journals = { list: fn(), create: fn(), update: fn() };
-const grants = { list: fn(), grant: fn(), revoke: fn() };
+const grants = { list: fn(), listFor: fn(), grant: fn(), revoke: fn() };
 const requests = { list: fn(), decide: fn() };
 const audit = { append: jest.fn(), read: jest.fn() };
 const curatorOf = new Map<string, string[]>();
 
 const provide = (token: unknown, useValue: object) => ({ provide: token as string, useValue });
 const providers = [
-  provide(APP_CONFIG, { mongo: { maxTimeMs: 5000 } }),
+  provide(APP_CONFIG, {
+    mongo: { maxTimeMs: 5000 },
+    copilot: { dailySpendCapUsd: 2 },
+    mail: { mode: 'allowlist' },
+  }),
   provide(AdminEntryWriter, writer),
   provide(AccountsAdmin, accounts),
+  provide(AccountEntries, owned),
   provide(JournalAdmin, journals),
   provide(GrantsAdmin, grants),
   provide(JournalRequestsAdmin, requests),
@@ -57,6 +74,8 @@ const providers = [
   }),
   provide(JournalDirectory, {
     grantsFor: (id: Types.ObjectId) => Promise.resolve(curatorOf.get(String(id)) ?? []),
+    curators: () => Promise.resolve(curatorOf),
+    names: (ids: string[]) => Promise.resolve(new Map(ids.map((id) => [id, `Journal ${id}`]))),
   }),
 ];
 
@@ -146,7 +165,10 @@ describe('admin', () => {
     ['post', '/entries/abc/assign', { accountId: null }, writer.assign],
     ['post', '/entries/abc/purge', { confirm: 'abc', reason }, writer.purge],
     ['post', '/entries/assign', { ids: ['abc'], accountId: null }, writer.assign],
+    ['get', '/overview', undefined, null],
+    ['get', '/entries', undefined, null],
     ['get', '/accounts?q=a', undefined, accounts.search],
+    ['get', `/accounts/${ACCOUNT}`, undefined, accounts.detail],
     ['patch', `/accounts/${ACCOUNT}`, { suspended: true, reason }, accounts.setSuspended],
     ['get', '/journals?active=true', undefined, journals.list],
     ['patch', '/journals/server:x', { active: true }, journals.update],
@@ -220,6 +242,17 @@ describe('admin', () => {
     ['delete', `/grants/${ACCOUNT}`, {}],
     ['get', '/audit?actor[$ne]=x', undefined],
     ['get', '/audit?actor=x', undefined],
+    ['get', '/audit?from=yesterday', undefined],
+    ['get', '/audit?to=2026-13-40', undefined],
+    ['get', '/audit?from[$gt]=2026-01-01', undefined],
+    ['get', '/accounts?role=owner', undefined],
+    ['get', '/accounts?provider[$ne]=x', undefined],
+    ['get', '/accounts?sort=email', undefined],
+    ['get', '/accounts?suspended=perhaps', undefined],
+    ['get', '/entries?owner=x', undefined],
+    ['get', '/entries?flagged=perhaps', undefined],
+    ['get', '/entries?state=withdrawn', undefined],
+    ['get', '/entries?sort=owner', undefined],
     ['get', '/accounts?q=a&q=b', undefined],
   ] as [Method, string, object | undefined][])('refuses %s %s %j', async (method, path, body) => {
     await entry('abc');
@@ -319,5 +352,212 @@ describe('admin', () => {
     expect(await total('action=approve')).toBe(1);
     expect(await total(`actor=${String(OWNER)}`)).toBe(2);
     expect(await total('stream=abc&skip=1&limit=1')).toBe(2);
+    await db
+      .model(AUDIT_MODEL)
+      .create(event({ stream: 'old', at: new Date('2026-03-05T23:59:59.500Z') }));
+    expect(await total('from=2026-03-05&to=2026-03-05')).toBe(1);
+    expect(await total('to=2026-03-04')).toBe(0);
+    expect(await total('from=2026-03-06')).toBe(3);
+    expect(await total('from=2026-03-05T23:59:59Z&to=2026-03-06T00:00:00Z')).toBe(1);
+  });
+
+  describe('with entries in every state', () => {
+    const day = (n: number) => new Date(Date.now() - n * 86_400_000);
+    const mark = { by: ADMIN, at: day(1), reason: 'r' };
+    const withCopy = async (shortid: string, state: string, over: object = {}) => {
+      const row = await entry(shortid, 'j1', over);
+      await db.model(REVISION_MODEL).create({
+        _id: row.get('workingRevisionId') as Types.ObjectId,
+        entryId: row._id,
+        state,
+        schemaVersion: '1.0.0',
+        publication: { title: `Paper ${shortid}`, doi: '10.1000/x' },
+        content: {},
+        score: { version: 1, total: 0, max: 21 },
+        createdBy: OWNER,
+        createdAt: day(9),
+        updatedAt: day(9),
+        submittedAt: day(9),
+      });
+    };
+    const released = { workingRevisionId: null, publishedRevisionId: new Types.ObjectId() };
+    beforeEach(async () => {
+      await withCopy('draft', 'draft', { sentAt: undefined });
+      await withCopy('returned', 'changes_requested');
+      await withCopy('waiting', 'submitted');
+      await withCopy('declined', 'rejected', { ownerId: CURATOR });
+      await entry('flagged', 'j2', { ...released, flag: { ...mark, kind: 'concern' } });
+      await entry('asked', null, { ...released, withdrawalRequested: mark });
+      await withCopy('gone', 'submitted', {
+        publishedRevisionId: new Types.ObjectId(),
+        withdrawn: mark,
+      });
+      await entry('purged', 'j1', { ...released, purgedAt: day(1) });
+      await entry('discarded', 'j1', { workingRevisionId: null });
+    });
+
+    it('gives an overview that agrees with the list of entries and holds no address', async () => {
+      const account = (over: object) =>
+        db.model(ACCOUNT_MODEL).create({
+          displayName: 'Somebody',
+          email: 'private@example.org',
+          identities: [],
+          createdAt: day(100),
+          ...over,
+        });
+      await account({ _id: CURATOR });
+      await account({ createdAt: day(2) });
+      const closed = await account({ suspended: true });
+      curatorOf.set(String(closed._id), ['j1']);
+      await account({ deletedAt: day(1) });
+      const request = { name: 'A journal', requestedBy: OWNER, createdAt: day(1) };
+      await db.model(JOURNAL_REQUEST_MODEL).create([request, { ...request, state: 'added' }]);
+      const run = {
+        accountId: OWNER,
+        provider: 'p',
+        model: 'm',
+        ownKey: false,
+        promptVersion: '1',
+        consentVersion: '1',
+      };
+      await db.model(COPILOT_RUN_MODEL).create([
+        { ...run, state: 'done', startedAt: new Date() },
+        { ...run, state: 'failed', startedAt: day(3) },
+        { ...run, state: 'failed', startedAt: day(40) },
+      ]);
+      await db
+        .model(SPEND_DAY_MODEL)
+        .create({ _id: new Date().toISOString().slice(0, 10), reservedUsd: 0.25 });
+      const job = (key: string, state: string, over: object = {}) => ({
+        key,
+        to: 'account:private@example.org',
+        template: 'message',
+        state,
+        nextAttemptAt: day(1),
+        createdAt: day(1),
+        ...over,
+      });
+      await db
+        .model(MAIL_MODEL)
+        .create([
+          job('a', 'queued'),
+          job('b', 'failed'),
+          job('c', 'blocked'),
+          job('d', 'sent', { sentAt: day(2) }),
+          job('e', 'sent', { to: 'nobody', sentAt: day(1) }),
+        ]);
+      await db.model(AUDIT_MODEL).create({
+        stream: 'journal:j1',
+        seq: 1,
+        at: new Date(),
+        actorRole: 'admin',
+        action: 'grant.given',
+        isPublic: false,
+        hash: 'h',
+      });
+      Object.assign(app.get(OverviewService), { kept: undefined });
+      const { body, text } = await as(ADMIN, 'get', '/overview').expect(200);
+      expect(body).toMatchObject({
+        entries: { draft: 2, submitted: 1, rejected: 1, published: 2, removed: 1, flagged: 1 },
+        oldestWaitingDays: 9,
+        removalRequests: 1,
+        openJournalRequests: 1,
+        accounts: 3,
+        newAccounts30d: 1,
+        suspended: 1,
+        admins: 1,
+        curators: 1,
+        activity: [{ stream: 'journal:j1', action: 'grant.given' }],
+        copilot: { runsToday: 1, runs30d: 2, failed30d: 1, spentTodayUsd: 0.25, capUsd: 2 },
+        mail: {
+          waiting: 1,
+          failed: 1,
+          blocked: 1,
+          lastSentAt: expect.stringContaining('T') as string,
+          mode: 'allowlist',
+        },
+      });
+      expect(text).not.toContain('@');
+      const { counts } = (await as(ADMIN, 'get', '/entries').expect(200)).body;
+      expect(counts).toMatchObject(body.entries);
+      await db.model(ENTRY_MODEL).deleteMany({});
+      expect((await as(ADMIN, 'get', '/overview')).body).toEqual(body);
+    });
+
+    it('gives zeros when there is nothing', async () => {
+      await clearTestDb(db);
+      curatorOf.clear();
+      Object.assign(app.get(OverviewService), { kept: undefined });
+      const { body } = await as(ADMIN, 'get', '/overview').expect(200);
+      expect(body).toMatchObject({
+        entries: { draft: 0, submitted: 0 },
+        oldestWaitingDays: null,
+        curators: 0,
+        activity: [],
+        mail: { lastSentAt: null },
+      });
+    });
+
+    it('lists every entry, with filters', async () => {
+      const ids = async (query: string) =>
+        (await as(ADMIN, 'get', `/entries?${query}`).expect(200)).body.items
+          .map((i: { id: string }) => i.id)
+          .sort();
+      expect(await ids('')).toEqual(
+        ['draft', 'returned', 'waiting', 'declined', 'flagged', 'asked', 'gone'].sort(),
+      );
+      expect(await ids('state=draft')).toEqual(['draft', 'returned']);
+      expect(await ids('state=removed')).toEqual(['gone']);
+      expect(await ids('state=removal_requested')).toEqual(['asked']);
+      expect(await ids('flagged=true')).toEqual(['flagged']);
+      expect(await ids('flagged=true&state=draft')).toEqual([]);
+      expect(await ids('flagged=false')).not.toContain('flagged');
+      expect(await ids('journal=j2')).toEqual(['flagged']);
+      expect(await ids('journal=none')).toEqual(['asked']);
+      expect(await ids(`owner=${String(CURATOR)}`)).toEqual(['declined']);
+      expect(await ids('q=paper%20wait')).toEqual(['waiting']);
+      const page = (await as(ADMIN, 'get', '/entries?skip=1&limit=2&sort=title')).body;
+      expect(page).toMatchObject({ total: 7, skip: 1, limit: 2 });
+      const waiting = (await as(ADMIN, 'get', '/entries?state=submitted')).body.items[0];
+      expect(waiting).toMatchObject({
+        status: 'submitted',
+        waitingDays: 9,
+        authorship: 'human',
+        doiUrl: 'https://doi.org/10.1000/x',
+      });
+      const [flagged] = (await as(ADMIN, 'get', '/entries?flagged=true')).body.items;
+      expect(flagged.flag).toMatchObject({ kind: 'concern', role: 'admin' });
+    });
+  });
+
+  it('puts the parts of one account together', async () => {
+    const account = { id: ACCOUNT, name: 'Somebody' };
+    accounts.detail.mockResolvedValueOnce({ account, logins: [{ provider: 'orcid' }] });
+    grants.listFor.mockResolvedValueOnce([{ id: 'g' }]);
+    owned.ownedBy.mockResolvedValueOnce({ items: [{ id: 'abc' }] });
+    const mine = { actorId: new Types.ObjectId(ACCOUNT) };
+    const event = {
+      stream: 'x',
+      at: new Date(),
+      actorRole: 'owner',
+      action: 'saved',
+      isPublic: false,
+      hash: 'h',
+    };
+    await db.model(AUDIT_MODEL).create([
+      { ...event, seq: 1, ...mine },
+      { ...event, seq: 2, actorId: OWNER },
+    ]);
+    const { body } = await as(ADMIN, 'get', `/accounts/${ACCOUNT}`).expect(200);
+    expect(body).toMatchObject({
+      account,
+      logins: [{ provider: 'orcid' }],
+      grants: [{ id: 'g' }],
+      entries: [{ id: 'abc' }],
+      activity: [{ seq: 1, action: 'saved' }],
+    });
+    expect(body.activity).toHaveLength(1);
+    expect(owned.ownedBy).toHaveBeenCalledWith(mine.actorId, { skip: 0, limit: 50 });
+    await as(ADMIN, 'get', '/accounts/nobody').expect(404);
   });
 });

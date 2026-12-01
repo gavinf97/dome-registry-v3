@@ -78,8 +78,8 @@ describe('GET /journals/:id/stats', () => {
     const fromMemory = (await service.journal(J1.id))!;
     now.mockRestore();
     expect({ ...fromMemory, generated: 0 }).toEqual({ ...fromDatabase, generated: 0 });
-    const { body } = await h.as(null).get(`/journals/${J1.id}/stats`);
-    expect(body).toEqual(JSON.parse(JSON.stringify(fromMemory)));
+    const reply = await h.as(null).get(`/journals/${J1.id}/stats`);
+    expect(reply.body).toEqual(JSON.parse(JSON.stringify(fromMemory)));
   });
 
   it('answers for a journal with no entries, and 404 for no such journal', async () => {

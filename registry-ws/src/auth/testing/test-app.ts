@@ -75,6 +75,7 @@ export async function startApp(
             seams.grantsFail
               ? Promise.reject(new Error('journals are down'))
               : Promise.resolve(seams.grants.get(String(id)) ?? []),
+          curators: () => Promise.resolve(seams.grants),
           names: (ids: string[]) =>
             Promise.resolve(new Map(ids.map((id) => [id, `Journal ${id}`]))),
         },

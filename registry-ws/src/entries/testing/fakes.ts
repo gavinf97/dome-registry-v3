@@ -65,6 +65,9 @@ export class FakeJournals extends JournalDirectory {
   curatorsOf(): Promise<Types.ObjectId[]> {
     return Promise.resolve([]);
   }
+  curators(): Promise<Map<string, string[]>> {
+    return Promise.resolve(this.grants);
+  }
   alertMailbox(): Promise<string | null> {
     return Promise.resolve(null);
   }

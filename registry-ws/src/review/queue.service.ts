@@ -21,6 +21,9 @@ const IDENTIFIERS = ['doi', 'pmid', 'pmcid'] as const;
 const DRAFTED = ['copilot', 'agent_skill'];
 const DUPLICATE_LIMIT = 5000;
 
+/** The admin list asks for more than the queue offers. */
+export type QueueFilters = QueueQueryDto & { owner?: string; flagged?: boolean };
+
 interface Row {
   _id: Types.ObjectId;
   status: PublicStatus;
@@ -56,7 +59,7 @@ export class QueueService {
     private readonly journals: JournalDirectory,
   ) {}
 
-  async list(actor: Actor, query: QueueQueryDto): Promise<QueuePageDto> {
+  async list(actor: Actor, query: QueueFilters): Promise<QueuePageDto> {
     const { skip, limit } = query;
     const [result] = await this.entries
       .aggregate<{
@@ -64,12 +67,14 @@ export class QueueService {
         total: { n: number }[];
         counts: { _id: string; n: number }[];
         removals: { n: number }[];
+        flags: { n: number }[];
       }>(await this.pipeline(actor, query))
       .option({ maxTimeMS: this.config.mongo.maxTimeMs });
 
     const counts: Record<string, number> = Object.fromEntries(PUBLIC_STATUSES.map((s) => [s, 0]));
     for (const { _id, n } of result?.counts ?? []) counts[_id] = n;
     counts.removal_requested = result?.removals[0]?.n ?? 0;
+    counts.flagged = result?.flags[0]?.n ?? 0;
     return {
       items: await this.items(actor, result?.rows ?? []),
       total: result?.total[0]?.n ?? 0,
@@ -79,7 +84,7 @@ export class QueueService {
     };
   }
 
-  private async pipeline(actor: Actor, query: QueueQueryDto): Promise<PipelineStage[]> {
+  private async pipeline(actor: Actor, query: QueueFilters): Promise<PipelineStage[]> {
     const where: FilterQuery<Entry>[] = [
       scopeFilter(actor),
       { purgedAt: { $exists: false } },
@@ -89,6 +94,7 @@ export class QueueService {
       where.push({ journalId: query.journal === 'none' ? null : query.journal });
     if (query.assigned === 'me') where.push({ assignedTo: new Types.ObjectId(actor.accountId) });
     if (query.assigned === 'none') where.push({ assignedTo: { $exists: false } });
+    if (query.owner !== undefined) where.push({ ownerId: new Types.ObjectId(query.owner) });
     if (query.duplicate !== undefined) {
       const shared = await this.sharedIdentifiers(actor);
       where.push(query.duplicate ? { $or: shared } : { $nor: shared });
@@ -104,7 +110,7 @@ export class QueueService {
     }
 
     const requested = { withdrawalRequested: { $exists: true } };
-    const state: Record<string, unknown> =
+    const inState: Record<string, unknown> =
       query.state === 'all'
         ? {}
         : query.state === 'waiting'
@@ -112,6 +118,11 @@ export class QueueService {
           : query.state === 'removal_requested'
             ? requested
             : { status: query.state };
+    const flagged = { flag: { $type: 'object' } };
+    const state =
+      query.flagged === undefined
+        ? inState
+        : { $and: [inState, query.flagged ? flagged : { $nor: [flagged] }] };
     const order: Record<string, 1 | -1> = {
       waiting: { since: 1 as const },
       newest: { updatedAt: -1 as const },
@@ -157,6 +168,7 @@ export class QueueService {
         $facet: {
           counts: [{ $group: { _id: '$status', n: { $sum: 1 } } }],
           removals: [{ $match: requested }, { $count: 'n' }],
+          flags: [{ $match: flagged }, { $count: 'n' }],
           total: [{ $match: state }, { $count: 'n' }],
           rows: [
             { $match: state },

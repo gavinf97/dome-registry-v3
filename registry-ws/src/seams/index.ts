@@ -112,6 +112,8 @@ export abstract class JournalDirectory {
   /** Journals where this account holds a live grant with a valid signature. */
   abstract grantsFor(accountId: Types.ObjectId): Promise<string[]>;
   abstract curatorsOf(journalId: string): Promise<Types.ObjectId[]>;
+  /** Everyone who can review now, with their journals. Only grants that count are in it. */
+  abstract curators(): Promise<Map<string, string[]>>;
   abstract alertMailbox(journalId: string): Promise<string | null>;
 }
 

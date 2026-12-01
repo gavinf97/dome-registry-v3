@@ -272,6 +272,53 @@ describe('journals on MongoDB 4.2', () => {
     });
   });
 
+  describe('everyone who can review', () => {
+    it('counts only grants that count', async () => {
+      for (const id of [PLOS, '101215604']) await journalAdmin.setActive(admin, id, true);
+      const [curator, ended, forged, back] = [
+        await account(),
+        await account(),
+        await account(),
+        await account(),
+      ];
+      await grants.grant(admin, PLOS, { accountId: String(curator) });
+      await grants.grant(admin, '101215604', { accountId: String(curator) });
+      const old = await grants.grant(admin, PLOS, { accountId: String(ended) });
+      await grants.revoke(admin, old.id, 'Left');
+      const given = await grants.grant(admin, PLOS, { accountId: String(back) });
+      const copy = await raw(m.JOURNAL_GRANT_MODEL).findOne({ _id: new Types.ObjectId(given.id) });
+      await grants.revoke(admin, given.id, 'Left');
+      // The row as it was before it was revoked, put back by hand.
+      await raw(m.JOURNAL_GRANT_MODEL).replaceOne({ _id: copy!._id }, copy!);
+      await raw(m.JOURNAL_GRANT_MODEL).insertOne({
+        accountId: forged,
+        journalId: PLOS,
+        grantedBy: new Types.ObjectId(admin.accountId),
+        grantedAt: new Date(),
+        signature: '0'.repeat(64),
+      });
+      expect(await directory.curators()).toEqual(
+        new Map([[String(curator), [PLOS, '101215604'].sort()]]),
+      );
+      const mine = await grants.listFor(admin, String(curator));
+      expect(mine.map((g) => [g.journal.name, g.state]).sort()).toEqual([
+        ['Nature methods', 'live'],
+        ['PloS one', 'live'],
+      ]);
+      expect((await grants.listFor(admin, String(forged)))[0]).toMatchObject({
+        state: 'invalid',
+        valid: false,
+      });
+      expect((await grants.listFor(admin, String(back)))[0]).toMatchObject({ valid: false });
+      await expect(grants.listFor(person(), String(curator))).rejects.toThrow('admin');
+      await journalAdmin.setActive(admin, PLOS, false);
+      expect(await directory.curators()).toEqual(new Map([[String(curator), ['101215604']]]));
+      state.intact = false;
+      (journals as unknown as { grants: { forget(id: string): void } }).grants.forget('101215604');
+      expect(await directory.curators()).toEqual(new Map());
+    });
+  });
+
   describe('public routes', () => {
     it('searches without signing in and hides the mailbox', async () => {
       await raw(m.JOURNAL_MODEL).updateOne(

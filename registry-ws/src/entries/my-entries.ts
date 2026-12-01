@@ -1,6 +1,6 @@
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, PipelineStage } from 'mongoose';
+import { Model, PipelineStage, Types } from 'mongoose';
 import { APP_CONFIG } from '../config/configuration';
 import type { AppConfig } from '../config/configuration';
 import { ENTRY_MODEL, REVISION_MODEL } from '../models';
@@ -34,11 +34,19 @@ export class MyEntries {
     const own = { ownerId: actor.accountId, journalId: null, locked: false, sent: false };
     if (!can(actor, 'entry.readUnpublished', own))
       throw new ForbiddenException('This account cannot use this list.');
+    return this.ownedBy(idOf(actor), query);
+  }
+
+  /** The entries of one account. The caller has checked that the reader may see them all. */
+  async ownedBy(
+    ownerId: Types.ObjectId,
+    query: Pick<MyEntriesDto, 'state' | 'skip' | 'limit'>,
+  ): Promise<MyEntryPageDto> {
     const [result] = await this.entries
       .aggregate<{ items: Row[]; total: { n: number }[] }>([
         {
           $match: {
-            ownerId: idOf(actor),
+            ownerId,
             purgedAt: { $exists: false },
             $or: [
               { publishedRevisionId: { $type: 'objectId' } },

@@ -14,6 +14,6 @@ import { TrailView } from './trail';
 @Module({
   controllers: [QueueController, ReviewingController],
   providers: [QueueService, ReviewingService, NotesService, ReviewScope, TrailView],
-  exports: [TrailView],
+  exports: [QueueService, TrailView],
 })
 export class ReviewModule {}

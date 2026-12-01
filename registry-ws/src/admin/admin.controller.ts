@@ -1,11 +1,20 @@
 import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
 import { ApiCookieAuth, ApiForbiddenResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { Types } from 'mongoose';
 import type { Actor } from '../permissions/permissions';
 import { RequiredActor } from '../seams';
 import { AuditListing } from './audit-listing.service';
-import { AdminAuditQueryDto, AdminSearchDto, AuditPageDto, SuspendDto } from './dto';
+import {
+  AdminAccountDetailDto,
+  AdminAccountsQueryDto,
+  AdminAuditQueryDto,
+  AuditPageDto,
+  OverviewDto,
+  SuspendDto,
+} from './dto';
 import { ObjectIdPipe } from './ids';
-import { AccountsAdmin, PageOf, View } from './ports';
+import { OverviewService } from './overview.service';
+import { AccountEntries, AccountsAdmin, GrantsAdmin, PageOf, View } from './ports';
 import { requireAdmin } from './require-admin';
 
 @ApiTags('admin')
@@ -15,16 +24,44 @@ import { requireAdmin } from './require-admin';
 export class AdminController {
   constructor(
     private readonly accounts: AccountsAdmin,
+    private readonly grants: GrantsAdmin,
+    private readonly entries: AccountEntries,
     private readonly audit: AuditListing,
+    private readonly overview: OverviewService,
   ) {}
+
+  /** Counts, the latest events and the state of Copilot and mail. Kept for half a minute. */
+  @Get('overview')
+  @ApiOkResponse({ type: OverviewDto })
+  getOverview(@RequiredActor() actor: Actor): Promise<OverviewDto> {
+    requireAdmin(actor, 'account.manage');
+    return this.overview.get();
+  }
 
   @Get('accounts')
   searchAccounts(
     @RequiredActor() actor: Actor,
-    @Query() { q, skip, limit }: AdminSearchDto,
+    @Query() { q, role, provider, suspended, sort, skip, limit }: AdminAccountsQueryDto,
   ): Promise<PageOf<View>> {
     requireAdmin(actor, 'account.manage');
-    return this.accounts.search(q, skip, limit);
+    return this.accounts.search({ q, role, provider, suspended, sort, skip, limit });
+  }
+
+  @Get('accounts/:id')
+  @ApiOkResponse({ type: AdminAccountDetailDto })
+  async account(
+    @RequiredActor() actor: Actor,
+    @Param('id', ObjectIdPipe) id: string,
+  ): Promise<AdminAccountDetailDto> {
+    requireAdmin(actor, 'account.manage');
+    const found = await this.accounts.detail(id);
+    const accountId = new Types.ObjectId(id);
+    const [grants, entries, activity] = await Promise.all([
+      this.grants.listFor(actor, id),
+      this.entries.ownedBy(accountId, { skip: 0, limit: 50 }),
+      this.audit.recent(20, accountId),
+    ]);
+    return { ...found, grants, entries: entries.items, activity };
   }
 
   @Patch('accounts/:id')

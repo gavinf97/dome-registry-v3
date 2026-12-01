@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access -- response bodies are untyped */
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-return -- response bodies are untyped */
 import { Global, Module } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { LegacyModule } from '../legacy/legacy.module';
