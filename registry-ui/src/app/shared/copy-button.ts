@@ -28,7 +28,7 @@ export class CopyButton {
       this.announcer.say('Copied');
       setTimeout(() => this.done.set(false), 2500);
     } catch {
-      this.announcer.say('Your browser did not allow the copy. Select the text instead.');
+      this.announcer.say('Your browser blocked the copy, so select the text instead');
     }
   }
 }

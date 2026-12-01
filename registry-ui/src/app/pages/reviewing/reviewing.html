@@ -79,7 +79,7 @@
         <div role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" tabindex="0" [hidden]="tab() !== 'notes'">
           <section class="conversation private" aria-labelledby="notes-heading">
             <h2 id="notes-heading">Notes between reviewers</h2>
-            <p class="who"><i class="icon icon-common icon-lock" aria-hidden="true"></i>&ngsp;The author cannot see these.</p>
+            <p class="who"><i class="icon icon-common icon-lock" aria-hidden="true"></i>&ngsp;Hidden from the author</p>
             @for (m of toReviewers(); track m.id) {
               <p class="entry"><strong>{{ m.from.name }}</strong>, {{ m.at | date: 'd MMM y, HH:mm' }}<br />{{ m.text }}</p>
             } @empty {
@@ -100,7 +100,7 @@
           </section>
           <section class="conversation" aria-labelledby="messages-heading">
             <h2 id="messages-heading">Messages to the author</h2>
-            <p class="who">The author sees these and gets an alert.</p>
+            <p class="who">The author sees these and gets an alert</p>
             @for (m of toOwner(); track m.id) {
               <p class="entry"><strong>{{ m.from.name }}</strong>, {{ m.at | date: 'd MMM y, HH:mm' }}<br />{{ m.text }}</p>
             } @empty {
@@ -181,7 +181,7 @@
                 <div>
                   <dt>Journal</dt>
                   <dd>
-                    <p>{{ w.journalRef?.name ?? 'None' }}. The journal decides who can review the entry.</p>
+                    <p>{{ w.journalRef?.name ?? 'None' }}, which decides who can review the entry</p>
                     <button type="button" class="button button-small" (click)="openJournal()">Change the journal</button>
                   </dd>
                 </div>
@@ -199,7 +199,7 @@
                 <div>
                   <dt>Lock</dt>
                   <dd>
-                    <p>{{ r.locked ? 'Locked. Nobody can edit or approve it.' : 'Not locked.' }}</p>
+                    <p>{{ r.locked ? 'Locked, so nobody can edit or approve it' : 'Not locked' }}</p>
                     <button type="button" class="button button-small" (click)="lock(!r.locked)">
                       {{ r.locked ? 'Unlock entry' : 'Lock entry' }}
                     </button>
@@ -226,9 +226,9 @@
             <app-score-bar [score]="w.score" [large]="true" />
             <p class="muted small">
               @if (unchecked()) {
-                {{ plural(unchecked(), 'drafted answer') }} not accepted by the author.
+                {{ plural(unchecked(), 'drafted answer') }} not accepted by the author
               } @else {
-                Every drafted answer was accepted by the author.
+                Every drafted answer was accepted by the author
               }
             </p>
           </div>
@@ -265,7 +265,7 @@
                 <button type="button" class="button button-danger" (click)="reject()">Decline</button>
               }
             } @else if (decidable()) {
-              <p class="small">You can read this entry. Someone else has to decide on it.</p>
+              <p class="small">Someone else has to decide on this entry.</p>
             } @else {
               <p class="small">This entry is not waiting for a decision.</p>
             }
@@ -361,7 +361,7 @@
 <app-dialog #personDialog [heading]="personTask() === 'assign' ? 'Assign a reviewer' : 'Change the owner'">
   <form (submit)="savePerson($event)">
     <p>
-      {{ personTask() === 'assign' ? 'The person gets an alert.' : 'The new owner can edit the entry. The old owner no longer can.' }}
+      {{ personTask() === 'assign' ? 'The person gets an alert.' : 'The new owner can edit the entry in place of the old one.' }}
     </p>
     <div class="field">
       <label for="person">Person</label>
@@ -387,7 +387,7 @@
 
 <app-dialog #journalDialog heading="Change the journal">
   <form (submit)="saveJournal($event)">
-    <p>Curators of the new journal can see and decide on this entry. Curators of the old one no longer can.</p>
+    <p>Curators of the new journal decide on this entry in place of the old ones.</p>
     <div class="field">
       <label for="new-journal">Journal</label>
       <app-journal-picker inputId="new-journal" (picked)="chosenJournal.set($event)" />

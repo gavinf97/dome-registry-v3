@@ -11,16 +11,12 @@ import { isDrafted } from '../core/dome/labels';
         <figure class="evidence">
           <blockquote>"{{ a.quote }}"</blockquote>
           <figcaption>
-            From the paper{{ a.page ? ', page ' + a.page : '' }}.
-            @if (a.quoteVerified === false) {
-              The wording was not found in the text we read from the paper. Check it.
-            }
+            From the paper{{ a.page ? ', page ' + a.page : '' }}@if (a.quoteVerified === false) {, but we could not find this wording so please check it}
           </figcaption>
         </figure>
       } @else if (drafted()) {
         <p class="evidence">
-          DOME Copilot found no sentence in the paper that supports this answer.
-          {{ accepting() ? 'Check it before you accept it.' : '' }}
+          DOME Copilot found no sentence in the paper to support this answer{{ accepting() ? ', so check it before you accept it' : '' }}
         </p>
       }
     }

@@ -89,7 +89,7 @@ export class AccountPage {
       patch,
       this.alertMessage,
       changed && email
-        ? `Saved. We sent a link to ${email}. Open it to confirm the address.`
+        ? `Saved - open the link we sent to ${email} to confirm the address.`
         : 'Alerts saved.',
     );
   }
@@ -113,7 +113,7 @@ export class AccountPage {
     event.preventDefault();
     this.tokenProblem.set('');
     if (!this.tokenName().trim()) {
-      this.tokenProblem.set('Give the token a name, so that you can recognise it later.');
+      this.tokenProblem.set('Give the token a name.');
       return;
     }
     try {
@@ -123,7 +123,7 @@ export class AccountPage {
       this.newToken.set(token);
       this.tokenName.set('');
       this.tokens.reload();
-      this.announcer.say('Token created. Copy it now.');
+      this.announcer.say('Token created, copy it now.');
     } catch (error) {
       this.tokenProblem.set(errorMessage(error));
     }
@@ -168,7 +168,7 @@ export class AccountPage {
     this.dialog().ask({
       heading: 'Delete your account',
       explain:
-        'Your name, email and linked logins are removed. Entries you wrote stay, without your name. Drafts that were never published are discarded. This cannot be undone.',
+        'This permanently removes your name, email, logins and unpublished drafts, and keeps published entries without your name.',
       confirm: 'Delete my account',
       danger: true,
       typed: 'delete',

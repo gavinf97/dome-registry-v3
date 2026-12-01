@@ -39,7 +39,7 @@ import { Loading } from '../../shared/loading';
               }
             </ul>
           } @else {
-            <div class="empty"><p>No login service is set up at the moment. Try again later.</p></div>
+            <div class="empty"><p>No login service is available, please try again later.</p></div>
           }
         } @else if (providers.error()) {
           <app-load-error [error]="providers.error()" (retry)="providers.reload()" />

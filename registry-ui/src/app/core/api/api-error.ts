@@ -7,8 +7,8 @@ export interface StaleInfo {
 }
 
 const OFFLINE =
-  'We could not reach the Registry. Check your connection and try again. Anything you typed is still on this page.';
-const FALLBACK = 'Something went wrong on our side. Try again in a few minutes.';
+  'We could not reach the Registry, so check your connection and try again - your text is still on this page.';
+const FALLBACK = 'Something went wrong on our side, please try again in a few minutes.';
 
 /** The sentence to show for a failed request. The API writes it. This fills in when it cannot. */
 export function errorMessage(error: unknown): string {
@@ -21,7 +21,7 @@ export function errorMessage(error: unknown): string {
   if (http.status === 404) return 'We could not find that page or entry.';
   if (http.status === 401) return 'You need to sign in to do that.';
   if (http.status === 403) return 'Your account does not have access to this.';
-  if (http.status === 429) return 'Too many requests in a short time. Wait a minute and try again.';
+  if (http.status === 429) return 'Too many requests, please try again in a minute.';
   return FALLBACK;
 }
 

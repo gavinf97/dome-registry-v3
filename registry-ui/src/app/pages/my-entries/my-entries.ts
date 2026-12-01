@@ -73,8 +73,8 @@ export class MyEntries {
     this.dialog().ask({
       heading: 'Discard this draft',
       explain: entry.version
-        ? 'Your unpublished changes are removed. The published version stays online.'
-        : 'The draft is removed from your entries. It was never published.',
+        ? 'This removes your unpublished changes and keeps the published version online.'
+        : 'This removes the unpublished draft from your entries.',
       confirm: 'Discard draft',
       danger: true,
       run: async () => {
@@ -88,7 +88,7 @@ export class MyEntries {
   protected takeBack(entry: MyEntry): void {
     this.dialog().ask({
       heading: 'Take back from review',
-      explain: 'The entry becomes a draft again and leaves the review queue. You can send it again later.',
+      explain: 'The entry leaves the review queue and becomes a draft you can send again later.',
       confirm: 'Take back',
       run: async () => {
         await firstValueFrom(this.api.unsubmit(entry.id, entry.rev));
@@ -101,7 +101,7 @@ export class MyEntries {
   protected withdraw(entry: MyEntry): void {
     this.dialog().ask({
       heading: 'Ask for withdrawal',
-      explain: 'A curator decides. A withdrawn entry keeps its address and shows your reason.',
+      explain: 'A curator decides, and a withdrawn entry keeps its address and shows your reason.',
       reasonLabel: 'Reason',
       confirm: 'Send request',
       run: async (reason) => {

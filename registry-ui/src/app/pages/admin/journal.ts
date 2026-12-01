@@ -42,14 +42,14 @@ import { AccountPicker } from './account-picker';
                       <span>
                         <strong>{{ g.account.name }}</strong><br />
                         <span class="muted small">
-                          Since {{ g.grantedAt | date: 'd MMM y' }}.
+                          Since {{ g.grantedAt | date: 'd MMM y' }},
                           @switch (g.state) {
                             @case ('live') {
-                              {{ g.endsAt ? 'Ends on ' + (g.endsAt | date: 'd MMM y') + '.' : 'No end date.' }}
+                              {{ g.endsAt ? 'ends on ' + (g.endsAt | date: 'd MMM y') : 'no end date' }}
                             }
-                            @case ('ended') { Ended on {{ g.endsAt | date: 'd MMM y' }}. }
-                            @case ('revoked') { Removed{{ g.revokedAt ? ' on ' + (g.revokedAt | date: 'd MMM y') : '' }}. }
-                            @default { This grant does not match its check and gives no access. Tell the maintainer. }
+                            @case ('ended') { ended on {{ g.endsAt | date: 'd MMM y' }} }
+                            @case ('revoked') { removed{{ g.revokedAt ? ' on ' + (g.revokedAt | date: 'd MMM y') : '' }} }
+                            @default { but the grant fails its check and gives no access, so tell the maintainer }
                           }
                         </span>
                       </span>
@@ -74,12 +74,12 @@ import { AccountPicker } from './account-picker';
           <section aria-labelledby="add-heading" class="add">
             <h2 id="add-heading">Add a curator</h2>
             <p class="measure">
-              The person sees and decides on entries of this journal only. Access starts with their next page.
+              The person can see and decide on entries of this journal only.
             </p>
             <form class="measure" (submit)="add($event)">
               <div class="field">
                 <label for="curator">Person</label>
-                <p class="field-help" id="curator-help">They must have signed in once. Type part of their name.</p>
+                <p class="field-help" id="curator-help">Type part of the name of someone who has signed in before</p>
                 <app-account-picker inputId="curator" describedBy="curator-help" (picked)="person.set($event)" />
               </div>
               <div class="field">
@@ -104,7 +104,7 @@ import { AccountPicker } from './account-picker';
           <div class="aside-block">
             <form (submit)="saveMailbox($event)">
               <label for="mailbox"><strong>Shared alert mailbox</strong></label>
-              <p class="field-help" id="mailbox-help">Gets a copy of alerts for this journal. It is not a login.</p>
+              <p class="field-help" id="mailbox-help">Gets a copy of this journal's alerts, but is not a login</p>
               <input id="mailbox" type="email" class="input" aria-describedby="mailbox-help" [value]="mailbox()" (input)="mailbox.set(val($event))" />
               <p class="after"><button type="submit" class="button button-small">Save mailbox</button></p>
             </form>

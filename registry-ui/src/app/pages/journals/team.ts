@@ -66,7 +66,7 @@ import { QueueList } from '../queue/queue-list';
                   }
                 </ul>
               }
-              <p class="muted small">A DOME admin adds and removes curators. Curators who hide their name are not listed.</p>
+              <p class="muted small">DOME admins add and remove curators, and those who hide their name are not listed.</p>
             </div>
             <div class="aside-block">
               <h2>Published</h2>

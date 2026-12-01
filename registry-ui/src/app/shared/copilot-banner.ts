@@ -76,5 +76,5 @@ export class CopilotBanner {
   /** In place of the usual sentence. */
   readonly text = input('');
   protected readonly standard =
-    'It drafts the 21 answers. You check them.';
+    'It drafts the 21 answers for you to check';
 }

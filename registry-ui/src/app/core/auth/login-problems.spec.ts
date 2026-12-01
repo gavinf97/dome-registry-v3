@@ -11,7 +11,7 @@ describe('loginProblem', () => {
   });
 
   it('does not show text that came from the address', () => {
-    expect(loginProblem('<b>anything</b>')).toBe('The login did not work. Try again.');
+    expect(loginProblem('<b>anything</b>')).toBe('The login did not work, please try again.');
     expect(loginProblem(undefined)).toBe('');
   });
 });

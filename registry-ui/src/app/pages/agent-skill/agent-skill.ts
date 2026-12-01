@@ -39,17 +39,17 @@ export class AgentSkill {
     {
       id: 'claude-ai',
       label: 'claude.ai',
-      beingPrepared: 'Steps for uploading the skill to claude.ai are being prepared. They have not been checked yet.',
+      beingPrepared: 'Steps for claude.ai are not checked yet.',
       steps: [
-        'For now, use Claude Code, or another agent on your own computer with the steps under Other agents.',
+        'Use Claude Code or the steps under Other agents for now.',
       ],
       commands: [],
     },
     {
       id: 'codex',
       label: 'Codex',
-      beingPrepared: 'An install step for Codex is being prepared. The route below works with any agent that can read files and run Python.',
-      steps: ['Clone the repository.', 'Start the agent in the folder that holds the clone.', 'Ask it to follow SKILL.md.'],
+      beingPrepared: 'Until there is an install step for Codex, the steps below work with any agent that can read files and run Python.',
+      steps: ['Clone the repository.', 'Start the agent in the cloned folder.', 'Ask it to follow SKILL.md.'],
       commands: [
         { label: 'Clone the repository', text: CLONE },
         { label: 'What to ask the agent', text: FOLLOW },
@@ -58,8 +58,8 @@ export class AgentSkill {
     {
       id: 'gemini',
       label: 'Gemini CLI',
-      beingPrepared: 'An install step for Gemini CLI is being prepared. The route below works with any agent that can read files and run Python.',
-      steps: ['Clone the repository.', 'Start the agent in the folder that holds the clone.', 'Ask it to follow SKILL.md.'],
+      beingPrepared: 'Until there is an install step for Gemini CLI, the steps below work with any agent that can read files and run Python.',
+      steps: ['Clone the repository.', 'Start the agent in the cloned folder.', 'Ask it to follow SKILL.md.'],
       commands: [
         { label: 'Clone the repository', text: CLONE },
         { label: 'What to ask the agent', text: FOLLOW },
@@ -70,7 +70,7 @@ export class AgentSkill {
       label: 'Other agents',
       steps: [
         'Clone the repository.',
-        'Start your agent in the folder that holds the clone. It must be able to read files, run Python and reach the web.',
+        'Start your agent in the cloned folder, with access to files, Python and the web.',
         'Ask it to follow SKILL.md for your paper.',
       ],
       commands: [

@@ -28,8 +28,7 @@
         <div class="notice optional">
           <h2>An optional step</h2>
           <p>
-            Short facts, such as links and licences. They never change the score. It uses one more run and the
-            paper is sent again.
+            Short facts such as links and licences that do not affect the score, using one more run that sends the paper again.
           </p>
           <p><a class="button button-primary" [routerLink]="['/submit', id()]">Skip this step</a></p>
         </div>
@@ -67,7 +66,7 @@
                   @if (o.default.available) {
                     You have {{ o.default.runsLeftToday }} {{ o.default.runsLeftToday === 1 ? 'run' : 'runs' }} left today.
                   } @else {
-                    Not available now. {{ o.default.reason }}
+                    Not available now: {{ o.default.reason }}
                   }
                 </p>
               </div>
@@ -98,7 +97,7 @@
                   <div class="field">
                     <label for="key">API key</label>
                     <p class="field-help" id="key-help">
-                      Used for this run only. Not stored.
+                      Used for this run only and never stored -
                       @if (own(); as p) {
                         <a [href]="p.keyUrl" rel="noopener">Get a key from {{ p.label }}</a>
                       }
@@ -146,8 +145,8 @@
           } @else {
             <ul>
               <li>The text of the paper goes to {{ own()?.label }}, under your own agreement with them.</li>
-              <li>They charge your account. A long paper with supplements costs more.</li>
-              <li>Answers can differ from those of the default model. No model has been shown to be better for this task.</li>
+              <li>They charge your account, and a long paper with supplements costs more.</li>
+              <li>Answers can differ from those of the default model, and neither has been shown to be better.</li>
             </ul>
           }
           <div class="choice">
@@ -191,7 +190,7 @@
           </h2>
           <p>
             @if (isDetails()) {
-              {{ draftCount() }} details drafted. A detail that the paper does not report stays empty.
+              {{ draftCount() }} details drafted, leaving those the paper does not report empty.
             } @else {
               {{ doneCount() }} of 21 questions done.
             }
@@ -231,16 +230,16 @@
 
       @if (phase() === 'running') {
         <p class="measure">
-          You can leave this page. Drafting continues.
+          Drafting continues if you leave this page
         </p>
       }
       @if (stopProblem()) {
-        <div class="notice is-danger" role="alert"><p>Drafting could not be stopped. {{ stopProblem() }}</p></div>
+        <div class="notice is-danger" role="alert"><p>Drafting could not be stopped: {{ stopProblem() }}</p></div>
       }
       @if (phase() === 'stopped') {
         <div class="notice is-positive">
           <p>
-            {{ draftCount() ? 'The ' + noun() + 's so far are saved in your entry. Check each one before you send it.' : 'Nothing had arrived, so your entry is unchanged.' }}
+            {{ draftCount() ? 'The ' + noun() + 's so far are saved in your entry for you to check.' : 'Nothing had arrived, so your entry is unchanged.' }}
           </p>
         </div>
       }
@@ -252,7 +251,7 @@
       }
       @if (problem()) {
         <div class="notice is-danger" role="alert">
-          <p>The {{ noun() }}s arrived but could not be saved in the entry. {{ problem() }} The Registry keeps them for 30 days.</p>
+          <p>The {{ noun() }}s could not be saved in the entry but are kept for 30 days. {{ problem() }}</p>
           <p><button type="button" class="button button-small" (click)="saveAgain()">Save again</button></p>
         </div>
       }
@@ -264,14 +263,13 @@
       }
       @if (filled().length) {
         <div class="notice is-positive">
-          <p><strong>Filled in from the paper:</strong> {{ filled().join(', ') }}. Check them in the entry.</p>
+          <p><strong>Filled in from the paper:</strong> {{ filled().join(', ') }}</p>
         </div>
       }
       @if (unsure(); as id) {
         <div class="notice is-caution">
           <p>
-            The paper shows the identifier {{ id.value }}. We could not confirm that it is for this paper, so it was
-            not added.
+            The paper shows the identifier {{ id.value }}, but we could not confirm that it is for this paper.
             <button type="button" class="link-button" (click)="useUnsure()">Add it</button>
           </p>
         </div>
@@ -290,8 +288,7 @@
         <div class="notice optional">
           <h3>Draft the details too (optional)</h3>
           <p>
-            {{ detailCount() }} short facts, such as links and licences. They never change the score. It uses one more
-            run and the paper is sent again.
+            {{ detailCount() }} short facts such as links and licences that do not affect the score, using one more run that sends the paper again.
           </p>
           <p><button type="button" class="button button-small" (click)="draftDetails()">Draft the details too</button></p>
         </div>

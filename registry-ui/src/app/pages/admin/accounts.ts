@@ -117,8 +117,8 @@ export class Accounts {
     this.dialog().ask({
       heading: on ? `Suspend ${account.name}` : `Restore ${account.name}`,
       explain: on
-        ? 'The person is signed out and cannot write or review. Their entries stay as they are.'
-        : 'The person can sign in and write again. Journal access that was removed is not given back.',
+        ? 'The person is signed out and cannot write or review, and their entries stay.'
+        : 'The person can sign in and write again, without any journal access that was removed.',
       reasonLabel: 'Reason',
       confirm: on ? 'Suspend account' : 'Restore account',
       danger: on,

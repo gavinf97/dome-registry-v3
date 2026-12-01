@@ -54,8 +54,7 @@ import { AccountPicker } from './account-picker';
         <div class="notice is-danger" role="alert">
           <h2>A chain does not match its checks</h2>
           <p>
-            Streams on this page: {{ broken().join(', ') }}. A row may have been changed outside the Registry. Keep the
-            database as it is and tell the maintainer.
+            Streams on this page: {{ broken().join(', ') }}. A row may have been changed outside the Registry, so leave the database as it is and tell the maintainer.
           </p>
         </div>
       } @else if (p.items.length) {

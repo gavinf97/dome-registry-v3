@@ -74,7 +74,7 @@
                     }
                     @default {
                       No journal found
-                      <p class="muted small">DOME admins review the entry.</p>
+                      <p class="muted small">DOME admins review the entry</p>
                       <app-journal-request />
                     }
                   }
@@ -96,7 +96,7 @@
                       <li><a [routerLink]="['/review', d.id]">{{ d.title }}</a></li>
                     }
                   </ul>
-                  <p>You can go on if yours describes a different method from the same paper.</p>
+                  <p>Continue if yours describes a different method from the same paper.</p>
                 </div>
               }
             </div>
@@ -119,9 +119,9 @@
           </button>
           <p id="start-help">
             @if (ready()) {
-              Nothing is sent before you agree.
+              Nothing is sent before you agree
             } @else {
-              Add a PDF or find the paper by its DOI.
+              Add a PDF or find the paper by its DOI
             }
           </p>
         </div>
@@ -153,8 +153,7 @@
           <h2 class="tip-title">
             Confidential paper?
             <app-info-tip about="confidential papers"
-              >The default model sends the text to a company outside the Registry. Use your own key, the agent skill, or
-              answer by hand.</app-info-tip
+              >The default model sends the text to an outside company, so use your own key, the agent skill or answer by hand</app-info-tip
             >
           </h2>
         </div>

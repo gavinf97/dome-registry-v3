@@ -117,7 +117,7 @@
   <form (submit)="assign($event)">
     <div class="field">
       <label for="assignee">Person</label>
-      <p class="field-help" id="assignee-help">Type part of a name. The person gets an alert.</p>
+      <p class="field-help" id="assignee-help">Type part of a name to alert that person</p>
       <app-account-picker inputId="assignee" describedBy="assignee-help" (picked)="assignee.set($event)" />
       @if (assignProblem()) {
         <p class="field-error" role="alert">{{ assignProblem() }}</p>

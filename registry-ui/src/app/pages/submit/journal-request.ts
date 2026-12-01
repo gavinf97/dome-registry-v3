@@ -9,7 +9,7 @@ import { val } from '../../core/dom';
   selector: 'app-journal-request',
   template: `
     @if (sent()) {
-      <p role="status">Your request was sent. A DOME admin will add the journal or write to you.</p>
+      <p role="status">Request sent - a DOME admin will add the journal or write to you</p>
     } @else {
       <details>
         <summary>Ask for this journal to be added</summary>

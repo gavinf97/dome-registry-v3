@@ -16,10 +16,10 @@ import { Fold } from './fold';
           @if (o.default.model) {
             The default here is {{ o.default.model }}, run by {{ o.default.provider }} in {{ o.default.country }}.
           } @else {
-            The default model here is run by {{ o.default.provider }} in {{ o.default.country }}.
+            It is run by {{ o.default.provider }} in {{ o.default.country }}.
           }
         } @else {
-          The page names the model before each run.
+          The model is named before each run.
         }
       </p>
       <ul>

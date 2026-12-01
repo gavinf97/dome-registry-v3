@@ -24,11 +24,11 @@ import { AuthStore } from '../../core/auth/auth.store';
         <p><a class="button" routerLink="/account">Go to your account</a></p>
       } @else if (!token()) {
         <div class="notice is-caution" role="alert">
-          <p>This link is not complete. Open the link in your email again.</p>
+          <p>This link is not complete, so open it from your email again.</p>
         </div>
       } @else if (auth.loaded() && !auth.signedIn()) {
         <div class="notice is-caution">
-          <p>Sign in with the account that added this address. Then open the link in your email again.</p>
+          <p>Sign in with the account that added this address, then open the link in your email again.</p>
           <p><a class="button button-primary" routerLink="/sign-in" [queryParams]="{ returnTo: '/account' }">Sign in</a></p>
         </div>
       } @else {

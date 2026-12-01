@@ -70,7 +70,7 @@ export class Submit {
     event?.preventDefault();
     const identifier = this.identifier().trim();
     if (!identifier) {
-      this.lookupProblem.set('Enter an identifier to look up. You can also go on without one.');
+      this.lookupProblem.set('Enter an identifier to look up, or continue without one.');
       return;
     }
     this.busy.set('lookup');
