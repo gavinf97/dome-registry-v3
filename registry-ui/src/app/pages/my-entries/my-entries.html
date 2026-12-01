@@ -25,7 +25,7 @@
               </p>
               <h2>{{ entry.title || 'Untitled draft' }}</h2>
               <p class="muted small">
-                {{ entry.journalRef?.name ?? entry.journal }}{{ entry.year ? ', ' + entry.year : '' }}. Last saved
+                {{ entry.journalRef?.name || entry.journal || 'No journal' }}{{ entry.year ? ', ' + entry.year : '' }}. Last saved
                 {{ entry.updatedAt | date: 'd MMM y, HH:mm' }}
               </p>
               <app-state-progress class="progress" [state]="entry.status" />

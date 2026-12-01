@@ -1,11 +1,22 @@
 {
   "conceptDoi": "10.5281/zenodo.18301460",
   "conceptUrl": "https://doi.org/10.5281/zenodo.18301460",
-  "versionDoi": null,
-  "versionUrl": null,
-  "version": null,
-  "date": null,
-  "entries": null,
-  "files": [],
+  "versionDoi": "10.5281/zenodo.18301904",
+  "versionUrl": "https://doi.org/10.5281/zenodo.18301904",
+  "version": "2026.01.19",
+  "date": "2026-01-19",
+  "entries": 280,
+  "files": [
+    {
+      "name": "DOME_Registry_Download_20260119.json",
+      "size": 1238163,
+      "url": "https://zenodo.org/records/18301904/files/DOME_Registry_Download_20260119.json?download=1"
+    },
+    {
+      "name": "DOME_Registry_Metadata_20260119.json",
+      "size": 238,
+      "url": "https://zenodo.org/records/18301904/files/DOME_Registry_Metadata_20260119.json?download=1"
+    }
+  ],
   "note": "The copies so far come from the first Registry and use its format."
 }

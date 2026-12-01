@@ -11,7 +11,7 @@ export function yearsSummary(years: readonly Split[]): string {
   const total = (y: Split) => y.ai + y.human;
   const top = years.reduce((best, y) => (total(y) > total(best) ? y : best));
   const span = years.length > 1 ? `${years[0].label} to ${years[years.length - 1].label}` : years[0].label;
-  return `Entries by year of the paper, ${span}. Most are from ${top.label} with ${entries(total(top))}, ${n(top.ai)} of them AI assisted and ${n(top.human)} by people.`;
+  return `Entries by publication year, ${span}. Most are from ${top.label} with ${entries(total(top))}, ${n(top.ai)} of them AI assisted and ${n(top.human)} by people.`;
 }
 
 /** The same for the number of fields that entries report. */

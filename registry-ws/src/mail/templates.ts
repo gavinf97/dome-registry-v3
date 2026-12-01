@@ -78,13 +78,13 @@ const COPY: Record<Exclude<MailTemplate, 'confirm-email'>, (data: AlertData) => 
     path: reviewPath(d),
   }),
   approved: (d) => ({
-    subject: named('Your entry is published', d),
-    action: 'Read the published entry and check that it is right.',
+    subject: named('Your entry is released', d),
+    action: 'Read the released entry and check that it is right.',
     more: [
       ...facts(d),
       'You can edit it at any time, and each change is reviewed before it appears.',
     ],
-    linkLabel: 'Read the published entry',
+    linkLabel: 'Read the released entry',
     path: publicPath(d),
   }),
   rejected: (d) => ({

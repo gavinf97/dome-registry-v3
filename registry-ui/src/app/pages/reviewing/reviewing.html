@@ -14,7 +14,7 @@
     </p>
     <p class="paper">
       {{ plain(w.publication.authors) }}<br />
-      {{ w.journalRef?.name ?? w.publication.journal }}{{ w.publication.year ? ', ' + w.publication.year : '' }}
+      {{ w.journalRef?.name || w.publication.journal || 'No journal' }}{{ w.publication.year ? ', ' + w.publication.year : '' }}
       @if (w.publication.doi) {
         <br />
         @if (doi(w.publication.doi); as address) {

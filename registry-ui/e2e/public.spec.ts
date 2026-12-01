@@ -129,7 +129,7 @@ test.describe('journals', () => {
     await page.goto(url('/journals/9100001'));
     await expect(page.getByRole('heading', { name: 'Uses DOME Registry' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'See this journal in DOME Observatory' })).toHaveAttribute('href', /j=Journal%20of%20Example%20Genomics$/);
-    await expect(page.getByRole('img', { name: /Entries by year of the paper, 2023 to 2026/ })).toBeVisible();
+    await expect(page.getByRole('img', { name: /Entries by publication year, 2023 to 2026/ })).toBeVisible();
     await expect(page.locator('app-section-cards li')).toHaveCount(21);
     await page.goto(url('/journals/9100003'));
     await expect(page.getByRole('heading', { level: 1, name: 'Imaginary Structural Biology' })).toBeVisible();
@@ -146,6 +146,6 @@ test('trends say what each chart shows and where its scale ends', async ({ page 
   await expect(page.getByRole('img', { name: /Mean number of fields.*The scale runs from 7 to 21 fields/ })).toBeVisible();
   await expect(page.getByRole('img', { name: /Entries by number of fields reported, from 8 to 21 of 21/ })).toBeVisible();
   await expect(page.getByText('The columns begin at 8')).toBeVisible();
-  await expect(page.getByRole('img', { name: /Entries by year of the paper, 2018 to 2026/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Entries by publication year, 2018 to 2026/ })).toBeVisible();
   await expect(page.getByRole('table')).toHaveCount(0);
 });
