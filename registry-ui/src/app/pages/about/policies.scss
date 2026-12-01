@@ -1,3 +1,9 @@
+.marks {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
 .citation {
   display: flex;
   flex-wrap: wrap;
@@ -7,7 +13,8 @@
   padding: var(--space-4);
   border: 1px solid var(--dome-border);
   border-radius: var(--radius-card);
-  background: var(--dome-surface);
+  border-left: 4px solid var(--dome-orange);
+  background: var(--dome-pale-tint);
 
   p {
     flex: 1 1 18rem;

@@ -1,16 +1,20 @@
 <section class="band">
   <div>
-    <h1>Using the Registry</h1>
+    <h1 class="titled is-orange"><i class="icon icon-common icon-list" aria-hidden="true"></i>Using the Registry</h1>
     <p class="lead">Learn how to find, write and review entries.</p>
   </div>
 </section>
 
 <section class="band is-fold" aria-labelledby="find">
   <details>
-    <summary><h2 id="find">Find an entry</h2></summary>
+    <summary><h2 id="find" class="titled"><i class="icon icon-common icon-search" aria-hidden="true"></i>Find an entry</h2></summary>
     <div>
     <p>
       Search the <a routerLink="/browse">Browse</a> page by title, author, journal or DOI, and bookmark or share the results.
+    </p>
+    <h3>How an entry was written</h3>
+    <p>
+      An imported entry with no record of this counts as written by people when its journal is GigaScience or GigaByte and as AI assisted otherwise, which is inferred.
     </p>
     </div>
   </details>
@@ -18,18 +22,18 @@
 
 <section class="band is-fold" aria-labelledby="what">
   <details>
-    <summary><h2 id="what">What you can submit</h2></summary>
+    <summary><h2 id="what" class="titled"><i class="icon icon-common icon-check-circle" aria-hidden="true"></i>What you can submit</h2></summary>
     <div>
-    <p>You can submit any supervised machine learning method in biology from a paper or preprint, even if you are not its author.</p>
-    
-    
+    <p>
+      You can submit any supervised machine learning method in biology from a paper or preprint, even if you are not its author.
+    </p>
     </div>
   </details>
 </section>
 
 <section class="band is-fold" aria-labelledby="submit">
-  <details open>
-    <summary><h2 id="submit">Submit a paper</h2></summary>
+  <details>
+    <summary><h2 id="submit" class="titled"><i class="icon icon-common icon-upload" aria-hidden="true"></i>Submit a paper</h2></summary>
     <div>
     <ol>
       <li><a routerLink="/sign-in">Sign in</a> so that your draft is saved.</li>
@@ -49,7 +53,6 @@
     <p>
       You can add links, licences or numbers under each question, and they never change the score.
     </p>
-    
     <h3>Your draft is saved as you type</h3>
     <p>
       If someone else saves the entry first, your text stays on the page so that you can choose.
@@ -64,19 +67,31 @@
 
 <section class="band is-fold" aria-labelledby="change">
   <details>
-    <summary><h2 id="change">Change, claim or withdraw an entry</h2></summary>
+    <summary><h2 id="change" class="titled"><i class="icon icon-common icon-pencil-alt" aria-hidden="true"></i>Change, claim or withdraw an entry</h2></summary>
     <div>
-    <h3>Change a published entry</h3>
+    <h3>The state of an entry</h3>
+    <dl class="states">
+      @for (s of states; track s.state) {
+        <div>
+          <dt><app-state-tag [state]="s.state" /></dt>
+          <dd>{{ s.text }}</dd>
+        </div>
+      }
+    </dl>
+    <h3>Change a released entry</h3>
     <p>
-      Edit it from <a routerLink="/my-entries">My entries</a>, and the published version stays online until the new one is approved.
+      Edit it from <a routerLink="/my-entries">My entries</a>, and the released version stays online until the new one is approved.
     </p>
     <h3>Claim an entry from Registry v1</h3>
     <p>
       Sign in with ORCID and confirm your entries on your <a routerLink="/account">account page</a>.
     </p>
-    <h3>Withdraw an entry</h3>
+    <h3>Ask for a notice or removal</h3>
     <p>
-      Choose "Ask for withdrawal" in My entries and give a reason for a curator to decide on.
+      Choose "Ask for a notice or removal" in My entries and give a reason.
+    </p>
+    <p>
+      A flagged entry stays online with a notice such as "Retracted", and a removed entry keeps only its address, the details of the paper and the reason.
     </p>
     </div>
   </details>
@@ -84,7 +99,7 @@
 
 <section class="band is-fold" aria-labelledby="journal">
   <details>
-    <summary><h2 id="journal">Review entries for a journal</h2></summary>
+    <summary><h2 id="journal" class="titled"><i class="icon icon-common icon-reviewed-data" aria-hidden="true"></i>Review entries for a journal</h2></summary>
     <div>
     <p>
       To set up curators for your journal, write to <a href="mailto:contact&#64;dome-ml.org">contact&#64;dome-ml.org</a>.
@@ -93,11 +108,13 @@
   </details>
 </section>
 
-<section class="band" aria-labelledby="more">
+<section class="band is-plain" aria-labelledby="more">
   <div>
-    <h2 id="more">More help</h2>
-    <p>
-      Visit <a routerLink="/about/support">Support</a>, <a routerLink="/training">Training</a> or the <a routerLink="/download/api">API page</a>.
-    </p>
+    <h2 id="more" class="titled"><i class="icon icon-common icon-support" aria-hidden="true"></i>More help</h2>
+    <ul class="link-tiles">
+      <li><a routerLink="/about/support"><i class="icon icon-common icon-envelope" aria-hidden="true"></i>Support</a></li>
+      <li><a routerLink="/training"><i class="icon icon-common icon-graduation-cap" aria-hidden="true"></i>Training</a></li>
+      <li><a routerLink="/download/api"><i class="icon icon-common icon-cogs" aria-hidden="true"></i>API page</a></li>
+    </ul>
   </div>
 </section>

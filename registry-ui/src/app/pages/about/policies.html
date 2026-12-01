@@ -1,13 +1,19 @@
 <section class="band">
   <div>
-    <h1>Policies and licence</h1>
+    <h1 class="titled is-orange"><i class="icon icon-common icon-copy" aria-hidden="true"></i>Policies and licence</h1>
     <p class="lead">How you can use and cite the Registry.</p>
   </div>
 </section>
 
-<section class="band" aria-labelledby="content">
-  <div>
-    <h2 id="content">Entries and documentation</h2>
+<section class="band banner-card" aria-labelledby="content">
+  <div class="banner-card-head">
+    <h2 id="content" class="titled is-orange"><i class="icon icon-common icon-balance-scale" aria-hidden="true"></i>Entries and documentation</h2>
+  </div>
+  <div class="banner-card-body">
+    <p class="marks">
+      <img src="assets/cc/cc.svg" alt="" width="32" height="32" />
+      <img src="assets/cc/by.svg" alt="" width="32" height="32" />
+    </p>
     <p>
       Entries, scores, statistics and the text of this site are available under the
       <a href="https://creativecommons.org/licenses/by/4.0/" rel="license">Creative Commons Attribution
@@ -21,7 +27,7 @@
 
 <section class="band is-fold" aria-labelledby="software">
   <details>
-    <summary><h2 id="software">Software</h2></summary>
+    <summary><h2 id="software" class="titled"><i class="icon icon-common icon-code" aria-hidden="true"></i>Software</h2></summary>
     <div>
     <p>
       The Registry software is available under the
@@ -33,13 +39,16 @@
       Apache 2.0 licence. The Lato font and the EMBL-EBI icon font are under the SIL Open Font Licence,
       and the icons are under CC BY 4.0.
     </p>
+    <p>
+      The DOME logos belong to the DOME project, the Crossref logo belongs to Crossref, and every other logo belongs to the service it names.
+    </p>
     </div>
   </details>
 </section>
 
 <section class="band is-fold" aria-labelledby="papers">
   <details>
-    <summary><h2 id="papers">The papers themselves</h2></summary>
+    <summary><h2 id="papers" class="titled"><i class="icon icon-common icon-newspaper" aria-hidden="true"></i>The papers themselves</h2></summary>
     <div>
     <p>
       Paper details come from <a href="https://europepmc.org/">Europe PMC</a> and
@@ -48,14 +57,13 @@
     <p>
       The licence of an entry does not cover the paper, so check the paper's own terms before you reuse its text, quotes or figures.
     </p>
-    
     </div>
   </details>
 </section>
 
 <section class="band is-fold" aria-labelledby="cite">
   <details>
-    <summary><h2 id="cite">How to cite</h2></summary>
+    <summary><h2 id="cite" class="titled"><i class="icon icon-common icon-file-signature" aria-hidden="true"></i>How to cite</h2></summary>
     <div>
     @for (c of citations; track c.id) {
       <h3>{{ c.title }}</h3>
@@ -74,7 +82,7 @@
 
 <section class="band is-fold" aria-labelledby="corrections">
   <details>
-    <summary><h2 id="corrections">Corrections</h2></summary>
+    <summary><h2 id="corrections" class="titled"><i class="icon icon-common icon-pencil-alt" aria-hidden="true"></i>Corrections</h2></summary>
     <div>
     <p>
       To ask for a correction or removal, send the address of the entry to
@@ -86,7 +94,7 @@
 
 <section class="band is-fold" aria-labelledby="data">
   <details>
-    <summary><h2 id="data">Personal data</h2></summary>
+    <summary><h2 id="data" class="titled"><i class="icon icon-common icon-lock" aria-hidden="true"></i>Personal data</h2></summary>
     <div>
     <p>
       See the <a routerLink="/about/privacy">privacy notice</a> for what the Registry keeps about you.

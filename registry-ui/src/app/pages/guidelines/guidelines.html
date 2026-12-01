@@ -1,13 +1,13 @@
 <section class="band">
   <div>
-    <h1>Guidelines</h1>
+    <h1 class="titled is-orange"><i class="icon icon-common icon-book" aria-hidden="true"></i>Guidelines</h1>
     <p class="lead">The 21 questions each entry answers, explained in full on <a href="https://dome-ml.org/guidelines">dome-ml.org</a>.</p>
   </div>
 </section>
 
 <section class="band is-fold" aria-labelledby="levels">
   <details>
-    <summary><h2 id="levels">Two levels</h2></summary>
+    <summary><h2 id="levels" class="titled"><i class="icon icon-common icon-balance-scale" aria-hidden="true"></i>Two levels</h2></summary>
     <div>
     <p>
       A <strong>requirement</strong> is essential for reproducibility, and a <strong>recommendation</strong> improves the report.
@@ -32,13 +32,16 @@
       </div>
       <dl class="questions">
         @for (field of section.fields; track field.path) {
-          <div>
+          <div [class.is-required]="field.level === 'Requirement'">
             <dt>
-              {{ field.question }}
-              <app-info-tip [about]="field.label">{{ field.help }}</app-info-tip>
+              <span class="code-tile">{{ field.code }}</span>
+              <span>
+                {{ field.question }}
+                <app-info-tip [about]="field.label">{{ field.help }}</app-info-tip>
+              </span>
             </dt>
             <dd>
-              <p class="level" [class.is-required]="field.level === 'Requirement'">{{ field.level }}</p>
+              <p class="level">{{ field.level }}</p>
             </dd>
           </div>
         }
@@ -47,9 +50,11 @@
   </section>
 }
 
-<section class="band" aria-labelledby="use">
-  <div>
-    <h2 id="use">Use them</h2>
+<section class="band tint-card" aria-labelledby="use">
+  <div class="tint-card-head">
+    <h2 id="use" class="titled"><i class="icon icon-common icon-paper-plane" aria-hidden="true"></i>Use them</h2>
+  </div>
+  <div class="tint-card-body">
     <p>
       <a routerLink="/submit">Submit an entry</a> or use the questions when you write or review a paper.
     </p>

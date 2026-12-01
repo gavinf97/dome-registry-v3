@@ -9,6 +9,11 @@ import { PUBLICATIONS } from './publications';
   selector: 'app-about',
   imports: [FlowStrip, InfoTip, RouterLink],
   templateUrl: './about.html',
+  styles: `
+    .dome-tiles h3 {
+      margin: 0 0 var(--space-2);
+    }
+  `,
 })
 export class About {
   protected readonly publications = PUBLICATIONS;

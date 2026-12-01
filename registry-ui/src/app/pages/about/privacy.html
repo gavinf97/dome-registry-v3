@@ -1,6 +1,6 @@
 <section class="band">
   <div>
-    <h1>Privacy</h1>
+    <h1 class="titled is-orange"><i class="icon icon-common icon-lock" aria-hidden="true"></i>Privacy</h1>
     <p class="lead">How the Registry collects and uses your personal data.</p>
     <p class="muted small">
       Updated 30 November 2026 for the test service, and not yet reviewed.
@@ -8,10 +8,11 @@
   </div>
 </section>
 
-<section class="band" aria-label="Who is responsible">
+<section class="band is-plain" aria-label="Who is responsible">
   <div class="two">
-    <div>
-      <h2>Data controller</h2>
+    <div class="tint-card">
+      <div class="tint-card-head"><h2 class="titled"><i class="icon icon-common icon-university" aria-hidden="true"></i>Data controller</h2></div>
+      <div class="tint-card-body">
       <address>
         Professor Silvio Tosatto<br />
         University of Padua, Department of Biomedical Sciences<br />
@@ -20,22 +21,27 @@
         Lab: <a href="mailto:management&#64;biocomputingup.it">management&#64;biocomputingup.it</a><br />
         Project: <a href="mailto:contact&#64;dome-ml.org">contact&#64;dome-ml.org</a>
       </address>
+      </div>
     </div>
-    <div>
-      <h2>Data protection officer</h2>
+    <div class="tint-card">
+      <div class="tint-card-head"><h2 class="titled"><i class="icon icon-common icon-shield-alt" aria-hidden="true"></i>Data protection officer</h2></div>
+      <div class="tint-card-body">
       <address>
         Director of the Department of Biomedical Sciences, University of Padua<br />
         Viale G. Colombo 3, 35131 Padua, Italy<br />
         Phone: +39 049 827 6047<br />
         Email: <a href="mailto:privacy&#64;unipd.it">privacy&#64;unipd.it</a>
       </address>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="band" aria-labelledby="read">
-  <div>
-    <h2 id="read">If you only read</h2>
+<section class="band tint-card" aria-labelledby="read">
+  <div class="tint-card-head">
+    <h2 id="read" class="titled"><i class="icon icon-common icon-globe" aria-hidden="true"></i>If you only read</h2>
+  </div>
+  <div class="tint-card-body">
     <p>
       The server logs the IP address, time, requested address and browser user-agent string of every request, including to the API.
     </p>
@@ -47,7 +53,7 @@
 
 <section class="band is-fold" aria-labelledby="account">
   <details>
-    <summary><h2 id="account">If you have an account</h2></summary>
+    <summary><h2 id="account" class="titled"><i class="icon icon-common icon-user-circle" aria-hidden="true"></i>If you have an account</h2></summary>
     <div>
     <p>We keep:</p>
     <ul>
@@ -81,7 +87,7 @@
 
 <section class="band is-fold" aria-labelledby="public">
   <details>
-    <summary><h2 id="public">What is public</h2></summary>
+    <summary><h2 id="public" class="titled"><i class="icon icon-common icon-globe" aria-hidden="true"></i>What is public</h2></summary>
     <div>
     <p>
       Published entries and their history are public, on this site and through the API. Drafts, notes
@@ -102,7 +108,7 @@
 
 <section class="band is-fold" aria-labelledby="copilot">
   <details>
-    <summary><h2 id="copilot">DOME Copilot</h2></summary>
+    <summary><h2 id="copilot" class="titled"><app-copilot-mark [size]="36" />DOME Copilot</h2></summary>
     <div>
     <p>
       DOME Copilot sends the paper's text to the company that runs the model, which is named with its country before you agree to each run.
@@ -141,7 +147,7 @@
 
 <section class="band is-fold" aria-labelledby="basis">
   <details>
-    <summary><h2 id="basis">Lawful basis</h2></summary>
+    <summary><h2 id="basis" class="titled"><i class="icon icon-common icon-balance-scale" aria-hidden="true"></i>Lawful basis</h2></summary>
     <div>
     <p>
       Server logs are necessary for our legitimate interest in operating, securing and troubleshooting
@@ -154,7 +160,7 @@
 
 <section class="band is-fold" aria-labelledby="transfers">
   <details>
-    <summary><h2 id="transfers">International data transfers</h2></summary>
+    <summary><h2 id="transfers" class="titled"><i class="icon icon-common icon-paper-plane" aria-hidden="true"></i>International data transfers</h2></summary>
     <div>
     <p>Your data go to another company only if you choose one of these:</p>
     <ul>
@@ -171,7 +177,7 @@
 
 <section class="band is-fold" aria-labelledby="access">
   <details>
-    <summary><h2 id="access">Who has access</h2></summary>
+    <summary><h2 id="access" class="titled"><i class="icon icon-common icon-key" aria-hidden="true"></i>Who has access</h2></summary>
     <div>
     <p>
       Only authorised technical staff who run the service can see server logs. DOME admins can see email
@@ -183,7 +189,7 @@
 
 <section class="band is-fold" aria-labelledby="retention">
   <details>
-    <summary><h2 id="retention">Retention</h2></summary>
+    <summary><h2 id="retention" class="titled"><i class="icon icon-common icon-clock" aria-hidden="true"></i>Retention</h2></summary>
     <div>
     <p>
       Server access logs are kept only as long as security and troubleshooting need them, and are not
@@ -196,7 +202,7 @@
 
 <section class="band is-fold" aria-labelledby="rights">
   <details>
-    <summary><h2 id="rights">Your rights</h2></summary>
+    <summary><h2 id="rights" class="titled"><i class="icon icon-common icon-shield-alt" aria-hidden="true"></i>Your rights</h2></summary>
     <div>
     <p>
       Under the GDPR you have the right to access, rectify, erase or restrict processing of your personal

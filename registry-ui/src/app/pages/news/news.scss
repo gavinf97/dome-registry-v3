@@ -43,6 +43,10 @@ article {
   color: var(--dome-surface);
   font-weight: 700;
   text-align: center;
+
+  .icon {
+    margin-right: var(--space-1);
+  }
 }
 
 .body {

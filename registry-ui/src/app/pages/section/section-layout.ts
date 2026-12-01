@@ -1,4 +1,4 @@
-import { Component, DOCUMENT, inject, input } from '@angular/core';
+import { Component, DOCUMENT, ViewEncapsulation, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterOutlet } from '@angular/router';
 import { SideNav, SideNavItem } from '../../shared/side-nav';
@@ -13,6 +13,8 @@ import { SideNav, SideNavItem } from '../../shared/side-nav';
       <div class="section-content"><router-outlet /></div>
     </div>
   `,
+  styleUrl: './section-layout.scss',
+  encapsulation: ViewEncapsulation.None,
 })
 export class SectionLayout {
   readonly links = input.required<SideNavItem[]>();
