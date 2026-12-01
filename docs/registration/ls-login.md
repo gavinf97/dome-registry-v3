@@ -7,7 +7,7 @@ Submit this in the Life Science Login service registration page. A new service u
 1. Register the service with the values below, for the test environment first. Replace `REGISTRY_HOST`.
 2. Put the client id in `REGISTRY_LSLOGIN_CLIENT_ID`.
 3. Put the client secret in the file `secrets/oidc_lslogin_secret` with mode 600.
-4. Add `lslogin` to `REGISTRY_PROVIDERS` and restart the API.
+4. Add `lslogin` to `REGISTRY_PROVIDERS` and restart the API, which does not start while the client id or the secret is missing.
 5. Sign in with a test account.
 6. Ask for production once the privacy notice is public.
 
@@ -23,6 +23,7 @@ Submit this in the Life Science Login service registration page. A new service u
 | PKCE | S256 |
 | Token endpoint login | `client_secret_post` |
 | Redirect URI | `https://REGISTRY_HOST/api/auth/callback/lslogin` |
+| Redirect URI for a test on your own computer | `http://localhost:8180/api/auth/callback/lslogin` |
 | Scopes | `openid profile email` |
 | Refresh tokens | Not needed |
 | Privacy notice | `https://REGISTRY_HOST/PRIVACY_PAGE` |
@@ -78,4 +79,5 @@ We do not ask for `eduperson_orcid`. A verified ORCID iD comes only from signing
 | Who approves, how long it takes, which documents they ask for | Unverified |
 | The issuer used for the test environment | Unverified. Ask, and set `REGISTRY_LSLOGIN_ISSUER` if it differs |
 | Whether the subject stays the same if the client is registered again | Unverified. Discovery lists public subjects only, which suggests it does |
+| Whether a localhost redirect URI is accepted | Unverified |
 | A login with real credentials | Unverified |

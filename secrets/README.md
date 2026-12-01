@@ -9,6 +9,8 @@ Files here hold one secret each and are ignored by git. Create them with `script
 | `copilot_shared_key` | registry-ws, registry-copilot | Generated |
 | `oidc_keycloak_secret` | registry-ws, local Keycloak | Generated |
 | `oidc_orcid_secret` | registry-ws | Copied by a maintainer from the ORCID developer page |
+| `oidc_lslogin_secret` | registry-ws | Copied by a maintainer from the Life Science Login service page |
+| `oidc_eosc_secret` | registry-ws | Copied by a maintainer from the EOSC registration |
 | `deepseek_api_key` | registry-copilot | Copied by a maintainer |
 
 Never paste a secret into an issue, a commit, a chat or a log.
