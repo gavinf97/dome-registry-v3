@@ -196,10 +196,10 @@ test.describe('writing an entry', () => {
 
   test('an entry can be started by hand with nothing, and a wrong DOI says how to go on', async ({ page }) => {
     await page.goto(url('/submit', 'author'));
-    await page.getByLabel(/DOI, PubMed ID/).fill('10.5555/nothing');
+    await page.getByLabel('DOI', { exact: true }).fill('10.5555/nothing');
     await page.getByRole('button', { name: 'Answer by hand' }).click();
     await expect(page.locator('#identifier-problem')).toContainText('empty the field');
-    await page.getByLabel(/DOI, PubMed ID/).fill('');
+    await page.getByLabel('DOI', { exact: true }).fill('');
     await page.getByRole('button', { name: 'Answer by hand' }).click();
     await expect(page.getByRole('heading', { name: 'Untitled draft' })).toBeVisible();
   });
@@ -208,9 +208,9 @@ test.describe('writing an entry', () => {
     await page.goto(url('/submit', 'author'));
     await expect(page.getByRole('img', { name: 'DOME Copilot' })).toBeVisible();
     await page.getByRole('button', { name: 'Draft with DOME Copilot' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'Add the PDF of the paper' })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'Add the PDF of the paper or its DOI' })).toBeVisible();
     await expect(page.getByLabel(/PDF of the paper and any supplements/)).toBeFocused();
-    await page.getByLabel(/DOI, PubMed ID/).fill('10.5555/example.4499');
+    await page.getByLabel('DOI', { exact: true }).fill('10.5555/example.4499');
     await page.getByRole('button', { name: 'Find paper' }).click();
     await expect(page.getByText('Set from the identifier').first()).toBeVisible();
     await page.getByRole('button', { name: 'Draft with DOME Copilot' }).click();
@@ -248,16 +248,57 @@ test.describe('writing an entry', () => {
 
   test('a key is asked for agreement again and is forgotten when the choice changes', async ({ page }) => {
     await page.goto(url('/submit/q2draft0aa/copilot', 'author'));
+    await expect(page.getByText('4 of 5 runs left today')).toBeVisible();
     await page.getByLabel(/I am allowed to share/).check();
-    await page.getByLabel(/Your own key/).check();
+    await page.getByLabel(/^Your API key/).check();
     await expect(page.getByLabel(/I am allowed to share/)).not.toBeChecked();
-    await page.getByLabel('API key').fill('not-a-real-key');
+    await page.getByLabel('API key', { exact: true }).fill('not-a-real-key');
     await expectAccessible(page);
-    await page.getByLabel('Provider').selectOption({ label: 'Mistral' });
-    await expect(page.getByLabel('API key')).toHaveValue('');
-    await page.getByLabel('API key').fill('not-a-real-key');
+    await page.getByLabel('API', { exact: true }).selectOption({ label: 'Mistral' });
+    await expect(page.getByLabel('API key', { exact: true })).toHaveValue('');
+    await page.getByLabel('API key', { exact: true }).fill('not-a-real-key');
     const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
     expect(stored).not.toContain('not-a-real-key');
+  });
+
+  test('any model name can be given with a key, and it is needed to start', async ({ page }) => {
+    await page.goto(url('/submit/q5empty0dd/copilot', 'author'));
+    await page.getByLabel(/^Your API key/).check();
+    await page.getByLabel('API key', { exact: true }).fill('not-a-real-key');
+    await page.getByLabel(/I am allowed to share/).check();
+    const start = page.getByRole('button', { name: 'Draft with DOME Copilot' });
+    await expect(page.getByText('give the model name')).toBeVisible();
+    await expect(start).toBeDisabled();
+    await page.getByLabel('Model name').fill('models/some thing');
+    await expect(page.getByText('Write only the model name')).toBeVisible();
+    await expectAccessible(page);
+    await page.getByLabel('Model name').fill('a-model-of-next-year');
+    await expect(start).toBeEnabled();
+  });
+
+  test('a drafted entry leads to the check and does not offer Copilot again by itself', async ({ page }) => {
+    await page.goto(url('/submit/q5empty0dd', 'author'));
+    await expect(page.getByRole('link', { name: 'Draft with DOME Copilot instead' })).toBeVisible();
+    await page.goto(url('/submit/q5empty0dd/copilot', 'author'));
+    await page.getByLabel(/I am allowed to share/).check();
+    await page.getByRole('button', { name: 'Draft with DOME Copilot' }).click();
+    await page.getByRole('button', { name: 'Check the answers' }).click({ timeout: 15_000 });
+    await expect(page.getByText('21 left to check')).toBeVisible();
+    await expect(page.locator('main').getByRole('link', { name: /Draft with DOME Copilot/ })).toHaveCount(0);
+    await expect(page.getByText(/optional details/)).toHaveCount(0);
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'DOME Copilot has drafted this entry' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Draft with DOME Copilot' })).toHaveCount(0);
+    await expectAccessible(page);
+    await page.getByRole('button', { name: 'Draft again' }).click();
+    await expect(page.getByRole('button', { name: 'Draft with DOME Copilot' })).toBeVisible();
+  });
+
+  test('Save draft answers when everything is saved already', async ({ page }) => {
+    await page.goto(url('/submit/q2draft0aa', 'author'));
+    await expect(page.locator('.save')).toContainText('All changes saved');
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.locator('.save')).toContainText('Saved at');
   });
 
   test('typing saves by itself', async ({ page }) => {

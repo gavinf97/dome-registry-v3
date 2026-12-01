@@ -420,10 +420,11 @@ export interface CopilotOptions {
     disclosure: string[];
     consentVersion: string;
     runsLeftToday: number;
+    runsPerDay: number;
     available: boolean;
     reason?: string;
   };
-  ownKey: { id: string; label: string; models: string[]; keyUrl: string }[];
+  ownKey: { id: string; label: string; keyUrl: string; modelsUrl: string }[];
   maxPdfMb: number;
 }
 

@@ -4,6 +4,7 @@ h2 {
 
 .choose {
   max-width: 46rem;
+  margin-inline: auto;
 
   section {
     margin-bottom: var(--space-6);
@@ -136,12 +137,51 @@ h2 {
   font-size: var(--text-sm);
 }
 
-.optional {
-  max-width: 46rem;
+.begin,
+.drafted {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
 
-  h2,
-  h3 {
-    margin-bottom: var(--space-2);
-    font-size: var(--text-lg);
+  p,
+  h2 {
+    margin: 0;
+  }
+}
+
+.usage {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: var(--space-2);
+  padding: 2px var(--space-3);
+  border: 1px solid var(--dome-navy);
+  border-radius: 999px;
+  background: var(--dome-pale-tint);
+  color: var(--dome-navy);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+
+  &.is-low {
+    border-color: var(--dome-orange-dark);
+    color: var(--dome-orange-dark);
+  }
+}
+
+.notice-text {
+  margin-bottom: var(--space-4);
+
+  summary {
+    width: fit-content;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+
+  &[open] summary {
+    margin-bottom: var(--space-3);
   }
 }

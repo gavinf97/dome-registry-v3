@@ -1,6 +1,6 @@
 <app-copilot-banner
-  [heading]="isDetails() ? 'Draft the details with DOME Copilot' : 'Draft with DOME Copilot'"
-  [text]="isDetails() ? 'DOME Copilot drafts the optional details for you to check.' : ''"
+  [heading]="heading()"
+  text="You check every answer before it goes to review"
   [paper]="working.hasValue() ? working.value().publication.title || 'Untitled draft' : ''"
 />
 <div class="page">
@@ -8,7 +8,7 @@
 
   @if (added()) {
     <div class="notice is-positive" role="status">
-      <p>{{ added() }} {{ noun() }}{{ added() === 1 ? ' was' : 's were' }} added to the entry. <a [routerLink]="['/submit', id()]">Check the {{ noun() }}s</a></p>
+      <p>{{ added() }} {{ noun() }}{{ added() === 1 ? ' was' : 's were' }} added to the entry.</p>
     </div>
   }
   @if (phase() === 'choose') {
@@ -22,17 +22,14 @@
         (later)="notNow()"
       />
     }
-    @if (options.hasValue()) {
+    @if (hasAnswers() && !redo()) {
+      <div class="drafted">
+        <h2>DOME Copilot has drafted this entry</h2>
+        <p><a class="button button-primary" [routerLink]="['/submit', id()]">Check the answers</a></p>
+        <p><button type="button" class="link-button" (click)="redo.set(true)">Draft again</button></p>
+      </div>
+    } @else if (options.hasValue() && (working.hasValue() || working.error())) {
       @let o = options.value();
-      @if (isDetails()) {
-        <div class="notice optional">
-          <h2>An optional step</h2>
-          <p>
-            Short facts such as links and licences that do not affect the score, using one more run that sends the paper again.
-          </p>
-          <p><a class="button button-primary" [routerLink]="['/submit', id()]">Skip this step</a></p>
-        </div>
-      }
       <form class="choose" (submit)="start($event)">
         <section aria-labelledby="source">
           <h2 id="source">What DOME Copilot reads</h2>
@@ -61,25 +58,32 @@
                   (change)="choose('default')"
                 />
                 <label for="choice-default"><strong>Default model</strong>, no charge</label>
+                @if (o.default.available) {
+                  <span class="usage" [class.is-low]="o.default.runsLeftToday <= 1">
+                    <i class="icon icon-common icon-chart-bar" aria-hidden="true"></i>
+                    {{ o.default.runsLeftToday }} of {{ o.default.runsPerDay }} runs left today
+                  </span>
+                }
                 <p class="field-help">
-                  {{ o.default.model ? o.default.model + ', run' : 'Run' }} by {{ o.default.provider }} in {{ o.default.country }}.
-                  @if (o.default.available) {
-                    You have {{ o.default.runsLeftToday }} {{ o.default.runsLeftToday === 1 ? 'run' : 'runs' }} left today.
-                  } @else {
-                    Not available now: {{ o.default.reason }}
-                  }
+                  {{ o.default.model ? o.default.model + ', run' : 'Run' }} by {{ o.default.provider }} in {{ o.default.country }}
                 </p>
+                @if (!o.default.available) {
+                  <p class="field-error">Not available now: {{ o.default.reason }}</p>
+                }
               </div>
             </div>
             <div class="option" [class.is-chosen]="choice() === 'own'">
               <div class="choice">
                 <input type="radio" name="choice" id="choice-own" [checked]="choice() === 'own'" (change)="choose('own')" />
-                <label for="choice-own"><strong>Your own key</strong>, charged to your account</label>
+                <label for="choice-own"><strong>Your API key</strong>, charged to your account</label>
+                <app-info-tip about="using your API key"
+                  >You need a key and a model name from your provider - the key is used for one run and never stored</app-info-tip
+                >
               </div>
               @if (choice() === 'own') {
                 <div class="own">
                   <div class="field">
-                    <label for="provider">Provider</label>
+                    <label for="provider">API</label>
                     <select id="provider" class="input" (change)="chooseProvider(val($event))">
                       @for (p of o.ownKey; track p.id) {
                         <option [value]="p.id" [selected]="p.id === own()?.id">{{ p.label }}</option>
@@ -87,19 +91,35 @@
                     </select>
                   </div>
                   <div class="field">
-                    <label for="own-model">Model</label>
-                    <select id="own-model" class="input" (change)="model.set(val($event))">
-                      @for (m of own()?.models ?? []; track m) {
-                        <option [value]="m" [selected]="m === model()">{{ m }}</option>
+                    <label for="own-model">Model name</label>
+                    <p class="field-help" id="model-help">
+                      Written as your provider does, and recorded with your answers -
+                      @if (own(); as p) {
+                        <a [href]="p.modelsUrl" rel="noopener">{{ p.label }} model names</a>
                       }
-                    </select>
+                    </p>
+                    <input
+                      id="own-model"
+                      class="input"
+                      autocomplete="off"
+                      autocapitalize="off"
+                      spellcheck="false"
+                      maxlength="100"
+                      [attr.aria-describedby]="modelProblem() ? 'model-help model-problem' : 'model-help'"
+                      [attr.aria-invalid]="modelProblem() ? true : null"
+                      [value]="model()"
+                      (input)="model.set(val($event))"
+                    />
+                    @if (modelProblem()) {
+                      <p class="field-error" id="model-problem">{{ modelProblem() }}</p>
+                    }
                   </div>
                   <div class="field">
                     <label for="key">API key</label>
                     <p class="field-help" id="key-help">
-                      Used for this run only and never stored -
+                      Get one from your provider -
                       @if (own(); as p) {
-                        <a [href]="p.keyUrl" rel="noopener">Get a key from {{ p.label }}</a>
+                        <a [href]="p.keyUrl" rel="noopener">{{ p.label }} API keys</a>
                       }
                     </p>
                     <input
@@ -123,6 +143,15 @@
 
         <section aria-labelledby="agree" class="agree">
           <h2 id="agree">Where your paper goes</h2>
+          <p>
+            @if (choice() === 'default') {
+              The text of your paper goes to {{ o.default.provider }} in {{ o.default.country }}, so do not send a confidential paper.
+            } @else {
+              The text of your paper goes to {{ own()?.label }}, under your own agreement with them.
+            }
+          </p>
+          <details class="notice-text">
+          <summary>Read the full notice</summary>
           @if (choice() === 'default') {
             <dl class="facts">
               <dt>Company</dt>
@@ -144,11 +173,11 @@
             </p>
           } @else {
             <ul>
-              <li>The text of the paper goes to {{ own()?.label }}, under your own agreement with them.</li>
               <li>They charge your account, and a long paper with supplements costs more.</li>
               <li>Answers can differ from those of the default model, and neither has been shown to be better.</li>
             </ul>
           }
+          </details>
           <div class="choice">
             <input type="checkbox" id="consent" [checked]="consent()" (change)="consent.set(checked($event))" />
             <label for="consent">
@@ -158,17 +187,16 @@
           </div>
         </section>
 
-        @if (missing().length) {
-          <p id="start-missing"><strong>To start:</strong> {{ missing().join(', ') }}.</p>
-        }
-        <div class="button-row">
-          <button type="submit" class="button" [class.button-primary]="!isDetails()" [disabled]="!canStart()" aria-describedby="start-missing">
-            <app-copilot-mark /> {{ isDetails() ? 'Draft the details' : 'Draft with DOME Copilot' }}
+        <div class="begin">
+          <button type="submit" class="button button-draft" [disabled]="!canStart()" [attr.aria-describedby]="missing().length ? 'start-missing' : null">
+            <app-copilot-mark [size]="28" /> Draft with DOME Copilot
           </button>
-          <span>or <a [routerLink]="['/submit', id()]">{{ isDetails() ? 'skip this step' : 'answer by hand' }}</a></span>
+          @if (missing().length) {
+            <p id="start-missing"><strong>To start:</strong> {{ missing().join(', ') }}</p>
+          }
+          <p>or <a [routerLink]="['/submit', id()]">answer by hand</a></p>
         </div>
       </form>
-      <app-about-copilot [options]="o" />
     } @else if (options.error()) {
       <app-load-error [error]="options.error()" (retry)="options.reload()" />
       <p><a class="button" [routerLink]="['/submit', id()]">Answer by hand</a></p>
@@ -281,16 +309,6 @@
       @if (kept()) {
         <div class="notice">
           <p>{{ kept() }} {{ noun() }}{{ kept() === 1 ? '' : 's' }} already in your draft {{ kept() === 1 ? 'was' : 'were' }} left as you wrote {{ kept() === 1 ? 'it' : 'them' }}.</p>
-        </div>
-      }
-
-      @if (phase() === 'finished' && !isDetails() && detailCount()) {
-        <div class="notice optional">
-          <h3>Draft the details too (optional)</h3>
-          <p>
-            {{ detailCount() }} short facts such as links and licences that do not affect the score, using one more run that sends the paper again.
-          </p>
-          <p><button type="button" class="button button-small" (click)="draftDetails()">Draft the details too</button></p>
         </div>
       }
 

@@ -24,12 +24,12 @@ import {
 } from '../../core/editor/draft-answers';
 import { RunMemory } from '../../core/editor/run-memory';
 import { RunWatch } from '../../core/editor/run-watch';
-import { KeptRun, Task, WorkingCopy } from '../../core/api/types';
+import { KeptRun, WorkingCopy } from '../../core/api/types';
 import { KeptAnswers } from '../../shared/kept-answers';
 import { CopilotBanner } from '../../shared/copilot-banner';
-import { AboutCopilot } from '../../shared/about-copilot';
 import { CopilotMark } from '../../shared/copilot-mark';
 import { LoadError } from '../../shared/load-error';
+import { InfoTip } from '../../shared/info-tip';
 import { Loading } from '../../shared/loading';
 import { Fill, Plan, planFill } from '../../core/editor/fill-publication';
 import { PUBLICATION_LABELS } from '../../core/dome/fields';
@@ -39,6 +39,8 @@ import { Steps } from './steps';
 import { SubmitSession } from './submit-session';
 
 const SAVE_AFTER_MS = 1500;
+/** The same pattern as in the API. */
+const MODEL_ID = /^[A-Za-z0-9](?:[A-Za-z0-9._:-]{0,98}[A-Za-z0-9])?$/;
 
 type Phase = 'choose' | 'running' | 'saving' | 'finished' | 'stopped' | 'failed';
 
@@ -46,9 +48,9 @@ type Phase = 'choose' | 'running' | 'saving' | 'finished' | 'stopped' | 'failed'
 @Component({
   selector: 'app-copilot',
   imports: [
-    AboutCopilot,
     CopilotBanner,
     CopilotMark,
+    InfoTip,
     KeptAnswers,
     LoadError,
     Loading,
@@ -74,10 +76,6 @@ export class CopilotPage {
   private readonly details = inject(DetailsLoader).load();
 
   readonly id = input.required<string>();
-  /** The second, optional step asks for the details. */
-  readonly task = input<Task, string | undefined>('answers', {
-    transform: (v) => (v === 'details' ? 'details' : 'answers'),
-  });
   protected readonly sections = DOME_SECTIONS;
   protected readonly val = val;
   protected readonly checked = checked;
@@ -98,6 +96,19 @@ export class CopilotPage {
   protected readonly useFullText = signal(false);
   protected readonly problem = signal('');
   protected readonly run = signal<RunState>(newRun());
+  protected readonly heading = computed(() => {
+    switch (this.phase()) {
+      case 'choose':
+        return 'Set up your draft';
+      case 'finished':
+        return 'Your draft is ready to check';
+      case 'stopped':
+      case 'failed':
+        return 'Your draft';
+      default:
+        return 'Drafting your answers';
+    }
+  });
   protected readonly kept = signal(0);
   private abort: AbortController | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -127,21 +138,24 @@ export class CopilotPage {
       ? (this.options.value().ownKey.find((o) => o.id === this.provider()) ?? this.options.value().ownKey[0])
       : undefined,
   );
+  protected readonly modelReady = computed(() => MODEL_ID.test(this.model().trim()));
+  protected readonly modelProblem = computed(() =>
+    this.model().trim() && !this.modelReady() ? 'Write only the model name, without spaces or slashes.' : '',
+  );
   protected readonly hasSource = computed(() => this.pdfs().length > 0 || this.useFullText());
   /** What is still needed before a run can start, in words. */
   protected readonly missing = computed(() => {
     const missing: string[] = [];
     if (!this.hasSource()) missing.push(this.resolved()?.fullText ? 'add a PDF or use the open full text' : 'add a PDF');
     if (!this.choice()) missing.push('choose a model');
+    if (this.choice() === 'own' && !this.modelReady()) missing.push('give the model name');
     if (this.choice() === 'own' && !this.key().trim()) missing.push('give your API key');
     if (!this.consent()) missing.push('agree to send the text');
     return missing;
   });
   protected readonly canStart = computed(() => this.missing().length === 0);
-  /** What the run on this page drafts, once there is one. */
-  protected readonly isDetails = computed(
-    () => (this.phase() === 'choose' ? this.task() : this.run().task) === 'details',
-  );
+  /** A run of the details, started in an earlier version of the site, may still be shown. */
+  protected readonly isDetails = computed(() => this.phase() !== 'choose' && this.run().task === 'details');
   protected readonly noun = computed(() => (this.isDetails() ? 'detail' : 'answer'));
   protected readonly draftCount = computed(() => this.run().drafts.size);
   protected readonly total = computed(() =>
@@ -235,7 +249,8 @@ export class CopilotPage {
       this.working.hasValue() &&
       Object.entries(this.working.value().provenance).some(([id, a]) => !isDetail(id) && a.source === 'copilot'),
   );
-  protected readonly detailCount = slotCount;
+  /** True after the person asked for a second draft. */
+  protected readonly redo = signal(false);
 
   protected state(path: string): { text: string; tone: string } {
     switch (questionState(this.run(), path)) {
@@ -255,7 +270,7 @@ export class CopilotPage {
     if (!this.canStart() || !this.options.hasValue()) return;
     const own = this.choice() === 'own' ? this.own() : undefined;
     this.problem.set('');
-    this.run.set(newRun(this.task()));
+    this.run.set(newRun());
     this.watch.stop();
     this.following = false;
     this.added.set(0);
@@ -277,9 +292,9 @@ export class CopilotPage {
       const events = this.copilot.run(
         {
           entryId: this.id(),
-          task: this.task(),
+          task: 'answers',
           choice: own ? own.id : 'default',
-          model: own ? this.model() || own.models[0] : undefined,
+          model: own ? this.model().trim() : undefined,
           consentVersion: this.options.value().default.consentVersion,
           pdfs: this.pdfs(),
           useOpenFullText: this.useFullText() && !this.pdfs().length,
@@ -530,25 +545,13 @@ export class CopilotPage {
   }
 
   protected again(): void {
+    this.redo.set(true);
     this.phase.set('choose');
     this.consent.set(false);
     void this.watch.start(this.id());
   }
 
-  /** Goes on to the optional step. The paper is sent again, so a PDF has to be chosen again. */
-  protected draftDetails(): void {
-    this.phase.set('choose');
-    this.run.set(newRun('details'));
-    this.pdfs.set([]);
-    this.consent.set(false);
-    this.added.set(0);
-    this.kept.set(0);
-    this.working.reload();
-    void this.router.navigate([], { queryParams: { task: 'details' } });
-    this.document.defaultView?.scrollTo({ top: 0 });
-  }
-
-  /** For the second step: how many details of one answer were drafted. */
+  /** How many details of one answer were drafted. */
   protected detailState(path: string): { text: string; tone: string } {
     const slots = slotsOf(path);
     const drafted = slots.filter((slot) => this.run().drafts.has(slot.id)).length;

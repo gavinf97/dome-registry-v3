@@ -16,7 +16,7 @@ export class RunCopilotDto {
   @IsIn(CHOICES)
   choice!: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'Needed with an own key, as the provider writes it.' })
   @IsOptional()
   @MaxLength(100)
   @Matches(MODEL_ID, { message: 'model is not a valid model id' })
@@ -52,6 +52,8 @@ class DefaultModelDto {
   @ApiProperty() consentVersion!: string;
   @ApiProperty({ description: 'An answers run and a details run each count as one run.' })
   runsLeftToday!: number;
+  @ApiProperty({ description: 'The daily limit of each person on the default model.' })
+  runsPerDay!: number;
   @ApiProperty() available!: boolean;
   @ApiPropertyOptional() reason?: string;
 }
@@ -59,8 +61,9 @@ class DefaultModelDto {
 class OwnKeyDto {
   @ApiProperty() id!: string;
   @ApiProperty() label!: string;
-  @ApiProperty({ type: [String] }) models!: readonly string[];
   @ApiProperty() keyUrl!: string;
+  @ApiProperty({ description: 'Where the provider lists the names of its models.' })
+  modelsUrl!: string;
 }
 
 export class CopilotOptionsDto {

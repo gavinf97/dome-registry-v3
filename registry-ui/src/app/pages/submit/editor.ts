@@ -33,7 +33,6 @@ import { DiffText } from '../../shared/diff-text';
 import { Evidence } from '../../shared/evidence';
 import { SourceLine } from '../../shared/source-line';
 import { CopilotCard } from '../../shared/copilot-card';
-import { CopilotMark } from '../../shared/copilot-mark';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { DraftPatch, asPatch, draftId, draftsToSave, fromKept, keptDrafts, missingDrafts } from '../../core/editor/draft-answers';
@@ -66,7 +65,6 @@ const PUBLICATION_ROWS: { key: PublicationKey; label: string; wide: boolean }[] 
   selector: 'app-editor',
   imports: [
     InfoTip, CopilotCard,
-    CopilotMark,
     DatePipe,
     DetailFields,
     DiffText,
@@ -188,9 +186,16 @@ export class Editor implements HasUnsavedWork {
     const run = this.drafting();
     return run ? keptDrafts(run).length : 0;
   });
-  protected readonly hasCopilotAnswers = computed(() =>
-    Object.entries(this.copy()?.provenance ?? {}).some(([id, a]) => !isDetail(id) && isDrafted(a)),
-  );
+  /** Only on an entry with no answer yet, so that nobody starts a second draft by mistake. */
+  protected readonly canDraft = computed(() => {
+    const run = this.watch.run();
+    const unused = !run || run.state === 'failed' || run.state === 'cancelled';
+    return (
+      this.watched() && unused && !this.locked() && !this.offer().length && DOME_FIELDS.every((f) => !this.value(f.path).trim())
+    );
+  });
+  /** True once the page knows whether DOME Copilot ran on this entry. */
+  private readonly watched = signal(false);
   protected readonly hasDetailDrafts = computed(() =>
     Object.entries(this.copy()?.provenance ?? {}).some(([id, a]) => isDetail(id) && isDrafted(a)),
   );
@@ -226,6 +231,7 @@ export class Editor implements HasUnsavedWork {
     void this.details.load();
     await this.load(id);
     if (this.canEdit()) await this.watch.start(id);
+    this.watched.set(true);
   }
 
   protected async load(id = this.id()): Promise<void> {
@@ -418,6 +424,13 @@ export class Editor implements HasUnsavedWork {
   protected save(): Promise<boolean> {
     clearTimeout(this.timer);
     return this.exclusive(() => this.saveNow());
+  }
+
+  /** The page saves by itself. The button answers even when nothing is left to save. */
+  protected async saveDraft(): Promise<void> {
+    if (!(await this.save()) || this.saveState() !== 'saved') return;
+    this.savedAt.set(new Date());
+    this.announcer.say('Draft saved');
   }
 
   private async saveNow(): Promise<boolean> {

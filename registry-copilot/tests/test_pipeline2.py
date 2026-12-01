@@ -297,7 +297,7 @@ def test_a_taken_in_draft_is_blank_before_the_review(service2, fake):
 def test_own_keys_use_it_too(service2, fake, provider):
     playing(fake)
     fake.script = None
-    events = service2.run(key="sk-own-canary-key-987654321", provider=provider, maxCostUsd=0)
+    events = service2.run(key="sk-own-canary-key-987654321", provider=provider, model="m-1", maxCostUsd=0)
     # The stand-in knows nothing of the one big call, so this also proves the way back.
     assert events[-1]["type"] == "done"
 

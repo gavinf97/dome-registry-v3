@@ -158,7 +158,9 @@ def create_app(
         if not _KEY.fullmatch(key):
             raise BadUpload(400, "Add your key for this provider.")
         provider = own_providers[data["provider"]]
-        model = data.get("model") or MODELS["ownKey"][provider.id][0]
+        model = data.get("model")
+        if not model:
+            raise BadUpload(400, "Add the name of the model.")
         return catalogue.Caller(client, provider, key, model, own_key=True)
 
     @app.post("/extract")

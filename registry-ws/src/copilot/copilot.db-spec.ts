@@ -341,7 +341,7 @@ describe('Copilot routes', () => {
         { ...answer, role: 'admin' },
         { type: 'done', answers: 0 },
       ]);
-    const res = await post({ choice: 'openai' }, [PDF], KEY).expect(200);
+    const res = await post({ choice: 'openai', model: 'a-model' }, [PDF], KEY).expect(200);
     expect(events(res).map((e) => e.type)).toEqual(['started', 'done']);
     expect(logged.join('\n')).not.toContain(KEY);
   });
@@ -349,22 +349,22 @@ describe('Copilot routes', () => {
   it('keeps the key out of every error and log line', async () => {
     const bodies: string[] = [];
     const keep = (res: { body: unknown }): void => void bodies.push(text(res));
-    keep(await post({ choice: 'openai' }, [PDF], `${KEY} with space`));
+    keep(await post({ choice: 'openai', model: 'a-model' }, [PDF], `${KEY} with space`));
     keep(await post({ choice: 'openai', model: 'bad/model' }, [PDF], KEY));
     keep(await post({ choice: KEY }, [PDF], KEY));
-    keep(await post({ choice: 'openai' }, [Buffer.from('nope')], KEY));
+    keep(await post({ choice: 'openai', model: 'a-model' }, [Buffer.from('nope')], KEY));
     respond = (res) => {
       res.writeHead(500);
       res.end(`failure with ${KEY}`);
     };
-    keep(await post({ choice: 'openai' }, [PDF], KEY));
+    keep(await post({ choice: 'openai', model: 'a-model' }, [PDF], KEY));
     respond = (res) => {
       res.writeHead(400);
       res.end(JSON.stringify({ detail: `bad ${KEY}` }));
     };
-    keep(await post({ choice: 'openai' }, [PDF], KEY));
+    keep(await post({ choice: 'openai', model: 'a-model' }, [PDF], KEY));
     respond = (res) => res.destroy();
-    keep(await post({ choice: 'openai' }, [PDF], KEY));
+    keep(await post({ choice: 'openai', model: 'a-model' }, [PDF], KEY));
     for (const place of [...bodies, ...logged]) expect(place).not.toContain(KEY);
     expect(JSON.stringify(await runs.find().lean())).not.toContain(KEY);
   });
@@ -410,11 +410,12 @@ describe('Copilot routes', () => {
     });
   });
 
-  it.each<[string, Record<string, string>, Buffer[], number]>([
+  it.each<[string, Record<string, string>, Buffer[], number, string?]>([
     ['another notice version', { consentVersion: 'old' }, [PDF], 409],
     ['no notice version', { consentVersion: '' }, [PDF], 400],
     ['an unknown choice', { choice: 'evil' }, [PDF], 400],
     ['an own key choice with no key', { choice: 'openai' }, [PDF], 400],
+    ['an own key with no model', { choice: 'openai' }, [PDF], 400, KEY],
     ['a model for the default', { model: 'other' }, [PDF], 400],
     ['an unknown field', { baseUrl: 'http://x' }, [PDF], 400],
     ['an operator in the id', { entryId: '{"$ne":1}' }, [PDF], 400],
@@ -425,8 +426,8 @@ describe('Copilot routes', () => {
     ['a large file that is not a PDF', {}, [Buffer.alloc(3_000_000, 65)], 415],
     ['a file over the limit', {}, [Buffer.concat([PDF, Buffer.alloc(20 * 1024 * 1024)])], 413],
     ['a long field', { consentVersion: 'x'.repeat(2000) }, [PDF], 413],
-  ])('refuses %s', async (_name, fields, files, status) => {
-    const res = await post(fields, files);
+  ])('refuses %s', async (_name, fields, files, status, key) => {
+    const res = await post(fields, files, key);
     expect([status, status === 413 ? 400 : status]).toContain(res.status);
     expect(text(res)).toContain('message');
     expect(seen).toHaveLength(0);
@@ -533,7 +534,7 @@ describe('Copilot routes', () => {
     for (let i = 0; i < 3; i++) await post().expect(200);
     await post().expect(429);
     expect(await runs.countDocuments()).toBe(3);
-    await post({ choice: 'openai' }, [PDF], KEY).expect(200);
+    await post({ choice: 'openai', model: 'a-model' }, [PDF], KEY).expect(200);
     actor = person({ accountId: new Types.ObjectId().toHexString(), isAdmin: true });
     await post().expect(200);
   });
@@ -807,7 +808,7 @@ describe('Copilot routes', () => {
           detail({ path: 'model/output', key: 'target', value: `see ${KEY}` }),
           { type: 'done', answers: 0 },
         ]);
-      const res = await post({ choice: 'openai', task: 'details' }, [PDF], KEY).expect(200);
+      const res = await post({ choice: 'openai', model: 'a-model', task: 'details' }, [PDF], KEY).expect(200);
       expect(events(res).map((e) => e.type)).toEqual(['started', 'done']);
       expect((await latest())!.details).toEqual([]);
       const stored = JSON.stringify([
@@ -938,6 +939,7 @@ describe('Copilot routes', () => {
           country: 'China',
           consentVersion: CONSENT_VERSION,
           runsLeftToday: 2,
+          runsPerDay: 3,
           available: true,
         },
         maxPdfMb: 20,

@@ -80,11 +80,9 @@ def test_estimates_are_cautious():
 
 
 def test_model_list():
-    assert set(MODELS["ownKey"]) == set(OWN_KEY_PROVIDERS)
     assert MODELS["default"]["provider"] in DEFAULT_PROVIDERS
-    for models in MODELS["ownKey"].values():
-        assert models
-        assert all(MODEL_ID.fullmatch(m) for m in models)
+    assert MODEL_ID.fullmatch(MODELS["default"]["model"])
+    assert "ownKey" not in MODELS
     assert MODELS["checkedOn"]
 
 

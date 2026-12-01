@@ -55,6 +55,26 @@
   }
 }
 
+// The one button that starts DOME Copilot. Navy words on white keep their contrast, and the orange edge marks it.
+.button-draft {
+  min-height: 56px;
+  padding-inline: var(--space-6);
+  border: 3px solid var(--dome-orange);
+  font-size: var(--text-lg);
+
+  &:hover {
+    border-color: var(--dome-orange);
+    background: var(--dome-orange);
+    color: var(--dome-navy);
+  }
+
+  &:disabled {
+    border-color: var(--dome-orange);
+    background: var(--dome-surface);
+    color: var(--dome-muted);
+  }
+}
+
 .button-danger {
   border-color: var(--dome-danger);
   color: var(--dome-danger);

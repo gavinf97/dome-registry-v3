@@ -306,7 +306,7 @@ def test_own_key(service, fake):
 
 def test_a_refused_key_ends_the_run_once(service, fake):
     fake.script = lambda *_: (401, {}, b"your key " + KEY.encode())
-    events = service.run(key=KEY, provider="openai")
+    events = service.run(key=KEY, provider="openai", model="m-1")
     assert [e["code"] for e in of(events, "error")] == ["key_refused"]
     assert KEY not in json.dumps(events)
 
@@ -318,6 +318,7 @@ def test_a_refused_key_ends_the_run_once(service, fake):
         ({"shared": ""}, 401),
         ({"provider": "openai"}, 400),
         ({"provider": "openai", "key": "short"}, 400),
+        ({"provider": "openai", "key": KEY}, 400),
         ({"provider": "evil"}, 400),
         ({"model": "a/../b"}, 400),
         ({"model": "deepseek-v4-pro"}, 400),
@@ -463,7 +464,7 @@ def test_keys_and_paper_text_never_appear_anywhere(service, fake):
     ]
     out = []
     service_out = lambda **k: out.append(service.post(**k).text)  # noqa: E731
-    service_out(key=KEY, provider="openai", title=CANARY_SENTENCE)
+    service_out(key=KEY, provider="openai", model="m-1", title=CANARY_SENTENCE)
     for script in (
         lambda *_: (401, {}, b"CANARY-BODY " + KEY.encode()),
         lambda *_: (500, {}, b"CANARY-BODY"),
@@ -474,7 +475,7 @@ def test_keys_and_paper_text_never_appear_anywhere(service, fake):
         lambda *_: (302, {"location": f"http://{KEY}.example.org/"}, b""),
     ):
         fake.script = script
-        service_out(key=KEY, provider="mistral")
+        service_out(key=KEY, provider="mistral", model="m-1")
     fake.script = None
     for script in (
         None,
@@ -483,9 +484,9 @@ def test_keys_and_paper_text_never_appear_anywhere(service, fake):
         lambda *_: (200, {}, openai_reply('{"details": {"dataset/x": {"value": "CANARY-BODY"}}}')),
     ):
         fake.script = script
-        service_out(key=KEY, provider="mistral", task="details", title=CANARY_SENTENCE)
+        service_out(key=KEY, provider="mistral", model="m-1", task="details", title=CANARY_SENTENCE)
     fake.script = None
-    service_out(key=KEY, provider="openai", task="details", pdfs=[CANARY_SENTENCE.encode()])
+    service_out(key=KEY, provider="openai", model="m-1", task="details", pdfs=[CANARY_SENTENCE.encode()])
     service_out(shared=KEY)
     service_out(provider=KEY)
     service_out(pdfs=[CANARY_SENTENCE.encode()])

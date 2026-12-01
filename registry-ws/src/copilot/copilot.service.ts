@@ -97,6 +97,7 @@ export class CopilotService {
         disclosure: DISCLOSURE,
         consentVersion: CONSENT_VERSION,
         runsLeftToday,
+        runsPerDay: this.config.copilot.dailyRunsPerUser,
         available: reason === undefined,
         ...(reason === undefined ? {} : { reason }),
       },
@@ -133,6 +134,7 @@ export class CopilotService {
     const own = OWN_KEY_PRESETS.find((p) => p.id === dto.choice);
     if (own && !KEY.test(key ?? ''))
       throw new BadRequestException(`Add your ${own.label} key and try again.`);
+    if (own && !dto.model) throw new BadRequestException('Add the name of the model and try again.');
     if (!own && dto.model)
       throw new BadRequestException('The model can be chosen only with your own key.');
     const target = await this.target(actor, dto.entryId);
@@ -145,7 +147,7 @@ export class CopilotService {
         'The default model is off, but you can use your own key.',
       );
 
-    const run = await this.begin(actor, dto, target, health, own?.models[0]);
+    const run = await this.begin(actor, dto, target, health, own !== undefined);
     const day = dayOf(run.startedAt);
     let reserved = 0;
     const abort = new AbortController();
@@ -507,9 +509,8 @@ export class CopilotService {
     dto: RunCopilotDto,
     target: Target,
     health: CopilotHealth,
-    firstModel: string | undefined,
+    own: boolean,
   ): Promise<CopilotRun> {
-    const own = firstModel !== undefined;
     const accountId = new Types.ObjectId(actor.accountId);
     const run: CopilotRun = {
       _id: new Types.ObjectId(),
@@ -517,7 +518,7 @@ export class CopilotService {
       entryId: target.entryId,
       task: dto.task ?? 'answers',
       provider: own ? dto.choice : DEFAULT_MODEL_FACTS.provider.toLowerCase(),
-      model: own ? (dto.model ?? firstModel) : health.defaultModel,
+      model: own ? dto.model! : health.defaultModel,
       ownKey: own,
       promptVersion: health.promptVersion,
       state: 'running',

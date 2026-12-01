@@ -33,6 +33,6 @@ Read the root `AGENTS.md` and `contracts/copilot-events.md` first.
 
 Python 3.13 in `.venv`: `pip install --require-hashes -r requirements.txt -r requirements-dev.txt`, then `ruff check .`, `ruff format --check .` and `python -m pytest`. Change packages in the `.in` files and run `pip-compile --generate-hashes --strip-extras --allow-unsafe`. After a change to the proxy run `docker/egress/test.sh`.
 
-A change to `models.json` also needs `registry-ws/src/copilot/presets.ts`. A test compares them.
+People write the name of the model for their own API key, so `models.json` holds only the default model and prices. A change to `OWN_KEY_PROVIDERS` also needs `registry-ws/src/copilot/presets.ts`, and a test compares them.
 
 `copilot/details.lock.json` pins the version and sha256 of `schema/details`. The service does not start with another file. After a new details version, read the change, update the lock and change `PROMPT_VERSION`.
