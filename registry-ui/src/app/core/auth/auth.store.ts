@@ -1,6 +1,7 @@
 import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AccountApi } from '../api/account.api';
+import { PublicCache } from '../api/public-cache';
 import { Account } from '../api/types';
 
 /** Leaving the site to sign in. A token so that tests and the example data can replace it. */
@@ -13,6 +14,7 @@ export const LEAVE_PAGE = new InjectionToken<(url: string) => void>('LEAVE_PAGE'
 export class AuthStore {
   private readonly api = inject(AccountApi);
   private readonly leave = inject(LEAVE_PAGE);
+  private readonly cache = inject(PublicCache);
 
   private readonly state = signal<Account | null>(null);
   private readonly csrf = signal('');
@@ -37,6 +39,7 @@ export class AuthStore {
   async refresh(): Promise<void> {
     try {
       const me = await firstValueFrom(this.api.me());
+      if (this.loaded() && me.account?.id !== this.state()?.id) this.cache.clear();
       this.state.set(me.account);
       this.csrf.set(me.csrfToken ?? '');
       this.unavailable.set(false);
@@ -61,6 +64,7 @@ export class AuthStore {
   }
 
   forget(): void {
+    this.cache.clear();
     this.state.set(null);
     this.csrf.set('');
   }

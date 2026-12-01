@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, input, linkedSignal, output, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, input, linkedSignal, output, viewChild } from '@angular/core';
 
 export interface Years {
   from: number;
@@ -22,7 +22,7 @@ export interface Years {
           ></span>
         }
       </div>
-      <div #track class="track" (pointerdown)="jump($event)">
+      <div #track class="track" (pointerdown)="byKey = false; jump($event)">
         <div class="fill" [style.left]="place(shown().from)" [style.right]="placeEnd(shown().to)"></div>
         <input
           type="range"
@@ -33,7 +33,8 @@ export interface Years {
           [value]="shown().from"
           [disabled]="!steps()"
           (input)="slide($event, 'from')"
-          (change)="commit()"
+          (keydown)="byKey = true"
+          (change)="settle()"
         />
         <input
           type="range"
@@ -43,7 +44,8 @@ export interface Years {
           [value]="shown().to"
           [disabled]="!steps()"
           (input)="slide($event, 'to')"
-          (change)="commit()"
+          (keydown)="byKey = true"
+          (change)="settle()"
         />
       </div>
       <div class="boxes">
@@ -198,6 +200,8 @@ export class YearRange {
   readonly counts = input<readonly { year: number; count: number }[]>([]);
   readonly changed = output<Years>();
 
+  protected byKey = false;
+  private timer: ReturnType<typeof setTimeout> | undefined;
   private readonly track = viewChild.required<ElementRef<HTMLElement>>('track');
 
   /** What the handles show. It moves with a drag and goes back to the address when that changes. */
@@ -206,6 +210,10 @@ export class YearRange {
     const to = this.clamp(this.to());
     return { from: Math.min(from, to), to: Math.max(from, to) };
   });
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+  }
+
   protected readonly steps = computed(() => this.max() - this.min());
   protected readonly middle = computed(() => (this.min() + this.max()) / 2);
 
@@ -252,6 +260,13 @@ export class YearRange {
     const { from, to } = this.shown();
     this.move(Math.abs(year - from) < Math.abs(year - to) || year < from ? 'from' : 'to', year);
     this.commit();
+  }
+
+  /** A held arrow key changes the year many times. One search follows when it rests. */
+  protected settle(): void {
+    clearTimeout(this.timer);
+    if (this.byKey) this.timer = setTimeout(() => this.commit(), 250);
+    else this.commit();
   }
 
   protected commit(): void {

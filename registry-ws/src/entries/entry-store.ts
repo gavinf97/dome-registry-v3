@@ -12,6 +12,7 @@ import {
 } from '../models';
 import { computeScore } from '../scoring/score';
 import type { ScoreDto } from './dto/views';
+import { PublicIndex } from './public-index';
 import type { CopilotAnswers, CopilotRun, Entry, Note, Revision, RevisionState } from '../models';
 
 const DUPLICATE_KEY = 11000;
@@ -31,6 +32,7 @@ export class EntryStore {
     @InjectModel(COPILOT_RUN_MODEL) private readonly runs: Model<CopilotRun>,
     @InjectModel(COPILOT_ANSWERS_MODEL) private readonly kept: Model<CopilotAnswers>,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly index: PublicIndex,
   ) {}
 
   private get ms(): number {
@@ -39,6 +41,32 @@ export class EntryStore {
 
   findEntry(shortid: string): Promise<Entry | null> {
     return this.entries.findOne({ shortid }).maxTimeMS(this.ms).lean<Entry>();
+  }
+
+  /** An entry with the revision it shows: the published one, else the open one. */
+  async findShown(shortid: string): Promise<{ entry: Entry; revision: Revision | null } | null> {
+    const [row] = await this.entries
+      .aggregate<{ entry: Entry; shown: Revision[] }>([
+        { $match: { shortid } },
+        { $limit: 1 },
+        {
+          $project: {
+            entry: '$$ROOT',
+            shownId: { $ifNull: ['$publishedRevisionId', '$workingRevisionId'] },
+          },
+        },
+        {
+          $lookup: {
+            from: this.revisions.collection.name,
+            localField: 'shownId',
+            foreignField: '_id',
+            as: 'shown',
+          },
+        },
+      ])
+      .option({ maxTimeMS: this.ms });
+    if (!row) return null;
+    return { entry: row.entry, revision: row.shown[0] ?? null };
   }
 
   findRevision(id: Types.ObjectId | null): Promise<Revision | null> {
@@ -109,17 +137,20 @@ export class EntryStore {
   }
 
   /** Changes an entry only if nobody changed it since it was read. Null when somebody did. */
-  casEntry(
+  async casEntry(
     entry: Entry,
     set: UpdateQuery<Entry>['$set'],
     unset: (keyof Entry)[] = [],
   ): Promise<Entry | null> {
     const update: UpdateQuery<Entry> = { $set: set, $inc: { rev: 1 } };
     if (unset.length) update.$unset = Object.fromEntries(unset.map((k) => [k, 1]));
-    return this.entries
+    const changed = await this.entries
       .findOneAndUpdate({ _id: entry._id, rev: entry.rev }, update, { new: true })
       .maxTimeMS(this.ms)
       .lean<Entry>();
+    if (changed && (entry.publishedRevisionId || changed.publishedRevisionId))
+      await this.index.changed(entry._id);
+    return changed;
   }
 
   /** Changes a working revision only if it is still in the state and rev that were read. */
@@ -175,7 +206,9 @@ export class EntryStore {
         hidden ? { $set: { hidden } } : { $unset: { hidden: 1 } },
       )
       .maxTimeMS(this.ms);
-    return result.modifiedCount === 1;
+    if (result.modifiedCount !== 1) return false;
+    await this.index.changed(revision.entryId);
+    return true;
   }
 
   /** Moves the entry up in lists ordered by date. Changes nothing else. */
@@ -244,19 +277,22 @@ export class EntryStore {
 
   /**
    * The score of each listed revision. A revision stored without section counts is counted from its
-   * content.
+   * content. `held` is a revision whose content the caller already has.
    */
   async scores(
     revisions: Pick<Revision, '_id' | 'score'>[],
+    held?: Pick<Revision, '_id' | 'content'>,
   ): Promise<(revision: Pick<Revision, '_id' | 'score'>) => ScoreDto> {
     const bare = revisions.filter((r) => !(r.score as Partial<ScoreDto> | undefined)?.sections);
-    const rows = bare.length
+    const missing = bare.filter((r) => !held?._id.equals(r._id));
+    const rows: Pick<Revision, '_id' | 'content'>[] = missing.length
       ? await this.revisions
-          .find({ _id: { $in: bare.map((r) => r._id) } }, { content: 1 })
-          .limit(bare.length)
+          .find({ _id: { $in: missing.map((r) => r._id) } }, { content: 1 })
+          .limit(missing.length)
           .maxTimeMS(this.ms)
           .lean<Revision[]>()
       : [];
+    if (held && missing.length < bare.length) rows.push(held);
     const counted = new Map(rows.map((r) => [String(r._id), computeScore(r.content)]));
     return (r) => counted.get(String(r._id)) ?? r.score;
   }

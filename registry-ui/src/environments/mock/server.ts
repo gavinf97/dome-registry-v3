@@ -594,7 +594,7 @@ const routes: [string, RegExp, Handler][] = [
     need();
     return {
       default: {
-        provider: 'DeepSeek', model: 'deepseek-flash', company: 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.', country: 'China', consentVersion: '2026-11-30.1', runsLeftToday: 4, available: true,
+        provider: 'DeepSeek', model: 'deepseek-flash', company: 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.', country: 'China', consentVersion: '2026-11-30.1', runsLeftToday: 4, runsPerDay: 5, available: true,
         disclosure: [
           'The default model is DeepSeek Flash. Hangzhou DeepSeek Artificial Intelligence Co., Ltd. runs it, in China.',
           'The text of your paper is sent to that company. Its privacy policy of 10 February 2026 says it processes and stores personal data in China.',
@@ -608,10 +608,10 @@ const routes: [string, RegExp, Handler][] = [
         ],
       },
       ownKey: [
-        { id: 'openai', label: 'OpenAI', models: ['example-large', 'example-small'], keyUrl: 'https://keys.example.org/openai' },
-        { id: 'anthropic', label: 'Anthropic', models: ['example-large'], keyUrl: 'https://keys.example.org/anthropic' },
-        { id: 'gemini', label: 'Google Gemini', models: ['example-flash'], keyUrl: 'https://keys.example.org/gemini' },
-        { id: 'mistral', label: 'Mistral', models: ['example-medium'], keyUrl: 'https://keys.example.org/mistral' },
+        { id: 'openai', label: 'OpenAI', keyUrl: 'https://keys.example.org/openai', modelsUrl: 'https://models.example.org/openai' },
+        { id: 'anthropic', label: 'Anthropic', keyUrl: 'https://keys.example.org/anthropic', modelsUrl: 'https://models.example.org/anthropic' },
+        { id: 'gemini', label: 'Google Gemini', keyUrl: 'https://keys.example.org/gemini', modelsUrl: 'https://models.example.org/gemini' },
+        { id: 'mistral', label: 'Mistral', keyUrl: 'https://keys.example.org/mistral', modelsUrl: 'https://models.example.org/mistral' },
       ],
       maxPdfMb: 20,
     };

@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
-import { Component, input } from '@angular/core';
+import { Component, DestroyRef, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { EntriesApi } from '../core/api/entries.api';
 import { EntrySummary } from '../core/api/types';
 import { plainLine } from '../core/dome/markdown';
 import { CopilotMark } from './copilot-mark';
@@ -13,7 +14,7 @@ import { ScoreBar } from './score-bar';
   template: `
     <ul class="plain-list entries">
       @for (entry of entries(); track entry.id) {
-        <li class="entry">
+        <li class="entry" (pointerenter)="soon(entry.id, $event)" (pointerleave)="cancel()" (focusin)="soon(entry.id)" (focusout)="cancel()">
           <div class="main">
             <h3><a [routerLink]="['/review', entry.id]">{{ plain(entry.title) }}</a></h3>
             <p class="authors">{{ plain(entry.authors) }}</p>
@@ -113,4 +114,21 @@ export class EntryList {
   readonly entries = input.required<readonly EntrySummary[]>();
   readonly showDate = input(false);
   protected readonly plain = plainLine;
+  private readonly api = inject(EntriesApi);
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.cancel());
+  }
+
+  /** A pointer that rests on a card is likely to press it. A finger has already pressed. */
+  protected soon(id: string, event?: PointerEvent): void {
+    this.cancel();
+    if (event && event.pointerType !== 'mouse') return;
+    this.timer = setTimeout(() => this.api.prefetch(id), 120);
+  }
+
+  protected cancel(): void {
+    clearTimeout(this.timer);
+  }
 }

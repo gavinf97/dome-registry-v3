@@ -281,8 +281,33 @@
     <app-load-error [error]="entry.error()" (retry)="entry.reload()" />
   </div>
 } @else {
+  @if (card(); as c) {
+    <header class="entry-band">
+      <div class="entry-band-inner">
+        <div class="head">
+          <div>
+            <p class="kind">DOME Registry entry {{ c.id }}</p>
+            <h1>{{ plain(c.title) }}</h1>
+            <p class="authors">{{ plain(c.authors) }}</p>
+          </div>
+        </div>
+        <dl class="record">
+          <div>
+            <dt>Journal</dt>
+            <dd>{{ c.journalRef?.name ?? c.journal }}</dd>
+          </div>
+          <div>
+            <dt>Year</dt>
+            <dd>{{ c.year }}</dd>
+          </div>
+        </dl>
+      </div>
+    </header>
+  }
   <div class="page">
-    <h1 class="visually-hidden">Entry {{ id() }}</h1>
+    @if (!card()) {
+      <h1 class="visually-hidden">Entry {{ id() }}</h1>
+    }
     <app-loading label="Loading the entry" [count]="4" />
   </div>
 }

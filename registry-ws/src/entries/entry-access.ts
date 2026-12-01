@@ -1,5 +1,5 @@
 import { ForbiddenException, GoneException, Injectable, NotFoundException } from '@nestjs/common';
-import type { Entry } from '../models';
+import type { Entry, Revision } from '../models';
 import { Action, Actor, can, EntryFacts } from '../permissions/permissions';
 import type { AuditInput } from '../seams';
 import { EntryStore } from './entry-store';
@@ -55,6 +55,13 @@ export const gone = (entry: Entry): GoneException =>
 export const notFound = (): NotFoundException =>
   new NotFoundException('There is no entry with this id.');
 
+function existing(entry: Entry | null): Entry {
+  if (!entry) throw notFound();
+  if (entry.purgedAt) throw gone(entry);
+  if (!entry.publishedRevisionId && !entry.workingRevisionId) throw notFound();
+  return entry;
+}
+
 /** Loads an entry and decides whether the actor may use it. */
 @Injectable()
 export class EntryAccess {
@@ -62,11 +69,13 @@ export class EntryAccess {
 
   /** An entry that exists in some form. 404 when it was discarded before publication. */
   async load(shortid: string): Promise<Entry> {
-    const entry = await this.store.findEntry(shortid);
-    if (!entry) throw notFound();
-    if (entry.purgedAt) throw gone(entry);
-    if (!entry.publishedRevisionId && !entry.workingRevisionId) throw notFound();
-    return entry;
+    return existing(await this.store.findEntry(shortid));
+  }
+
+  /** The same, with the revision that the entry shows, in one read. */
+  async loadShown(shortid: string): Promise<{ entry: Entry; revision: Revision | null }> {
+    const found = await this.store.findShown(shortid);
+    return { entry: existing(found?.entry ?? null), revision: found?.revision ?? null };
   }
 
   /** 404 when the actor may not see unpublished work here, 403 when only this action is refused. */

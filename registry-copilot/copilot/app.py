@@ -19,7 +19,6 @@ from starlette.responses import JSONResponse, Response
 from starlette.types import Receive, Scope, Send
 
 from . import providers as catalogue
-from .config_file import MODELS
 from .cost import Ledger, now_utc, rate_for
 from .details import schema as details_schema
 from .errors import RunError
@@ -158,7 +157,9 @@ def create_app(
         if not _KEY.fullmatch(key):
             raise BadUpload(400, "Add your key for this provider.")
         provider = own_providers[data["provider"]]
-        model = data.get("model") or MODELS["ownKey"][provider.id][0]
+        model = data.get("model")
+        if not model:
+            raise BadUpload(400, "Add the name of the model.")
         return catalogue.Caller(client, provider, key, model, own_key=True)
 
     @app.post("/extract")

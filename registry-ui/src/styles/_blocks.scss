@@ -296,6 +296,12 @@
   }
 }
 
+// A list that is being replaced. A quick answer never dims it.
+.is-loading {
+  opacity: 0.6;
+  transition: opacity 0.1s linear 0.25s;
+}
+
 .skeleton {
   height: 1rem;
   margin-bottom: var(--space-3);

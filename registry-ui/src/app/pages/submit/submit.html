@@ -17,7 +17,7 @@
           </h2>
           <form (submit)="lookup($event)" novalidate>
             <div class="field">
-              <label for="identifier">DOI, PubMed ID, PubMed Central ID or web address</label>
+              <label for="identifier" class="visually-hidden">DOI</label>
               <div class="input-row">
                 <input
                   id="identifier"
@@ -36,13 +36,6 @@
               <p class="field-error" id="identifier-problem" role="alert">{{ lookupProblem() }}</p>
             </div>
           </form>
-          @if (!resolved()) {
-            <div class="field">
-              <label for="title">Title of the paper <span class="optional">optional</span></label>
-              <input id="title" class="input" [value]="title()" (input)="title.set(val($event))" />
-            </div>
-          }
-
           @if (resolved(); as r) {
             <div class="found">
               <h3>{{ r.publication.title }}</h3>
@@ -109,21 +102,17 @@
         <div class="start">
           <button
             type="button"
-            class="button"
-            [class.button-primary]="ready()"
+            class="button button-draft"
             [disabled]="busy() === 'start'"
-            aria-describedby="start-help"
+            [attr.aria-describedby]="ready() ? 'start-help' : null"
             (click)="start('copilot')"
           >
-            <app-copilot-mark /> {{ busy() === 'start' ? 'Starting the draft' : 'Draft with DOME Copilot' }}
+            <app-copilot-mark [size]="28" /> {{ busy() === 'start' ? 'Starting the draft' : 'Draft with DOME Copilot' }}
           </button>
-          <p id="start-help">
-            @if (ready()) {
-              Nothing is sent before you agree
-            } @else {
-              Add a PDF or find the paper by its DOI
-            }
-          </p>
+          @if (ready()) {
+            <p id="start-help">Nothing is sent before you agree</p>
+          }
+          <app-about-copilot [options]="options.hasValue() ? options.value() ?? undefined : undefined" />
         </div>
         <p class="others">
           Without DOME Copilot:
@@ -153,11 +142,10 @@
           <h2 class="tip-title">
             Confidential paper?
             <app-info-tip about="confidential papers"
-              >The default model sends the text to an outside company, so use your own key, the agent skill or answer by hand</app-info-tip
+              >The default model sends the text to an outside company, so use your own API key, the agent skill or answer by hand</app-info-tip
             >
           </h2>
         </div>
       </aside>
     </div>
-    <app-about-copilot [options]="options.hasValue() ? options.value() ?? undefined : undefined" />
 </div>

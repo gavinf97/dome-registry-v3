@@ -12,6 +12,8 @@ const to =
 const sectionLayout = () => import('./pages/section/section-layout').then((m) => m.SectionLayout);
 
 const signedIn = [signedInGuard];
+/** Pages whose code is loaded ahead. */
+const ahead = { preload: true };
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', loadComponent: () => import('./pages/home/home').then((m) => m.Home) },
@@ -33,15 +35,15 @@ export const routes: Routes = [
   { path: 'api', redirectTo: to('/download/api') },
   { path: 'help/api', redirectTo: to('/download/api') },
 
-  { path: 'browse', title: 'Browse', loadComponent: () => import('./pages/browse/browse').then((m) => m.Browse) },
-  { path: 'review/:id', loadComponent: () => import('./pages/entry/entry').then((m) => m.Entry) },
+  { path: 'browse', title: 'Browse', data: ahead, loadComponent: () => import('./pages/browse/browse').then((m) => m.Browse) },
+  { path: 'review/:id', data: ahead, loadComponent: () => import('./pages/entry/entry').then((m) => m.Entry) },
   { path: 'review/:id/versions/:n', loadComponent: () => import('./pages/entry/entry').then((m) => m.Entry) },
   {
     path: 'review/:id/compare',
     title: 'Compare versions',
     loadComponent: () => import('./pages/entry/compare').then((m) => m.Compare),
   },
-  { path: 'journals', title: 'Journals', loadComponent: () => import('./pages/journals/journals').then((m) => m.Journals) },
+  { path: 'journals', title: 'Journals', data: ahead, loadComponent: () => import('./pages/journals/journals').then((m) => m.Journals) },
   { path: 'journals/:id', loadComponent: () => import('./pages/journals/journal').then((m) => m.JournalPage) },
   {
     path: 'journals/:id/team',
@@ -49,7 +51,7 @@ export const routes: Routes = [
     canActivate: signedIn,
     loadComponent: () => import('./pages/journals/team').then((m) => m.Team),
   },
-  { path: 'statistics', title: 'Statistics', loadComponent: () => import('./pages/statistics/statistics').then((m) => m.Statistics) },
+  { path: 'statistics', title: 'Statistics', data: ahead, loadComponent: () => import('./pages/statistics/statistics').then((m) => m.Statistics) },
   { path: 'news', title: 'News & Events', loadComponent: () => import('./pages/news/news').then((m) => m.News) },
 
   // Pages with the links of their group beside them. Some keep short addresses of their own.

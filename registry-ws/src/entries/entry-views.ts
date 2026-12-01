@@ -59,7 +59,7 @@ export function statusOf(entry: Entry, working: Pick<Revision, 'state'> | null):
 }
 
 export interface SummarySource {
-  entry: Entry;
+  entry: Pick<Entry, 'shortid' | 'isAiGenerated' | 'publishedVersions'>;
   revision: Pick<Revision, 'publication' | 'publishedAt' | 'versionNumber' | 'updatedAt'>;
   score: ScoreDto;
   authorship: Authorship;
@@ -102,9 +102,14 @@ export class EntryViews {
   }
 
   async detail(entry: Entry, revision: Revision, actor: Actor | null): Promise<EntryDetailDto> {
-    const rows = await this.store.versions(entry);
-    const names = await this.people.publicNames([entry.ownerId, ...rows.map((r) => r.createdBy)]);
-    const scoreOf = await this.store.scores(rows);
+    const [rows, journalRef] = await Promise.all([
+      this.versions(entry, revision),
+      this.journalRef(entry),
+    ]);
+    const [names, scoreOf] = await Promise.all([
+      this.people.publicNames([entry.ownerId, ...rows.map((r) => r.createdBy)]),
+      this.store.scores(rows, revision),
+    ]);
     const content = fullContent(revision.content);
     const summary = summaryView(
       {
@@ -113,7 +118,7 @@ export class EntryViews {
         score: computeScore(content),
         authorship: authorshipOf(entry, revision),
       },
-      await this.journalRef(entry),
+      journalRef,
     );
     return {
       ...summary,
@@ -131,6 +136,12 @@ export class EntryViews {
       importedFromV1: Boolean(entry.legacy),
       can: permissionsOn(actor, entry),
     };
+  }
+
+  /** An entry at its first version needs no second read. Most entries have only one. */
+  private versions(entry: Entry, shown: Revision): Promise<VersionRow[]> {
+    const isOnly = entry.publishedVersions === 1 && shown.versionNumber === 1;
+    return isOnly ? Promise.resolve([shown]) : this.store.versions(entry);
   }
 
   version(row: VersionRow, score: ScoreDto, names: Map<string, PersonDto>): VersionSummaryDto {

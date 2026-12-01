@@ -70,13 +70,19 @@ export class ShareChart {
   constructor() {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const destroyed = inject(DestroyRef);
+    // Measured before the first paint, so the chart is drawn once.
+    afterNextRender({ read: () => this.fit(host.clientWidth) });
     afterNextRender(() => {
       const observer = new ResizeObserver(([entry]) => {
-        this.width.set(Math.max(200, Math.floor(entry.contentRect.width)));
+        this.fit(entry.contentRect.width);
       });
       observer.observe(host);
       destroyed.onDestroy(() => observer.disconnect());
     });
+  }
+
+  private fit(width: number): void {
+    if (width) this.width.set(Math.max(200, Math.floor(width)));
   }
 
   protected readonly rows = computed(() =>

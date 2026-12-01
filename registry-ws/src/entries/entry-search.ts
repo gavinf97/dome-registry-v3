@@ -10,18 +10,25 @@ import { JournalDirectory } from '../seams';
 import { AUTHORSHIPS, authorshipAt } from './authorship';
 import type { Authorship } from './authorship';
 import type { ListEntriesDto } from './dto/inputs';
-import type { EntryPageDto, FacetsDto, YearRangeDto } from './dto/views';
+import type { EntryPageDto, YearRangeDto } from './dto/views';
 import { EntryStore } from './entry-store';
 import { summaryView } from './entry-views';
 import { PublicRow, publicEntries } from './public-entries';
+import { PublicIndex } from './public-index';
+import {
+  FOUR_DIGITS,
+  newestYear,
+  OLDEST_YEAR,
+  SEARCHED_PUBLICATION,
+  searchRows,
+  termsOf,
+} from './public-rows';
+import type { Found } from './public-rows';
 import { escapeRegex } from './text';
 
-const MAX_TERMS = 8;
 const SEARCHED = [
   'shortid',
-  ...['title', 'authors', 'journal', 'year', 'doi', 'pmid', 'pmcid', 'tags'].map(
-    (f) => `revision.publication.${f}`,
-  ),
+  ...SEARCHED_PUBLICATION.map((f) => `revision.publication.${f}`),
   ...DOME_FIELD_PATHS.map((p) => `revision.content.${p.replace('/', '.')}`),
 ];
 
@@ -33,7 +40,7 @@ const SORTS: Record<ListEntriesDto['sort'], Record<string, 1 | -1>> = {
 
 /** Every word must appear somewhere in the entry. The text is escaped before use. */
 export function textFilter(q: string | undefined): PipelineStage.Match['$match'] {
-  const terms = (q ?? '').trim().split(/\s+/).filter(Boolean).slice(0, MAX_TERMS);
+  const terms = termsOf(q);
   if (!terms.length) return {};
   return {
     $and: terms.map((term) => ({
@@ -43,9 +50,6 @@ export function textFilter(q: string | undefined): PipelineStage.Match['$match']
 }
 
 const YEAR = 'revision.publication.year';
-const FOUR_DIGITS = /^\d{4}$/;
-/** The oldest year the submission rules accept. */
-const OLDEST_YEAR = '1950';
 
 /** Years are stored as text, so a range also asks for four digits. */
 function yearFilter({ year, yearFrom, yearTo }: ListEntriesDto): PipelineStage.Match[] {
@@ -72,56 +76,61 @@ export class EntrySearch {
   constructor(
     @InjectModel(ENTRY_MODEL) private readonly entries: Model<Entry>,
     private readonly store: EntryStore,
+    private readonly index: PublicIndex,
     private readonly journals: JournalDirectory,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   async list(query: ListEntriesDto): Promise<EntryPageDto> {
-    const [result, yearRange] = await Promise.all([this.run(query), this.yearRange()]);
-    const scores = await this.store.scores(result.items.map((row) => row.revision));
+    const rows = await this.index.current();
+    const found = rows ? searchRows(rows, query) : await this.fromDatabase(query);
     const names = await this.journals.names([
       ...new Set([
-        ...result.items.flatMap((row) => row.journalId ?? []),
-        ...result.journals.map((j) => j._id),
+        ...found.items.flatMap((item) => item.journalId ?? []),
+        ...found.journals.map((j) => j.id),
       ]),
     ]);
     const ref = (id: string | null): { id: string; name: string } | undefined =>
       id ? { id, name: names.get(id) ?? id } : undefined;
     return {
-      items: result.items.map((row) =>
-        summaryView(
-          {
-            entry: row,
-            revision: row.revision,
-            score: scores(row.revision),
-            authorship: row.authorship,
-          },
-          ref(row.journalId),
-        ),
-      ),
-      total: result.total[0]?.n ?? 0,
+      items: found.items.map((item) => summaryView(item.source, ref(item.journalId))),
+      total: found.total,
       skip: query.skip,
       limit: query.limit,
-      facets: this.facets(result, names, yearRange),
+      facets: {
+        journals: found.journals.map(({ id, count }) => ({
+          id,
+          name: names.get(id) ?? id,
+          count,
+        })),
+        years: found.years,
+        authorship: found.authorship,
+        yearRange: found.yearRange,
+      },
     };
   }
 
-  private facets(
-    result: SearchResult,
-    names: Map<string, string>,
-    yearRange: YearRangeDto | null,
-  ): FacetsDto {
-    const counts = new Map(result.authorship.map((a) => [a._id, a.count]));
+  /** Used until the index is loaded, and when there are too many entries to hold. */
+  async fromDatabase(query: ListEntriesDto): Promise<Found> {
+    const [result, yearRange] = await Promise.all([this.run(query), this.yearRange()]);
+    const scores = await this.store.scores(result.items.map((row) => row.revision));
+    const kinds = new Map(result.authorship.map((a) => [a._id, a.count]));
     return {
-      journals: result.journals.map((j) => ({
-        id: j._id,
-        name: names.get(j._id) ?? j._id,
-        count: j.count,
+      items: result.items.map((row) => ({
+        journalId: row.journalId,
+        source: {
+          entry: row,
+          revision: row.revision,
+          score: scores(row.revision),
+          authorship: row.authorship,
+        },
       })),
+      total: result.total[0]?.n ?? 0,
+      journals: result.journals.map((j) => ({ id: j._id, count: j.count })),
       years: result.years.map((y) => ({ year: y._id, count: y.count })),
       authorship: Object.fromEntries(
-        AUTHORSHIPS.map((a) => [a, counts.get(a) ?? 0]),
-      ) as unknown as FacetsDto['authorship'],
+        AUTHORSHIPS.map((a) => [a, kinds.get(a) ?? 0]),
+      ) as Found['authorship'],
       yearRange,
     };
   }
@@ -174,11 +183,10 @@ export class EntrySearch {
 
   /** The ends of the year filter. Text such as "Under review" and impossible years are left out. */
   private async yearRange(): Promise<YearRangeDto | null> {
-    const newest = String(new Date().getUTCFullYear() + 1);
     const [range] = await this.entries
       .aggregate<YearRangeDto>([
         ...publicEntries(),
-        { $match: { [YEAR]: { $regex: FOUR_DIGITS, $gte: OLDEST_YEAR, $lte: newest } } },
+        { $match: { [YEAR]: { $regex: FOUR_DIGITS, $gte: OLDEST_YEAR, $lte: newestYear() } } },
         { $group: { _id: null, from: { $min: `$${YEAR}` }, to: { $max: `$${YEAR}` } } },
         { $project: { _id: 0, from: 1, to: 1 } },
       ])

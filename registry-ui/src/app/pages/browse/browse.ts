@@ -94,15 +94,15 @@ export class Browse {
     (this.page()?.facets.years ?? []).map((y) => ({ year: Number(y.year), count: y.count })).filter((y) => Number.isInteger(y.year)),
   );
   protected readonly authorships = computed(() => {
-    const counts = this.page()?.facets.authorship ?? { ai: 0, human: 0, unknown: 0 };
-    const rows: { id: Authorship | ''; label: string; count: number }[] = [
-      { id: '', label: 'All', count: counts.ai + counts.human + counts.unknown },
-      { id: 'ai', label: AUTHORSHIPS.ai, count: counts.ai },
-      { id: 'human', label: AUTHORSHIPS.human, count: counts.human },
+    const counts = this.page()?.facets.authorship;
+    const rows: { id: Authorship | ''; label: string; count: number | undefined }[] = [
+      { id: '', label: 'All', count: counts && counts.ai + counts.human + counts.unknown },
+      { id: 'ai', label: AUTHORSHIPS.ai, count: counts?.ai },
+      { id: 'human', label: AUTHORSHIPS.human, count: counts?.human },
     ];
     // Shown while any entry lacks a record, so that none is passed off as written by a person.
-    if (counts.unknown || this.kind() === 'unknown')
-      rows.push({ id: 'unknown', label: AUTHORSHIPS.unknown, count: counts.unknown });
+    if (counts?.unknown || this.kind() === 'unknown')
+      rows.push({ id: 'unknown', label: AUTHORSHIPS.unknown, count: counts?.unknown });
     return rows;
   });
 
@@ -122,7 +122,8 @@ export class Browse {
 
   protected readonly range = computed(() => {
     const page = this.page();
-    if (!page || !page.total) return 'No entries found';
+    if (!page) return this.results.error() ? 'Entries' : 'Loading entries';
+    if (!page.total) return 'No entries found';
     const first = page.skip + 1;
     const last = Math.min(page.skip + page.limit, page.total);
     return page.total <= page.limit
@@ -138,6 +139,8 @@ export class Browse {
     void this.router.navigate([], {
       queryParams: { skip: null, ...clean },
       queryParamsHandling: 'merge',
+      // The filters stay where they are under the pointer.
+      scroll: 'manual',
     });
   }
 

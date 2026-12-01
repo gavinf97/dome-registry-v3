@@ -37,7 +37,6 @@ export class Submit {
 
   protected readonly val = val;
   protected readonly identifier = signal('');
-  protected readonly title = signal('');
   protected readonly resolved = signal<Resolved | null>(null);
   protected readonly lookedUp = signal('');
   protected readonly pdfs = signal<readonly File[]>([]);
@@ -70,7 +69,7 @@ export class Submit {
     event?.preventDefault();
     const identifier = this.identifier().trim();
     if (!identifier) {
-      this.lookupProblem.set('Enter an identifier to look up, or continue without one.');
+      this.lookupProblem.set('Paste a DOI to look up, or continue without one.');
       return;
     }
     this.busy.set('lookup');
@@ -100,16 +99,15 @@ export class Submit {
       }
     }
     if (route === 'copilot' && !this.ready()) {
-      this.startProblem.set('Add the PDF of the paper, or find the paper by its DOI.');
+      this.startProblem.set('Add the PDF of the paper or its DOI.');
       this.document.getElementById('pdf')?.focus();
       return;
     }
     this.busy.set('start');
     try {
-      const title = this.title().trim();
       const body = this.resolved()
         ? { identifier: this.lookedUp() }
-        : { publication: title ? { title } : {} };
+        : { publication: {} };
       const working = await firstValueFrom(this.api.create(body));
       this.session.start(working.id, this.resolved(), this.pdfs());
       await this.router.navigate(

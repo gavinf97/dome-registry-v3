@@ -88,6 +88,8 @@ export class JournalPicker {
   protected readonly open = signal(false);
   protected readonly index = signal(-1);
   protected readonly val = val;
+  /** An answer to older words is dropped. */
+  private asked = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -102,9 +104,12 @@ export class JournalPicker {
       this.open.set(false);
       return;
     }
+    const asked = ++this.asked;
     this.timer = setTimeout(async () => {
       try {
-        this.results.set(await firstValueFrom(this.api.journals(text.trim(), 8)));
+        const found = await firstValueFrom(this.api.journals(text.trim(), 8));
+        if (asked !== this.asked) return;
+        this.results.set(found);
         this.index.set(-1);
         this.open.set(true);
       } catch {

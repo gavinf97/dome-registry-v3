@@ -1,10 +1,12 @@
-import { emptyContent } from '../scoring/fields';
+import { DOME_FIELD_PATHS } from '../scoring/fields';
+import { isReported } from '../scoring/score';
 import { countStats, StatsRow } from './count';
 
 const row = (over: Partial<StatsRow> = {}, provenance = ''): StatsRow => {
-  const content = emptyContent();
-  content.dataset.provenance = provenance;
-  return { journalId: null, year: '2024', content, ...over };
+  const reported = DOME_FIELD_PATHS.map(
+    (p) => p === 'dataset/provenance' && isReported(provenance),
+  );
+  return { journalId: null, year: '2024', reported, ...over };
 };
 
 describe('countStats', () => {
@@ -33,8 +35,8 @@ describe('countStats', () => {
     expect(dataset?.fields[0]).toEqual({ field: 'provenance', reportedShare: 0.5 });
   });
 
-  it('works with no entries and with missing content', () => {
+  it('works with no entries and with nothing reported', () => {
     expect(countStats([]).bySection[0]).toMatchObject({ meanDone: 0 });
-    expect(countStats([row({ content: {} })]).byScore[0]).toEqual({ score: 0, count: 1 });
+    expect(countStats([row({ reported: [] })]).byScore[0]).toEqual({ score: 0, count: 1 });
   });
 });

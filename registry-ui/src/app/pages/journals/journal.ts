@@ -1,8 +1,9 @@
-import { Component, effect, inject, input, signal } from '@angular/core';
+import { Component, effect, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { errorStatus } from '../../core/api/api-error';
 import { EntriesApi } from '../../core/api/entries.api';
+import { EntryPage } from '../../core/api/types';
 import { plural } from '../../core/dome/labels';
 import { RegistryTitle } from '../../core/title.strategy';
 import { EntryList } from '../../shared/entry-list';
@@ -34,6 +35,12 @@ export class JournalPage {
   protected readonly entries = rxResource({
     params: () => ({ journal: this.id(), skip: this.skip() }),
     stream: ({ params }) => this.api.list({ ...params, sort: 'newest', limit: LIMIT }),
+  });
+
+  /** Keeps the list on the screen while the next page of it loads. */
+  protected readonly page = linkedSignal<{ id: string; value: EntryPage | undefined }, EntryPage | undefined>({
+    source: () => ({ id: this.id(), value: this.entries.hasValue() ? this.entries.value() : undefined }),
+    computation: ({ id, value }, previous) => value ?? (previous?.source.id === id ? previous.value : undefined),
   });
 
   constructor() {

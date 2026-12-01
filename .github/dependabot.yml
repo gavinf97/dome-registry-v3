@@ -1,6 +1,23 @@
 version: 2
 updates:
-  - { package-ecosystem: npm, directory: /registry-ws, schedule: { interval: weekly }, ignore: [{ dependency-name: mongoose, update-types: ["version-update:semver-major"] }] }
-  - { package-ecosystem: npm, directory: /registry-ui, schedule: { interval: weekly } }
+  # Packages that need each other's version arrive in one pull request.
+  - package-ecosystem: npm
+    directory: /registry-ws
+    schedule: { interval: weekly }
+    groups:
+      nestjs: { patterns: ["@nestjs/*"] }
+    ignore:
+      # Driver 7 cannot connect to MongoDB 4.2.
+      - { dependency-name: mongoose, update-types: ["version-update:semver-major"] }
+      # typescript-eslint and ts-jest do not support newer versions.
+      - { dependency-name: typescript, versions: [">=6.1"] }
+  - package-ecosystem: npm
+    directory: /registry-ui
+    schedule: { interval: weekly }
+    groups:
+      angular: { patterns: ["@angular/*", "@angular-eslint/*", "angular-eslint"] }
+    ignore:
+      # Angular 22 needs TypeScript 6.0. Remove this when Angular allows more.
+      - { dependency-name: typescript, versions: [">=6.1"] }
   - { package-ecosystem: pip, directory: /registry-copilot, schedule: { interval: weekly } }
   - { package-ecosystem: github-actions, directory: /, schedule: { interval: weekly } }

@@ -5,7 +5,7 @@ import pytest
 from copilot.config_file import MODELS
 from copilot.cost import Ledger, estimate_tokens, rate_for
 from copilot.errors import RunError
-from copilot.providers import DEFAULT_PROVIDERS, MODEL_ID, OWN_KEY_PROVIDERS
+from copilot.providers import DEFAULT_PROVIDERS, MODEL_ID
 
 OFF = datetime(2026, 11, 30, 15, 0, tzinfo=UTC)  # a Monday
 PEAK = datetime(2026, 11, 30, 7, 0, tzinfo=UTC)
@@ -80,11 +80,9 @@ def test_estimates_are_cautious():
 
 
 def test_model_list():
-    assert set(MODELS["ownKey"]) == set(OWN_KEY_PROVIDERS)
     assert MODELS["default"]["provider"] in DEFAULT_PROVIDERS
-    for models in MODELS["ownKey"].values():
-        assert models
-        assert all(MODEL_ID.fullmatch(m) for m in models)
+    assert MODEL_ID.fullmatch(MODELS["default"]["model"])
+    assert "ownKey" not in MODELS
     assert MODELS["checkedOn"]
 
 

@@ -13,6 +13,7 @@ import { JournalAssigner } from './journal-assigner';
 import { JournalSync } from './journal-sync';
 import { MyEntriesController } from './my-entries.controller';
 import { MyEntries } from './my-entries';
+import { PublicIndex } from './public-index';
 import { Publisher } from './publisher';
 import { ReviewWriter } from './review-writer';
 import { StatusWriter } from './status-writer';
@@ -25,6 +26,7 @@ import { WriterTools } from './writer-tools';
   imports: [SchemaDocumentModule],
   controllers: [EntriesController, WorkingController, MyEntriesController],
   providers: [
+    PublicIndex,
     EntryStore,
     EntryAccess,
     EntryViews,
@@ -42,6 +44,6 @@ import { WriterTools } from './writer-tools';
     AdminWriter,
     EntryWriter,
   ],
-  exports: [EntryWriter, EntryReader, EntryAccess, EntryViews],
+  exports: [PublicIndex, EntryWriter, EntryReader, EntryAccess, EntryViews],
 })
 export class EntriesModule {}

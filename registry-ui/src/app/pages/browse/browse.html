@@ -43,6 +43,8 @@
             <legend>Year of the paper</legend>
             <app-year-range [min]="b.from" [max]="b.to" [from]="years().from ?? b.from" [to]="years().to ?? b.to" [counts]="yearCounts()" (changed)="setYears($event)" />
           </fieldset>
+        } @else if (!page() && !results.error()) {
+          <div class="field years-wait" aria-hidden="true"></div>
         }
 
         <fieldset class="field">
@@ -62,7 +64,7 @@
                   }
                   {{ a.label }}
                 </span>
-                <span class="count">{{ a.count.toLocaleString('en-GB') }}</span>
+                <span class="count">{{ a.count?.toLocaleString('en-GB') }}</span>
               </label>
             </div>
           }
