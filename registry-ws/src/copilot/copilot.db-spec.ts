@@ -1,10 +1,11 @@
-import type { KeptRunDto, LatestRunDto } from './copilot.dto';
+import type { CopilotOptionsDto, KeptRunDto, LatestRunDto } from './copilot.dto';
 import { checkAnswer, checkDetail, DraftedAnswer, DraftedDetail } from '../common/copilot-proof';
 import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { createHmac } from 'node:crypto';
 import { createServer, IncomingMessage, request, Server, ServerResponse } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -19,7 +20,7 @@ import { Actor } from '../permissions/permissions';
 import { setupApp } from '../setup';
 import { clearTestDb, openTestDb } from '../testing/db';
 import { CopilotModule } from './copilot.module';
-import { MAX_RUN_USD } from './copilot.service';
+import { MAX_CUSTOM_RUNS, MAX_RUN_USD } from './copilot.service';
 import { CONSENT_VERSION } from './disclosure';
 import { uploads } from './upload';
 import { CopilotClient } from './upstream';
@@ -27,6 +28,10 @@ import { dayOf } from './spend.service';
 
 const KEY = `own-canary-${'k'.repeat(20)}`;
 const SHARED = 's'.repeat(40);
+const RELAY = 'r'.repeat(64);
+/** A model of the person's own, at a company we know and at any other host. */
+const OPENAI = { choice: 'own', baseUrl: 'https://api.openai.com/v1', model: 'a-model' };
+const CUSTOM = { choice: 'own', baseUrl: 'https://llm.example.org/v1', model: 'org/a-model' };
 const PDF = Buffer.from(`%PDF-1.4\n${'x'.repeat(5000)}`);
 const answer = {
   type: 'answer',
@@ -70,7 +75,13 @@ describe('Copilot routes', () => {
   const owner = new Types.ObjectId();
   const config = {
     signingKey: 'k'.repeat(64),
-    copilot: { url: '', sharedKey: SHARED, dailyRunsPerUser: 3, dailySpendCapUsd: 2 },
+    copilot: {
+      url: '',
+      sharedKey: SHARED,
+      relayKey: RELAY as string | undefined,
+      dailyRunsPerUser: 3,
+      dailySpendCapUsd: 2,
+    },
   };
   const logged: string[] = [];
 
@@ -182,7 +193,9 @@ describe('Copilot routes', () => {
       defaultModel: 'deepseek-flash',
       defaultAvailable: true,
       promptVersion: 'p1',
+      relayAvailable: true,
     };
+    config.copilot.relayKey = RELAY;
     respond = (res) => send(res, GOOD);
     Reflect.deleteProperty(app.get(CopilotClient), 'cached');
     await makeEntry('mine');
@@ -315,15 +328,25 @@ describe('Copilot routes', () => {
   });
 
   it('uses an own key for that run only, and stores no cost', async () => {
-    const res = await post({ choice: 'anthropic', model: 'claude-haiku-5-5' }, [PDF], KEY).expect(
-      200,
-    );
+    const res = await post(
+      { choice: 'own', baseUrl: 'https://api.anthropic.com/v1/', model: 'claude-haiku-5-5' },
+      [PDF],
+      KEY,
+    ).expect(200);
     expect(seen[0]!.headers['x-model-key']).toBe(KEY);
     expect(seen[0]!.body).not.toContain(KEY);
-    expect(seen[0]!.body).toContain('"provider":"anthropic","model":"claude-haiku-5-5"');
+    expect(seen[0]!.body).toContain(
+      '"provider":"own","baseUrl":"https://api.anthropic.com/v1","model":"claude-haiku-5-5"',
+    );
+    expect(seen[0]!.body).not.toContain('ticket');
     expect(text(res)).not.toContain(KEY);
     const run = await runs.findOne().lean();
-    expect(run).toMatchObject({ ownKey: true, provider: 'anthropic', model: 'claude-haiku-5-5' });
+    expect(run).toMatchObject({
+      ownKey: true,
+      provider: 'anthropic',
+      model: 'claude-haiku-5-5',
+      host: 'api.anthropic.com',
+    });
     expect(JSON.stringify(run)).not.toContain(KEY);
     expect(await days.countDocuments()).toBe(0);
   });
@@ -341,30 +364,116 @@ describe('Copilot routes', () => {
         { ...answer, role: 'admin' },
         { type: 'done', answers: 0 },
       ]);
-    const res = await post({ choice: 'openai', model: 'a-model' }, [PDF], KEY).expect(200);
+    const res = await post(OPENAI, [PDF], KEY).expect(200);
     expect(events(res).map((e) => e.type)).toEqual(['started', 'done']);
     expect(logged.join('\n')).not.toContain(KEY);
+  });
+
+  describe('a model at another host', () => {
+    it('gets a ticket for that host and run, and the record names the host', async () => {
+      const typed = { ...CUSTOM, baseUrl: 'https://LLM.Example.org:443/v1/chat/completions' };
+      await post(typed, [PDF], KEY).expect(200);
+      const run = (await runs.findOne().lean())!;
+      expect(run).toMatchObject({
+        ownKey: true,
+        provider: 'custom',
+        host: 'llm.example.org',
+        model: 'org/a-model',
+        consentVersion: CONSENT_VERSION,
+      });
+      const body = seen[0]!.body;
+      expect(body).toContain('"baseUrl":"https://llm.example.org/v1"');
+      const ticket = /"ticket":"([^"]+)"/.exec(body)![1]!;
+      const [part, mark] = ticket.split('.') as [string, string];
+      expect(createHmac('sha256', RELAY).update(part).digest('base64url')).toBe(mark);
+      const { exp, ...rest } = JSON.parse(Buffer.from(part, 'base64url').toString()) as {
+        exp: number;
+      };
+      expect(rest).toEqual({ runId: run._id.toHexString(), base: 'https://llm.example.org/v1' });
+      expect(exp - Date.now() / 1000).toBeGreaterThan(1500);
+      expect(exp - Date.now() / 1000).toBeLessThan(1900);
+      expect(seen[0]!.headers['x-model-key']).toBe(KEY);
+      for (const place of [body, JSON.stringify(run), ...logged]) {
+        expect(place).not.toContain(RELAY);
+        expect(place).not.toContain(KEY);
+      }
+      // The record and the log hold the host and never the path.
+      for (const place of [JSON.stringify(run), ...logged]) expect(place).not.toContain('/v1');
+      expect((await latest())!.host).toBe('llm.example.org');
+    });
+
+    it('is not named with the default model', async () => {
+      await post().expect(200);
+      expect((await runs.findOne().lean())!.host).toBeUndefined();
+      expect((await latest())!.host).toBeUndefined();
+      expect(seen[0]!.body).not.toContain('ticket');
+    });
+
+    it.each([
+      'http://llm.example.org/v1',
+      'https://llm.example.org:8443/v1',
+      'https://user:pass@llm.example.org/v1',
+      'https://llm.example.org/v1?key=x',
+      'https://127.0.0.1/v1',
+      'https://[::1]/v1',
+      'https://2130706433/v1',
+      'https://registry-ws/v1',
+      'https://metadata.google.internal/v1',
+      'https://api.openai.com@llm.example.org/v1',
+      `https://llm.example.org/${'a'.repeat(200)}`,
+    ])('refuses the address %s', async (baseUrl) => {
+      const res = await post({ ...CUSTOM, baseUrl }, [PDF], KEY).expect(400);
+      expect(text(res)).not.toContain(KEY);
+      expect(seen).toHaveLength(0);
+      expect(await runs.countDocuments()).toBe(0);
+    });
+
+    it('needs an address', async () => {
+      const res = await post({ ...CUSTOM, baseUrl: '' }, [PDF], KEY).expect(400);
+      expect(text(res)).toContain('API address');
+    });
+
+    it('takes every field of the form at once', async () => {
+      fullText = 'Open words of the paper';
+      const all = { ...CUSTOM, task: 'answers', useOpenFullText: 'true' };
+      await post(all, [], KEY).expect(200);
+      expect(seen).toHaveLength(1);
+    });
+
+    it('has a daily limit of its own', async () => {
+      const past = { accountId: owner, entryId: new Types.ObjectId(), provider: 'custom' };
+      const rest = { model: 'm', ownKey: true, promptVersion: 'p', consentVersion: 'c' };
+      const row = { ...past, ...rest, state: 'done', startedAt: new Date() };
+      await runs.insertMany(Array.from({ length: MAX_CUSTOM_RUNS - 1 }, () => ({ ...row })));
+      await post(CUSTOM, [PDF], KEY).expect(200);
+      const res = await post(CUSTOM, [PDF], KEY).expect(429);
+      expect(text(res)).toContain('your own addresses');
+      expect(await runs.countDocuments()).toBe(MAX_CUSTOM_RUNS);
+      // Known companies and the default model have their own limits.
+      await post(OPENAI, [PDF], KEY).expect(200);
+      await post().expect(200);
+    });
   });
 
   it('keeps the key out of every error and log line', async () => {
     const bodies: string[] = [];
     const keep = (res: { body: unknown }): void => void bodies.push(text(res));
-    keep(await post({ choice: 'openai', model: 'a-model' }, [PDF], `${KEY} with space`));
-    keep(await post({ choice: 'openai', model: 'bad/model' }, [PDF], KEY));
+    keep(await post(OPENAI, [PDF], `${KEY} with space`));
+    keep(await post({ ...OPENAI, model: 'bad//model' }, [PDF], KEY));
     keep(await post({ choice: KEY }, [PDF], KEY));
-    keep(await post({ choice: 'openai', model: 'a-model' }, [Buffer.from('nope')], KEY));
+    keep(await post(OPENAI, [Buffer.from('nope')], KEY));
     respond = (res) => {
       res.writeHead(500);
       res.end(`failure with ${KEY}`);
     };
-    keep(await post({ choice: 'openai', model: 'a-model' }, [PDF], KEY));
+    keep(await post(OPENAI, [PDF], KEY));
     respond = (res) => {
       res.writeHead(400);
       res.end(JSON.stringify({ detail: `bad ${KEY}` }));
     };
-    keep(await post({ choice: 'openai', model: 'a-model' }, [PDF], KEY));
+    keep(await post(OPENAI, [PDF], KEY));
     respond = (res) => res.destroy();
-    keep(await post({ choice: 'openai', model: 'a-model' }, [PDF], KEY));
+    keep(await post(OPENAI, [PDF], KEY));
     for (const place of [...bodies, ...logged]) expect(place).not.toContain(KEY);
     expect(JSON.stringify(await runs.find().lean())).not.toContain(KEY);
   });
@@ -414,9 +523,11 @@ describe('Copilot routes', () => {
     ['another notice version', { consentVersion: 'old' }, [PDF], 409],
     ['no notice version', { consentVersion: '' }, [PDF], 400],
     ['an unknown choice', { choice: 'evil' }, [PDF], 400],
-    ['an own key choice with no key', { choice: 'openai' }, [PDF], 400],
+    ['an own model with no key', OPENAI, [PDF], 400],
+    ['a company in place of an address', { ...OPENAI, choice: 'openai' }, [PDF], 400],
     ['a model for the default', { model: 'other' }, [PDF], 400],
-    ['an unknown field', { baseUrl: 'http://x' }, [PDF], 400],
+    ['an address for the default', { baseUrl: OPENAI.baseUrl }, [PDF], 400],
+    ['an unknown field', { ticket: 'x' }, [PDF], 400],
     ['an operator in the id', { entryId: '{"$ne":1}' }, [PDF], 400],
     ['no file', {}, [], 400],
     ['a file and open text', { useOpenFullText: 'true' }, [PDF], 400],
@@ -436,7 +547,7 @@ describe('Copilot routes', () => {
   });
 
   it('refuses an own key with no model name', async () => {
-    const res = await post({ choice: 'openai' }, [PDF], KEY).expect(400);
+    const res = await post({ ...OPENAI, model: '' }, [PDF], KEY).expect(400);
     expect(text(res)).toContain('name of the model');
     expect(text(res)).not.toContain(KEY);
     expect(seen).toHaveLength(0);
@@ -541,7 +652,7 @@ describe('Copilot routes', () => {
     for (let i = 0; i < 3; i++) await post().expect(200);
     await post().expect(429);
     expect(await runs.countDocuments()).toBe(3);
-    await post({ choice: 'openai', model: 'a-model' }, [PDF], KEY).expect(200);
+    await post(OPENAI, [PDF], KEY).expect(200);
     actor = person({ accountId: new Types.ObjectId().toHexString(), isAdmin: true });
     await post().expect(200);
   });
@@ -815,11 +926,7 @@ describe('Copilot routes', () => {
           detail({ path: 'model/output', key: 'target', value: `see ${KEY}` }),
           { type: 'done', answers: 0 },
         ]);
-      const res = await post(
-        { choice: 'openai', model: 'a-model', task: 'details' },
-        [PDF],
-        KEY,
-      ).expect(200);
+      const res = await post({ ...OPENAI, task: 'details' }, [PDF], KEY).expect(200);
       expect(events(res).map((e) => e.type)).toEqual(['started', 'done']);
       expect((await latest())!.details).toEqual([]);
       const stored = JSON.stringify([
@@ -955,10 +1062,37 @@ describe('Copilot routes', () => {
         },
         maxPdfMb: 20,
       });
-      const body = res.body as { ownKey: { id: string }[]; default: { disclosure: string[] } };
-      expect(body.ownKey.map((o) => o.id)).toEqual(['openai', 'anthropic', 'gemini', 'mistral']);
+      const body = res.body as CopilotOptionsDto;
+      const { presets, customHosts, disclosure } = body.ownModel;
+      expect(presets.map((o) => o.id)).toEqual(['openai', 'anthropic', 'gemini', 'mistral']);
+      for (const preset of presets) expect(preset.baseUrl).toMatch(/^https:/);
+      expect(customHosts).toBe(true);
+      expect(disclosure.join(' ')).toContain('host of the address you give');
       expect(body.default.disclosure.length).toBeGreaterThan(5);
       expect(JSON.stringify(res.body)).not.toContain(SHARED);
+      expect(JSON.stringify(res.body)).not.toContain(RELAY);
+    });
+
+    it.each<[string, () => void]>([
+      ['there is no key for tickets', () => (config.copilot.relayKey = undefined)],
+      ['the relay is away', () => (health = { ...health, relayAvailable: false })],
+      ['Copilot says nothing of a relay', () => delete health.relayAvailable],
+      ['Copilot is away', () => (health = {})],
+    ])('offers no other hosts when %s', async (_name, prepare) => {
+      prepare();
+      const res = await get().expect(200);
+      expect((res.body as CopilotOptionsDto).ownModel).toMatchObject({ customHosts: false });
+      const run = await post(CUSTOM, [PDF], KEY).expect(503);
+      expect(text(run)).not.toContain(KEY);
+      expect(seen).toHaveLength(0);
+      expect(await runs.countDocuments()).toBe(0);
+    });
+
+    it('still lets a known company be used without the relay', async () => {
+      config.copilot.relayKey = undefined;
+      health = { ...health, relayAvailable: false };
+      await post(OPENAI, [PDF], KEY).expect(200);
+      expect(seen[0]!.body).not.toContain('ticket');
     });
 
     it('says why the default is off', async () => {

@@ -229,7 +229,7 @@ export class AccountsService {
       copilotRuns: await list(
         this.runs,
         { accountId: id },
-        { _id: 0, provider: 1, model: 1, state: 1, startedAt: 1, finishedAt: 1 },
+        { _id: 0, provider: 1, model: 1, host: 1, state: 1, startedAt: 1, finishedAt: 1 },
       ),
       actions: await list(
         this.events,

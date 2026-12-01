@@ -1,14 +1,35 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONSENT_VERSION, DISCLOSURE } from './disclosure';
-import { MODEL_ID, OWN_KEY_PRESETS } from './presets';
+import { parseAddress } from './address';
+import { CONSENT_VERSION, DISCLOSURE, OWN_DISCLOSURE } from './disclosure';
+import { KNOWN_HOSTS, MODEL_ID, OWN_KEY_PRESETS } from './presets';
+
+const read = (path: string): string =>
+  readFileSync(join(__dirname, '../../../', path), 'utf8').replace(/\r/g, '');
 
 describe('model presets', () => {
   it('name the same services as registry-copilot', () => {
-    const path = join(__dirname, '../../../registry-copilot/copilot/providers.py');
-    const block = /OWN_KEY_PROVIDERS[^]*?DEFAULT_PROVIDERS/.exec(readFileSync(path, 'utf8'))![0];
-    const ids = [...block.matchAll(/Provider\(\s*"([a-z]+)"/g)].map((m) => m[1]);
-    expect(OWN_KEY_PRESETS.map((p) => p.id)).toEqual(ids);
+    const block = /KNOWN_PROVIDERS[^]*?\n\}/.exec(
+      read('registry-copilot/copilot/providers.py'),
+    )![0];
+    const found = [
+      ...block.matchAll(/"([a-z0-9.-]+)": Provider\(\s*"([a-z0-9]+)",[^]*?"(https:[^"]+)"/g),
+    ];
+    const profiles = new Map(found.map((m) => [m[1], m[2]]));
+    expect(profiles).toEqual(KNOWN_HOSTS);
+    const bases = found.map((m) => m[3]);
+    for (const p of OWN_KEY_PRESETS) {
+      expect(bases).toContain(p.baseUrl);
+      expect(KNOWN_HOSTS.get(parseAddress(p.baseUrl)!.host)).toBe(p.id);
+    }
+  });
+
+  it('are the hosts that the proxy of Copilot allows', () => {
+    const lines = read('docker/egress/squid.conf').matchAll(
+      /^acl model_hosts dstdomain -n (.+)$/gm,
+    );
+    const allowed = [...lines].flatMap((m) => m[1]!.split(' '));
+    expect(allowed.sort()).toEqual([...KNOWN_HOSTS.keys()].sort());
   });
 
   it('link to the provider over https', () => {
@@ -16,8 +37,21 @@ describe('model presets', () => {
       for (const url of [p.keyUrl, p.modelsUrl]) expect(url).toMatch(/^https:\/\//);
   });
 
-  it.each(['', 'a b', 'a/b', '../x', 'a\n', '-x', 'x'.repeat(101)])('refuses %p', (id) => {
+  const bad = ['', 'a b', 'a//b', '../x', 'a..b', 'a\n', '-x', '/x', 'x/', 'x'.repeat(201)];
+  it.each(bad)('refuses the model %p', (id) => {
     expect(MODEL_ID.test(id)).toBe(false);
+  });
+
+  const good = ['a', 'org/model-1', '@cf/meta/llama-3.1-8b', 'a+b:latest', 'x'.repeat(200)];
+  it.each(good)('allows the model %p', (id) => {
+    expect(MODEL_ID.test(id)).toBe(true);
+  });
+
+  it('have the same model pattern as registry-copilot', () => {
+    const source = /MODEL_ID = re\.compile\(\s*r"([^\n]+)"\s*\)/.exec(
+      read('registry-copilot/copilot/providers.py'),
+    )![1];
+    expect(`^${source}$`).toBe(MODEL_ID.source.replaceAll('\\/', '/'));
   });
 });
 
@@ -38,7 +72,10 @@ describe('disclosure', () => {
       'Check every answer',
     ])
       expect(text).toContain(fact);
-    expect(text).not.toMatch(new RegExp(`[${String.fromCharCode(0x2013, 0x2014)}!]`));
+    const own = OWN_DISCLOSURE.join(' ');
+    for (const fact of ['host', 'your key', 'email addresses', 'Check every answer'])
+      expect(own.toLowerCase()).toContain(fact.toLowerCase());
+    expect(text + own).not.toMatch(new RegExp(`[${String.fromCharCode(0x2013, 0x2014)}!]`));
     expect(CONSENT_VERSION).toMatch(/^\d{4}-\d{2}-\d{2}\.\d+$/);
   });
 });

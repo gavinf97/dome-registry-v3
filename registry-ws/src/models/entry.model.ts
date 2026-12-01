@@ -34,6 +34,8 @@ export interface AnswerProvenance {
   acceptedAt?: Date;
   runId?: Types.ObjectId;
   model?: string;
+  /** The host that drafted it, when a person used their own model. */
+  host?: string;
   promptVersion?: string;
   quote?: string;
   page?: number;

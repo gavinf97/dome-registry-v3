@@ -68,6 +68,7 @@ export class AnswerDto {
   @ApiProperty({ enum: ANSWER_SOURCES }) source!: AnswerSource;
   @ApiProperty() accepted!: boolean;
   @ApiPropertyOptional() model?: string;
+  @ApiPropertyOptional({ description: 'Where an own model was called.' }) host?: string;
   @ApiPropertyOptional() promptVersion?: string;
   @ApiPropertyOptional() quote?: string;
   @ApiPropertyOptional() page?: number;
