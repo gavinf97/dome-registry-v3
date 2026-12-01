@@ -1,74 +1,118 @@
-<div class="page">
-  <div class="page-head">
+<div class="trends-head">
+  <div class="inner">
     <h1>Reporting trends</h1>
     <p>See what machine learning papers report and what they leave out.</p>
+    @if (!stats.error()) {
+      <ul class="stat-tiles" aria-label="The Registry in figures" [attr.aria-busy]="stats.hasValue() ? null : true">
+        @for (tile of tiles(); track tile.icon) {
+          <li><app-stat-tile [icon]="tile.icon" [value]="tile.value" [label]="tile.label" [link]="tile.link" [query]="tile.query" /></li>
+        }
+      </ul>
+    }
   </div>
+</div>
 
+<div class="page">
   @if (stats.hasValue()) {
     @let s = stats.value();
-    <p class="centre muted">
-      {{ s.entries | number }} entries from {{ s.journals | number }} journals, updated
-      <time [attr.datetime]="s.generated">{{ s.generated | date: 'd MMMM y' }}</time>
-    </p>
+    <div class="pair">
+      <section class="tint-card" aria-labelledby="left-heading">
+        <div class="tint-card-head">
+          <h2 id="left-heading" class="titled"><i class="icon icon-common icon-search" aria-hidden="true"></i>Left out most often</h2>
+        </div>
+        <div class="tint-card-body">
+          @if (left().length) {
+            <p class="muted small">Share of entries that leave the field out, where a full bar is {{ percent(leftEnd()) }}.</p>
+            <app-ranked-bars [data]="left()" [max]="leftEnd()" />
+          } @else {
+            <p>Every entry reports every field.</p>
+          }
+        </div>
+      </section>
+      <section class="tint-card" aria-labelledby="reported-heading">
+        <div class="tint-card-head">
+          <h2 id="reported-heading" class="titled"><i class="icon icon-common icon-check-circle" aria-hidden="true"></i>Reported most often</h2>
+        </div>
+        <div class="tint-card-body">
+          <p class="muted small">Share of entries that report the field, where a full bar is 100%.</p>
+          <app-ranked-bars [data]="reported()" [max]="1" />
+        </div>
+      </section>
+    </div>
 
-    <hr class="section-divider" />
-
-    <section aria-labelledby="fields-heading">
-      <h2 id="fields-heading" class="section-heading centre">
-        Which fields are reported
-        <app-info-tip about="these charts">The share of entries that answer each field.</app-info-tip>
+    <section class="part" aria-labelledby="fields-heading">
+      <h2 id="fields-heading" class="titled">
+        <i class="icon icon-common icon-list" aria-hidden="true"></i>All 21 fields
+        <app-info-tip about="these charts">Empty answers and answers such as "not available" count as left out.</app-info-tip>
       </h2>
-      <div class="section-grid">
-        @for (section of sections(); track section.key) {
-          <figure class="card">
-            <figcaption>
-              <h3>{{ section.label }}</h3>
-              <p class="muted">
-                {{ section.meanDone | number: '1.1-1' }} of {{ section.max }} fields reported on average
-              </p>
-            </figcaption>
-            <app-share-chart [data]="section.fields" [summary]="section.summary" />
-          </figure>
-        }
+      <app-section-cards [data]="s.bySection" />
+    </section>
+
+    <div class="pair">
+      <section class="tint-card" aria-labelledby="scores-heading">
+        <div class="tint-card-head">
+          <h2 id="scores-heading" class="titled"><i class="icon icon-common icon-chart-bar" aria-hidden="true"></i>Fields reported in each entry</h2>
+        </div>
+        <div class="tint-card-body">
+          <app-column-chart [data]="scores()" axis="Fields reported" [summary]="scoreWords()" />
+          @if (lowest() > 0) {
+            <p class="muted small">The columns begin at {{ lowest() }} because no entry reports fewer fields.</p>
+          }
+        </div>
+      </section>
+      <section class="tint-card" aria-labelledby="mean-heading">
+        <div class="tint-card-head">
+          <h2 id="mean-heading" class="titled"><i class="icon icon-common icon-chart-line" aria-hidden="true"></i>Mean over the years</h2>
+        </div>
+        <div class="tint-card-body">
+          <app-mean-years [data]="means()" [summary]="meanWords()" />
+        </div>
+      </section>
+    </div>
+
+    <section class="tint-card part" aria-labelledby="years-heading">
+      <div class="tint-card-head">
+        <h2 id="years-heading" class="titled"><i class="icon icon-common icon-calendar" aria-hidden="true"></i>Entries by year of the paper</h2>
       </div>
+      <div class="tint-card-body"><app-stacked-years [data]="years()" [summary]="yearWords()" /></div>
     </section>
 
-    <hr class="section-divider" />
-
-    <section aria-labelledby="scores-heading">
-      <h2 id="scores-heading" class="section-heading centre">
-        Fields reported in each entry
-        <app-info-tip about="this chart">How many of the 21 fields each entry answers.</app-info-tip>
-      </h2>
-      <app-column-chart [data]="scores()" axis="Fields reported" [summary]="scoreSummary()" />
-    </section>
-
-    <hr class="section-divider" />
-
-    <section aria-labelledby="years-heading">
-      <h2 id="years-heading" class="section-heading centre">Entries by year of the paper</h2>
-      <app-column-chart [data]="years()" axis="Year of the paper" [summary]="yearSummary()" />
-    </section>
-
-    <p class="muted small source">
-      These figures are also available through the <a routerLink="/download/api">API</a>.
-    </p>
+    <div class="pair">
+      <section class="tint-card" aria-labelledby="journals-heading">
+        <div class="tint-card-head">
+          <h2 id="journals-heading" class="titled"><i class="icon icon-common icon-trophy" aria-hidden="true"></i>Journals with most entries</h2>
+        </div>
+        <div class="tint-card-body">
+          <app-ranked-bars [data]="journals()" />
+          <p class="more"><a routerLink="/journals">All journals</a></p>
+        </div>
+      </section>
+      <div class="column">
+        <section class="tint-card" aria-labelledby="kind-heading">
+          <div class="tint-card-head">
+            <h2 id="kind-heading" class="titled">
+              <i class="icon icon-common icon-users" aria-hidden="true"></i>How entries were created
+              <app-info-tip about="how entries were created">Imports without a record count as human for GigaScience and GigaByte and as AI assisted otherwise.</app-info-tip>
+            </h2>
+          </div>
+          <div class="tint-card-body"><app-split-bar [ai]="s.authorship.ai" [human]="s.authorship.human" /></div>
+        </section>
+        <section class="tint-card" aria-labelledby="data-heading">
+          <div class="tint-card-head">
+            <h2 id="data-heading" class="titled"><i class="icon icon-common icon-code" aria-hidden="true"></i>Use these figures</h2>
+          </div>
+          <div class="tint-card-body">
+            <p>
+              The <a routerLink="/download/api">API</a> gives every figure on this page, last counted on
+              <time [attr.datetime]="s.generated">{{ s.generated | date: 'd MMMM y' }}</time>.
+            </p>
+          </div>
+        </section>
+      </div>
+    </div>
   } @else if (stats.error()) {
     <app-load-error [error]="stats.error()" (retry)="stats.reload()" />
   } @else {
-    <p class="centre muted" role="status">Loading the figures</p>
-    <hr class="section-divider" />
-    <h2 class="section-heading centre">Which fields are reported</h2>
-    <div class="section-grid" aria-hidden="true">
-      @for (section of waiting; track section.key) {
-        <div class="card" [style.min-height.px]="150 + 46 * section.fields.length"><p class="wait-title">{{ section.label }}</p></div>
-      }
-    </div>
-    <hr class="section-divider" />
-    <h2 class="section-heading centre">Fields reported in each entry</h2>
-    <div class="wait-chart" aria-hidden="true"></div>
-    <hr class="section-divider" />
-    <h2 class="section-heading centre">Entries by year of the paper</h2>
-    <div class="wait-chart" aria-hidden="true"></div>
+    <app-loading label="Loading the figures" [count]="6" />
   }
 </div>

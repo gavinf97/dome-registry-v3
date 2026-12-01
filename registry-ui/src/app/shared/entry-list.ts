@@ -26,7 +26,7 @@ import { ScoreBar } from './score-bar';
                 >
               }
               <span>{{ entry.journalRef?.name ?? entry.journal }}</span>
-              <span>{{ entry.year }}</span>
+              <span class="year">{{ entry.year }}</span>
               @if (entry.authorship === 'ai') {
                 <span class="ai"><app-copilot-mark [size]="18" /> AI assisted</span>
               }

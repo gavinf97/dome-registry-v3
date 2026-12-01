@@ -1,35 +1,59 @@
-<div class="page">
-  @if (status(journal.error()) === 404) {
+@if (status(journal.error()) === 404) {
+  <div class="page">
     <div class="work-head">
       <h1>Journal not found</h1>
       <p>There is no journal with the id {{ id() }} in the list.</p>
     </div>
     <p><a class="button button-primary" routerLink="/journals">Search journals</a></p>
-  } @else if (journal.error()) {
+  </div>
+} @else if (journal.error()) {
+  <div class="page">
     <h1>Journal</h1>
     <app-load-error [error]="journal.error()" (retry)="journal.reload()" />
-  } @else {
-    @let j = journal.hasValue() ? journal.value() : undefined;
-    @if (j) {
-      <div class="work-head">
-        <p><a routerLink="/journals">Journals</a></p>
-        <h1>{{ j.name }}</h1>
-        <p>
-          {{ plural(j.entries, 'published entry', 'published entries') }}, reviewed by
-          {{ j.active ? 'curators from the journal' : 'DOME admins' }}
-        </p>
+  </div>
+} @else {
+  @let j = journal.hasValue() ? journal.value() : undefined;
+  <section class="head" aria-labelledby="journal-name">
+    <div class="inner">
+      <p class="up"><a routerLink="/journals"><i class="icon icon-common icon-angle-left" aria-hidden="true"></i> Journals</a></p>
+      <div class="name">
+        <span class="round" aria-hidden="true"><i class="icon icon-common icon-book"></i></span>
+        <div>
+          <h1 id="journal-name">{{ j?.name ?? 'Journal' }}</h1>
+          @if (j) {
+            <p>Reviewed by {{ j.active ? 'curators from the journal' : 'DOME admins' }}</p>
+          } @else {
+            <p role="status">Loading the journal</p>
+          }
+        </div>
+        @if (j?.observatoryName; as name) {
+          <a class="button button-search" [href]="observatoryLink(name)">See this journal in DOME Observatory</a>
+        }
       </div>
-    } @else {
-      <div class="work-head" role="status">
-        <p><a routerLink="/journals">Journals</a></p>
-        <h1>Journal</h1>
-        <p>Loading the journal</p>
+      @if (!stats.error()) {
+        <ul class="stat-tiles" [attr.aria-busy]="stats.hasValue() ? null : true">
+          @for (tile of tiles(); track tile.icon) {
+            <li><app-stat-tile [icon]="tile.icon" [value]="tile.value" [label]="tile.label" /></li>
+          }
+        </ul>
+      }
+    </div>
+  </section>
+
+  <div class="page">
+    @if (j?.usesRegistry) {
+      <div class="uses">
+        <span class="round" aria-hidden="true"><i class="icon icon-common icon-check-circle"></i></span>
+        <div>
+          <h2>Uses DOME Registry</h2>
+          <p>This journal asks for a transparency report when it publishes a machine learning method.</p>
+        </div>
       </div>
     }
 
     <div class="with-aside">
       <section aria-labelledby="journal-entries">
-        <h2 id="journal-entries" class="section-heading">Entries</h2>
+        <h2 id="journal-entries" class="titled"><i class="icon icon-common icon-documentation" aria-hidden="true"></i>Entries</h2>
         @if (page(); as p) {
           @if (p.items.length) {
             <div [class.is-loading]="entries.isLoading()" [attr.aria-busy]="entries.isLoading()">
@@ -51,39 +75,75 @@
 
       @if (j) {
         <aside aria-label="About this journal">
-          <div class="aside-block">
-            <h2>Journal details</h2>
-            <dl class="facts">
-              @if (j.abbreviation) {
-                <dt>Short name</dt>
-                <dd>{{ j.abbreviation }}</dd>
-              }
-              <dt>ISSN</dt>
-              <dd>{{ j.issns.join(', ') || 'Not given' }}</dd>
-              <dt>NLM id</dt>
-              <dd>{{ j.id }}</dd>
-            </dl>
-          </div>
-          <div class="aside-block">
-            <h2>Curators</h2>
-            @if (j.curators?.length) {
-              <ul class="plain-list">
-                @for (person of j.curators; track person.id) {
-                  <li>
-                    {{ person.name }}
-                    @if (person.orcid) {
-                      <br /><a class="small" [href]="'https://orcid.org/' + person.orcid">ORCID {{ person.orcid }}</a>
-                    }
-                  </li>
+          <section class="tint-card" aria-labelledby="details-heading">
+            <div class="tint-card-head">
+              <h2 id="details-heading" class="titled"><i class="icon icon-common icon-book" aria-hidden="true"></i>Journal details</h2>
+            </div>
+            <div class="tint-card-body">
+              <dl class="facts">
+                @if (j.abbreviation) {
+                  <dt>Short name</dt>
+                  <dd>{{ j.abbreviation }}</dd>
                 }
-              </ul>
-              <p class="muted small">Only curators who show their name are listed.</p>
-            } @else {
-              <p class="muted">No curator is listed for this journal.</p>
-            }
-          </div>
+                <dt>ISSN</dt>
+                <dd>{{ j.issns.join(', ') || 'Not given' }}</dd>
+                <dt>NLM id</dt>
+                <dd>{{ j.id }}</dd>
+              </dl>
+            </div>
+          </section>
+          <section class="tint-card" aria-labelledby="curators-heading">
+            <div class="tint-card-head">
+              <h2 id="curators-heading" class="titled"><i class="icon icon-common icon-users" aria-hidden="true"></i>Curators</h2>
+            </div>
+            <div class="tint-card-body">
+              @if (j.curators?.length) {
+                <ul class="plain-list people">
+                  @for (person of j.curators; track person.id) {
+                    <li>
+                      <i class="icon icon-common icon-user-circle" aria-hidden="true"></i>
+                      <span>
+                        {{ person.name }}
+                        @if (person.orcid) {
+                          <br /><a class="small" [href]="'https://orcid.org/' + person.orcid">ORCID {{ person.orcid }}</a>
+                        }
+                      </span>
+                    </li>
+                  }
+                </ul>
+                <p class="muted small">Only curators who show their name are listed.</p>
+              } @else {
+                <p class="muted">No curator is listed for this journal.</p>
+              }
+            </div>
+          </section>
         </aside>
       }
     </div>
-  }
-</div>
+
+    @if (stats.error()) {
+      <app-load-error [error]="stats.error()" (retry)="stats.reload()" />
+    } @else if (stats.hasValue() && stats.value().entries) {
+      @let s = stats.value();
+      <div class="pair">
+        <section class="tint-card" aria-labelledby="years-heading">
+          <div class="tint-card-head">
+            <h2 id="years-heading" class="titled"><i class="icon icon-common icon-calendar" aria-hidden="true"></i>Entries by year of the paper</h2>
+          </div>
+          <div class="tint-card-body"><app-stacked-years [data]="years()" [summary]="yearWords()" /></div>
+        </section>
+        <section class="tint-card" aria-labelledby="kind-heading">
+          <div class="tint-card-head">
+            <h2 id="kind-heading" class="titled"><i class="icon icon-common icon-users" aria-hidden="true"></i>How entries were created</h2>
+          </div>
+          <div class="tint-card-body"><app-split-bar [ai]="s.authorship.ai" [human]="s.authorship.human" /></div>
+        </section>
+      </div>
+
+      <section aria-labelledby="fields-heading">
+        <h2 id="fields-heading" class="titled"><i class="icon icon-common icon-chart-bar" aria-hidden="true"></i>Fields that entries leave out</h2>
+        <app-section-cards [data]="s.bySection" />
+      </section>
+    }
+  </div>
+}

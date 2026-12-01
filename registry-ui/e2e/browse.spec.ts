@@ -8,7 +8,7 @@ test.describe('the filters on Browse', () => {
   });
 
   test('hold years and how an entry was written, and nothing else', async ({ page }) => {
-    await expect(page.locator('#filters legend')).toHaveText([/Year of the paper/, /How it was written/]);
+    await expect(page.locator('#filters legend')).toHaveText([/Publication year/, /How it was created/]);
     await expect(page.getByLabel('First year')).toHaveValue('2018');
     await expect(page.getByLabel('Last year')).toHaveValue('2026');
   });
@@ -32,7 +32,7 @@ test.describe('the filters on Browse', () => {
     // The last list stays on the screen while the next one loads.
     await expect
       .poll(async () =>
-        (await page.locator('app-entry-list .meta span:nth-child(2)').allTextContents()).filter((y) => +y < 2022 || +y > 2024),
+        (await page.locator('app-entry-list .meta .year').allTextContents()).filter((y) => +y < 2022 || +y > 2024),
       )
       .toEqual([]);
     // The track itself moves the nearer handle.
@@ -69,19 +69,17 @@ test.describe('the filters on Browse', () => {
     await expect(page.locator('.chip')).toHaveCount(0);
   });
 
-  test('keep entries without a record apart from those written by people', async ({ page }) => {
+  test('count every entry as AI assisted or as manual', async ({ page }) => {
     const total = async (name: RegExp) => Number(await page.locator('.choice', { hasText: name }).locator('.count').textContent());
-    const [all, ai, human, unknown] = [await total(/All/), await total(/AI assisted/), await total(/Manually/), await total(/Not recorded/)];
-    expect(ai + human + unknown).toBe(all);
-    await page.getByRole('radio', { name: /Manually written/ }).check();
+    const [all, ai, human] = [await total(/All/), await total(/AI assisted/), await total(/Manual/)];
+    expect(ai + human).toBe(all);
+    await expect(page.locator('.choice label')).toHaveText([/^\s*All/, /AI assisted \(DOME Copilot\)/, /Manual \(human\)/]);
+    await page.getByRole('radio', { name: /Manual/ }).check();
     await expect(page.locator('#results-heading')).toContainText(`${human} `);
     await expect(page.locator('app-entry-list')).not.toContainText('AI assisted');
-    await expect(page.locator('app-entry-list')).not.toContainText('not recorded');
     await page.getByRole('radio', { name: /AI assisted/ }).check();
     await expect(page.locator('#results-heading')).toContainText(`${ai} `);
     await expect(page.locator('app-entry-list .ai')).toHaveCount(ai);
-    await page.getByRole('radio', { name: /Not recorded/ }).check();
-    await expect(page.locator('#results-heading')).toContainText(`${unknown} `);
   });
 });
 
@@ -102,7 +100,7 @@ test.describe('an entry says how it was written', () => {
     await expect(page.locator(banner)).toContainText('no record of human checks');
     await expect(page.locator('article').first()).not.toContainText('A person checked each one');
     await page.goto('/review/f2x4ce8mrv');
-    await expect(page.locator(banner)).toContainText('AI use not recorded');
+    await expect(page.locator(banner)).toContainText('inferred to be AI assisted');
     await page.goto('/review/b41ntz8w0q');
     await expect(page.locator(banner)).toContainText('Manually written entry');
   });
@@ -153,7 +151,7 @@ test.describe('moving around', () => {
     await page.goto('/browse');
     const first = page.getByLabel('First year');
     await expect(first).toBeVisible();
-    const radio = page.getByRole('radio', { name: /Manually written/ });
+    const radio = page.getByRole('radio', { name: /Manual/ });
     await radio.scrollIntoViewIfNeeded();
     const before = await page.evaluate(() => scrollY);
     const length = await page.evaluate(() => history.length);
