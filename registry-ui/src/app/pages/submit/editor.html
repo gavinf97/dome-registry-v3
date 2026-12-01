@@ -195,7 +195,7 @@
               <h3>This paper may already have an entry</h3>
               <ul>
                 @for (d of c.duplicates; track d.id) {
-                  <li><a [routerLink]="['/review', d.id]">{{ d.title }}</a></li>
+                  <li><a [routerLink]="['/review', d.id]" target="_blank">{{ d.title }} <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a></li>
                 }
               </ul>
             </div>

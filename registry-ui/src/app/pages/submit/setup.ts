@@ -53,6 +53,8 @@ export class Setup {
   readonly lostFiles = input(false);
   readonly started = output<StartedRun>();
 
+  /** Set when the last paper did not work. The model is as it was. */
+  protected readonly anotherPaper = this.session.anotherPaper;
   protected readonly val = val;
   protected readonly checked = checked;
   protected readonly host = hostOf;
@@ -114,7 +116,7 @@ export class Setup {
   constructor() {
     effect(() => {
       const entry = this.entry();
-      untracked(() => entry && this.prefill(entry));
+      untracked(() => (entry ? this.prefill(entry) : this.keepModel()));
     });
     effect(() => {
       if (!this.options.hasValue()) return;
@@ -126,16 +128,20 @@ export class Setup {
     inject(DestroyRef).onDestroy(() => this.key.set(''));
   }
 
+  /** The model of the last run. A key is never kept, so it is asked for again. */
+  private keepModel(): void {
+    const before = this.session.model();
+    if (!before) return;
+    this.choice.set(before.choice);
+    this.address.set(before.baseUrl);
+    this.model.set(before.model);
+  }
+
   /** What the person gave before, and what is known about the paper of a draft. */
   private prefill(entry: WorkingCopy): void {
     if (this.session.entryId() === entry.id) {
       this.pdfs.set(this.session.pdfs());
-      const before = this.session.model();
-      if (before) {
-        this.choice.set(before.choice);
-        this.address.set(before.baseUrl);
-        this.model.set(before.model);
-      }
+      this.keepModel();
       if (this.session.resolved()) return this.resolved.set(this.session.resolved());
     }
     const { doi, pmid, pmcid } = entry.publication;

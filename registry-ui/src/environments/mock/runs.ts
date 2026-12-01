@@ -19,6 +19,8 @@ interface MockRun {
   model: string;
   /** Set by a test, to end one run after three answers. */
   fails?: boolean;
+  /** Set by a test, to end one run because the paper has no machine learning. */
+  notMl?: boolean;
 }
 
 export const ALL_DETAILS = detailsSchema.groups.flatMap(({ path, details }) =>
@@ -45,7 +47,9 @@ const write = (run: MockRun): void => sessionStorage.setItem(KEY, JSON.stringify
 export function startRun(entryId: string, task: Task, model: string): MockRun {
   const fails = !!sessionStorage.getItem('example-run-fails');
   sessionStorage.removeItem('example-run-fails');
-  const run: MockRun = { model, fails, runId: `run-${Date.now()}`, entryId, task, startedAt: Date.now(), perAnswer: wait() ? 260 : 15 };
+  const notMl = !!sessionStorage.getItem('example-run-not-ml');
+  sessionStorage.removeItem('example-run-not-ml');
+  const run: MockRun = { model, fails, notMl, runId: `run-${Date.now()}`, entryId, task, startedAt: Date.now(), perAnswer: wait() ? 260 : 15 };
   write(run);
   return run;
 }
@@ -55,14 +59,14 @@ export function cancelRun(): void {
   if (run && stateOf(run) === 'running') write({ ...run, cancelledAt: Date.now() });
 }
 
-const sizeOf = (run: MockRun): number => (run.fails ? 3 : run.task === 'details' ? DRAFTED_DETAILS.length : DOME_FIELDS.length);
+const sizeOf = (run: MockRun): number => (run.notMl ? 0 : run.fails ? 3 : run.task === 'details' ? DRAFTED_DETAILS.length : DOME_FIELDS.length);
 
 const countAt = (run: MockRun, time: number): number =>
   Math.max(0, Math.min(sizeOf(run), Math.floor((time - run.startedAt - LEAD_MS) / run.perAnswer)));
 
 export function stateOf(run: MockRun): KeptRun['state'] {
   if (run.cancelledAt) return 'cancelled';
-  return countAt(run, Date.now()) < sizeOf(run) ? 'running' : run.fails ? 'failed' : 'done';
+  return countAt(run, Date.now()) < sizeOf(run) ? 'running' : run.fails || run.notMl ? 'failed' : 'done';
 }
 
 export function answersOf(run: MockRun): KeptAnswer[] {

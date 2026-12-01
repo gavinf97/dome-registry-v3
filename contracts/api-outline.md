@@ -27,7 +27,7 @@ interface EntrySummary { id: string /* shortid */; title; authors; journal: stri
                          publishedAt; updatedAt; version: number; doiUrl?: string /* only for a DOI that can be followed */ }
 interface VersionSummary { version: number; publishedAt; by?: Person; changeNote; score: Score; schemaVersion; hidden: boolean; hiddenReason?: string }
 interface EntryDetail extends EntrySummary { status: PublicStatus; publication: Publication; content: Content;
-                       provenance: Record<string, Answer>; versions: VersionSummary[];
+                       unreported: string[] /* paths the score does not count */; provenance: Record<string, Answer>; versions: VersionSummary[];
                        schemaVersion; owner?: Person; importedFromV1: boolean; can: Record<string, boolean> }
 interface WorkingCopy { id; rev: number; state: RevisionState; publication; content; provenance; score; changeNote; journalRef?: JournalRef;
                         journalSource; duplicates: {id;title}[]; publishedVersion?: number; problems: {path;message}[]; can: Record<string,boolean>;

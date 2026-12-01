@@ -26,6 +26,8 @@ export class SubmitSession {
   readonly resolved = signal<Resolved | null>(null);
   readonly pdfs = signal<readonly File[]>([]);
   readonly model = signal<ModelChoice | null>(null);
+  /** True while a person chooses another paper for the model they set up. */
+  readonly anotherPaper = signal(false);
   private started: StartedRun | null = null;
 
   start(entryId: string, resolved: Resolved | null, pdfs: readonly File[]): void {
@@ -47,7 +49,17 @@ export class SubmitSession {
     return run;
   }
 
+  /** The paper goes and the model stays. There is no key to keep. */
+  changePaper(entryId: string): void {
+    const model = this.model();
+    this.clear();
+    this.entryId.set(entryId);
+    this.model.set(model);
+    this.anotherPaper.set(true);
+  }
+
   clear(): void {
+    this.anotherPaper.set(false);
     this.entryId.set('');
     this.resolved.set(null);
     this.pdfs.set([]);

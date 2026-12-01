@@ -28,9 +28,9 @@ import { Dialog } from './dialog';
         }
       </p>
       <ul>
-        <li><a href="https://github.com/IFCA-Advanced-Computing/dome-copilot">Source of dome-copilot on GitHub</a></li>
-        <li><a href="https://dome-copilot.ifca.es/">Standalone DOME Copilot</a></li>
-        <li><a href="https://doi.org/10.64898/2026.04.16.718888">Preprint on bioRxiv, 2026</a></li>
+        <li><a href="https://github.com/IFCA-Advanced-Computing/dome-copilot" target="_blank" rel="noopener">Source of dome-copilot on GitHub <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a></li>
+        <li><a href="https://dome-copilot.ifca.es/" target="_blank" rel="noopener">Standalone DOME Copilot <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a></li>
+        <li><a href="https://doi.org/10.64898/2026.04.16.718888" target="_blank" rel="noopener">Preprint on bioRxiv, 2026 <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a></li>
       </ul>
     </app-dialog>
   `,

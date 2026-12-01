@@ -150,18 +150,24 @@ export function emptyContent(): Content {
 }
 
 /** A stand-in for the score the API computes. */
+const isBlank = (value: string | undefined): boolean => {
+  const text = value?.trim().toLowerCase();
+  return !text || text === NOTHING.toLowerCase() || text === 'not reported';
+};
+
+/** The paths that the API says the score does not count. */
+export const unreportedOf = (content: Content): string[] =>
+  DOME_SECTIONS.flatMap((s) => s.fields.filter((f) => isBlank(content[s.key][f.key])).map((f) => f.path));
+
 export function scoreOf(content: Content): Score {
   const sections: Score['sections'] = {};
   let total = 0;
   for (const s of DOME_SECTIONS) {
-    const done = s.fields.filter((f) => {
-      const value = content[s.key][f.key]?.trim().toLowerCase();
-      return value && value !== NOTHING.toLowerCase() && value !== 'not reported';
-    }).length;
+    const done = s.fields.filter((f) => !isBlank(content[s.key][f.key])).length;
     sections[s.key] = { done, skip: s.fields.length - done };
     total += done;
   }
-  return { version: 1, total, max: 21, sections };
+  return { version: 2, total, max: 21, sections };
 }
 
 function contentFor(seed: Seed, i: number, version: number, last: number): Content {
@@ -302,6 +308,7 @@ export const entries: MockEntry[] = seeds.map((seed, i) => {
       status: seed.removed ? 'removed' : 'published',
       publication,
       content,
+      unreported: unreportedOf(content),
       details: i === 0 ? structuredClone(exampleDetails) : {},
       detailsVersion: '0.1.0',
       provenance: { ...provenanceFor(seed), ...(i === 0 ? detailOrigins : {}) },

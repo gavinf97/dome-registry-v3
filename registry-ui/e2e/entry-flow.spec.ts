@@ -317,3 +317,70 @@ test.describe('an entry page', () => {
     await expect(page.locator('.cite-text')).not.toContainText('pending');
   });
 });
+
+test('links beside the form open in a new tab, so that the form is kept', async ({ page }) => {
+  await page.goto(url('/submit', 'author'));
+  await page.getByLabel(/Your own model/).check();
+  await page.getByRole('button', { name: 'OpenAI', exact: true }).click();
+  const outside = page.locator('main a[href^="http"], main a[href*="/about/privacy"], main a[href="/agent-skill"]');
+  expect(await outside.count()).toBeGreaterThan(2);
+  for (const link of await outside.all()) await expect(link).toHaveAttribute('target', '_blank');
+  const [names] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name: /agent skill/ }).first().click()]);
+  await names.close();
+  await expect(page.getByLabel(/API address/)).not.toHaveValue('');
+});
+
+test.describe('a paper without machine learning', () => {
+  const KEY = 'example-secret-key-1234567890';
+
+  async function own(page: Page): Promise<void> {
+    await page.getByLabel(/Your own model/).check();
+    await page.getByRole('button', { name: 'OpenAI', exact: true }).click();
+    await page.getByLabel('Model name').fill('example-model-1');
+    await page.getByLabel('API key').fill(KEY);
+  }
+
+  test('can be changed with the model kept and the key asked for again', async ({ page }) => {
+    await page.goto(url('/submit', 'author'));
+    await addPdf(page);
+    await own(page);
+    const address = await page.getByLabel(/API address/).inputValue();
+    await agree(page).check();
+    await page.evaluate(() => sessionStorage.setItem('example-run-not-ml', '1'));
+    await start(page).click();
+    await expect(alert(page, 'found no machine learning method')).toBeVisible();
+    await expectAccessible(page);
+    await page.getByRole('button', { name: 'Use another paper' }).click();
+
+    await expect(page.getByText('Add another paper.')).toBeVisible();
+    await expect(page.getByText('paper.pdf')).toHaveCount(0);
+    await expect(page.getByLabel(/API address/)).toHaveValue(address);
+    await expect(page.getByLabel('Model name')).toHaveValue('example-model-1');
+    await expect(page.getByLabel('API key')).toHaveValue('');
+    await expect(agree(page)).not.toBeChecked();
+    const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
+    expect(stored).not.toContain(KEY);
+
+    await start(page).click();
+    await expect(alert(page, 'Add the PDF of the paper.')).toBeVisible();
+    await addPdf(page);
+    await page.getByLabel('API key').fill(KEY);
+    await agree(page).check();
+    await start(page).click();
+    await expect(page.getByText('21 left to check')).toBeVisible({ timeout: 15_000 });
+  });
+
+  test('that was found by its DOI leaves its entry and starts another', async ({ page }) => {
+    await page.goto(url('/submit', 'author'));
+    await page.locator('#identifier').fill('10.5555/example.4499');
+    await page.getByRole('button', { name: 'Find paper' }).click();
+    await expect(page.getByText('Set from the identifier').first()).toBeVisible();
+    await agree(page).check();
+    await page.evaluate(() => sessionStorage.setItem('example-run-not-ml', '1'));
+    await start(page).click();
+    await page.getByRole('button', { name: 'Use another paper' }).click();
+    await expect(page).toHaveURL(/\/submit(\?|$)/);
+    await expect(page.getByText('Add another paper.')).toBeVisible();
+    await expect(page.locator('#identifier')).toHaveValue('');
+  });
+});

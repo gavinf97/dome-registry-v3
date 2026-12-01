@@ -6,7 +6,7 @@ import { Actor, can } from '../permissions/permissions';
 import { SchemaValidator } from '../schema-document/schema-validator';
 import { needsAcceptance, Problem, submissionProblems } from '../schema-document/submission-rules';
 import { toSchemaDocument } from '../schema-document/to-schema-document';
-import { computeScore } from '../scoring/score';
+import { computeScore, unreported } from '../scoring/score';
 import { JournalDirectory, People } from '../seams';
 import { authorshipOf } from './authorship';
 import type { Authorship } from './authorship';
@@ -135,6 +135,7 @@ export class EntryViews {
       status: publicState(entry, entry.publishedRevisionId ? null : revision),
       publication: fullPublication(revision.publication),
       content,
+      unreported: unreported(content),
       ...detailsView(revision),
       provenance: answersView(revision.provenance),
       versions: rows.map((row) => this.version(row, scoreOf(row), names)),

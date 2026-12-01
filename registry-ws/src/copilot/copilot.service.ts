@@ -34,7 +34,7 @@ import { CopilotOptionsDto, LatestRunDto, RunCopilotDto } from './copilot.dto';
 import { ModelAddress, parseAddress } from './address';
 import { CONSENT_VERSION, DEFAULT_MODEL_FACTS, DISCLOSURE, OWN_DISCLOSURE } from './disclosure';
 import { CopilotEvent, lines, parseEvent, Task } from './events';
-import { KNOWN_HOSTS, OWN_KEY_PRESETS } from './presets';
+import { KNOWN_HOSTS, presetsFor, providerOf } from './presets';
 import { dayOf, SpendService } from './spend.service';
 import { makeTicket } from './ticket';
 import { explain, MAX_WARNINGS } from './warnings';
@@ -108,7 +108,7 @@ export class CopilotService {
         ...(reason === undefined ? {} : { reason }),
       },
       ownModel: {
-        presets: OWN_KEY_PRESETS,
+        presets: presetsFor(this.customHosts(health)),
         customHosts: this.customHosts(health),
         disclosure: OWN_DISCLOSURE,
       },
@@ -562,7 +562,7 @@ export class CopilotService {
   ): Promise<CopilotRun> {
     const accountId = new Types.ObjectId(actor.accountId);
     const provider = own
-      ? (KNOWN_HOSTS.get(own.host) ?? CUSTOM)
+      ? (providerOf(own.host) ?? CUSTOM)
       : DEFAULT_MODEL_FACTS.provider.toLowerCase();
     const custom = provider === CUSTOM;
     const run: CopilotRun = {

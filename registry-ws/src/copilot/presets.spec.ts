@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseAddress } from './address';
 import { CONSENT_VERSION, DISCLOSURE, OWN_DISCLOSURE } from './disclosure';
-import { KNOWN_HOSTS, MODEL_ID, OWN_KEY_PRESETS } from './presets';
+import { KNOWN_HOSTS, MODEL_ID, OWN_KEY_PRESETS, presetsFor, providerOf } from './presets';
 
 const read = (path: string): string =>
   readFileSync(join(__dirname, '../../../', path), 'utf8').replace(/\r/g, '');
@@ -19,9 +19,21 @@ describe('model presets', () => {
     expect(profiles).toEqual(KNOWN_HOSTS);
     const bases = found.map((m) => m[3]);
     for (const p of OWN_KEY_PRESETS) {
+      const address = parseAddress(p.baseUrl);
+      expect(address?.base).toBe(p.baseUrl);
+      if (!KNOWN_HOSTS.has(address!.host)) continue;
       expect(bases).toContain(p.baseUrl);
-      expect(KNOWN_HOSTS.get(parseAddress(p.baseUrl)!.host)).toBe(p.id);
+      expect(KNOWN_HOSTS.get(address!.host)).toBe(p.id);
     }
+    expect(new Set(OWN_KEY_PRESETS.map((p) => p.id)).size).toBe(OWN_KEY_PRESETS.length);
+  });
+
+  it('are all offered with the relay, and only the known ones without it', () => {
+    expect(presetsFor(true)).toEqual(OWN_KEY_PRESETS);
+    const without = presetsFor(false).map((p) => p.id);
+    expect(without).toEqual(['openai', 'anthropic', 'gemini', 'mistral', 'deepseek']);
+    expect(providerOf('api.x.ai')).toBe('xai');
+    expect(providerOf('llm.example.org')).toBeUndefined();
   });
 
   it('are the hosts that the proxy of Copilot allows', () => {

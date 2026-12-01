@@ -10,7 +10,7 @@ import {
   NOTE_MODEL,
   REVISION_MODEL,
 } from '../models';
-import { computeScore } from '../scoring/score';
+import { computeScore, isCurrent } from '../scoring/score';
 import type { ScoreDto } from './dto/views';
 import { PublicIndex } from './public-index';
 import type { CopilotAnswers, CopilotRun, Entry, Note, Revision, RevisionState } from '../models';
@@ -291,7 +291,7 @@ export class EntryStore {
     revisions: Pick<Revision, '_id' | 'score'>[],
     held?: Pick<Revision, '_id' | 'content'>,
   ): Promise<(revision: Pick<Revision, '_id' | 'score'>) => ScoreDto> {
-    const bare = revisions.filter((r) => !(r.score as Partial<ScoreDto> | undefined)?.sections);
+    const bare = revisions.filter((r) => !isCurrent(r.score));
     const missing = bare.filter((r) => !held?._id.equals(r._id));
     const rows: Pick<Revision, '_id' | 'content'>[] = missing.length
       ? await this.revisions

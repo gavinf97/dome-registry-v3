@@ -32,6 +32,7 @@ import {
   people,
   scoreOf,
   tokens,
+  unreportedOf,
   workings,
 } from './data';
 import { persona, setPersona, wait } from './persona';
@@ -139,6 +140,7 @@ function at(v: number, entry: MockEntry): EntryDetail {
   if (!version) throw new Fail(404, `Entry ${d.id} has no version ${v}.`);
   if (version.hidden) throw new Fail(410, `Version ${v} of this entry is hidden.`, { hiddenReason: version.hiddenReason });
   d.content = clone(entry.contents.get(v)!);
+  d.unreported = unreportedOf(d.content);
   // Earlier versions had fewer details.
   if (v < entry.detail.version) d.details = Object.fromEntries(Object.entries(d.details).slice(0, v));
   d.score = version.score;
@@ -284,7 +286,7 @@ const routes: [string, RegExp, Handler][] = [
       const { title, authors, journal, year, doi } = publication;
       return {
         id, title, authors, journal, journalRef, year, doi, score, isAiGenerated: true, authorship: 'ai', publishedAt: null, updatedAt: w.updatedAt, version: 0,
-        status: w.copy.state, publication, content, details: w.copy.details, detailsVersion: w.copy.detailsVersion, provenance, versions: [], schemaVersion: '1.0.0', importedFromV1: false,
+        status: w.copy.state, publication, content, unreported: unreportedOf(content), details: w.copy.details, detailsVersion: w.copy.detailsVersion, provenance, versions: [], schemaVersion: '1.0.0', importedFromV1: false,
         owner: w.submitter ?? undefined, can: canFor(w.ownerId, journalRef?.id),
       } as EntryDetail;
     }
@@ -756,6 +758,11 @@ export const mockStream: typeof fetch = async (_input, init) => {
       send({ type: 'started', runId: run.runId, model: run.model, promptVersion: '2026-04', pages: 0, characters: 51_200 });
       send({ type: 'warning', code: 'ai_instructions', message: RUN_WARNINGS[0].text, document: 0, page: 4 });
       send({ type: 'stage', stage: 'checking', message: 'Checking that the paper describes a machine learning method' });
+      if (run.notMl) {
+        send({ type: 'gate', isMachineLearning: false, reason: 'The paper is an opinion piece.' });
+        send({ type: 'error', code: 'not_ml', message: 'Copilot found no machine learning method in this paper, but you can still fill in the form by hand.', fatal: true });
+        return controller.close();
+      }
       send({ type: 'gate', isMachineLearning: true, reason: 'The paper trains and tests a classifier.' });
       send({ type: 'stage', stage: 'drafting', message: run.task === 'details' ? 'Drafting details' : 'Drafting answers' });
       let sent = 0;

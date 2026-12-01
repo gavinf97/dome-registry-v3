@@ -21,6 +21,7 @@ import { setupApp } from '../setup';
 import { clearTestDb, openTestDb } from '../testing/db';
 import { CopilotModule } from './copilot.module';
 import { MAX_CUSTOM_RUNS, MAX_RUN_USD } from './copilot.service';
+import { OWN_KEY_PRESETS } from './presets';
 import { CONSENT_VERSION } from './disclosure';
 import { uploads } from './upload';
 import { CopilotClient } from './upstream';
@@ -1064,7 +1065,7 @@ describe('Copilot routes', () => {
       });
       const body = res.body as CopilotOptionsDto;
       const { presets, customHosts, disclosure } = body.ownModel;
-      expect(presets.map((o) => o.id)).toEqual(['openai', 'anthropic', 'gemini', 'mistral']);
+      expect(presets.map((o) => o.id)).toEqual(OWN_KEY_PRESETS.map((p) => p.id));
       for (const preset of presets) expect(preset.baseUrl).toMatch(/^https:/);
       expect(customHosts).toBe(true);
       expect(disclosure.join(' ')).toContain('host of the address you give');

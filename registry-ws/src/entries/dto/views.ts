@@ -151,6 +151,8 @@ export class EntryDetailDto extends EntrySummaryDto {
   @ApiProperty({ enum: PUBLIC_STATUSES }) status!: PublicStatus;
   @ApiProperty({ type: PublicationDto }) publication!: PublicationDto;
   @ApiProperty(CONTENT_SCHEMA) content!: DomeContent;
+  @ApiProperty({ type: [String], description: 'Paths that the score does not count.' })
+  unreported!: string[];
   @ApiProperty(DETAILS_SCHEMA) details!: Details;
   @ApiProperty({ example: '0.1.0' }) detailsVersion!: string;
   @ApiProperty(PROVENANCE_SCHEMA) provenance!: Record<string, AnswerDto>;

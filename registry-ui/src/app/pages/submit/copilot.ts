@@ -439,6 +439,30 @@ export class CopilotPage {
     void this.finish(this.ending);
   }
 
+  /** The paper itself was the trouble, so another one is the first thing to offer. */
+  protected readonly wrongPaper = computed(() => !!this.run().notMachineLearning && !this.draftCount());
+
+  /**
+   * Back to the first step with the model as it was. A draft that knows nothing of the paper is used
+   * again. One that does stays in My entries, so that two papers never mix in one entry.
+   */
+  protected async useAnotherPaper(): Promise<void> {
+    const copy = await firstValueFrom(this.entries.working(this.id())).catch(() => null);
+    const { title, doi, pmid, pmcid } = copy?.publication ?? {};
+    const blank = !!copy && isOpen(copy) && isUntouched(copy) && !title && !doi && !pmid && !pmcid;
+    const here = this.session.entryId() === this.id();
+    if (!here) this.session.clear();
+    this.session.changePaper(blank ? this.id() : '');
+    if (!blank) return void (await this.router.navigate(['/submit']));
+    this.lostFiles.set(false);
+    this.working.reload();
+    this.phase.set('setup');
+    setTimeout(() => {
+      this.document.getElementById('h-paper')?.scrollIntoView();
+      this.document.getElementById('pdf')?.focus({ preventScroll: true });
+    });
+  }
+
   /**
    * Starts once more with the same files and model. A key is never kept, and files are lost with the
    * page, so then the setup opens with what is known.

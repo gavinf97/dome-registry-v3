@@ -1,7 +1,7 @@
 import type { Types } from 'mongoose';
 import type { Entry, Publication, Revision } from '../models';
 import { DOME_FIELD_PATHS, DomeContent } from '../scoring/fields';
-import { computeScore, isReported } from '../scoring/score';
+import { computeScore, isCurrent, isReported } from '../scoring/score';
 import { AUTHORSHIPS } from './authorship';
 import type { Authorship } from './authorship';
 import type { ListEntriesDto } from './dto/inputs';
@@ -99,6 +99,7 @@ export function toPublicRow(row: LoadedRow): PublicEntryRow {
   const { revision } = row;
   const { publication = {}, content } = revision;
   const stored = revision.score as Partial<ScoreDto> | undefined;
+  const score = isCurrent(revision.score) ? revision.score : computeScore(content);
   const answers = DOME_FIELD_PATHS.map((path) => answer(content, path));
   const { title, authors, journal, year, doi } = publication;
   return {
@@ -120,10 +121,11 @@ export function toPublicRow(row: LoadedRow): PublicEntryRow {
         versionNumber: revision.versionNumber,
         updatedAt: revision.updatedAt,
       },
-      score: stored?.sections ? revision.score : computeScore(content),
+      score,
       authorship: row.authorship,
     },
-    scoreTotal: stored?.total ?? -1,
+    // A row without a score sorts last, as it does in the database.
+    scoreTotal: stored?.total === undefined ? -1 : score.total,
     publishedAt: revision.publishedAt?.getTime() ?? -Infinity,
     titleKey: asciiLower(typeof title === 'string' ? title : ''),
     text: [
@@ -133,7 +135,7 @@ export function toPublicRow(row: LoadedRow): PublicEntryRow {
     ]
       .join('\n')
       .toLowerCase(),
-    reported: answers.map(isReported),
+    reported: answers.map((value, i) => isReported(value, DOME_FIELD_PATHS[i])),
   };
 }
 

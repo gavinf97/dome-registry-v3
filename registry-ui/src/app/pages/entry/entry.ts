@@ -7,7 +7,7 @@ import { EntriesApi } from '../../core/api/entries.api';
 import { Answer, Tombstone } from '../../core/api/types';
 import { AuthStore } from '../../core/auth/auth.store';
 import { citation, removedCitation } from '../../core/dome/cite';
-import { DOME_FIELDS, DOME_SECTIONS, contentValue } from '../../core/dome/fields';
+import { DOME_SECTIONS, contentValue } from '../../core/dome/fields';
 import { doiAddress } from '../../core/dome/doi';
 import { flagLabel, roleLabel } from '../../core/dome/labels';
 import { plainDoi, plainLine } from '../../core/dome/markdown';
@@ -142,9 +142,9 @@ export class Entry {
   );
   /** Enough names to recognise the paper by. Some records list every address too. */
   protected readonly shortAuthors = computed(() => shorten(this.authors(), 260));
-  /** Fields whose answer says that the paper gives nothing. */
+  /** Fields whose answer says that the paper gives nothing, by the one rule of the API. */
   protected readonly emptyFields = computed(
-    () => new Set(DOME_FIELDS.filter((f) => isNothing(this.value(f.path))).map((f) => f.path)),
+    () => new Set(this.entry.hasValue() ? this.entry.value().unreported : []),
   );
   protected readonly doneBySection = computed(() =>
     this.entry.hasValue()
@@ -205,5 +205,3 @@ function shorten(text: string, most: number): string {
   return `${cut.slice(0, comma > most / 2 ? comma : most)} and others`;
 }
 
-const isNothing = (text: string): boolean =>
-  !text.trim() || /^(?:not enough information is available|not (?:reported|available|given|provided|stated|applicable))[.!]?$/i.test(text.trim());

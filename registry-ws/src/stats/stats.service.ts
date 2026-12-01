@@ -124,6 +124,7 @@ export class StatsService {
           const [section, field] = path.split('/') as [keyof DomeContent, string];
           return isReported(
             (revision.content as Partial<DomeContent> | undefined)?.[section]?.[field],
+            path,
           );
         }),
       });

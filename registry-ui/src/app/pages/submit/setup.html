@@ -3,7 +3,11 @@
     <h2 class="titled" id="h-paper"><i class="icon icon-common icon-publication" aria-hidden="true"></i>Your paper</h2>
   </div>
   <div class="tint-card-body">
-    @if (lostFiles() && !pdfs().length && !fullText()) {
+    @if (anotherPaper()) {
+      <p class="lost">
+        <strong>Add another paper.</strong> Your model is as you set it{{ choice() === 'own' ? ', and your API key is needed again because it is never kept' : '' }}.
+      </p>
+    } @else if (lostFiles() && !pdfs().length && !fullText()) {
       <p class="lost"><strong>Add the PDF again</strong>, because files are only held while the page is open.</p>
     }
     <app-pdf-picker
@@ -95,7 +99,7 @@
               <h3>This paper may already have an entry</h3>
               <ul>
                 @for (d of r.duplicates; track d.id) {
-                  <li><a [routerLink]="['/review', d.id]">{{ d.title }}</a></li>
+                  <li><a [routerLink]="['/review', d.id]" target="_blank">{{ d.title }} <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a></li>
                 }
               </ul>
               <p>Continue if yours describes a different method from the same paper.</p>
@@ -193,7 +197,7 @@
             <p class="field-help" id="model-help">
               Written as your provider does, and recorded with your answers
               @if (preset(); as p) {
-                - <a [href]="p.modelsUrl" rel="noopener">{{ p.label }} model names</a>
+                - <a [href]="p.modelsUrl" target="_blank" rel="noopener">{{ p.label }} model names <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>
               }
             </p>
             <input
@@ -216,7 +220,7 @@
             <p class="field-help" id="key-help">
               Used for one run and never stored
               @if (preset(); as p) {
-                - <a [href]="p.keyUrl" rel="noopener">{{ p.label }} API keys</a>
+                - <a [href]="p.keyUrl" target="_blank" rel="noopener">{{ p.label }} API keys <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>
               }
             </p>
             <input
@@ -289,7 +293,7 @@
             <li>Answers can differ from those of the default model, and neither has been shown to be better.</li>
           </ul>
         }
-        <p><a routerLink="/about/privacy" fragment="copilot">More about DOME Copilot and privacy</a></p>
+        <p><a routerLink="/about/privacy" fragment="copilot" target="_blank">More about DOME Copilot and privacy <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a></p>
       </details>
       <div class="choice agree">
         <input
@@ -313,7 +317,7 @@
 <p class="by-hand">
   Without DOME Copilot you can
   <button type="button" class="link-button" [disabled]="!!busy()" (click)="byHand()">answer by hand</button>
-  or use the <a routerLink="/agent-skill">agent skill</a>
+  or use the <a routerLink="/agent-skill" target="_blank">agent skill <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>
 </p>
 <div class="begin">
   <button type="button" class="button button-draft" (click)="draft()">

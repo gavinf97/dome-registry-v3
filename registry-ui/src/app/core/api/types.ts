@@ -106,6 +106,8 @@ export interface EntryDetail extends EntrySummary {
   status: PublicStatus;
   publication: Publication;
   content: Content;
+  /** Paths of the fields that the score does not count. */
+  unreported: string[];
   details: Details;
   detailsVersion: string;
   /** By path, and by `path#key` for details. */
