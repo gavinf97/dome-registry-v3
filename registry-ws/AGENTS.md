@@ -2,7 +2,7 @@
 
 Read the root `AGENTS.md` first.
 
-- NestJS 11, Mongoose pinned to 8.24, Node 24. `npm ci`, never `npm install`, unless you are the lead adding a package.
+- NestJS 12, Mongoose pinned to 8.24, Node 24. `npm ci`, never `npm install`, unless you are the lead adding a package.
 - Types used in decorated constructor signatures need `import type`.
 - Models live in `src/models` and are registered once in `src/database/database.module.ts`. Inject by name constant.
 - Each feature folder holds its own module, controller, service, DTOs and specs. The lead adds it to `app.module.ts`.
