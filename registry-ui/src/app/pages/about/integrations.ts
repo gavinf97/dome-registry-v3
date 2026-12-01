@@ -4,7 +4,6 @@ interface Integration {
   name: string;
   /** File in assets/logos, with its size at display height. */
   logo?: { file: string; width: number; height: number };
-  what: string;
   how: string;
   links: { label: string; href: string }[];
 }
@@ -19,20 +18,18 @@ export class AboutIntegrations {
     {
       id: 'signing-in',
       title: 'Signing in',
-      text: 'The sign in page lists the services that are switched on.',
+      text: 'Sign in with an account you already have.',
       items: [
         {
           name: 'ORCID',
           logo: { file: 'orcid.svg', width: 133, height: 40 },
-          what: 'A lasting identifier for researchers.',
-          how: 'People sign in with ORCID, so an entry is linked to the right person. An imported entry can be claimed by the ORCID iD it belongs to.',
+          how: 'Links entries to the right person.',
           links: [{ label: 'orcid.org', href: 'https://orcid.org/' }],
         },
         {
           name: 'Life Science Login',
           logo: { file: 'ls-login.webp', width: 180, height: 40 },
-          what: 'A login service for life science websites, which accepts institutional accounts.',
-          how: 'It is a second way to sign in. The Registry asks for a name and a suggested email address.',
+          how: 'Lets you sign in with an institutional account.',
           links: [{ label: 'Life Science Login', href: 'https://lifescience-ri.eu/ls-login/' }],
         },
       ],
@@ -40,19 +37,17 @@ export class AboutIntegrations {
     {
       id: 'papers',
       title: 'Papers',
-      text: 'The Registry asks these services about a paper when you give its identifier.',
+      text: 'These services provide the details of each paper.',
       items: [
         {
           name: 'Europe PMC',
           logo: { file: 'europe-pmc.webp', width: 172, height: 40 },
-          what: 'An open collection of life science articles and their details.',
-          how: 'The Registry reads the title, authors, journal and identifiers of a paper, and its open text for a Copilot run when there is one.',
+          how: 'Provides paper details and open full text.',
           links: [{ label: 'europepmc.org', href: 'https://europepmc.org/' }],
         },
         {
           name: 'Crossref',
-          what: 'The registration agency for the DOIs of most journal articles.',
-          how: 'It gives the details of a paper that Europe PMC does not hold.',
+          how: 'Provides details of papers outside Europe PMC.',
           links: [{ label: 'crossref.org', href: 'https://www.crossref.org/' }],
         },
       ],
@@ -60,20 +55,18 @@ export class AboutIntegrations {
     {
       id: 'finding',
       title: 'Finding and keeping entries',
-      text: 'These services help people and programs to find the Registry and its entries.',
+      text: 'These services help people find and reuse entries.',
       items: [
         {
           name: 'Bioschemas',
           logo: { file: 'bioschemas.svg', width: 170, height: 40 },
-          what: 'Structured descriptions for life science web pages, built on schema.org.',
-          how: 'Each entry is available as JSON-LD, so search engines and programs can read it.',
+          how: 'Makes entries readable by search engines.',
           links: [{ label: 'bioschemas.org', href: 'https://bioschemas.org/' }],
         },
         {
           name: 'Identifiers.org',
           logo: { file: 'identifiers.webp', width: 133, height: 40 },
-          what: 'A resolver for lasting identifiers in the life sciences.',
-          how: 'The short ids of entries are registered there under the prefix dome. They did not change in this version.',
+          how: 'Gives each entry a lasting identifier.',
           links: [
             { label: 'identifiers.org', href: 'https://identifiers.org/' },
             { label: 'The dome prefix', href: 'https://registry.identifiers.org/registry/dome' },
@@ -82,28 +75,24 @@ export class AboutIntegrations {
         {
           name: 'FAIRsharing',
           logo: { file: 'fairsharing.svg', width: 122, height: 40 },
-          what: 'A catalogue of standards, databases and data policies.',
-          how: 'It lists the Registry as a database and the DOME Recommendations as a community standard.',
+          how: 'Lists the Registry and the DOME Recommendations.',
           links: [{ label: 'The Registry on FAIRsharing', href: 'https://fairsharing.org/6198' }],
         },
         {
           name: 'Zenodo',
           logo: { file: 'zenodo.svg', width: 110, height: 40 },
-          what: 'An open repository run by CERN, which gives each record a DOI.',
-          how: 'Copies of the whole Registry are archived there from time to time.',
+          how: 'Archives copies of the whole Registry.',
           links: [{ label: 'The Registry on Zenodo', href: 'https://doi.org/10.5281/zenodo.18301460' }],
         },
         {
           name: 'EBI Search',
           logo: { file: 'ebi-search.webp', width: 78, height: 40 },
-          what: 'The search engine of EMBL-EBI.',
-          how: 'It indexes Registry entries and links them to other EMBL-EBI resources through shared identifiers.',
+          how: 'Indexes entries alongside other EMBL-EBI resources.',
           links: [{ label: 'EBI Search', href: 'https://www.ebi.ac.uk/ebisearch/' }],
         },
         {
           name: 'DOME Observatory',
-          what: 'A public view of the machine learning literature in the life sciences.',
-          how: 'Its records link to the Registry entry of the same paper.',
+          how: 'Links its records to entries for the same paper.',
           links: [{ label: 'observatory.dome-ml.org', href: 'https://observatory.dome-ml.org' }],
         },
       ],
@@ -111,37 +100,33 @@ export class AboutIntegrations {
     {
       id: 'writing',
       title: 'Writing entries',
-      text: 'Two tools help people to draft an entry. A person checks every answer before it is sent.',
+      text: 'These tools draft answers for a person to check.',
       items: [
         {
           name: 'DOME Copilot',
-          what: 'It reads a paper and drafts answers to the questions with a language model.',
-          how: 'It runs inside the Registry. Its questions come from the DOME Copilot of IFCA, CSIC.',
+          how: 'Drafts answers inside the Registry, building on the DOME Copilot of IFCA, CSIC.',
           links: [{ label: 'DOME Copilot', href: 'https://dome-copilot.ifca.es/' }],
         },
         {
           name: 'DOME agent skill',
-          what: 'Instructions for a coding agent, to draft a report on your own computer.',
-          how: 'It is a prototype. Once it is updated for this version, it will save drafts and nothing else.',
+          how: 'Drafts a report in your own coding agent, and is still a prototype.',
           links: [{ label: 'About the agent skill', href: '/agent-skill' }],
         },
       ],
     },
     {
       id: 'planned',
-      title: 'In Registry v1, and not yet in this version',
-      text: 'These were connected to the first Registry. They are not connected to this version yet.',
+      title: 'Not yet in this version',
+      text: 'These were part of Registry v1.',
       items: [
         {
           name: 'APICURON',
-          what: 'A service that records and credits curation work.',
-          how: 'It receives curation activity by ORCID iD, and the work then appears on the curator\'s profile.',
+          how: 'Gives curators credit for their work.',
           links: [{ label: 'apicuron.org', href: 'https://apicuron.org/' }],
         },
         {
           name: 'DOME Wizard',
-          what: 'A guided questionnaire built on the Data Stewardship Wizard.',
-          how: 'It was the main way to write an entry in Registry v1.',
+          how: 'Guided authors through an entry.',
           links: [
             { label: 'DOME Wizard', href: 'https://dome.dsw.elixir-europe.org/' },
             { label: 'Data Stewardship Wizard', href: 'https://ds-wizard.org/' },

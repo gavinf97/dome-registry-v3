@@ -12,8 +12,7 @@
           <h2 id="which">
             DOI <span class="optional">optional</span>
             <app-info-tip about="the DOI"
-              >It fills in the title, authors and journal for you, and sends the entry to the curators of that journal.
-              Without it, DOME admins review the entry.</app-info-tip
+              >A DOI fills in the paper details and sends the entry to curators of its journal.</app-info-tip
             >
           </h2>
           <form (submit)="lookup($event)" novalidate>
@@ -60,16 +59,16 @@
                   @switch (r.journalStatus) {
                     @case ('resolved') {
                       <strong>{{ r.journalRef?.name }}</strong>
-                      <p class="muted small">Set from the identifier. It decides who reviews the entry, so it cannot be changed here.</p>
+                      <p class="muted small">Set from the identifier, and reviews the entry.</p>
                     }
                     @case ('preprint') {
                       <strong>{{ r.publication.journal || 'Preprint' }}</strong>
-                      <p class="muted small">A preprint server. DOME admins review the entry.</p>
+                      <p class="muted small">DOME admins review preprints.</p>
                     }
                     @case ('unlisted') {
                       <strong>{{ r.publication.journal }}</strong>
                       <p class="muted small">
-                        This journal is not in our list. You can go on. DOME admins review the entry in the meantime.
+                        This journal is not in our list, so DOME admins will review the entry.
                       </p>
                       <app-journal-request [suggested]="r.publication.journal" />
                     }
@@ -83,9 +82,9 @@
                 <dt>Full text</dt>
                 <dd>
                   @if (r.fullText) {
-                    Open full text is available{{ r.licence ? ' (' + r.licence + ')' : '' }}. You do not need a PDF.
+                    Open full text is available{{ r.licence ? ' (' + r.licence + ')' : '' }}, so you do not need a PDF.
                   } @else {
-                    We found no open full text. DOME Copilot needs a PDF.
+                    No open full text was found, so DOME Copilot needs a PDF.
                   }
                 </dd>
               </dl>
@@ -120,9 +119,9 @@
           </button>
           <p id="start-help">
             @if (ready()) {
-              The next page shows which model DOME Copilot uses. Nothing is sent to it before you agree.
+              Nothing is sent to a model before you agree.
             } @else {
-              <strong>Add the PDF, or find the paper by its DOI.</strong> Then DOME Copilot can start.
+              Add the PDF or find the paper by its DOI to start.
             }
           </p>
         </div>
@@ -153,8 +152,7 @@
         <div class="aside-block">
           <h2>Confidential paper?</h2>
           <p class="small">
-            The default model sends the text to a company outside the Registry. Use your own key, the
-            <a routerLink="/agent-skill">agent skill</a>, or answer by hand.
+            The default model sends the text to an outside company, so use your own key or answer by hand.
           </p>
         </div>
       </aside>

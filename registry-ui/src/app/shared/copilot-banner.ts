@@ -76,5 +76,5 @@ export class CopilotBanner {
   /** In place of the usual sentence. */
   readonly text = input('');
   protected readonly standard =
-    'DOME Copilot reads the paper and drafts the 21 answers, with a sentence from the paper beside each one. You check them before anything is sent.';
+    'DOME Copilot drafts the 21 answers from your paper for you to check.';
 }

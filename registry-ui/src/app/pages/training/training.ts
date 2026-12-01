@@ -1,5 +1,4 @@
 import { Component } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { CopyButton } from '../../shared/copy-button';
 
 const LESSON = 'https://gavinf97.github.io/dome-tutorial-maqc-2026/';
@@ -7,7 +6,7 @@ const LESSON = 'https://gavinf97.github.io/dome-tutorial-maqc-2026/';
 /** From the Training page of dome-ml.org, read on 30 November 2026. */
 @Component({
   selector: 'app-training',
-  imports: [RouterLink, CopyButton],
+  imports: [CopyButton],
   templateUrl: './training.html',
   styleUrl: './training.scss',
 })
@@ -65,7 +64,7 @@ export class Training {
       title: 'DOME Registry tutorial v2',
       kind: 'Video',
       date: 'February 2025',
-      text: 'How to create an entry. It shows the first Registry, so the pages look different now.',
+      text: 'How to create an entry, shown in the first Registry.',
       link: { label: 'Watch on YouTube', href: 'https://www.youtube.com/watch?v=fmVppa9ESw0' },
     },
     {

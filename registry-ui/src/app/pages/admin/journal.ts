@@ -24,7 +24,7 @@ import { AccountPicker } from './account-picker';
       <div class="work-head">
         <p><a routerLink="/admin/journals">Journals</a></p>
         <h1>{{ j.name }}</h1>
-        <p>{{ j.active ? 'The journal team reviews entries.' : 'DOME admins review entries. The team is not active.' }}</p>
+        <p>{{ j.active ? 'Reviewed by the journal team' : 'Reviewed by DOME admins' }}</p>
       </div>
       @if (message()) {
         <div class="notice is-positive" role="status"><p>{{ message() }}</p></div>

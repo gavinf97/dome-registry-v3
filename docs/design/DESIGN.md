@@ -34,6 +34,7 @@ Defined once in `registry-ui/src/styles/_tokens.scss`. Components use the token 
 - Header: 90px, navy, 3px orange rule below. Logo left, links centre, account right.
 - The page is tinted and what belongs together stands in a white card. Never text straight on a white page.
 - Page head: a navy band with the title and one sentence. A section heading has an orange bar.
+- Home: the search, three figures and three news items. Explanations live on the About pages.
 - Entries: a navy head for each of D, O, M and E, one card for each field with its code, and a navigation beside them that follows the reader.
 - Say less. What only some people need goes behind an info mark (`app-info-tip`) or a part that opens (`is-fold`, `app-fold`). Nothing that a person needs to decide is hidden.
 - Answers are Markdown. `app-answer-text` shows them and never as HTML.

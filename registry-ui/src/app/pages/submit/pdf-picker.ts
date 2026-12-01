@@ -7,7 +7,7 @@ import { fileSize, pdfProblem } from './submit-session';
     <div class="field">
       <label [for]="inputId()">{{ label() }}</label>
       <p class="field-help" [id]="inputId() + '-help'">
-        Choose the paper first, then as many supplements as you like. PDF, up to {{ maxMb() }} MB each.
+        Choose the paper first, then any supplements, as PDFs of up to {{ maxMb() }} MB.
       </p>
       <input
         type="file"

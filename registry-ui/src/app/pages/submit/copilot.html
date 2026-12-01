@@ -1,6 +1,6 @@
 <app-copilot-banner
   [heading]="isDetails() ? 'Draft the details with DOME Copilot' : 'Draft with DOME Copilot'"
-  [text]="isDetails() ? 'DOME Copilot reads the paper again and drafts the optional details. You check them before anything is sent.' : ''"
+  [text]="isDetails() ? 'DOME Copilot drafts the optional details for you to check.' : ''"
   [paper]="working.hasValue() ? working.value().publication.title || 'Untitled draft' : ''"
 />
 <div class="page">
@@ -28,9 +28,7 @@
         <div class="notice optional">
           <h2>An optional step</h2>
           <p>
-            Details are short facts beside the 21 answers, such as links, licences and numbers. They never change
-            the score. Drafting them uses one more run, and the paper is sent again, so a PDF has to be chosen
-            again.
+            Drafting links, licences and numbers uses one more run and sends the paper again, so choose its PDF again.
           </p>
           <p><a class="button button-primary" [routerLink]="['/submit', id()]">Skip this step</a></p>
         </div>
@@ -42,7 +40,7 @@
             <div class="choice">
               <input type="checkbox" id="fulltext" [checked]="useFullText()" (change)="useFullText.set(checked($event))" />
               <label for="fulltext">Use the open full text</label>
-              <p class="field-help">The full text of this paper is open. If you also add a PDF, DOME Copilot reads the PDF.</p>
+              <p class="field-help">If you also add a PDF, DOME Copilot reads the PDF.</p>
             </div>
           }
           <app-pdf-picker inputId="copilot-pdf" [maxMb]="o.maxPdfMb" [(files)]="pdfs" />
@@ -78,7 +76,7 @@
                 <input type="radio" name="choice" id="choice-own" [checked]="choice() === 'own'" (change)="choose('own')" />
                 <label for="choice-own"><strong>Your own key</strong>, charged to your account</label>
                 <p class="field-help">
-                  Choose this if you have an agreement with a model provider, or if the paper should not go to the default one.
+                  For papers that should not go to the default provider.
                 </p>
               </div>
               @if (choice() === 'own') {
@@ -102,8 +100,7 @@
                   <div class="field">
                     <label for="key">API key</label>
                     <p class="field-help" id="key-help">
-                      The key is sent with this run only, and the field is emptied when the run starts. The Registry
-                      holds the key in memory until the run ends. It is not stored or logged.
+                      The key is used for this run only and is never stored or logged.
                       @if (own(); as p) {
                         <a [href]="p.keyUrl" rel="noopener">Get a key from {{ p.label }}</a>
                       }
@@ -236,8 +233,7 @@
 
       @if (phase() === 'running') {
         <p class="measure">
-          You can leave this page. Drafting continues, and the {{ noun() }}s are kept for 30 days. Open the entry
-          again to see them.
+          You can leave this page. Drafting continues and the {{ noun() }}s are kept for 30 days.
         </p>
       }
       @if (stopProblem()) {
@@ -296,9 +292,7 @@
         <div class="notice optional">
           <h3>Draft the details too (optional)</h3>
           <p>
-            DOME Copilot can also draft {{ detailCount() }} optional details, such as links, licences and numbers.
-            They never change the score. It uses one more run and the paper is sent again, so a PDF has to be
-            chosen again. Most people go straight to checking the answers.
+            DOME Copilot can also draft {{ detailCount() }} optional details with one more run, which sends the paper again, so choose its PDF again.
           </p>
           <p><button type="button" class="button button-small" (click)="draftDetails()">Draft the details too</button></p>
         </div>

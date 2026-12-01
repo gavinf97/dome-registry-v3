@@ -5,8 +5,8 @@
       <p><a routerLink="/journals">Journals</a></p>
       <h1>{{ j.name }}</h1>
       <p>
-        {{ plural(j.entries, 'published entry', 'published entries') }}.
-        {{ j.active ? 'The journal has its own team of curators.' : 'DOME admins review entries for this journal.' }}
+        {{ plural(j.entries, 'published entry', 'published entries') }}, reviewed by
+        {{ j.active ? 'curators from the journal' : 'DOME admins' }}
       </p>
     </div>
 
@@ -20,7 +20,7 @@
           } @else {
             <div class="empty">
               <h3>No entries yet</h3>
-              <p>No paper from this journal has a published entry. <a routerLink="/submit">Submit an entry</a></p>
+              <p>Be the first to <a routerLink="/submit">submit an entry</a> for this journal.</p>
             </div>
           }
         } @else if (entries.error()) {

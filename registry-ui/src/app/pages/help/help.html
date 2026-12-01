@@ -1,7 +1,7 @@
 <section class="band">
   <div>
     <h1>Using the Registry</h1>
-    <p class="lead">How to find, write, change and review an entry.</p>
+    <p class="lead">Learn how to find, write and review entries.</p>
   </div>
 </section>
 
@@ -10,9 +10,7 @@
     <summary><h2 id="find">Find an entry</h2></summary>
     <div>
     <p>
-      Search on the <a routerLink="/browse">Browse</a> page by title, author, journal or DOI. The
-      filters narrow the list. The address of the page holds your search, so you can bookmark it or
-      send it to someone.
+      Search the <a routerLink="/browse">Browse</a> page by title, author, journal or DOI, and bookmark or share the results.
     </p>
     </div>
   </details>
@@ -22,20 +20,9 @@
   <details>
     <summary><h2 id="what">What you can submit</h2></summary>
     <div>
-    <p>The Registry takes supervised machine learning methods in biology that are described in:</p>
-    <ul>
-      <li>a journal article or conference paper, or</li>
-      <li>a preprint, for example on arXiv or bioRxiv.</li>
-    </ul>
-    <p>
-      A DOI is optional. You do not have to be the author of the paper. Give enough
-      detail for another expert to understand how the method was built, and add what the paper has no room
-      for.
-    </p>
-    <p>
-      The report can help others to find, understand and repeat the method. It is linked to your ORCID iD
-      when you sign in with ORCID and show your name.
-    </p>
+    <p>You can submit any supervised machine learning method in biology from a paper or preprint, even if you are not its author.</p>
+    
+    
     </div>
   </details>
 </section>
@@ -45,41 +32,31 @@
     <summary><h2 id="submit">Submit a paper</h2></summary>
     <div>
     <ol>
-      <li><a routerLink="/sign-in">Sign in</a>. You need an account so that you can come back to your draft.</li>
+      <li><a routerLink="/sign-in">Sign in</a> so that your draft is saved.</li>
       <li>Add the PDF of the paper, its DOI, or both on the <a routerLink="/submit">Submit</a> page.</li>
       <li>Answer the questions yourself, or let DOME Copilot draft them.</li>
-      <li>Check each drafted answer against the paper. Accept it, edit it or clear it.</li>
-      <li>Send the entry for review. You will hear when it is approved or when a change is needed.</li>
+      <li>Check each drafted answer against the paper.</li>
+      <li>Send the entry for review and wait to hear back.</li>
     </ol>
     <p>
-      You can also prepare a draft with the <a routerLink="/agent-skill">DOME agent skill</a> in your
-      own coding agent.
+      You can also draft with the <a routerLink="/agent-skill">DOME agent skill</a>.
     </p>
     <h3>Answer the questions</h3>
     <p>
-      Write what the paper says. If the paper does not say, write "Not reported". Give a link when
-      data, code or a model is public. Short answers are fine. The
-      <a routerLink="/guidelines">Guidelines</a> page lists every question.
+      Give short answers with links, and write "Not reported" where the paper does not say.
     </p>
     <h3>Details are optional</h3>
     <p>
-      Under each question you can open "Add details" and give short facts, such as a link, a licence or a
-      number. They help people and programs to use the report. Details never change the score, and an entry
-      without any is complete.
+      You can add links, licences or numbers under each question, and they never change the score.
     </p>
-    <p>
-      After the answers, DOME Copilot can draft the details too. That is a second run, and you can skip it.
-    </p>
+    
     <h3>Your draft is saved as you type</h3>
     <p>
-      The page saves a few seconds after you stop typing and says when it has. If someone else saved
-      the entry in the meantime, your text stays on the page. You can compare the two and choose.
+      If someone else saves the entry first, your text stays on the page so that you can choose.
     </p>
     <h3>Deposit your data and models</h3>
     <p>
-      For long-term storage of datasets and models, the DOME team recommends
-      <a href="https://www.ebi.ac.uk/biostudies/bioairepo-submit">BioAIrepo</a>. Link the deposited record
-      in your answers about availability.
+      We recommend <a href="https://www.ebi.ac.uk/biostudies/bioairepo-submit">BioAIrepo</a> for long-term storage of datasets and models.
     </p>
     </div>
   </details>
@@ -91,18 +68,15 @@
     <div>
     <h3>Change a published entry</h3>
     <p>
-      Open your entry from <a routerLink="/my-entries">My entries</a> and choose Edit. The published
-      version stays online until the new one is approved.
+      Edit it from <a routerLink="/my-entries">My entries</a>, and the published version stays online until the new one is approved.
     </p>
     <h3>Claim an entry from Registry v1</h3>
     <p>
-      Sign in with ORCID. If an imported entry belongs to your ORCID iD, your
-      <a routerLink="/account">account page</a> lists it and asks you to confirm.
+      Sign in with ORCID and confirm your entries on your <a routerLink="/account">account page</a>.
     </p>
     <h3>Withdraw an entry</h3>
     <p>
-      Choose "Ask for withdrawal" in My entries and give a reason. A curator decides. A withdrawn
-      entry keeps its address and shows the reason.
+      Choose "Ask for withdrawal" in My entries and give a reason for a curator to decide on.
     </p>
     </div>
   </details>
@@ -113,12 +87,7 @@
     <summary><h2 id="journal">Review entries for a journal</h2></summary>
     <div>
     <p>
-      A journal office takes part through named people. A DOME admin gives each person access to the
-      journal's entries, with an end date if needed. Shared logins are not offered, because the
-      history must say who acted. A shared mailbox can receive the alerts.
-    </p>
-    <p>
-      To start, write to <a href="mailto:contact&#64;dome-ml.org">contact&#64;dome-ml.org</a>.
+      To set up curators for your journal, write to <a href="mailto:contact&#64;dome-ml.org">contact&#64;dome-ml.org</a>.
     </p>
     </div>
   </details>
@@ -128,10 +97,7 @@
   <div>
     <h2 id="more">More help</h2>
     <p>
-      <a routerLink="/about/support">Support</a> has answers to common questions and ways to reach us.
-      <a routerLink="/training">Training</a> lists courses and videos. Every entry is also available as
-      JSON, with its details in <code>details.json</code>. The <a routerLink="/download/api">API page</a>
-      lists the addresses.
+      Visit <a routerLink="/about/support">Support</a>, <a routerLink="/training">Training</a> or the <a routerLink="/download/api">API page</a>.
     </p>
   </div>
 </section>

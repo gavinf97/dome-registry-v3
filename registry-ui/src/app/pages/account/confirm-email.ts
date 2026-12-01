@@ -17,7 +17,7 @@ import { AuthStore } from '../../core/auth/auth.store';
     <div class="page">
       <div class="work-head">
         <h1>Confirm your email</h1>
-        <p>We send alerts about your entries only to an address you have confirmed.</p>
+        <p>Confirm your address to get alerts about your entries.</p>
       </div>
       @if (done()) {
         <div class="notice is-positive" role="status"><p>Your address is confirmed.</p></div>

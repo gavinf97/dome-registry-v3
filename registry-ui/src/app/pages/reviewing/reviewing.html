@@ -24,7 +24,7 @@
 
     @if (!r.trailIntact) {
       <div class="notice is-danger" role="alert">
-        <p>The history of this entry does not match its checks. Look at the History tab before you decide.</p>
+        <p>Check the History tab before you decide, because this history does not match its checks.</p>
       </div>
     }
     <app-run-notes heading="DOME Copilot found something odd in the paper" [warnings]="r.copilotWarnings ?? []" />
@@ -49,7 +49,7 @@
         <!-- Changes, or every answer when the entry is new -->
         <div role="tabpanel" id="panel-changes" aria-labelledby="tab-changes" tabindex="0" [hidden]="tab() !== 'changes'">
           @if (isNew()) {
-            <p class="measure">This is the first version, so there is nothing to compare it with. Read each answer beside its evidence.</p>
+            <p class="measure">This is the first version, so read each answer beside its evidence.</p>
             <ng-container [ngTemplateOutlet]="answers" />
           } @else {
             @if (w.changeNote) {
@@ -159,7 +159,7 @@
         <div role="tabpanel" id="panel-trail" aria-labelledby="tab-trail" tabindex="0" [hidden]="tab() !== 'trail'">
           @if (!r.trailIntact) {
             <div class="notice is-danger">
-              <p>This history does not match its checks. A row may have been changed outside the Registry. Tell the maintainer before you decide.</p>
+              <p>This history does not match its checks, so tell the maintainer before you decide.</p>
             </div>
           }
           <app-trail-list [events]="r.trail" />
@@ -210,7 +210,7 @@
                 <div>
                   <dt>Remove</dt>
                   <dd>
-                    <p>For legal requests only. A page stays at this address to say the entry was removed.</p>
+                    <p>For legal requests only, and a page stays here to say it was removed.</p>
                     <button type="button" class="button button-small button-danger" (click)="purge()">Remove for good</button>
                   </dd>
                 </div>

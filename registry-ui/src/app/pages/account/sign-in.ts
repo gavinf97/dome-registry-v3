@@ -17,8 +17,8 @@ import { Loading } from '../../shared/loading';
         <p>
           {{
             toSubmit()
-              ? 'Sign in first, then add your paper. Your draft is kept in your account.'
-              : 'You need an account to write or review entries. Reading is open to everyone.'
+              ? 'Your draft is saved to your account.'
+              : 'Sign in to write or review entries.'
           }}
         </p>
       </div>
@@ -46,12 +46,10 @@ import { Loading } from '../../shared/loading';
               }
             </ul>
             <p class="muted small">
-              You go to the login service and come back here. The Registry never sees your password.
-              The first time you sign in, an account is made for you.
+              Your account is created the first time you sign in, and the Registry never sees your password.
             </p>
             <p class="muted small">
-              If you wrote entries in the earlier Registry, sign in with ORCID to claim them.
-              <a routerLink="/about/privacy">How we use your data</a>
+              Use ORCID to claim entries from the earlier Registry. <a routerLink="/about/privacy">How we use your data</a>
             </p>
           } @else {
             <div class="empty"><p>No login service is set up at the moment. Try again later.</p></div>

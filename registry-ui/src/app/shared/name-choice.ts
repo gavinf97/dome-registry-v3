@@ -13,8 +13,7 @@ import { Announcer } from '../core/announcer';
     <section class="notice" aria-labelledby="name-choice">
       <p class="field-label" id="name-choice">Show your name?</p>
       <p>
-        Your name is hidden now. Public pages say "A registered user" for what you write and review.
-        You can show "{{ auth.account()?.name }}"{{ auth.account()?.orcid ? ' and your ORCID iD' : '' }} instead.
+        Public pages say "A registered user" unless you choose to show "{{ auth.account()?.name }}"{{ auth.account()?.orcid ? ' and your ORCID iD' : '' }}.
       </p>
       @if (problem()) {
         <p class="field-error" role="alert">{{ problem() }}</p>
@@ -27,7 +26,7 @@ import { Announcer } from '../core/announcer';
           Keep it hidden
         </button>
       </p>
-      <p class="muted small">You can change this on your account page at any time.</p>
+      <p class="muted small">You can change this later on your account page.</p>
     </section>
   `,
 })
