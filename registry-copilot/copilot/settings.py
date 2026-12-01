@@ -18,7 +18,8 @@ class Settings:
     pipeline: str = "1"
 
 
-def _secret(folder: Path, name: str) -> str | None:
+def secret(name: str) -> str | None:
+    folder = Path(os.environ.get("COPILOT_SECRETS_DIR", "/run/secrets"))
     try:
         return (folder / name).read_text(encoding="utf-8").strip() or None
     except FileNotFoundError:
@@ -26,8 +27,7 @@ def _secret(folder: Path, name: str) -> str | None:
 
 
 def load() -> Settings:
-    folder = Path(os.environ.get("COPILOT_SECRETS_DIR", "/run/secrets"))
-    shared = _secret(folder, "copilot_shared_key")
+    shared = secret("copilot_shared_key")
     if shared is None or len(shared) < 32:
         raise SystemExit("Secret copilot_shared_key is missing or too short")
     base = os.environ.get("COPILOT_DEFAULT_BASE_URL", "https://api.deepseek.com").rstrip("/")
@@ -46,7 +46,7 @@ def load() -> Settings:
         raise SystemExit("COPILOT_PIPELINE must be 1 or 2")
     return Settings(
         shared_key=shared,
-        default_key=_secret(folder, "deepseek_api_key"),
+        default_key=secret("deepseek_api_key"),
         default_provider=provider,
         default_model=model,
         default_thinking=thinking == "enabled",

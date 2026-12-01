@@ -16,6 +16,26 @@ def test_fences_and_text_around_the_object_are_ignored():
     assert found["model/output"].value == "Prediction Task: X"
 
 
+@pytest.mark.parametrize(
+    "before",
+    [
+        '<think>Is it {"a": 1}? No.</think>\n',
+        "<thinking>\nyes</thinking><think>and no</think> ",
+        'So {"a": 2} is wrong.</think>\n',
+    ],
+)
+def test_reasoning_before_the_object_is_ignored(before):
+    inner = answers(output={"value": "Uses </think> and <think>x</think> tags"})
+    for text in (before + inner, f"{before}```json\n{inner}\n```", inner):
+        found = {a.path: a for a in parse.section(text, "model")}
+        assert found["model/output"].value == "Uses </think> and <think>x</think> tags"
+
+
+def test_reasoning_alone_is_not_an_answer():
+    with pytest.raises(parse.BadOutput):
+        parse.load_object("<think>I will write it")
+
+
 def test_missing_fields_get_the_null_text_and_unknown_paths_go():
     text = json.dumps(
         {

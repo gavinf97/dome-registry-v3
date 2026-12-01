@@ -11,6 +11,8 @@ from .textutil import clean
 MAX_VALUE = 5000
 MAX_QUOTE = 1000
 MAX_REASON = 300
+_THOUGHT = re.compile(r"\s*<think(?:ing)?>.*?</think(?:ing)?>", re.IGNORECASE | re.DOTALL)
+_THOUGHT_END = re.compile(r"</think(?:ing)?>", re.IGNORECASE)
 _FENCE = re.compile(r"^\s*```[a-z]*\s*|\s*```\s*$", re.IGNORECASE)
 
 
@@ -47,8 +49,20 @@ class Answer:
     document: int
 
 
+def _after_thoughts(text: str) -> str:
+    """Some models write their reasoning first, and some leave out the tag that starts it.
+
+    Only what comes before the object is cut, so a value may hold such a tag.
+    """
+    while match := _THOUGHT.match(text):
+        text = text[match.end() :]
+    if not text.lstrip().startswith(("{", "```")) and (end := _THOUGHT_END.search(text)):
+        text = text[end.end() :]
+    return text
+
+
 def load_object(text: str) -> dict[str, Any]:
-    text = _FENCE.sub("", text).strip()
+    text = _FENCE.sub("", _after_thoughts(text)).strip()
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end < start:
         raise BadOutput

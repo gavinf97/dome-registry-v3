@@ -107,5 +107,9 @@ def service2(tmp_path, fake):
     s.close()
 
 
+def own(address: str, model: str = "m-1", **over: Any) -> dict[str, Any]:
+    return {"provider": "own", "baseUrl": f"https://{address}", "model": model, **over}
+
+
 def of(events: list[dict[str, Any]], kind: str) -> list[dict[str, Any]]:
     return [e for e in events if e["type"] == kind]

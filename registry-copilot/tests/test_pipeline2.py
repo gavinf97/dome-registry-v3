@@ -6,8 +6,9 @@ import pytest
 from copilot import hostile, parse, pipeline2, prompts, prompts2
 from copilot.cost import now_utc, rate_for
 from copilot.fields import NULL_TEXT, PATHS, SECTIONS
+from copilot.providers import KNOWN_PROVIDERS
 
-from .conftest import of
+from .conftest import of, own
 from .fake_provider import GATE, FakeProvider, good_answers, openai_reply
 from .make_pdf import CANARY_SENTENCE, hiding
 
@@ -293,13 +294,11 @@ def test_a_taken_in_draft_is_blank_before_the_review(service2, fake):
     assert "Perfect." not in FakeProvider.task(fake.requests[-1])
 
 
-@pytest.mark.parametrize("provider", ["openai", "anthropic", "gemini", "mistral"])
-def test_own_keys_use_it_too(service2, fake, provider):
+@pytest.mark.parametrize("host", sorted(KNOWN_PROVIDERS))
+def test_own_keys_use_it_too(service2, fake, host):
     playing(fake)
     fake.script = None
-    events = service2.run(
-        key="sk-own-canary-key-987654321", provider=provider, model="m-1", maxCostUsd=0
-    )
+    events = service2.run(key="sk-own-canary-key-987654321", maxCostUsd=0, **own(f"{host}/v1"))
     # The stand-in knows nothing of the one big call, so this also proves the way back.
     assert events[-1]["type"] == "done"
 

@@ -7,11 +7,14 @@ import pytest
 
 from copilot.fields import NULL_TEXT, PATHS
 
-from .conftest import SHARED, of
+from .conftest import SHARED, Service, of, own
 from .fake_provider import GATE, openai_reply, section_of
 from .make_pdf import CANARY_SENTENCE, PAPER, make_pdf, paper
 
 KEY = "sk-own-canary-key-987654321"
+
+
+TICKET = "eyJ4IjoxfQ." + "A" * 43
 
 
 def empty(folder) -> bool:
@@ -25,7 +28,22 @@ def test_health(service):
         "defaultModel": "deepseek-flash",
         "defaultAvailable": True,
         "promptVersion": "ifca-e157c7b/w2",
+        "relayAvailable": False,
     }
+
+
+def test_health_says_whether_the_relay_answers(tmp_path, fake):
+    fake.relay_ready = True
+    service = Service(tmp_path, fake)
+    try:
+        for _ in range(20):
+            body = httpx.get(f"{service.url}/health", trust_env=False).json()
+            if body["relayAvailable"]:
+                break
+            time.sleep(0.2)
+        assert body["relayAvailable"] is True
+    finally:
+        service.close()
 
 
 def test_a_whole_run(service, fake):
@@ -297,16 +315,49 @@ def test_details_keep_the_gate_the_cost_limit_and_the_retry(service, fake):
 
 
 def test_own_key(service, fake):
-    events = service.run(key=KEY, provider="anthropic", model="claude-sonnet-5-5")
+    events = service.run(key=KEY, **own("api.anthropic.com/v1", "claude-sonnet-5-5"))
     assert events[-1]["type"] == "done"
     assert of(events, "usage")[-1]["costUsd"] is None
     assert fake.requests[0]["headers"]["x-api-key"] == KEY
     assert fake.requests[0]["body"]["model"] == "claude-sonnet-5-5"
 
 
+def relayed(data: bytes, status: int = 200):
+    return 200, {"X-Relay": "answer", "X-Relay-Status": str(status)}, data
+
+
+def test_an_unknown_host_is_called_by_the_relay(service, fake):
+    fake.script = lambda entry, _: relayed(openai_reply(fake.text_for(entry)))
+    events = service.run(key=KEY, **own("llm.example.org/v1", "org/model-1", ticket=TICKET))
+    assert events[-1] == {"type": "done", "answers": 21}
+    assert of(events, "usage")[-1]["costUsd"] is None
+    assert {r["path"] for r in fake.requests} == {"/call"}
+    for r in fake.requests:
+        assert r["headers"]["X-Relay-Ticket"] == TICKET
+        assert r["headers"]["X-Model-Key"] == KEY
+        assert "Authorization" not in r["headers"]
+        assert "X-Copilot-Key" not in r["headers"]
+        assert r["body"]["model"] == "org/model-1"
+
+
+def test_a_known_host_never_uses_the_relay(service, fake):
+    service.run(key=KEY, **own("api.openai.com/other", ticket=TICKET))
+    assert {r["path"] for r in fake.requests} == {"/chat/completions"}
+
+
+def test_a_host_that_cannot_be_reached_ends_the_run_in_one_sentence(service, fake):
+    said = set()
+    for word in ("unreachable", "lost"):
+        fake.script = lambda *_, word=word: (502, {"X-Relay": word}, b"")
+        events = service.run(key=KEY, **own("llm.example.org/v1", ticket=TICKET))
+        assert (events[-1]["code"], events[-1]["fatal"]) == ("provider_down", True)
+        said.add(events[-1]["message"])
+    assert len(said) == 1
+
+
 def test_a_refused_key_ends_the_run_once(service, fake):
     fake.script = lambda *_: (401, {}, b"your key " + KEY.encode())
-    events = service.run(key=KEY, provider="openai", model="m-1")
+    events = service.run(key=KEY, **own("api.openai.com/v1"))
     assert [e["code"] for e in of(events, "error")] == ["key_refused"]
     assert KEY not in json.dumps(events)
 
@@ -316,9 +367,19 @@ def test_a_refused_key_ends_the_run_once(service, fake):
     [
         ({"shared": "wrong"}, 401),
         ({"shared": ""}, 401),
-        ({"provider": "openai"}, 400),
-        ({"provider": "openai", "key": "short"}, 400),
-        ({"provider": "openai", "key": KEY}, 400),
+        (own("api.openai.com/v1"), 400),
+        ({**own("api.openai.com/v1"), "key": "short"}, 400),
+        ({**own("api.openai.com/v1"), "model": None, "key": KEY}, 400),
+        ({"provider": "own", "model": "m-1", "key": KEY}, 400),
+        ({"provider": "own", "baseUrl": "http://api.openai.com", "model": "m", "key": KEY}, 400),
+        ({"provider": "own", "baseUrl": "https://127.0.0.1", "model": "m", "key": KEY}, 400),
+        ({"provider": "own", "baseUrl": ["https://a.example.org"], "model": "m", "key": KEY}, 400),
+        ({**own("llm.example.org/v1"), "key": KEY}, 400),
+        ({**own("llm.example.org/v1"), "key": KEY, "ticket": "x"}, 400),
+        ({**own("llm.example.org/v1"), "key": KEY, "ticket": 7}, 400),
+        ({"ticket": TICKET}, 400),
+        ({"baseUrl": "https://api.openai.com/v1"}, 400),
+        ({"provider": "openai", "model": "m-1", "key": KEY}, 400),
         ({"provider": "evil"}, 400),
         ({"model": "a/../b"}, 400),
         ({"model": "deepseek-v4-pro"}, 400),
@@ -460,11 +521,13 @@ def test_keys_and_paper_text_never_appear_anywhere(service, fake):
         "sk-default-canary-000000",
         CANARY_SENTENCE,
         "zebrafinch",
+        "secretpath",
+        TICKET,
         "CANARY-BODY",
     ]
     out = []
     service_out = lambda **k: out.append(service.post(**k).text)  # noqa: E731
-    service_out(key=KEY, provider="openai", model="m-1", title=CANARY_SENTENCE)
+    service_out(key=KEY, **own("api.openai.com/v1"), title=CANARY_SENTENCE)
     for script in (
         lambda *_: (401, {}, b"CANARY-BODY " + KEY.encode()),
         lambda *_: (500, {}, b"CANARY-BODY"),
@@ -475,7 +538,7 @@ def test_keys_and_paper_text_never_appear_anywhere(service, fake):
         lambda *_: (302, {"location": f"http://{KEY}.example.org/"}, b""),
     ):
         fake.script = script
-        service_out(key=KEY, provider="mistral", model="m-1")
+        service_out(key=KEY, **own("api.mistral.ai/v1"))
     fake.script = None
     for script in (
         None,
@@ -484,11 +547,19 @@ def test_keys_and_paper_text_never_appear_anywhere(service, fake):
         lambda *_: (200, {}, openai_reply('{"details": {"dataset/x": {"value": "CANARY-BODY"}}}')),
     ):
         fake.script = script
-        service_out(key=KEY, provider="mistral", model="m-1", task="details", title=CANARY_SENTENCE)
+        service_out(key=KEY, **own("api.mistral.ai/v1"), task="details", title=CANARY_SENTENCE)
     fake.script = None
     service_out(
-        key=KEY, provider="openai", model="m-1", task="details", pdfs=[CANARY_SENTENCE.encode()]
+        key=KEY, **own("api.openai.com/v1"), task="details", pdfs=[CANARY_SENTENCE.encode()]
     )
+    for script in (
+        lambda *_: (502, {"X-Relay": "unreachable"}, b"CANARY-BODY"),
+        lambda *_: relayed(b"CANARY-BODY " + KEY.encode(), 401),
+        None,
+    ):
+        fake.script = script
+        service_out(key=KEY, **own("secretpath.example.org/zebrafinch", ticket=TICKET))
+    fake.script = None
     service_out(shared=KEY)
     service_out(provider=KEY)
     service_out(pdfs=[CANARY_SENTENCE.encode()])

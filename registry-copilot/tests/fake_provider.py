@@ -113,11 +113,20 @@ class FakeProvider:
         self.script: Callable[[dict[str, Any], int], Reply | None] | None = None
         self.delay = 0.0
         self.disconnects = 0
+        self.relay_ready = False
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *_: Any) -> None:
                 pass
+
+            def do_GET(self) -> None:
+                """What model-relay says about itself."""
+                data = json.dumps({"status": "ok", "ready": fake.relay_ready}).encode()
+                self.send_response(200 if self.path == "/health" else 404)
+                self.send_header("content-length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
 
             def do_POST(self) -> None:
                 body = json.loads(self.rfile.read(int(self.headers["content-length"])))
