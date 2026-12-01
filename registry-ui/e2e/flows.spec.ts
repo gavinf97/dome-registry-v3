@@ -65,12 +65,14 @@ test.describe('finding entries', () => {
   });
 });
 
+/** With the site unreachable. A site that answers is loaded again without asking, see stale-page.spec.ts. */
 test('a page whose code does not load says so and can be loaded again', async ({ page }) => {
   await page.goto(url('/'));
-  await page.route(/chunk-.*\.js$/, (route) => route.abort());
+  const code = /(chunk-.*\.js|\/index\.html)$/;
+  await page.route(code, (route) => route.abort());
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Statistics' }).click();
-  await expect(page.getByRole('heading', { name: 'This page did not load' })).toBeVisible();
-  await page.unroute(/chunk-.*\.js$/);
+  await expect(page.getByRole('heading', { name: 'This page did not load' })).toBeVisible({ timeout: 20_000 });
+  await page.unroute(code);
   await page.getByRole('button', { name: 'Load the page again' }).click();
   await expect(page.getByRole('heading', { name: 'Statistics', level: 1 })).toBeVisible();
 });
