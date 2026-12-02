@@ -67,6 +67,14 @@ Give the maintainer the address it prints, and ask them to look at the files, th
 
 Never use `--force` to get past a message you have not explained to the maintainer.
 
+## A draft that is out of date
+
+When a draft that this tool made holds old data, discard it and make a new one. It deletes only a draft made by the draft command from that export, and never a published version. Dry run first, then with a yes:
+
+```
+npm run archive -- discard --draft <number> --export ../reports/archive/<folder of that draft> --confirm
+```
+
 ## 5. Publish
 
 **STOP.** You cannot publish. Say: "When the draft looks right, please run this in your own terminal and type the number of the draft when it asks."

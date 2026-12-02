@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 import type { ParseArgsOptionsConfig } from 'node:util';
 import { resolve } from 'node:path';
 import { assertTerminal, confirmOnTerminal } from './confirm';
+import { runDiscard } from './discard';
 import { runDraft } from './draft';
 import { runExport } from './export';
 import { latestExport } from './manifest';
@@ -13,11 +14,12 @@ import { readToken } from './token';
 import { LIVE, sandbox } from './zenodo';
 import type { Site } from './zenodo';
 
-const HELP = `Usage: npm run archive -- <export|status|draft|publish|refresh-site> [options]
+const HELP = `Usage: npm run archive -- <export|status|draft|discard|publish|refresh-site> [options]
 
 export        reads every public entry of a Registry and writes the files to reports/archive
 status        shows the newest version on Zenodo, and what changed since. Needs no token
 draft         makes one draft version on Zenodo. Dry run unless --confirm is given
+discard       deletes a draft that the draft command made. Dry run unless --confirm is given
 publish       publishes a draft, after a person types its number in a terminal
 refresh-site  writes registry-ui/public/archive.json from the newest version. Needs no token
 
@@ -27,16 +29,16 @@ export
   --allow-invalid         list entries that do not follow the schema instead of stopping
   --allow-sample          allow the invented entries of a development database
 
-status, draft, publish
+status, draft, discard, publish
   --export <folder>       the export to use (default: the newest)
   --sandbox               use sandbox.zenodo.org, with --sandbox-concept
   --sandbox-concept <n>   the record on the sandbox
 
-draft, publish
+draft, discard, publish
   --token-file <path>     mode 600 file with the token (default secrets/zenodo_token)
   --confirm               write to Zenodo
   --force                 draft only: go on although nothing changed, or entries are gone
-  --draft <n>             publish only: the number of the draft`;
+  --draft <n>             discard and publish: the number of the draft`;
 
 const text = { type: 'string' } as const;
 const flag = { type: 'boolean', default: false } as const;
@@ -113,6 +115,19 @@ async function main(): Promise<number> {
         force: o.force,
       });
       return EXIT.ok;
+    }
+    case 'discard': {
+      const o = read(args, { ...WRITE, draft: text });
+      const site = siteOf(o);
+      const token = readToken(site, o['token-file']);
+      return runDiscard({
+        ...run,
+        site,
+        token,
+        dir: dirOf(o.export),
+        draft: o.draft ?? '',
+        confirm: o.confirm,
+      });
     }
     case 'publish': {
       const o = read(args, { ...WRITE, draft: text });

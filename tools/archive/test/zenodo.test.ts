@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
+import { runDiscard } from '../discard';
 import { runDraft } from '../draft';
 import type { DraftOptions } from '../draft';
 import { runExport } from '../export';
@@ -312,6 +313,52 @@ describe('draft', () => {
       assert.match(err.message, /failed with status 403/);
       return !err.message.includes(TOKEN);
     });
+  });
+});
+
+describe('discard', () => {
+  it('deletes its own draft, so that a newer export can be drafted', async () => {
+    const t = await setUp();
+    const first = await t.exported();
+    const id = (await t.draft(first))!;
+    const discard = (confirm: boolean) =>
+      runDiscard({
+        site: t.zenodo.site,
+        dir: first,
+        draft: id,
+        token: TOKEN,
+        confirm,
+        print: t.out.print,
+        retryMs: 1,
+      });
+    assert.equal(await discard(false), 0);
+    assert.ok(t.zenodo.get(id));
+    await assert.rejects(t.draft(await t.exported(), { force: true }), /already open/);
+    assert.equal(await discard(true), 0);
+    assert.equal(t.zenodo.get(id), undefined);
+    assert.equal(existsSync(join(first, DRAFT_NOTE)), false);
+    assert.ok(await t.draft(await t.exported(), { force: true }));
+  });
+
+  it('leaves alone a draft it did not make, and anything published', async () => {
+    const t = await setUp();
+    const dir = await t.exported();
+    const id = (await t.draft(dir))!;
+    const discard = (draft: string, where = dir) =>
+      runDiscard({
+        site: t.zenodo.site,
+        dir: where,
+        draft,
+        token: TOKEN,
+        confirm: true,
+        print: t.out.print,
+        retryMs: 1,
+      });
+    await assert.rejects(discard(t.old.id), /was not made from this export/);
+    await assert.rejects(discard(id, await t.exported()), /was not made from this export/);
+    await t.publish(dir, id, { askPerson: async () => undefined });
+    await assert.rejects(discard(id), /published, so it stays/);
+    assert.equal(t.zenodo.get(id)!.submitted, true);
   });
 });
 

@@ -28,7 +28,7 @@ export interface PublishOptions {
 }
 
 /** Only a draft that the draft command made from this export, on this computer. */
-function assertOwnDraft({ dir }: LocalExport, site: Site, draft: string): void {
+export function assertOwnDraft({ dir }: LocalExport, site: Site, draft: string): void {
   const path = join(dir, DRAFT_NOTE);
   let note: unknown = null;
   try {
