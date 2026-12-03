@@ -23,6 +23,8 @@ export interface Publication {
   pmid: string;
   pmcid: string;
   tags: string[];
+  /** Author ORCID iDs in the bare form, when Europe PMC or Crossref give them. Never typed. */
+  authorOrcids?: string[];
 }
 
 export type AnswerSource =
@@ -69,6 +71,13 @@ export interface Revision {
   decidedAt?: Date;
   publishedAt?: Date;
   hidden?: { by: Types.ObjectId; at: Date; reason: string };
+  /**
+   * Set when it was sent: other entries for the same paper, released or waiting for review,
+   * whoever sent them. For reviewers only.
+   */
+  possibleDuplicateOf?: Types.ObjectId[];
+  /** The sender ticked that they are an author of the paper. */
+  submitterIsAuthor?: boolean;
   /** Increases on each draft save. A save must name the value it read. */
   rev: number;
 }
@@ -223,6 +232,8 @@ export const revisionSchema = new Schema<Revision>(
     decidedAt: Date,
     publishedAt: Date,
     hidden: actorReason,
+    possibleDuplicateOf: { type: [Schema.Types.ObjectId], default: undefined },
+    submitterIsAuthor: Boolean,
     rev: { type: Number, default: 0 },
   },
   { collection: 'revisions', strict: 'throw', versionKey: false, minimize: false },
@@ -233,3 +244,4 @@ revisionSchema.index(
   { unique: true, partialFilterExpression: { versionNumber: { $exists: true } } },
 );
 revisionSchema.index({ state: 1, submittedAt: 1 });
+revisionSchema.index({ 'publication.authorOrcids': 1 }, { sparse: true });

@@ -21,6 +21,7 @@ export const MODELS: { name: string; schema: Schema<any> }[] = [
   { name: m.COPILOT_RUN_MODEL, schema: m.copilotRunSchema },
   { name: m.COPILOT_ANSWERS_MODEL, schema: m.copilotAnswersSchema },
   { name: m.SPEND_DAY_MODEL, schema: m.spendDaySchema },
+  { name: m.CLAIM_REQUEST_MODEL, schema: m.claimRequestSchema },
 ];
 
 export const CONNECTION_OPTIONS = {

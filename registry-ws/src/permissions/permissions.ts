@@ -26,7 +26,8 @@ export type Action =
   | 'journal.manage'
   | 'grant.manage'
   | 'account.manage'
-  | 'audit.read';
+  | 'audit.read'
+  | 'claim.review';
 
 export interface Actor {
   accountId: string;
@@ -60,6 +61,7 @@ const ADMIN_ONLY: ReadonlySet<Action> = new Set([
   'grant.manage',
   'account.manage',
   'audit.read',
+  'claim.review',
 ]);
 const OWNER: ReadonlySet<Action> = new Set([
   'entry.readUnpublished',

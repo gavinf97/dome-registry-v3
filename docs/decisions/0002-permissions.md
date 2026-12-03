@@ -13,6 +13,7 @@ Date: 2026-11-30. Status: accepted. The code is `registry-ws/src/permissions/per
 | Remove or restore an entry | May ask | No | Yes |
 | Lock, transfer, change journal, assign | No | No | Yes |
 | Manage journals, grants and accounts | No | No | Yes |
+| Decide on a request to take over an entry | No | No | Yes |
 | Purge, with a tombstone | No | No | Yes |
 
 - A draft that was never sent is seen by its author and admins only. Once sent, its curators keep seeing it, also when it goes back to draft. Approved as a first rule on 30 November 2026, to be reviewed.

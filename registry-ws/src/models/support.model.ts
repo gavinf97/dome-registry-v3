@@ -123,6 +123,23 @@ export interface SpendDay {
   reservedUsd: number;
 }
 
+export const CLAIM_REQUEST_STATES = ['open', 'approved', 'declined'] as const;
+export type ClaimRequestState = (typeof CLAIM_REQUEST_STATES)[number];
+
+/** A person asks an admin to give them an entry they cannot claim themselves. */
+export interface ClaimRequest {
+  _id: Types.ObjectId;
+  entryId: Types.ObjectId;
+  requestedBy: Types.ObjectId;
+  message: string;
+  state: ClaimRequestState;
+  createdAt: Date;
+  decidedBy?: Types.ObjectId;
+  decidedAt?: Date;
+  /** Given when the request is declined. */
+  reason?: string;
+}
+
 export const SESSION_MODEL = 'Session';
 export const API_TOKEN_MODEL = 'ApiToken';
 export const AUDIT_MODEL = 'AuditEvent';
@@ -131,6 +148,7 @@ export const MAIL_MODEL = 'MailJob';
 export const COPILOT_RUN_MODEL = 'CopilotRun';
 export const COPILOT_ANSWERS_MODEL = 'CopilotAnswers';
 export const SPEND_DAY_MODEL = 'SpendDay';
+export const CLAIM_REQUEST_MODEL = 'ClaimRequest';
 
 const id = Schema.Types.ObjectId;
 const opts = (collection: string) => ({ collection, strict: 'throw', versionKey: false }) as const;
@@ -265,3 +283,23 @@ export const spendDaySchema = new Schema<SpendDay>(
   { _id: String, reservedUsd: { type: Number, default: 0 } },
   opts('spend_days'),
 );
+
+export const claimRequestSchema = new Schema<ClaimRequest>(
+  {
+    entryId: { type: id, required: true },
+    requestedBy: { type: id, required: true },
+    message: { type: String, default: '' },
+    state: { type: String, enum: CLAIM_REQUEST_STATES, default: 'open' },
+    createdAt: { type: Date, required: true },
+    decidedBy: id,
+    decidedAt: Date,
+    reason: String,
+  },
+  opts('claim_requests'),
+);
+// One open request for each person and entry.
+claimRequestSchema.index(
+  { requestedBy: 1, entryId: 1 },
+  { unique: true, partialFilterExpression: { state: 'open' } },
+);
+claimRequestSchema.index({ state: 1, createdAt: -1 });

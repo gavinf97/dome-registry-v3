@@ -39,6 +39,7 @@ const TABLE: [Action, boolean, boolean, boolean, boolean, boolean][] = [
   ['grant.manage', false, false, false, true, false],
   ['account.manage', false, false, false, true, false],
   ['audit.read', false, false, false, true, false],
+  ['claim.review', false, false, false, true, false],
 ];
 
 describe('permission table', () => {
