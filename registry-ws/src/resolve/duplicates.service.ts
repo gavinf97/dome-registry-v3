@@ -3,8 +3,12 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { APP_CONFIG } from '../config/configuration';
 import type { AppConfig } from '../config/configuration';
+import { authorOrcidsOf } from '../entries/text';
 import { ENTRY_MODEL, REVISION_MODEL } from '../models';
 import type { Entry, Revision } from '../models';
+import { relationTo } from '../permissions/claims';
+import { People } from '../seams';
+import type { DuplicateDto } from './dto';
 import type { NormalisedIds } from './identifiers';
 
 const MAX_DUPLICATES = 20;
@@ -16,9 +20,10 @@ export class DuplicatesService {
     @InjectModel(ENTRY_MODEL) private readonly entries: Model<Entry>,
     @InjectModel(REVISION_MODEL) private readonly revisions: Model<Revision>,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly people: People,
   ) {}
 
-  async find(ids: NormalisedIds, accountId: string): Promise<{ id: string; title: string }[]> {
+  async find(ids: NormalisedIds, accountId: string): Promise<DuplicateDto[]> {
     const same = (['doi', 'pmid', 'pmcid'] as const).flatMap((field) =>
       ids[field] ? [{ [`normalised.${field}`]: { $eq: ids[field] } }] : [],
     );
@@ -34,7 +39,9 @@ export class DuplicatesService {
           { purgedAt: null },
         ],
       })
-      .select('shortid ownerId publishedRevisionId workingRevisionId withdrawn')
+      .select(
+        'shortid ownerId publishedRevisionId workingRevisionId withdrawn locked legacy.ownerOrcid',
+      )
       .sort({ createdAt: 1, _id: 1 })
       .limit(MAX_DUPLICATES)
       .maxTimeMS(this.config.mongo.maxTimeMs)
@@ -42,23 +49,40 @@ export class DuplicatesService {
     if (rows.length === 0) return [];
 
     const shown = rows.map((row) => ({
-      id: row.shortid,
+      row,
       // Another person's working copy is never read, even when their entry is published.
       revision:
         (row.ownerId?.equals(owner) ? row.workingRevisionId : null) ?? row.publishedRevisionId,
     }));
-    const titles = await this.revisions
-      .find({ _id: { $in: shown.map((s) => s.revision).filter((id) => id !== null) } })
-      .select('publication.title')
-      .limit(MAX_DUPLICATES)
-      .maxTimeMS(this.config.mongo.maxTimeMs)
-      .lean<Revision[]>();
-    const byId = new Map(titles.map((r) => [String(r._id), r.publication?.title]));
-    return shown.flatMap(({ id, revision }) => {
+    const [revisions, orcid] = await Promise.all([
+      this.revisions
+        .find({ _id: { $in: shown.map((s) => s.revision).filter((id) => id !== null) } })
+        .select('publication.title publication.authorOrcids')
+        .limit(MAX_DUPLICATES)
+        .maxTimeMS(this.config.mongo.maxTimeMs)
+        .lean<Revision[]>(),
+      this.people.verifiedOrcid(accountId),
+    ]);
+    const byId = new Map(revisions.map((r) => [String(r._id), r.publication]));
+    return shown.flatMap(({ row, revision }) => {
       // An entry with neither pointer is a discarded draft.
       if (!revision) return [];
-      const title = byId.get(String(revision));
-      return [{ id, title: typeof title === 'string' && title ? title : 'Untitled entry' }];
+      const publication = byId.get(String(revision));
+      const title = publication?.title;
+      const relation = relationTo(accountId, orcid, {
+        ownerId: row.ownerId ? String(row.ownerId) : null,
+        locked: Boolean(row.locked),
+        purged: false,
+        v1OwnerOrcid: row.legacy?.ownerOrcid,
+        authorOrcids: authorOrcidsOf(publication),
+      });
+      return [
+        {
+          id: row.shortid,
+          title: typeof title === 'string' && title ? title : 'Untitled entry',
+          relation,
+        },
+      ];
     });
   }
 }

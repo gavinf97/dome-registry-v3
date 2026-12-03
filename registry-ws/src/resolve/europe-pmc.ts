@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { HttpClient, UpstreamUnavailable } from './http-client';
-import { Identifier, normaliseDoi, normalisePmcid, normalisePmid } from './identifiers';
+import {
+  Identifier,
+  normaliseDoi,
+  normaliseOrcids,
+  normalisePmcid,
+  normalisePmid,
+} from './identifiers';
 import { array, Json, line, object, parseObject, title } from './json';
 import { MAX, Paper } from './paper';
 
@@ -8,6 +14,7 @@ const TIMEOUT_MS = 12_000;
 const SEARCH_BYTES = 4_000_000;
 const XML_BYTES = 12_000_000;
 const FULL_TEXT_TIMEOUT_MS = 20_000;
+const MAX_AUTHORS = 500;
 
 /** Published record first, then the PMC copy, then the preprint. */
 const SOURCES = ['MED', 'PMC', 'PPR'];
@@ -99,6 +106,7 @@ export function toPaper(r: Json): Paper | null {
   const nlmId = line(journal?.nlmid, 20);
   const licence = line(r.license, MAX.licence).toLowerCase();
   const openAccess = r.isOpenAccess === 'Y';
+  const authorOrcids = orcidsOf(r);
   return {
     publication: {
       title: name,
@@ -109,6 +117,7 @@ export function toPaper(r: Json): Paper | null {
       pmid: pmid ?? '',
       pmcid: pmcid ?? '',
       tags: [],
+      ...(authorOrcids.length ? { authorOrcids } : {}),
     },
     ids: { ...(doi && { doi }), ...(pmid && { pmid }), ...(pmcid && { pmcid }) },
     preprint,
@@ -119,6 +128,17 @@ export function toPaper(r: Json): Paper | null {
     ...(licence ? { licence } : {}),
     fullText: openAccess && r.inEPMC === 'Y' && pmcid !== undefined,
   };
+}
+
+/** The ORCID iDs in `authorList`, where the record gives them. */
+function orcidsOf(r: Json): string[] {
+  const authors = array(object(r.authorList)?.author, MAX_AUTHORS);
+  return normaliseOrcids(
+    authors.map((a) => {
+      const id = object(object(a)?.authorId);
+      return id?.type === 'ORCID' ? id.value : undefined;
+    }),
+  );
 }
 
 function year(value: unknown): string {

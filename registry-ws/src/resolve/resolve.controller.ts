@@ -60,7 +60,9 @@ export class ResolveController {
       throw new NotFoundException(
         'We could not find this paper in Europe PMC or Crossref, so check the identifier or enter the details by hand.',
       );
-    const { publication, journalId, journalStatus, openAccess, licence, fullText } = found;
+    const { publication: full, journalId, journalStatus, openAccess, licence, fullText } = found;
+    // Author iDs are stored with the entry and are not part of this answer.
+    const { authorOrcids: _ids, ...publication } = full;
     return {
       publication,
       ...(journalId ? { journalRef: { id: journalId, name: publication.journal } } : {}),

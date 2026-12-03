@@ -2,6 +2,8 @@
  * The one place where paper identifiers are read and put into a single form. Everything here is a
  * pure function. A web address a person gives is only read for an identifier and is never opened.
  */
+import { isOrcid } from '../accounts/orcid';
+
 export type Identifier =
   | { kind: 'doi'; value: string }
   | { kind: 'pmid'; value: string }
@@ -10,6 +12,7 @@ export type Identifier =
   | { kind: 'ppr'; value: string };
 
 const MAX_INPUT = 2000;
+const MAX_ORCIDS = 200;
 const MAX_DOI = 300;
 /** No white space, quotes, backslash, or the characters that end a DOI in running text. */
 const DOI = /10\.\d{4,9}(?:\.\d+)*\/[^\s"'`\\{}|^]+/;
@@ -56,6 +59,22 @@ export function normalisePmcid(text: unknown): string | undefined {
   }
   const id = parseIdentifier(text);
   return id?.kind === 'pmcid' ? id.value : undefined;
+}
+
+/** An ORCID iD in the bare form, from a bare iD or an orcid.org address. */
+export function normaliseOrcid(text: unknown): string | undefined {
+  if (typeof text !== 'string' || text.length > 100) return undefined;
+  const match = /^\s*(?:https?:\/\/(?:www\.)?orcid\.org\/)?(\d{4}-\d{4}-\d{4}-\d{3}[\dXx])\/?\s*$/.exec(
+    text,
+  );
+  const id = match?.[1]?.toUpperCase();
+  return isOrcid(id) ? id : undefined;
+}
+
+/** Each iD once, in the order given, up to `max`. */
+export function normaliseOrcids(values: unknown[], max = MAX_ORCIDS): string[] {
+  const ids = values.map(normaliseOrcid).filter((id): id is string => id !== undefined);
+  return [...new Set(ids)].slice(0, max);
 }
 
 export interface NormalisedIds {

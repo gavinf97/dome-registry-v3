@@ -134,4 +134,15 @@ export abstract class People {
   abstract contact(
     id: Types.ObjectId,
   ): Promise<{ email: string; alerts: 'immediate' | 'daily' | 'off' } | null>;
+  /** The iD of a direct ORCID login with a valid signature, or null. Decision 0009. */
+  abstract verifiedOrcid(accountId: string): Promise<string | null>;
+}
+
+/** Provided by src/entries. The admin transfer, with its checks and its trail. */
+export abstract class OwnershipTransfer {
+  abstract transfer(
+    actor: Actor,
+    shortid: string,
+    input: { accountId: string; reason: string },
+  ): Promise<object>;
 }

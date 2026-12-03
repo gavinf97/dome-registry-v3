@@ -32,7 +32,12 @@ export class SubmitWriter {
     );
     // First, so that a crash cannot leave a submitted entry that its curators cannot see.
     const sentAt = await this.tools.store.markSent(entry._id);
-    const submitted = await this.markSubmitted(entry, checked.revision);
+    // Reviewers see other entries for the paper, also ones the sender may not see. Decision 0009.
+    const duplicates = {
+      possibleDuplicateOf: await this.tools.store.possibleDuplicates(entry),
+      submitterIsAuthor: input.submitterIsAuthor === true,
+    };
+    const submitted = await this.markSubmitted(entry, checked.revision, duplicates);
     entry = { ...submitted.entry, sentAt };
     await this.tools.record(actor, 'entry.submit', entry, 'submitted', {
       revisionId: submitted.revision._id,
@@ -75,9 +80,11 @@ export class SubmitWriter {
   private async markSubmitted(
     entry: Entry,
     revision: Revision,
+    duplicates: Pick<Revision, 'possibleDuplicateOf' | 'submitterIsAuthor'>,
   ): Promise<{ entry: Entry; revision: Revision }> {
     const now = new Date();
     const submission = {
+      ...duplicates,
       state: 'submitted' as const,
       changeNote: revision.changeNote,
       publication: revision.publication,

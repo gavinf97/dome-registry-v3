@@ -12,7 +12,7 @@ import type { CorrectInput, MessageInput, PublishInput, VersionInput } from './e
 import { JournalAssigner } from './journal-assigner';
 import { mergePublication } from './publication-input';
 import { Publisher } from './publisher';
-import { clean, fullContent, fullPublication } from './text';
+import { clean, fullContent, storedPublication } from './text';
 import { idOf, WriterTools } from './writer-tools';
 
 /** The decisions of curators and admins. */
@@ -167,7 +167,7 @@ export class ReviewWriter {
     input: CorrectInput,
   ): Pick<Revision, 'publication' | 'content' | 'details' | 'provenance'> {
     const before = {
-      publication: fullPublication(base.publication),
+      publication: storedPublication(base.publication),
       content: fullContent(base.content),
       details: fullDetails(base.details),
     };

@@ -1,3 +1,4 @@
+import { isOrcid } from '../accounts/orcid';
 import type { Publication } from '../models';
 import { DOME_FIELDS, DOME_SECTIONS, DomeContent } from '../scoring/fields';
 
@@ -28,6 +29,23 @@ export function fullPublication(stored: Partial<Publication> | undefined): Publi
     pmcid: asText(p.pmcid),
     tags: Array.isArray(p.tags) ? p.tags.filter((t) => typeof t === 'string') : [],
   };
+}
+
+/** The author ORCID iDs stored with a publication. Never typed by a person. */
+export function authorOrcidsOf(stored: Partial<Publication> | undefined): string[] {
+  const ids = stored?.authorOrcids;
+  return Array.isArray(ids) ? ids.filter((id) => isOrcid(id)) : [];
+}
+
+/** The publication with these author iDs, or without the field when there are none. */
+export function withAuthorOrcids(publication: Publication, ids: readonly string[]): Publication {
+  const { authorOrcids: _old, ...rest } = publication;
+  return ids.length ? { ...rest, authorOrcids: [...ids] } : rest;
+}
+
+/** Every field present, and the author iDs kept for the next revision. Not for views. */
+export function storedPublication(stored: Partial<Publication> | undefined): Publication {
+  return withAuthorOrcids(fullPublication(stored), authorOrcidsOf(stored));
 }
 
 /** The 21 answers and nothing else. */
