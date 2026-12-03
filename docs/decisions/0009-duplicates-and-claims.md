@@ -21,4 +21,5 @@ A paper may get a second entry when someone does not know about the first, or wh
 - Every other claim is a request for an admin to decide. A signed-in person may have one open request for each entry. The request holds a short message.
 - The new action `claim.review` is for admins only. The admin page "Claim requests" shows, for each request, the person's name, their verified ORCID iD or that they have none, the paper's authors, whether the person's surname appears in them, whether their iD is one of the paper's iDs or the one the first Registry recorded, and the current owner. The matches are hints for a person and decide nothing.
 - Approving uses the admin transfer, so the trail records `transferred` with the request in its reason. Declining records a short reason. The person sees the state of each request on their account page.
+- A person's requests are in their data export. When they delete their account, their open requests go, and answered ones stay with the account id, which names nobody.
 - No email is sent about claim requests yet. Admins see the open count on the page.
