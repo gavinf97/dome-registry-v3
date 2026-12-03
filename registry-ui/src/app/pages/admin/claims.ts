@@ -103,7 +103,7 @@ import { AdminDesk } from './desk';
                   an entry that no longer exists
                 }
                 @if (r.reason) {
-                  <span class="muted"> - {{ r.reason }}</span>
+                  <span class="muted">, with the reason "{{ r.reason }}"</span>
                 }
               </li>
             }

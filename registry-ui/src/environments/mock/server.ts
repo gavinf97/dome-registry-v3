@@ -452,7 +452,13 @@ const routes: [string, RegExp, Handler][] = [
           : { title: b.publication?.title ?? '', authors: '', journal: '', year: '', doi: '', pmid: '', pmcid: '', tags: [] },
         content: emptyContent(), details: {}, detailsVersion: '0.1.0', provenance: {}, score: scoreOf(emptyContent()), changeNote: '',
         journalRef: b.identifier ? { id: journals[0].id, name: journals[0].name } : undefined,
-        journalSource: 'identifier', duplicates: [], problems: [], can: {}, messages: [],
+        journalSource: 'identifier', problems: [], can: {}, messages: [],
+        duplicates: /duplicate/.test(b.identifier ?? '')
+          ? [
+              { id: 'kq7m2xd0aa', title: entries[0].detail.title, relation: 'other' },
+              { id: 'c2t9ph1vwa', title: findEntry('c2t9ph1vwa').detail.title, relation: 'claimable' },
+            ]
+          : [],
       },
     };
     workings.push(w);

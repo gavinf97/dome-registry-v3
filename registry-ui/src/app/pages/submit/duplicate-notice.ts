@@ -36,7 +36,7 @@ let next = 0;
                   }
                   @default {
                     @if (asked().has(d.id)) {
-                      <p role="status">Request sent - your account page shows when an admin answers</p>
+                      <p role="status">Request sent, and your account page shows when an admin answers</p>
                     } @else if (asking() === d.id) {
                       <form (submit)="ask($event, d.id)">
                         <div class="field">
