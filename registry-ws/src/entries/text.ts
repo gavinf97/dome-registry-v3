@@ -39,7 +39,8 @@ export function authorOrcidsOf(stored: Partial<Publication> | undefined): string
 
 /** The publication with these author iDs, or without the field when there are none. */
 export function withAuthorOrcids(publication: Publication, ids: readonly string[]): Publication {
-  const { authorOrcids: _old, ...rest } = publication;
+  const rest = { ...publication };
+  delete rest.authorOrcids;
   return ids.length ? { ...rest, authorOrcids: [...ids] } : rest;
 }
 

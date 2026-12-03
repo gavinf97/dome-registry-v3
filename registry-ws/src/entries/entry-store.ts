@@ -292,9 +292,7 @@ export class EntryStore {
           .lean<Pick<Revision, '_id' | 'entryId'>[]>()
       : [];
     const sent = new Set(waiting.map((r) => String(r.entryId)));
-    return others
-      .filter((o) => released.includes(o) || sent.has(String(o._id)))
-      .map((o) => o._id);
+    return others.filter((o) => released.includes(o) || sent.has(String(o._id))).map((o) => o._id);
   }
 
   /** Title and author iDs of revisions that are not hidden. */

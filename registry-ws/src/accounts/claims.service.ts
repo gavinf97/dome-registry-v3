@@ -144,4 +144,3 @@ export class ClaimsService {
     return verifiedOrcidOf(this.config.signingKey, row);
   }
 }
-

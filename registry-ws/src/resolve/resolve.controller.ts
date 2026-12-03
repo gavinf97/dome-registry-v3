@@ -62,7 +62,8 @@ export class ResolveController {
       );
     const { publication: full, journalId, journalStatus, openAccess, licence, fullText } = found;
     // Author iDs are stored with the entry and are not part of this answer.
-    const { authorOrcids: _ids, ...publication } = full;
+    const publication = { ...full };
+    delete publication.authorOrcids;
     return {
       publication,
       ...(journalId ? { journalRef: { id: journalId, name: publication.journal } } : {}),

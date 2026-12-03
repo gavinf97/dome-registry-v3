@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment -- response bodies are untyped */
+/* eslint-disable @typescript-eslint/no-unsafe-member-access -- response bodies are untyped */
 import { Global, Module } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { ClaimRequestsController } from '../accounts/claim-requests.controller';
@@ -58,6 +58,13 @@ describe('duplicates and claims', () => {
     h.resolver.papers.set(doi, resolved);
     return doi;
   };
+  type Body = { body: unknown };
+  type Row = { id: string; state: string; entry: { id: string } };
+  const items = (res: Body) => (res.body as { items: { id: string }[] }).items;
+  const duplicatesOf = (res: Body) =>
+    (res.body as { duplicates: { id: string; relation: string }[] }).duplicates;
+  const rows = (res: Body) => res.body as Row[];
+  const rows1 = (res: Body) => res.body as Row;
   const accounts = () => h.db.model(ACCOUNT_MODEL);
   const requests = () => h.db.model<ClaimRequest>(CLAIM_REQUEST_MODEL);
 
@@ -177,7 +184,7 @@ describe('duplicates and claims', () => {
       const { id, rev } = await draftAs('stranger', doi);
       await h.writer.submit(h.actors.stranger, id, { rev, submitterIsAuthor: true });
       const queue = await h.as('curator').get('/queue?duplicate=true&limit=100').expect(200);
-      const item = queue.body.items.find((i: { id: string }) => i.id === id);
+      const item = items(queue).find((i) => i.id === id);
       expect(item).toMatchObject({
         possibleDuplicate: true,
         submitterIsAuthor: true,
@@ -199,10 +206,10 @@ describe('duplicates and claims', () => {
       // The other entry moves to another paper after the mark was made.
       await h.entries.updateOne({ shortid: released }, { $set: { 'normalised.doi': paper() } });
       const marked = await h.as('curator').get('/queue?duplicate=true&limit=100').expect(200);
-      const item = marked.body.items.find((i: { id: string }) => i.id === id);
+      const item = items(marked).find((i) => i.id === id);
       expect(item).toMatchObject({ possibleDuplicate: true, duplicateOf: [{ id: released }] });
       const plain = await h.as('curator').get('/queue?duplicate=false&limit=100').expect(200);
-      expect(plain.body.items.map((i: { id: string }) => i.id)).not.toContain(id);
+      expect(items(plain).map((i) => i.id)).not.toContain(id);
     });
 
     it('shows a curator of another journal nothing of the entry', async () => {
@@ -211,7 +218,7 @@ describe('duplicates and claims', () => {
       const { id, rev } = await draftAs('stranger', doi);
       await h.writer.submit(h.actors.stranger, id, { rev });
       const queue = await h.as('otherCurator').get('/queue?limit=100').expect(200);
-      expect(queue.body.items.map((i: { id: string }) => i.id)).not.toContain(id);
+      expect(items(queue).map((i) => i.id)).not.toContain(id);
       await h.as('otherCurator').get(`/reviewing/${id}`).expect(404);
     });
   });
@@ -225,15 +232,11 @@ describe('duplicates and claims', () => {
       await verify('stranger', ORCID);
       const { id } = await draftAs('stranger', doi);
       const res = await h.as('stranger').get(`/entries/${id}/working`).expect(200);
-      const relation = Object.fromEntries(
-        res.body.duplicates.map((d: { id: string; relation: string }) => [d.id, d.relation]),
-      );
+      const relation = Object.fromEntries(duplicatesOf(res).map((d) => [d.id, d.relation]));
       expect(relation).toEqual({ [own]: 'own', [free]: 'claimable', [taken]: 'other' });
       await unverify('stranger');
       const after = await h.as('stranger').get(`/entries/${id}/working`).expect(200);
-      expect(after.body.duplicates.find((d: { id: string }) => d.id === free).relation).toBe(
-        'other',
-      );
+      expect(duplicatesOf(after).find((d) => d.id === free)?.relation).toBe('other');
     });
   });
 
@@ -293,7 +296,7 @@ describe('duplicates and claims', () => {
       });
       await h.as('stranger').post('/account/claims/requests', { entryId: id }).expect(409);
       const mine = await h.as('stranger').get('/account/claims/requests').expect(200);
-      expect(mine.body.map((r: { entry: { id: string } }) => r.entry.id)).toContain(id);
+      expect(rows(mine).map((r) => r.entry.id)).toContain(id);
       expect(
         await requests().countDocuments({ state: 'open', entryId: (await h.entry(id))._id }),
       ).toBe(1);
@@ -344,7 +347,7 @@ describe('duplicates and claims', () => {
       await verify('stranger', ORCID);
       const made = await h.as('stranger').post('/account/claims/requests', { entryId: id });
       const list = await h.as('admin').get('/admin/claim-requests?state=open').expect(200);
-      const row = list.body.find((r: { id: string }) => r.id === made.body.id);
+      const row = rows(list).find((r) => r.id === rows1(made).id);
       expect(row).toMatchObject({
         state: 'open',
         requester: { id: h.actors.stranger.accountId, name: 'Ada Example', orcid: ORCID },
@@ -357,7 +360,7 @@ describe('duplicates and claims', () => {
       });
       await unverify('stranger');
       const again = await h.as('admin').get('/admin/claim-requests').expect(200);
-      expect(again.body.find((r: { id: string }) => r.id === made.body.id)).toMatchObject({
+      expect(rows(again).find((r) => r.id === rows1(made).id)).toMatchObject({
         requester: { orcid: null },
         hints: { orcidInAuthors: false },
       });
@@ -386,7 +389,7 @@ describe('duplicates and claims', () => {
         .patch(`/admin/claim-requests/${made.body.id}`, { state: 'declined', reason: 'x' })
         .expect(409);
       const mine = await h.as('stranger').get('/account/claims/requests').expect(200);
-      expect(mine.body.find((r: { id: string }) => r.id === made.body.id).state).toBe('approved');
+      expect(rows(mine).find((r) => r.id === rows1(made).id)?.state).toBe('approved');
     });
 
     it('declining needs a reason, which the person sees, and leaves the owner', async () => {
@@ -400,7 +403,7 @@ describe('duplicates and claims', () => {
       expect(res.body).toMatchObject({ state: 'declined', reason });
       expect(String((await h.entry(id)).ownerId)).toBe(h.actors.owner.accountId);
       const mine = await h.as('stranger').get('/account/claims/requests').expect(200);
-      expect(mine.body.find((r: { id: string }) => r.id === made.body.id)).toMatchObject({
+      expect(rows(mine).find((r) => r.id === rows1(made).id)).toMatchObject({
         state: 'declined',
         reason,
       });

@@ -93,7 +93,9 @@ export class ReviewingService {
       locked: head.locked,
       copilotWarnings: explain(warnings),
       ...(assignedTo ? { assignedTo } : {}),
-      ...(marked ? { duplicateMark: { submitterIsAuthor: working.submitterIsAuthor === true } } : {}),
+      ...(marked
+        ? { duplicateMark: { submitterIsAuthor: working.submitterIsAuthor === true } }
+        : {}),
       can: Object.fromEntries(
         ACTIONS.map((action) => [
           action,

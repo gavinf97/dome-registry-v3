@@ -38,6 +38,7 @@ export class AccountsService {
     @InjectModel(m.NOTE_MODEL) private readonly notes: Model<m.Note>,
     @InjectModel(m.JOURNAL_GRANT_MODEL) private readonly grants: Model<m.JournalGrant>,
     @InjectModel(m.JOURNAL_REQUEST_MODEL) private readonly requests: Model<m.JournalRequest>,
+    @InjectModel(m.CLAIM_REQUEST_MODEL) private readonly claimRequests: Model<m.ClaimRequest>,
     @InjectModel(m.COPILOT_RUN_MODEL) private readonly runs: Model<m.CopilotRun>,
     @InjectModel(m.AUDIT_MODEL) private readonly events: Model<m.AuditEvent>,
     @InjectModel(m.MAIL_MODEL) private readonly mail: Model<m.MailJob>,
@@ -232,6 +233,11 @@ export class AccountsService {
         { requestedBy: id },
         { _id: 0, name: 1, issn: 1, url: 1, state: 1, createdAt: 1 },
       ),
+      claimRequests: await list(
+        this.claimRequests,
+        { requestedBy: id },
+        { _id: 0, entryId: 1, message: 1, state: 1, createdAt: 1, decidedAt: 1, reason: 1 },
+      ),
       copilotRuns: await list(
         this.runs,
         { accountId: id },
@@ -280,6 +286,8 @@ export class AccountsService {
       )
       .maxTimeMS(time);
     await this.sessions.deleteMany({ accountId: id }).maxTimeMS(time);
+    // An open request to take over an entry could only give it to an account that is gone.
+    await this.claimRequests.deleteMany({ requestedBy: id, state: 'open' }).maxTimeMS(time);
     await this.record(actor, 'account.deleted');
   }
 

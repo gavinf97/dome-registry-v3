@@ -561,7 +561,7 @@ describe('Entry routes', () => {
       });
       expect(mine.duplicates).toEqual([]);
       const second = await h.writer.create(owner, { publication: { doi: '10.1000/dup' } });
-      expect(second.duplicates).toEqual([{ id: mine.id, title: 'Mine' }]);
+      expect(second.duplicates).toEqual([{ id: mine.id, title: 'Mine', relation: 'own' }]);
       expect(JSON.stringify(second)).not.toContain(secret.id);
 
       const shown = await h.published();

@@ -401,8 +401,6 @@ describe('author ORCID iDs', () => {
     const record = JSON.parse(fixture('epmc-article.json')) as {
       resultList: { result: Record<string, unknown>[] };
     };
-    expect(epmcPaper(record.resultList.result[0]!)?.publication).not.toHaveProperty(
-      'authorOrcids',
-    );
+    expect(epmcPaper(record.resultList.result[0]!)?.publication).not.toHaveProperty('authorOrcids');
   });
 });

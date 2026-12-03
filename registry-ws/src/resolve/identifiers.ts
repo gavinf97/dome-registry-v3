@@ -64,9 +64,8 @@ export function normalisePmcid(text: unknown): string | undefined {
 /** An ORCID iD in the bare form, from a bare iD or an orcid.org address. */
 export function normaliseOrcid(text: unknown): string | undefined {
   if (typeof text !== 'string' || text.length > 100) return undefined;
-  const match = /^\s*(?:https?:\/\/(?:www\.)?orcid\.org\/)?(\d{4}-\d{4}-\d{4}-\d{3}[\dXx])\/?\s*$/.exec(
-    text,
-  );
+  const match =
+    /^\s*(?:https?:\/\/(?:www\.)?orcid\.org\/)?(\d{4}-\d{4}-\d{4}-\d{3}[\dXx])\/?\s*$/.exec(text);
   const id = match?.[1]?.toUpperCase();
   return isOrcid(id) ? id : undefined;
 }

@@ -144,7 +144,10 @@ export class DraftWriter {
     );
     const assignment = await this.journals.fromTyped(typed);
     const publication = { ...typed, journal: assignment.journalName };
-    return { publication: withAuthorOrcids(publication, assignment.authorOrcids ?? []), assignment };
+    return {
+      publication: withAuthorOrcids(publication, assignment.authorOrcids ?? []),
+      assignment,
+    };
   }
 
   private async insertEntry(entry: Entry): Promise<Entry> {
