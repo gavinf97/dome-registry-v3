@@ -27,8 +27,10 @@ import {
   emptyContent,
   entries,
   grants,
+  claimRequests,
   journalRequests,
   journals,
+  myClaimRequests,
   people,
   scoreOf,
   tokens,
@@ -225,6 +227,9 @@ function queueItems(): QueueItem[] {
       submitter: w.submitter,
       assignedTo: w.assignedTo,
       duplicates: w.copy.duplicates.length,
+      duplicateOf: w.copy.duplicates.map((d) => ({ id: d.id })),
+      possibleDuplicate: w.copy.state === 'submitted' && w.copy.duplicates.length > 0,
+      ...(w.copy.state === 'submitted' && w.copy.duplicates.length > 0 ? { submitterIsAuthor: false } : {}),
       aiAnswers: Object.values(w.copy.provenance).filter((a) => a.source === 'copilot').length,
       removalRequested: w.withdrawalRequested,
     }));
@@ -393,6 +398,15 @@ const routes: [string, RegExp, Handler][] = [
     return [{ id, title, authors, journal, year, doi, published: true }];
   }],
   ['POST', /^\/api\/account\/claims$/, (r) => ({ claimed: body<{ ids: string[] }>(r).ids, refused: [] })],
+  ['GET', /^\/api\/account\/claims\/requests$/, () => (persona() === 'author' ? clone(myClaimRequests) : [])],
+  ['POST', /^\/api\/account\/claims\/requests$/, (r) => {
+    need();
+    const { entryId } = body<{ entryId: string }>(r);
+    if (myClaimRequests.some((x) => x.entry.id === entryId && x.state === 'open')) throw new Fail(409, 'You already asked to take over this entry, and an admin will answer.');
+    const found = findEntry(entryId).detail;
+    myClaimRequests.unshift({ id: `cr${Date.now()}`, entry: { id: found.id, title: found.title }, state: 'open', createdAt: new Date().toISOString() });
+    return clone(myClaimRequests[0]);
+  }],
   ['GET', /^\/api\/account\/tokens$/, () => clone(tokens)],
   ['POST', /^\/api\/account\/tokens$/, (r) => {
     const { name, days } = body<{ name: string; days: number }>(r);
@@ -418,7 +432,12 @@ const routes: [string, RegExp, Handler][] = [
       journalRef: unlisted || preprint ? undefined : { id: journals[0].id, name: journals[0].name },
       journalStatus: unlisted ? 'unlisted' : preprint ? 'preprint' : 'resolved',
       openAccess: !unlisted, licence: unlisted ? undefined : 'CC BY 4.0', fullText: !unlisted,
-      duplicates: /duplicate/.test(id) ? [{ id: 'kq7m2xd0aa', title: entries[0].detail.title }] : [],
+      duplicates: /duplicate/.test(id)
+        ? [
+            { id: 'kq7m2xd0aa', title: entries[0].detail.title, relation: 'other' },
+            { id: 'c2t9ph1vwa', title: findEntry('c2t9ph1vwa').detail.title, relation: 'claimable' },
+          ]
+        : [],
     };
   }],
   ['POST', /^\/api\/entries$/, (r) => {
@@ -548,6 +567,7 @@ const routes: [string, RegExp, Handler][] = [
       ...(w.withdrawalRequested ? [{ seq: 91, at: w.updatedAt, actor: null, role: 'owner', action: 'removal-requested', changedFields: [], reason: w.withdrawalRequested.reason }] : []),
     ];
     return { working: workingView(w), published: entry?.detail, diff: w.copy.state === 'published' ? [] : diff(entry?.detail, w.copy), notes: clone(w.notes), trail, trailIntact: true, locked: false, copilotWarnings: [{ text: 'The PDF had hidden text that tries to direct AI tools, which was left out, so check every answer against the paper.', pages: [2] }],
+      ...(w.copy.state === 'submitted' && w.copy.duplicates.length ? { duplicateMark: { submitterIsAuthor: false } } : {}),
       can: { ...can, ...(w.copy.state === 'submitted' ? {} : { 'entry.approve': false, 'entry.return': false, 'entry.reject': false }) }, assignedTo: w.assignedTo };
   }],
   ['POST', /^\/api\/reviewing\/([^/]+)\/(approve|return|reject)$/, (r, [, id, action]) => {
@@ -595,7 +615,7 @@ const routes: [string, RegExp, Handler][] = [
     const of = (state: string) => workings.filter((w) => w.copy.state === state).length;
     return {
       entries: { draft: of('draft'), submitted: of('submitted'), rejected: of('rejected'), published: entries.filter((e) => e.detail.status === 'published').length, removed: entries.filter((e) => e.detail.status === 'removed').length, flagged: entries.filter((e) => e.detail.flag).length },
-      oldestWaitingDays: 9, removalRequests: workings.filter((w) => w.withdrawalRequested).length, openJournalRequests: journalRequests.filter((r) => r.state === 'open').length,
+      oldestWaitingDays: 9, removalRequests: workings.filter((w) => w.withdrawalRequested).length, openJournalRequests: journalRequests.filter((r) => r.state === 'open').length, openClaimRequests: claimRequests.filter((r) => r.state === 'open').length,
       accounts: adminAccounts.length, newAccounts30d: 2, suspended: adminAccounts.filter((a) => a.suspended).length, admins: 1, curators: 3,
       activity: entries.flatMap((e) => e.trail.map((t) => ({ ...t, stream: `stream-of-${e.detail.id}`, entry: e.detail.id }))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10),
       copilot: { runsToday: 3, runs30d: 41, failed30d: 2, spentTodayUsd: 0.014, capUsd: 2 },
@@ -608,7 +628,7 @@ const routes: [string, RegExp, Handler][] = [
     const text = (q.get('q') ?? '').toLowerCase();
     let items: QueueItem[] = [
       ...queueItems(),
-      ...entries.filter((e) => !workings.some((w) => w.copy.id === e.detail.id)).map((e) => ({ ...summary(e.detail), status: e.detail.status, submittedAt: null, waitingDays: 0, submitter: e.detail.owner ?? null, duplicates: 0, aiAnswers: 0 })),
+      ...entries.filter((e) => !workings.some((w) => w.copy.id === e.detail.id)).map((e) => ({ ...summary(e.detail), status: e.detail.status, submittedAt: null, waitingDays: 0, submitter: e.detail.owner ?? null, duplicates: 0, duplicateOf: [], possibleDuplicate: false, aiAnswers: 0 })),
     ].filter((i) => i.title.toLowerCase().includes(text) && (!q.get('owner') || i.submitter?.id === q.get('owner')) && (!q.get('journal') || (i.journalRef?.id ?? 'none') === q.get('journal')));
     const counts: Record<string, number> = { flagged: items.filter((i) => i.flag).length, removal_requested: items.filter((i) => i.removalRequested).length };
     for (const i of items) counts[i.status] = (counts[i.status] ?? 0) + 1;
@@ -659,6 +679,16 @@ const routes: [string, RegExp, Handler][] = [
     return clone(grant);
   }],
   ['DELETE', /^\/api\/admin\/grants\/(.+)$/, (_r, [, id]) => { for (const list of Object.values(grants)) for (const g of list) if (g.id === id) { Object.assign(g, { state: 'revoked', valid: false, revokedAt: new Date().toISOString() }); const a = adminAccounts.find((x) => x.id === g.account.id); if (a) a.curatorOf = a.curatorOf.filter((c) => c.id !== g.journalId); } return null; }],
+  ['GET', /^\/api\/admin\/claim-requests$/, (_r, _m, q) => { needAdmin(); return clone(claimRequests.filter((x) => !q.get('state') || x.state === q.get('state'))); }],
+  ['PATCH', /^\/api\/admin\/claim-requests\/(.+)$/, (r, [, id]) => {
+    needAdmin();
+    const b = body<{ state: 'approved' | 'declined'; reason?: string }>(r);
+    const x = claimRequests.find((c) => c.id === id)!;
+    if (x.state !== 'open') throw new Fail(409, 'This request has already been answered, so reload the list.');
+    Object.assign(x, { state: b.state, reason: b.reason, decidedAt: new Date().toISOString(), decidedBy: { id: me()!.id, name: me()!.name } });
+    if (b.state === 'approved' && x.entry) x.entry.owner = { id: x.requester.id, name: x.requester.name };
+    return clone(x);
+  }],
   ['GET', /^\/api\/admin\/journal-requests$/, () => { needAdmin(); return clone(journalRequests.filter((x) => x.state === 'open')); }],
   ['PATCH', /^\/api\/admin\/journal-requests\/(.+)$/, (r, [, id]) => { journalRequests.find((x) => x.id === id)!.state = body<{ state: 'added' }>(r).state; return null; }],
   ['POST', /^\/api\/admin\/entries\/([^/]+)\/assign$/, (r, [, id]) => { const a = adminAccounts.find((x) => x.id === body<{ accountId: string }>(r).accountId); findWorking(id).assignedTo = a ? { id: a.id, name: a.name } : undefined; return null; }],

@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { QueryValue, toParams } from './query';
-import { AdminAccount, AdminAccountDetail, AdminJournal, AdminOverview, AssignResult, AuditEvent, EntryDetail, Grant, JournalKind, JournalRequest, Page, QueuePage, Tombstone } from './types';
+import { AdminAccount, AdminAccountDetail, AdminJournal, AdminOverview, AssignResult, AuditEvent, ClaimRequest, ClaimRequestState, EntryDetail, Grant, JournalKind, JournalRequest, Page, QueuePage, Tombstone } from './types';
 
 export type AdminEvent = AdminOverview['activity'][number];
 /** The activity of one person is sent with the stream of each event, as in the overview. */
@@ -57,6 +57,18 @@ export class AdminApi {
     return this.http.patch<JournalRequest>(`/api/admin/journal-requests/${id}`, {
       state,
       ...(journalId ? { journalId } : {}),
+    });
+  }
+
+  claimRequests(state: ClaimRequestState | 'all') {
+    return this.http.get<ClaimRequest[]>('/api/admin/claim-requests', {
+      params: toParams({ ...(state === 'all' ? {} : { state }), limit: 100 }),
+    });
+  }
+  decideClaimRequest(id: string, state: 'approved' | 'declined', reason: string) {
+    return this.http.patch<ClaimRequest>(`/api/admin/claim-requests/${id}`, {
+      state,
+      ...(reason.trim() ? { reason: reason.trim() } : {}),
     });
   }
 

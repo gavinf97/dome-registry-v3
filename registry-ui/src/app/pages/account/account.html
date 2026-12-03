@@ -140,12 +140,12 @@
 
       <section class="tint-card" aria-labelledby="claims">
         <div class="tint-card-head">
-          <h2 id="claims" class="titled"><i class="icon icon-common icon-archive" aria-hidden="true"></i>Entries from the earlier Registry</h2>
+          <h2 id="claims" class="titled"><i class="icon icon-common icon-archive" aria-hidden="true"></i>Entries you can claim</h2>
         </div>
         <div class="tint-card-body">
           @if (claims.hasValue()) {
             @if (claims.value().length) {
-              <p>These entries list your ORCID iD, so tick the ones that are yours.</p>
+              <p>These entries have no owner and name your ORCID iD, as their first owner or as an author, so tick the ones that are yours.</p>
               @for (entry of claims.value(); track entry.id) {
                 <div class="choice">
                   <input
@@ -169,7 +169,7 @@
                 These are mine
               </button>
             } @else {
-              <p class="muted">No imported entry is waiting for you to claim it.</p>
+              <p class="muted">No entry is waiting for you to claim it.</p>
             }
             @if (claimMessage()) {
               <p role="status" class="after">{{ claimMessage() }}</p>
@@ -177,7 +177,24 @@
           } @else if (claims.error()) {
             <app-load-error [error]="claims.error()" (retry)="claims.reload()" />
           } @else {
-            <app-loading label="Looking for imported entries" [count]="1" />
+            <app-loading label="Looking for entries you can claim" [count]="1" />
+          }
+          @if (claimRequests.hasValue() && claimRequests.value().length) {
+            <h3 class="requests-heading">Your requests to take over an entry</h3>
+            <ul class="plain-list requests">
+              @for (r of claimRequests.value(); track r.id) {
+                <li>
+                  <a [routerLink]="['/review', r.entry.id]">{{ r.entry.title || r.entry.id }}</a>
+                  <p class="field-help">
+                    @switch (r.state) {
+                      @case ('open') { Waiting for a DOME admin since {{ r.createdAt | date: 'd MMM y' }} }
+                      @case ('approved') { Given to you on {{ r.decidedAt | date: 'd MMM y' }} }
+                      @default { Declined{{ r.reason ? ': ' + r.reason : '' }} }
+                    }
+                  </p>
+                </li>
+              }
+            </ul>
           }
         </div>
       </section>

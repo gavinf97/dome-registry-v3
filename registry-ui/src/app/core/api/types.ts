@@ -132,9 +132,13 @@ export interface Problem {
   message: string;
 }
 
+/** own: the person can edit it. claimable: they can claim it now. other: they can ask an admin for it. */
+export type DuplicateRelation = 'own' | 'claimable' | 'other';
+
 export interface DuplicateRef {
   id: string;
   title: string;
+  relation: DuplicateRelation;
 }
 
 export interface WorkingCopy {
@@ -295,6 +299,40 @@ export interface ClaimResult {
   refused: string[];
 }
 
+export type ClaimRequestState = 'open' | 'approved' | 'declined';
+
+/** A person's own request to take over an entry. */
+export interface MyClaimRequest {
+  id: string;
+  entry: { id: string; title: string };
+  state: ClaimRequestState;
+  createdAt: string;
+  decidedAt?: string;
+  /** Why it was declined. */
+  reason?: string;
+}
+
+/** A request as an admin sees it. The hints decide nothing. */
+export interface ClaimRequest {
+  id: string;
+  state: ClaimRequestState;
+  createdAt: string;
+  message: string;
+  decidedAt?: string;
+  decidedBy?: { id: string; name: string };
+  reason?: string;
+  requester: { id: string; name: string; orcid: string | null };
+  entry: {
+    id: string;
+    title: string;
+    authors: string;
+    owner: { id: string; name: string } | null;
+    locked: boolean;
+    removed: boolean;
+  } | null;
+  hints: { nameInAuthors: boolean; orcidInAuthors: boolean; orcidIsV1Owner: boolean };
+}
+
 export interface ApiToken {
   id: string;
   name: string;
@@ -376,6 +414,12 @@ export interface QueueItem extends Omit<EntrySummary, 'authorship'> {
   submitter: Person | null;
   assignedTo?: Person;
   duplicates: number;
+  /** Other entries for the same paper that the reviewer may see. */
+  duplicateOf: { id: string }[];
+  /** The paper had another entry when this copy was sent. */
+  possibleDuplicate: boolean;
+  /** Only with possibleDuplicate. */
+  submitterIsAuthor?: boolean;
   aiAnswers: number;
   removalRequested?: { reason: string };
 }
@@ -395,6 +439,8 @@ export interface Reviewing {
   locked: boolean;
   copilotWarnings?: CopilotWarning[];
   assignedTo?: Person;
+  /** The paper had another entry when this copy was sent. */
+  duplicateMark?: { submitterIsAuthor: boolean };
   can: Can;
 }
 
@@ -435,6 +481,7 @@ export interface AdminOverview {
   oldestWaitingDays: number | null;
   removalRequests: number;
   openJournalRequests: number;
+  openClaimRequests: number;
   accounts: number;
   newAccounts30d: number;
   suspended: number;

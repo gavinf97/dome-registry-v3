@@ -11,7 +11,7 @@ import { NameAsked } from '../../core/auth/name-asked';
 import { DOME_FIELDS, DOME_SECTIONS, DomeField, normalisePath, pathLabel } from '../../core/dome/fields';
 import { DetailsLoader, LineProblem, isDetail } from '../../core/dome/details';
 import { isDrafted, plural, sourceLabel } from '../../core/dome/labels';
-import { val } from '../../core/dom';
+import { checked, val } from '../../core/dom';
 import {
   Conflict,
   FieldStatus,
@@ -48,6 +48,7 @@ import { NameChoice } from '../../shared/name-choice';
 import { ReasonDialog } from '../../shared/reason-dialog';
 import { ScoreBar } from '../../shared/score-bar';
 import { StateTag } from '../../shared/state-tag';
+import { DuplicateNotice } from './duplicate-notice';
 import { JournalRequestForm } from './journal-request';
 import { Steps } from './steps';
 
@@ -71,6 +72,7 @@ const PUBLICATION_ROWS: { key: PublicationKey; label: string; wide: boolean }[] 
     DatePipe,
     DetailFields,
     DiffText,
+    DuplicateNotice,
     Evidence,
     JournalRequestForm,
     KeptAnswers,
@@ -125,6 +127,9 @@ export class Editor implements HasUnsavedWork {
   protected readonly staleBy = signal<StaleInfo | null>(null);
   protected readonly submitProblems = signal<Problem[]>([]);
   protected readonly submitError = signal('');
+  /** The sender says they are an author. Asked only when the paper has another entry. */
+  protected readonly isAuthor = signal(false);
+  protected readonly checked = checked;
   protected readonly submitting = signal(false);
   protected readonly sent = signal(false);
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -595,7 +600,8 @@ export class Editor implements HasUnsavedWork {
       }
       const copy = this.copy();
       if (!copy) return;
-      const next = await firstValueFrom(this.api.submit(copy.id, copy.rev, this.changeNote().trim()));
+      const author = copy.duplicates.length > 0 && this.isAuthor();
+      const next = await firstValueFrom(this.api.submit(copy.id, copy.rev, this.changeNote().trim(), author));
       this.copy.set({ ...copy, ...next });
       this.sent.set(true);
       this.announcer.say('Sent for review');

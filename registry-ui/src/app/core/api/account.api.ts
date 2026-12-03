@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Account, AlertChoice, ApiToken, ClaimResult, Claimable, Me, Provider } from './types';
+import { Account, AlertChoice, ApiToken, ClaimResult, Claimable, Me, MyClaimRequest, Provider } from './types';
 
 export interface AccountPatch {
   name?: string;
@@ -33,6 +33,15 @@ export class AccountApi {
   }
   claim(ids: string[]) {
     return this.http.post<ClaimResult>('/api/account/claims', { ids });
+  }
+  claimRequests() {
+    return this.http.get<MyClaimRequest[]>('/api/account/claims/requests');
+  }
+  askToTakeOver(entryId: string, message: string) {
+    return this.http.post<MyClaimRequest>('/api/account/claims/requests', {
+      entryId,
+      ...(message.trim() ? { message: message.trim() } : {}),
+    });
   }
   tokens() {
     return this.http.get<ApiToken[]>('/api/account/tokens');

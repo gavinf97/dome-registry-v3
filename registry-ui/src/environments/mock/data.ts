@@ -11,7 +11,9 @@ import {
   Content,
   EntryDetail,
   Grant,
+  ClaimRequest,
   JournalRequest,
+  MyClaimRequest,
   Message,
   Person,
   Publication,
@@ -468,7 +470,7 @@ export const workings: MockWorking[] = [
       changeNote: 'First version. Drafted with Copilot and checked against the paper.',
       journalRef: { id: journals[0].id, name: journals[0].name },
       journalSource: 'identifier',
-      duplicates: [{ id: 'z1w3dq9hxc', title: 'Cell type annotation from sparse single cell profiles by contrastive learning' }],
+      duplicates: [{ id: 'z1w3dq9hxc', title: 'Cell type annotation from sparse single cell profiles by contrastive learning', relation: 'other' }],
       problems: [],
       can: {},
       messages: [],
@@ -569,6 +571,35 @@ export const grants: Record<string, Grant[]> = {
 export const journalRequests: JournalRequest[] = [
   { id: 'jr1', name: 'Invented Conference on Machine Learning for Oceans', url: 'https://conference.example.org', entryId: 'q4new0cc2', requestedBy: people.mara, createdAt: '2026-11-27T10:12:00Z', state: 'open' },
   { id: 'jr2', name: 'Quarterly of Made Up Immunology', issn: '0000-0124', requestedBy: people.tomas, createdAt: '2026-11-22T15:30:00Z', state: 'open' },
+];
+
+/** Requests to take over an entry. Names and iDs are invented. */
+export const claimRequests: ClaimRequest[] = [
+  {
+    id: 'cr1', state: 'open', createdAt: '2026-11-29T09:40:00Z',
+    message: 'I am the second author and wrote the model section. The first author has left the lab.',
+    requester: { ...people.yuki, orcid: '0000-0002-1825-0097' },
+    entry: { id: 'z1w3dq9hxc', title: 'Cell type annotation from sparse single cell profiles by contrastive learning', authors: 'Oyelaran F, Harada Y, Iwu C', owner: people.ines, locked: false, removed: false },
+    hints: { nameInAuthors: true, orcidInAuthors: true, orcidIsV1Owner: false },
+  },
+  {
+    id: 'cr2', state: 'open', createdAt: '2026-11-26T16:05:00Z', message: '',
+    requester: { ...people.kwame, orcid: null },
+    entry: { id: 'c2t9ph1vwa', title: 'Support vector machines for signal peptide cleavage in archaea', authors: 'Petrov-Hale A, Vantongeren P', owner: null, locked: false, removed: false },
+    hints: { nameInAuthors: false, orcidInAuthors: false, orcidIsV1Owner: false },
+  },
+  {
+    id: 'cr3', state: 'declined', createdAt: '2026-11-12T11:00:00Z', decidedAt: '2026-11-13T08:30:00Z', decidedBy: people.lena,
+    reason: 'The author list does not name you, so ask the first author to write to us.', message: 'I run this group.',
+    requester: { ...people.tomas, orcid: null },
+    entry: { id: 'kq7m2xd0aa', title: 'FoldMosaic: predicting disordered regions from protein language model embeddings', authors: 'Lindqvist M, Brennholt T, Osafo K', owner: people.mara, locked: false, removed: false },
+    hints: { nameInAuthors: false, orcidInAuthors: false, orcidIsV1Owner: false },
+  },
+];
+
+/** The signed-in author's own requests. */
+export const myClaimRequests: MyClaimRequest[] = [
+  { id: 'cr9', entry: { id: 'z1w3dq9hxc', title: 'Cell type annotation from sparse single cell profiles by contrastive learning' }, state: 'open', createdAt: '2026-11-29T09:40:00Z' },
 ];
 
 export const tokens = [

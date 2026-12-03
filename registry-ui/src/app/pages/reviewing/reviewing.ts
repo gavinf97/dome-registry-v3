@@ -39,6 +39,10 @@ const ASKED = ['removal-requested', 'withdrawal-requested'];
 const ANSWERED = ['flagged', 'removed', 'restored', 'withdrawn', 'reinstated', 'purged'];
 
 /** One entry as a reviewer sees it. Every control follows a `can` flag from the server. */
+/** Offered when the paper had another entry as this copy was sent. Decision 0009. */
+const DUPLICATE_REASON =
+  'This paper already has an entry in the DOME Registry, so please edit or claim that entry, or ask the DOME admins to give it to you.';
+
 @Component({
   selector: 'app-reviewing',
   imports: [
@@ -225,12 +229,14 @@ export class ReviewingPage {
   protected reject(): void {
     const w = this.working();
     if (!w) return;
+    const duplicate = this.review.hasValue() && this.review.value().duplicateMark;
     this.askFor(
       {
         heading: 'Decline this submission',
         explain: 'The author can revise it and send it again, and a version that is already released stays online.',
         reasonLabel: 'Message to the author',
         reasonHelp: 'Give the reason - the author sees this',
+        ...(duplicate ? { reasonStart: DUPLICATE_REASON } : {}),
         confirm: 'Decline',
         danger: true,
       },

@@ -11,4 +11,8 @@ export class AdminDesk {
   readonly openRequests = linkedSignal<number | null>(() =>
     this.overview.hasValue() ? this.overview.value().openJournalRequests : null,
   );
+  /** The same for requests to take over an entry. */
+  readonly openClaims = linkedSignal<number | null>(() =>
+    this.overview.hasValue() ? this.overview.value().openClaimRequests : null,
+  );
 }
