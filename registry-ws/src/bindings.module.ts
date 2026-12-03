@@ -1,9 +1,11 @@
 import { Global, Module } from '@nestjs/common';
 import { AccountsAdminService } from './accounts/accounts-admin.service';
+import { ClaimRequestsService } from './accounts/claim-requests.service';
 import {
   AccountEntries,
   AccountsAdmin,
   AdminEntryWriter,
+  ClaimRequestsAdmin,
   GrantsAdmin,
   JournalAdmin,
   JournalRequestsAdmin,
@@ -16,6 +18,7 @@ import { GrantsService } from './journals/grants.service';
 import { JournalAdminService } from './journals/journal-admin.service';
 import { JournalRequestService } from './journals/journal-request.service';
 import { ReviewActions, ReviewViews } from './review/ports';
+import { OwnershipTransfer } from './seams';
 
 /** Connects the ports of the review and admin features to the services that do the work. */
 @Global()
@@ -30,6 +33,8 @@ import { ReviewActions, ReviewViews } from './review/ports';
     { provide: JournalAdmin, useExisting: JournalAdminService },
     { provide: GrantsAdmin, useExisting: GrantsService },
     { provide: JournalRequestsAdmin, useExisting: JournalRequestService },
+    { provide: ClaimRequestsAdmin, useExisting: ClaimRequestsService },
+    { provide: OwnershipTransfer, useExisting: EntryWriter },
   ],
   exports: [
     ReviewActions,
@@ -40,6 +45,8 @@ import { ReviewActions, ReviewViews } from './review/ports';
     JournalAdmin,
     GrantsAdmin,
     JournalRequestsAdmin,
+    ClaimRequestsAdmin,
+    OwnershipTransfer,
   ],
 })
 export class BindingsModule {}

@@ -28,6 +28,7 @@ import {
   AccountEntries,
   AccountsAdmin,
   AdminEntryWriter,
+  ClaimRequestsAdmin,
   GrantsAdmin,
   JournalAdmin,
   JournalRequestsAdmin,
@@ -45,6 +46,7 @@ const owned = { ownedBy: jest.fn().mockResolvedValue({ items: [] }) };
 const journals = { list: fn(), create: fn(), update: fn() };
 const grants = { list: fn(), listFor: fn(), grant: fn(), revoke: fn() };
 const requests = { list: fn(), decide: fn() };
+const claimRequests = { list: fn(), decide: fn() };
 const audit = { append: jest.fn(), read: jest.fn() };
 const curatorOf = new Map<string, string[]>();
 
@@ -61,6 +63,7 @@ const providers = [
   provide(JournalAdmin, journals),
   provide(GrantsAdmin, grants),
   provide(JournalRequestsAdmin, requests),
+  provide(ClaimRequestsAdmin, claimRequests),
   provide(AuditLog, audit),
   provide(Alerts, {}),
   provide(ReviewActions, {}),
@@ -178,6 +181,8 @@ describe('admin', () => {
     ['delete', `/grants/${ACCOUNT}`, { reason }, grants.revoke],
     ['get', '/journal-requests', undefined, requests.list],
     ['patch', `/journal-requests/${ACCOUNT}`, { state: 'declined' }, requests.decide],
+    ['get', '/claim-requests?state=open', undefined, claimRequests.list],
+    ['patch', `/claim-requests/${ACCOUNT}`, { state: 'approved' }, claimRequests.decide],
     ['get', '/audit', undefined, null],
   ];
 
@@ -254,6 +259,10 @@ describe('admin', () => {
     ['get', '/entries?state=withdrawn', undefined],
     ['get', '/entries?sort=owner', undefined],
     ['get', '/accounts?q=a&q=b', undefined],
+    ['get', '/claim-requests?state=done', undefined],
+    ['patch', `/claim-requests/${ACCOUNT}`, { state: 'open' }],
+    ['patch', `/claim-requests/${ACCOUNT}`, { state: 'declined', reason: { $ne: 1 } }],
+    ['patch', `/claim-requests/${ACCOUNT}`, { state: 'approved', accountId: ACCOUNT }],
   ] as [Method, string, object | undefined][])('refuses %s %s %j', async (method, path, body) => {
     await entry('abc');
     await as(ADMIN, method, path).send(body).expect(400);

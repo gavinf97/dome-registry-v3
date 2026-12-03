@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ReviewModule } from '../review/review.module';
+import { AdminClaimsController } from './admin-claims.controller';
 import { AdminEntriesController } from './admin-entries.controller';
 import { AdminJournalsController } from './admin-journals.controller';
 import { AdminController } from './admin.controller';
@@ -13,7 +14,12 @@ import { OverviewService } from './overview.service';
  */
 @Module({
   imports: [ReviewModule],
-  controllers: [AdminEntriesController, AdminController, AdminJournalsController],
+  controllers: [
+    AdminEntriesController,
+    AdminController,
+    AdminJournalsController,
+    AdminClaimsController,
+  ],
   providers: [AssignmentService, AuditListing, OverviewService],
 })
 export class AdminModule {}

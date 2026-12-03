@@ -95,12 +95,12 @@ export class QueueService {
     if (query.assigned === 'me') where.push({ assignedTo: new Types.ObjectId(actor.accountId) });
     if (query.assigned === 'none') where.push({ assignedTo: { $exists: false } });
     if (query.owner !== undefined) where.push({ ownerId: new Types.ObjectId(query.owner) });
-    if (query.duplicate !== undefined) {
-      const shared = await this.sharedIdentifiers(actor);
-      where.push(query.duplicate ? { $or: shared } : { $nor: shared });
-    }
-
     const after: Record<string, unknown>[] = [];
+    if (query.duplicate !== undefined) {
+      // A shared identifier now, or the mark stored when it was sent. Decision 0009.
+      const marked = [...(await this.sharedIdentifiers(actor)), { 'shown.marked': true }];
+      after.push(query.duplicate ? { $or: marked } : { $nor: marked });
+    }
     if (query.ai === true)
       after.push({ $or: [{ isAiGenerated: true }, { aiAnswers: { $gt: 0 } }] });
     if (query.ai === false) after.push({ isAiGenerated: { $ne: true }, aiAnswers: 0 });
@@ -146,6 +146,7 @@ export class QueueService {
                 doi: text('$publication.doi'),
                 score: number('$score.total'),
                 aiAnswers: countDrafted,
+                marked: isMarked,
               },
             },
           ],
@@ -231,32 +232,45 @@ export class QueueService {
     return filters;
   }
 
-  private async duplicateCounts(
+  /**
+   * Other entries for the same paper that this person may see: those sharing an identifier now,
+   * and those stored on the submitted copy when it was sent.
+   */
+  private async duplicateLinks(
     actor: Actor,
     page: PageEntry[],
-  ): Promise<(entry: PageEntry) => number> {
-    const or = IDENTIFIERS.flatMap((name) => {
+    stored: (entry: PageEntry) => Types.ObjectId[],
+  ): Promise<(entry: PageEntry) => { id: string }[]> {
+    const or: FilterQuery<Entry>[] = IDENTIFIERS.flatMap((name) => {
       const values = page.flatMap((entry) => {
         const value = entry.normalised?.[name];
         return typeof value === 'string' && value ? [value] : [];
       });
       return values.length ? [{ [`normalised.${name}`]: { $in: values } }] : [];
     });
-    if (or.length === 0) return () => 0;
+    const marked = page.flatMap(stored);
+    if (marked.length) or.push({ _id: { $in: marked } });
+    if (or.length === 0) return () => [];
     const matches = await this.entries
-      .find({ $and: [this.comparable(actor), { $or: or }] }, { normalised: 1 })
+      .find({ $and: [this.comparable(actor), { $or: or }] }, { shortid: 1, normalised: 1 })
+      .sort({ createdAt: 1, _id: 1 })
       .limit(DUPLICATE_LIMIT)
       .maxTimeMS(this.config.mongo.maxTimeMs)
-      .lean<Pick<Entry, '_id' | 'normalised'>[]>();
-    return (entry) =>
-      matches.filter(
-        (other) =>
-          String(other._id) !== String(entry._id) &&
-          IDENTIFIERS.some(
-            (name) =>
-              entry.normalised?.[name] && other.normalised?.[name] === entry.normalised[name],
-          ),
-      ).length;
+      .lean<Pick<Entry, '_id' | 'shortid' | 'normalised'>[]>();
+    return (entry) => {
+      const kept = new Set(stored(entry).map(String));
+      return matches
+        .filter(
+          (other) =>
+            String(other._id) !== String(entry._id) &&
+            (kept.has(String(other._id)) ||
+              IDENTIFIERS.some(
+                (name) =>
+                  entry.normalised?.[name] && other.normalised?.[name] === entry.normalised[name],
+              )),
+        )
+        .map((other) => ({ id: other.shortid }));
+    };
   }
 
   private async items(actor: Actor, rows: Row[]): Promise<QueueItemDto[]> {
@@ -286,6 +300,9 @@ export class QueueService {
           publishedAt: 1,
           updatedAt: 1,
           versionNumber: 1,
+          state: 1,
+          possibleDuplicateOf: 1,
+          submitterIsAuthor: 1,
         },
       )
       .limit(revisionIds.length)
@@ -294,6 +311,12 @@ export class QueueService {
     const byId = new Map(revisions.map((revision) => [String(revision._id), revision]));
     const submitterId = (entry: PageEntry) =>
       entry.ownerId ?? byId.get(String(entry.workingRevisionId))?.createdBy ?? null;
+    /** The submitted copy, which holds the mark made when it was sent. */
+    const sent = (entry: PageEntry) => {
+      const working = byId.get(String(entry.workingRevisionId));
+      return working?.state === 'submitted' ? working : undefined;
+    };
+    const stored = (entry: PageEntry) => sent(entry)?.possibleDuplicateOf ?? [];
 
     const [names, journals, duplicates] = await Promise.all([
       this.people.publicNames(
@@ -302,7 +325,7 @@ export class QueueService {
       this.journals.names([
         ...new Set(page.flatMap((entry) => (entry.journalId ? [entry.journalId] : []))),
       ]),
-      this.duplicateCounts(actor, page),
+      this.duplicateLinks(actor, page, stored),
     ]);
     const now = Date.now();
     const person = (id: Types.ObjectId | null | undefined) =>
@@ -319,6 +342,8 @@ export class QueueService {
       const assignedTo = person(entry.assignedTo);
       const flag = flagView(entry.flag);
       const link = doiUrl(str(publication?.doi));
+      const duplicateOf = duplicates(entry);
+      const marked = stored(entry).length > 0;
       return [
         {
           id: entry.shortid,
@@ -346,7 +371,10 @@ export class QueueService {
             : 0,
           submitter: person(submitterId(entry)),
           ...(assignedTo ? { assignedTo } : {}),
-          duplicates: duplicates(entry),
+          duplicates: duplicateOf.length,
+          duplicateOf,
+          possibleDuplicate: marked,
+          ...(marked ? { submitterIsAuthor: sent(entry)?.submitterIsAuthor === true } : {}),
           aiAnswers: row.aiAnswers,
           ...(entry.withdrawalRequested
             ? { removalRequested: { reason: str(entry.withdrawalRequested.reason) } }
@@ -366,6 +394,15 @@ function text(path: string) {
 function number(path: string) {
   return { $cond: [{ $in: [{ $type: path }, ['int', 'long', 'double']] }, path, 0] };
 }
+
+/** The submitted copy was marked as a possible duplicate when it was sent. */
+const isMarked = {
+  $and: [
+    { $eq: ['$state', 'submitted'] },
+    { $eq: [{ $type: '$possibleDuplicateOf' }, 'array'] },
+    { $gt: [{ $size: { $ifNull: ['$possibleDuplicateOf', []] } }, 0] },
+  ],
+};
 
 const countDrafted = {
   $cond: [

@@ -13,6 +13,8 @@ import {
   CopilotRun,
   ENTRY_MODEL,
   Entry,
+  CLAIM_REQUEST_MODEL,
+  ClaimRequest,
   JOURNAL_REQUEST_MODEL,
   JournalRequest,
   MAIL_MODEL,
@@ -49,6 +51,7 @@ export class OverviewService {
     @InjectModel(REVISION_MODEL) private readonly revisions: Model<Revision>,
     @InjectModel(ACCOUNT_MODEL) private readonly accounts: Model<Account>,
     @InjectModel(JOURNAL_REQUEST_MODEL) private readonly requests: Model<JournalRequest>,
+    @InjectModel(CLAIM_REQUEST_MODEL) private readonly claims: Model<ClaimRequest>,
     @InjectModel(COPILOT_RUN_MODEL) private readonly runs: Model<CopilotRun>,
     @InjectModel(SPEND_DAY_MODEL) private readonly days: Model<SpendDay>,
     @InjectModel(MAIL_MODEL) private readonly jobs: Model<MailJob>,
@@ -74,17 +77,27 @@ export class OverviewService {
 
   private async build(): Promise<OverviewDto> {
     const now = new Date();
-    const [states, openJournalRequests, accounts, admins, curators, activity, copilot, mail] =
-      await Promise.all([
-        this.states(),
-        this.requests.countDocuments({ state: 'open' }).maxTimeMS(this.ms),
-        this.accountCounts(now),
-        this.people.adminIds(),
-        this.curators(),
-        this.audit.recent(ACTIVITY),
-        this.copilot(now),
-        this.mail(),
-      ]);
+    const [
+      states,
+      openJournalRequests,
+      openClaimRequests,
+      accounts,
+      admins,
+      curators,
+      activity,
+      copilot,
+      mail,
+    ] = await Promise.all([
+      this.states(),
+      this.requests.countDocuments({ state: 'open' }).maxTimeMS(this.ms),
+      this.claims.countDocuments({ state: 'open' }).maxTimeMS(this.ms),
+      this.accountCounts(now),
+      this.people.adminIds(),
+      this.curators(),
+      this.audit.recent(ACTIVITY),
+      this.copilot(now),
+      this.mail(),
+    ]);
     const count = (state: PublicStatus): number => states.find((s) => s._id === state)?.n ?? 0;
     const sum = (key: 'flagged' | 'requests'): number => states.reduce((n, s) => n + s[key], 0);
     const oldest = states.find((s) => s._id === 'submitted')?.oldest;
@@ -102,6 +115,7 @@ export class OverviewService {
         : null,
       removalRequests: sum('requests'),
       openJournalRequests,
+      openClaimRequests,
       ...accounts,
       admins: admins.length,
       curators,

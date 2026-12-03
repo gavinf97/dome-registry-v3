@@ -82,6 +82,7 @@ export class ReviewingService {
       this.warnings(entry),
     ]);
     const assignedTo = entry.assignedTo && names.get(String(entry.assignedTo));
+    const marked = working?.state === 'submitted' && (working.possibleDuplicateOf?.length ?? 0) > 0;
     return {
       working: workingView,
       ...(publishedView ? { published: publishedView } : {}),
@@ -92,6 +93,7 @@ export class ReviewingService {
       locked: head.locked,
       copilotWarnings: explain(warnings),
       ...(assignedTo ? { assignedTo } : {}),
+      ...(marked ? { duplicateMark: { submitterIsAuthor: working.submitterIsAuthor === true } } : {}),
       can: Object.fromEntries(
         ACTIONS.map((action) => [
           action,

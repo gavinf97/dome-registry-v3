@@ -57,7 +57,10 @@ export class QueueQueryDto {
   @IsBoolean()
   ai?: boolean;
 
-  @ApiPropertyOptional({ description: 'Entries that share an identifier with another entry.' })
+  @ApiPropertyOptional({
+    description:
+      'Entries that share an identifier with another entry, or were marked as a possible duplicate when sent.',
+  })
   @IsOptional()
   @Transform(bool)
   @IsBoolean()
@@ -285,7 +288,22 @@ export class QueueItemDto {
   waitingDays!: number;
   @ApiProperty({ allOf: [ref('PersonDto')], nullable: true }) submitter!: object | null;
   @ApiPropertyOptional({ allOf: [ref('PersonDto')] }) assignedTo?: object;
-  @ApiProperty() duplicates!: number;
+  @ApiProperty({ description: 'How many other entries for the same paper the caller may see.' })
+  duplicates!: number;
+  @ApiProperty({
+    type: 'array',
+    items: { type: 'object', properties: { id: { type: 'string' } } },
+    description: 'Short ids of those entries.',
+  })
+  duplicateOf!: { id: string }[];
+  @ApiProperty({
+    description: 'The paper had another entry when this copy was sent for review.',
+  })
+  possibleDuplicate!: boolean;
+  @ApiPropertyOptional({
+    description: 'Only with possibleDuplicate. The sender ticked that they are an author.',
+  })
+  submitterIsAuthor?: boolean;
   @ApiProperty() aiAnswers!: number;
   @ApiPropertyOptional({ type: RemovalRequestDto }) removalRequested?: RemovalRequestDto;
   @ApiPropertyOptional({ allOf: [ref('FlagDto')] }) flag?: object;
@@ -302,6 +320,11 @@ export class QueuePageDto {
     additionalProperties: { type: 'number' },
   })
   counts!: Record<string, number>;
+}
+
+export class DuplicateMarkDto {
+  @ApiProperty({ description: 'The sender ticked that they are an author of the paper.' })
+  submitterIsAuthor!: boolean;
 }
 
 export class ReviewingDto {
@@ -324,6 +347,12 @@ export class ReviewingDto {
   })
   copilotWarnings!: object[];
   @ApiPropertyOptional({ allOf: [ref('PersonDto')] }) assignedTo?: object;
+  @ApiPropertyOptional({
+    type: DuplicateMarkDto,
+    description:
+      'Set when the paper had another entry as this copy was sent. The other entries the caller may see are in working.duplicates.',
+  })
+  duplicateMark?: DuplicateMarkDto;
   @ApiProperty({
     type: 'object',
     description: 'What the caller may do now, by action name.',
