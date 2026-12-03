@@ -20,6 +20,8 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { CLAIM_REQUEST_STATES } from '../models';
+import type { ClaimRequestState } from '../models';
 import { QUEUE_SORTS, QUEUE_STATES, QueueQueryDto, ReviewReasonDto } from '../review/dto';
 import { SHORTID } from '../review/scope';
 
@@ -288,6 +290,25 @@ export class JournalRequestDecisionDto {
   journalId?: string;
 }
 
+export class ClaimRequestsQueryDto extends AdminPageQueryDto {
+  @ApiPropertyOptional({ enum: CLAIM_REQUEST_STATES })
+  @IsOptional()
+  @IsIn(CLAIM_REQUEST_STATES)
+  state?: ClaimRequestState;
+}
+
+export class ClaimRequestDecisionDto {
+  @ApiProperty({ enum: ['approved', 'declined'] })
+  @IsIn(['approved', 'declined'])
+  state!: 'approved' | 'declined';
+
+  @ApiPropertyOptional({ maxLength: 1000, description: 'Needed to decline. The person sees it.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  reason?: string;
+}
+
 export class AuditItemDto {
   @ApiProperty() stream!: string;
   @ApiPropertyOptional({ description: 'The short id, when the stream is an entry.' })
@@ -359,6 +380,7 @@ export class OverviewDto {
   @ApiProperty({ type: Number, nullable: true }) oldestWaitingDays!: number | null;
   @ApiProperty() removalRequests!: number;
   @ApiProperty() openJournalRequests!: number;
+  @ApiProperty() openClaimRequests!: number;
   @ApiProperty() accounts!: number;
   @ApiProperty() newAccounts30d!: number;
   @ApiProperty() suspended!: number;

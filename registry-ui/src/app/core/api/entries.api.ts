@@ -103,8 +103,12 @@ export class EntriesApi {
   save(id: string, patch: WorkingPatch) {
     return this.http.patch<WorkingCopy>(`/api/entries/${id}/working`, patch);
   }
-  submit(id: string, rev: number, changeNote: string) {
-    return this.http.post<WorkingCopy>(`/api/entries/${id}/submit`, { rev, changeNote });
+  submit(id: string, rev: number, changeNote: string, submitterIsAuthor = false) {
+    return this.http.post<WorkingCopy>(`/api/entries/${id}/submit`, {
+      rev,
+      changeNote,
+      ...(submitterIsAuthor ? { submitterIsAuthor } : {}),
+    });
   }
   unsubmit(id: string, rev: number) {
     return this.http.post<WorkingCopy>(`/api/entries/${id}/unsubmit`, { rev });

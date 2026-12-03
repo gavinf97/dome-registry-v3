@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -148,6 +149,14 @@ export class SubmitDto extends RevDto {
   @IsString()
   @MaxLength(LIMITS.changeNote)
   changeNote?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'The sender says they are an author of the paper. Shown to reviewers when the paper has another entry.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  submitterIsAuthor?: boolean;
 }
 
 export class ReasonDto {

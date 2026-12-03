@@ -1,12 +1,15 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import type { Entry, Publication } from '../models';
 import { IdentifierResolver, JournalDirectory, Resolved } from '../seams';
+import { authorOrcidsOf } from './text';
 
 export type JournalFields = Pick<Entry, 'journalId' | 'journalSource' | 'normalised'>;
 
 export interface Assignment extends JournalFields {
   /** The name to show as `publication.journal`. */
   journalName: string;
+  /** Author ORCID iDs found for the identifiers. Missing when nothing was looked up. */
+  authorOrcids?: string[];
 }
 
 const NONE = { journalId: null, journalSource: 'none', journalName: '' } as const;
@@ -45,14 +48,21 @@ export class JournalAssigner {
 
   async fromResolved(found: Resolved): Promise<Assignment> {
     const journal = found.journalId ? await this.journals.get(found.journalId) : null;
+    const authorOrcids = authorOrcidsOf(found.publication);
     return journal
       ? {
           journalId: journal.id,
           journalSource: 'identifier',
           normalised: found.normalised,
           journalName: journal.name,
+          authorOrcids,
         }
-      : { ...NONE, normalised: found.normalised, journalName: found.publication.journal };
+      : {
+          ...NONE,
+          normalised: found.normalised,
+          journalName: found.publication.journal,
+          authorOrcids,
+        };
   }
 
   async fromPublication(publication: Publication): Promise<Assignment> {

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { isValidObjectId } from 'mongoose';
 import type { Model, Types } from 'mongoose';
 import { APP_CONFIG } from '../config/configuration';
 import type { AppConfig } from '../config/configuration';
@@ -7,6 +8,7 @@ import { Account, ACCOUNT_MODEL } from '../models';
 import { People } from '../seams';
 import { FORMER, UNNAMED } from './text';
 import { isOwnIdentity } from './identity-signature';
+import { verifiedOrcidOf } from './verified-orcid';
 
 /** Depends on the account collection only, so other features can inject it without a cycle. */
 @Injectable()
@@ -66,6 +68,16 @@ export class PeopleService extends People {
         ),
       )
       .map((r) => r._id);
+  }
+
+  async verifiedOrcid(accountId: string): Promise<string | null> {
+    if (!isValidObjectId(accountId)) return null;
+    const row = await this.accounts
+      .findOne({ _id: accountId, deletedAt: { $exists: false } })
+      .select({ orcid: 1, identities: 1 })
+      .lean<Pick<Account, '_id' | 'orcid' | 'identities'>>()
+      .maxTimeMS(this.config.mongo.maxTimeMs);
+    return verifiedOrcidOf(this.config.signingKey, row);
   }
 
   /** For sending alerts only. Null until the person confirmed the address here. */

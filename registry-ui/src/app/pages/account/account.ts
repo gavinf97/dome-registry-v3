@@ -57,6 +57,7 @@ export class AccountPage {
   protected readonly providers = rxResource({ stream: () => this.api.providers() });
   protected readonly tokens = rxResource({ stream: () => this.api.tokens() });
   protected readonly claims = rxResource({ stream: () => this.api.claims() });
+  protected readonly claimRequests = rxResource({ stream: () => this.api.claimRequests() });
 
   protected readonly tokenName = signal('');
   protected readonly tokenDays = signal(30);

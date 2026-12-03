@@ -56,6 +56,7 @@ const alerts = {
 const people = {
   publicNames: (ids: (Types.ObjectId | null | undefined)[]) =>
     Promise.resolve(new Map(ids.map((id) => [String(id), { id: String(id), name: 'A Person' }]))),
+  verifiedOrcid: () => Promise.resolve(null),
 };
 const resolver = { resolve: jest.fn(), fullText: jest.fn(), normalise: jest.fn() };
 
@@ -828,9 +829,9 @@ describe('journals on MongoDB 4.2', () => {
         journalStatus,
         journalRef: { id: PLOS, name: 'PloS one' },
         duplicates: [
-          { id: published.shortid, title: 'Published by another' },
-          { id: mine.shortid, title: 'My draft' },
-          { id: byPmcid.shortid, title: 'Same PMCID' },
+          { id: published.shortid, title: 'Published by another', relation: 'other' },
+          { id: mine.shortid, title: 'My draft', relation: 'own' },
+          { id: byPmcid.shortid, title: 'Same PMCID', relation: 'other' },
         ],
       });
     });

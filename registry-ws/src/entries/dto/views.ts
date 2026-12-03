@@ -1,3 +1,4 @@
+import type { DuplicateRelation } from '../../permissions/claims';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DETAILS_SCHEMA } from '../../details/dto';
 import type { Details } from '../../details/types';
@@ -166,6 +167,12 @@ export class EntryDetailDto extends EntrySummaryDto {
 export class DuplicateDto {
   @ApiProperty() id!: string;
   @ApiProperty() title!: string;
+  @ApiProperty({
+    enum: ['own', 'claimable', 'other'],
+    description:
+      'own: the caller owns it and can edit it. claimable: the caller can claim it now. other: the caller can ask an admin to take it over.',
+  })
+  relation!: DuplicateRelation;
 }
 
 export class ProblemDto {

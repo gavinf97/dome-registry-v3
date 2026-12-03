@@ -114,4 +114,17 @@ export abstract class JournalRequestsAdmin {
   ): Promise<View>;
 }
 
+/** ClaimRequestsService in src/accounts. Decision 0009. */
+export abstract class ClaimRequestsAdmin {
+  abstract list(
+    actor: Actor,
+    query: { state?: 'open' | 'approved' | 'declined'; skip: number; limit: number },
+  ): Promise<View[]>;
+  abstract decide(
+    actor: Actor,
+    id: string,
+    input: { state: 'approved' | 'declined'; reason?: string },
+  ): Promise<View>;
+}
+
 export type AuditItem = TrailEvent & { stream: string; intact: boolean; entry?: string };

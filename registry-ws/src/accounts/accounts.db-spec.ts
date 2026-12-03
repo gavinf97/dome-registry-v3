@@ -279,13 +279,25 @@ describe('accounts', () => {
       await signedIn('p2', { email: 'someone@example.org' });
       const made = await browser.write('post', '/api/account/tokens', { name: 'Skill', days: 2 });
       await browser.write('patch', '/api/account', { email: 'gil@example.org' }).expect(200);
+      const claim = (requestedBy: string, message: string) =>
+        db.model(m.CLAIM_REQUEST_MODEL).create({
+          entryId: new Types.ObjectId(),
+          requestedBy: new Types.ObjectId(requestedBy),
+          message,
+          state: 'open',
+          createdAt: new Date(),
+        });
+      await claim((await browser.account()).id, 'I wrote the paper.');
+      await claim(new Types.ObjectId().toHexString(), 'Someone else wrote this.');
       const res = await browser.get('/api/account/export').expect(200);
       expect(res.headers['content-disposition']).toContain('attachment');
       expect(res.headers['cache-control']).toBe('no-store');
       expect(res.body).toMatchObject({
         account: { email: 'gil@example.org', logins: [{ subject: 'p1' }] },
         tokens: [{ name: 'Skill' }],
+        claimRequests: [{ message: 'I wrote the paper.', state: 'open' }],
       });
+      expect(res.text).not.toContain('Someone else wrote this.');
       expect(res.text).not.toContain('someone@example.org');
       expect(res.text).not.toContain((made.body as { token: string }).token);
       expect(res.text).not.toMatch(/hash|signature/i);
@@ -319,7 +331,18 @@ describe('accounts', () => {
         updatedAt: new Date(),
       });
 
+      const claims = db.model(m.CLAIM_REQUEST_MODEL);
+      for (const state of ['open', 'declined'])
+        await claims.create({
+          entryId: new Types.ObjectId(),
+          requestedBy: new Types.ObjectId(id),
+          message: '',
+          state,
+          createdAt: new Date(),
+        });
+
       await browser.write('delete', '/api/account').expect(204);
+      expect(await claims.find().distinct('state')).toEqual(['declined']);
       expect(browser.cookies.size).toBe(0);
       expect(await copy.me()).toEqual({ account: null });
       const row = (await accounts().findById(id).lean<m.Account>())!;

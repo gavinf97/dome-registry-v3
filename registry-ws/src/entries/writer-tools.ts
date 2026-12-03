@@ -18,7 +18,7 @@ import type { EntryDetailDto, WorkingCopyDto } from './dto/views';
 import { EntryAccess, notFound, roleFor } from './entry-access';
 import { EntryStore } from './entry-store';
 import { EntryViews } from './entry-views';
-import { fullContent, fullPublication } from './text';
+import { fullContent, fullPublication, storedPublication } from './text';
 
 /** The states in which an owner may change or discard a working copy. */
 export const EDITABLE: Revision['state'][] = ['draft', 'changes_requested', 'rejected'];
@@ -37,7 +37,15 @@ const STATE_TEXT: Record<Revision['state'], string> = {
 };
 
 /** Facts about one revision that a copy does not inherit. */
-const OWN_FIELDS = ['versionNumber', 'hidden', 'publishedAt', 'decidedAt', 'decidedBy'] as const;
+const OWN_FIELDS = [
+  'versionNumber',
+  'hidden',
+  'publishedAt',
+  'decidedAt',
+  'decidedBy',
+  'possibleDuplicateOf',
+  'submitterIsAuthor',
+] as const;
 
 type Recorded = Partial<
   Pick<
@@ -135,7 +143,7 @@ export class WriterTools {
       _id: new Types.ObjectId(),
     };
     for (const key of OWN_FIELDS) if (!(key in over)) delete next[key];
-    next.publication = fullPublication(next.publication);
+    next.publication = storedPublication(next.publication);
     next.content = fullContent(next.content);
     next.details = fullDetails(next.details);
     next.score = computeScore(next.content);

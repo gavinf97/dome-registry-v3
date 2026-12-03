@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { currentDetails } from '../details/definition';
 import { fullDetails } from '../details/read';
 import type { AnswerProvenance, Entry, Note, Revision } from '../models';
+import { relationTo } from '../permissions/claims';
 import { Actor, can } from '../permissions/permissions';
 import { SchemaValidator } from '../schema-document/schema-validator';
 import { needsAcceptance, Problem, submissionProblems } from '../schema-document/submission-rules';
@@ -211,7 +212,7 @@ export class EntryViews {
     return [...own, ...this.schema.problems(toSchemaDocument(entry, revision))];
   }
 
-  /** Other entries for the same paper that this person may know about. */
+  /** Other entries for the same paper that this person may know about, and what they can do. */
   async duplicates(entry: Entry, actor: Actor): Promise<DuplicateDto[]> {
     const others = (await this.store.duplicatesOf(entry)).filter(
       (other) =>
@@ -222,10 +223,22 @@ export class EntryViews {
       const id = other.publishedRevisionId ?? other.workingRevisionId;
       return id ? [{ other, id }] : [];
     });
-    const titles = await this.store.visibleTitles(shown.map((s) => s.id));
+    if (!shown.length) return [];
+    const [papers, orcid] = await Promise.all([
+      this.store.visiblePapers(shown.map((s) => s.id)),
+      this.people.verifiedOrcid(actor.accountId),
+    ]);
     return shown.flatMap(({ other, id }) => {
-      const title = titles.get(String(id));
-      return title === undefined ? [] : [{ id: other.shortid, title }];
+      const paper = papers.get(String(id));
+      if (paper === undefined) return [];
+      const relation = relationTo(actor.accountId, orcid, {
+        ownerId: other.ownerId ? String(other.ownerId) : null,
+        locked: other.locked,
+        purged: Boolean(other.purgedAt),
+        v1OwnerOrcid: other.legacy?.ownerOrcid,
+        authorOrcids: paper.authorOrcids,
+      });
+      return [{ id: other.shortid, title: paper.title, relation }];
     });
   }
 

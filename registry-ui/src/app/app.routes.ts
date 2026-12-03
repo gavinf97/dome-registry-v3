@@ -162,6 +162,7 @@ export const routes: Routes = [
       { path: 'journals', title: 'Manage journals', loadComponent: () => import('./pages/admin/journals').then((m) => m.AdminJournals) },
       { path: 'journals/:id', title: 'Manage journal', loadComponent: () => import('./pages/admin/journal').then((m) => m.AdminJournalPage) },
       { path: 'requests', title: 'Journal requests', loadComponent: () => import('./pages/admin/requests').then((m) => m.Requests) },
+      { path: 'claims', title: 'Claim requests', loadComponent: () => import('./pages/admin/claims').then((m) => m.ClaimRequests) },
       { path: 'audit', title: 'Audit', loadComponent: () => import('./pages/admin/audit').then((m) => m.Audit) },
     ],
   },

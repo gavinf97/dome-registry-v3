@@ -30,9 +30,10 @@ interface EntryDetail extends EntrySummary { status: PublicStatus; publication: 
                        unreported: string[] /* paths the score does not count */; provenance: Record<string, Answer>; versions: VersionSummary[];
                        schemaVersion; owner?: Person; importedFromV1: boolean; can: Record<string, boolean> }
 interface WorkingCopy { id; rev: number; state: RevisionState; publication; content; provenance; score; changeNote; journalRef?: JournalRef;
-                        journalSource; duplicates: {id;title}[]; publishedVersion?: number; problems: {path;message}[]; can: Record<string,boolean>;
+                        journalSource; duplicates: Duplicate[]; publishedVersion?: number; problems: {path;message}[]; can: Record<string,boolean>;
                         messages: Message[]; returned?: { at; from: Person; text } /* a reviewer sent it back to draft */ }
 interface Message { id; at; from: Person; audience: 'reviewers'|'owner'; text }
+interface Duplicate { id; title; relation: 'own'|'claimable'|'other' /* edit it, claim it now, or ask an admin for it. Decision 0009 */ }
 interface TrailEvent { seq; at; actor: Person|null; role; action; version?; changedFields: string[]; reason?; scoreBefore?; scoreAfter?; detail? }
 interface Page<T> { items: T[]; total: number; skip: number; limit: number }
 ```
@@ -82,8 +83,10 @@ type Details = Record<string /* path */, Record<string /* key */, DetailValue>>;
 | `PATCH /account` | `{ name?, showName?, alerts?, email? }`. A new email sends a confirmation link |
 | `POST /account/confirm-email` | `{ token }` |
 | `GET /auth/link/:provider` | Adds a login to the signed-in account |
-| `GET /account/claims` | Imported entries whose old owner ORCID equals the verified ORCID |
+| `GET /account/claims` | Ownerless entries, not locked, whose old owner ORCID equals the verified ORCID or whose `publication.authorOrcids` holds it. Decision 0009 |
 | `POST /account/claims` | `{ ids: string[] }` |
+| `GET /account/claims/requests` | The person's own requests: `{ id, entry: {id, title}, state: 'open'|'approved'|'declined', createdAt, decidedAt?, reason? }[]` (50) |
+| `POST /account/claims/requests` `{ entryId, message? }` | Asks an admin for a released entry. 404 when not released, 409 for your own, one you can claim, or a second open request |
 | `GET, POST /account/tokens`, `DELETE /account/tokens/:id` | `{ id, name, expiresAt, lastUsedAt }`. POST `{ name, days }` (1 to 90) returns `{ token }` once |
 | `GET /account/export` | JSON download of the person's own data |
 | `DELETE /account` | Removes personal data. Entries stay |
@@ -92,12 +95,12 @@ type Details = Record<string /* path */, Record<string /* key */, DetailValue>>;
 
 | Route | Notes |
 |---|---|
-| `POST /resolve` `{ identifier }` | DOI, PMID, PMCID or URL. `{ publication, journalRef?, journalStatus: 'resolved'|'preprint'|'unlisted'|'none', openAccess, licence?, fullText: boolean, duplicates: {id,title}[] }` |
+| `POST /resolve` `{ identifier }` | DOI, PMID, PMCID or URL. `{ publication, journalRef?, journalStatus: 'resolved'|'preprint'|'unlisted'|'none', openAccess, licence?, fullText: boolean, duplicates: Duplicate[] }` |
 | `POST /entries` `{ identifier?, publication? }` | `WorkingCopy`. The server sets the journal from the identifier |
 | `GET /my/entries?state&skip&limit` | `Page<EntrySummary & { status, rev, owned: true }>` |
 | `GET /entries/:id/working` | `WorkingCopy`. Opens one from the published version on first save, not on read |
 | `PATCH /entries/:id/working` | `{ rev, publication?, answers?: { path, value, source?: 'manual'|'copilot'|'agent_skill', accepted?: boolean, runId?, quote?, page?, proof? }[], changeNote? }`. Returns `WorkingCopy`. 409 when stale |
-| `POST /entries/:id/submit` `{ rev, changeNote }` | 422 `{ problems }` when a rule fails. Refused while any drafted answer is not accepted |
+| `POST /entries/:id/submit` `{ rev, changeNote, submitterIsAuthor?: boolean }` | 422 `{ problems }` when a rule fails. Refused while any drafted answer is not accepted. Stores `possibleDuplicateOf` and `submitterIsAuthor` on the submitted revision, for reviewers only |
 | `POST /entries/:id/unsubmit` `{ rev }` | Back to draft. Reviewers are told |
 | `DELETE /entries/:id/working` `{ rev }` | Discards the working copy. An entry never published disappears from lists |
 | `POST /entries/:id/removal-request` `{ reason }` | The owner asks for a released entry to be flagged or removed |
@@ -107,8 +110,8 @@ type Details = Record<string /* path */, Record<string /* key */, DetailValue>>;
 
 | Route | Notes |
 |---|---|
-| `GET /queue?journal&state&ai&duplicate&assigned=me|none&q&sort&skip&limit` | `Page<QueueItem>`; QueueItem = EntrySummary + `{ status, submittedAt, waitingDays, submitter: Person, assignedTo?: Person, duplicates: number, aiAnswers: number, removalRequested?: {reason}, flag?: Flag }` |
-| `GET /reviewing/:id` | `{ working: WorkingCopy, published?: EntryDetail, diff: { path, before, after, changed }[], notes: Message[], trail: TrailEvent[], can }`. Full trail for reviewers |
+| `GET /queue?journal&state&ai&duplicate&assigned=me|none&q&sort&skip&limit` | `Page<QueueItem>`; QueueItem = EntrySummary + `{ status, submittedAt, waitingDays, submitter: Person, assignedTo?: Person, duplicates: number, duplicateOf: {id}[], possibleDuplicate: boolean, submitterIsAuthor?: boolean, aiAnswers: number, removalRequested?: {reason}, flag?: Flag }`. `duplicate=true` matches a shared identifier or the mark stored when sent |
+| `GET /reviewing/:id` | `{ working: WorkingCopy, published?: EntryDetail, diff: { path, before, after, changed }[], notes: Message[], trail: TrailEvent[], duplicateMark?: { submitterIsAuthor }, can }`. Full trail for reviewers |
 | `POST /reviewing/:id/approve` `{ rev, note? }` | Publishes the next version |
 | `POST /reviewing/:id/return` `{ rev, message }` | Back to draft, with a message for the author |
 | `POST /reviewing/:id/reject` `{ rev, message }` | |
@@ -120,13 +123,14 @@ type Details = Record<string /* path */, Record<string /* key */, DetailValue>>;
 | `POST /reviewing/:id/notes` `{ audience, text }` | |
 | `POST /admin/entries/:id/lock` `{ locked, reason }`, `/transfer` `{ accountId, reason }`, `/journal` `{ journalId: string|null, reason }`, `/assign` `{ accountId: string|null }`, `/purge` `{ confirm: shortid, reason }` | Admin |
 | `POST /admin/entries/assign` `{ ids, accountId }` | Bulk |
-| `GET /admin/overview` | `{ entries: {draft,submitted,rejected,published,removed,flagged}, oldestWaitingDays: number|null, removalRequests, openJournalRequests, accounts, newAccounts30d, suspended, admins, curators, activity: (TrailEvent & {stream, entry?})[] (10), copilot: {runsToday, runs30d, failed30d, spentTodayUsd, capUsd}, mail: {waiting, failed, blocked, lastSentAt: string|null, mode}, generated }` |
+| `GET /admin/overview` | `{ entries: {draft,submitted,rejected,published,removed,flagged}, oldestWaitingDays: number|null, removalRequests, openJournalRequests, openClaimRequests, accounts, newAccounts30d, suspended, admins, curators, activity: (TrailEvent & {stream, entry?})[] (10), copilot: {runsToday, runs30d, failed30d, spentTodayUsd, capUsd}, mail: {waiting, failed, blocked, lastSentAt: string|null, mode}, generated }` |
 | `GET /admin/entries?q&state&journal&owner&flagged&sort&skip&limit` | `Page<QueueItem> & { counts }`. Every entry |
 | `GET /admin/accounts/:id` | `{ account: AdminAccount, logins: {provider, issuer, subject, linkedAt, valid}[], grants: (Grant & {journal: JournalRef})[], entries: MyEntry[] (50), activity: (TrailEvent & {stream, entry?})[] (20) }`. `curatorOf` lists only journals whose team is started |
 | `GET /admin/accounts?q&role=admin|curator&provider&suspended&sort=name|newest|last_login&skip&limit`, items gain `isAdmin`, `curatorOf: JournalRef[]`, `entries: number`. `PATCH /admin/accounts/:id` `{ suspended, reason }` | |
 | `GET /admin/journals?q&active`, `PATCH /admin/journals/:id` `{ active?, alertMailbox? }`, `POST /admin/journals` `{ name, issns, kind }` | |
 | `GET /admin/journals/:id/grants`, `POST` `{ accountId, endsAt? }`, `DELETE /admin/grants/:id` `{ reason }` | |
 | `GET /admin/journal-requests`, `PATCH /admin/journal-requests/:id` `{ state, journalId? }` | |
+| `GET /admin/claim-requests?state&skip&limit`, `PATCH /admin/claim-requests/:id` `{ state: 'approved'|'declined', reason? }` | `claim.review`, admins only. Items: `{ id, state, createdAt, message, decidedAt?, decidedBy?, reason?, requester: {id, name, orcid: string|null}, entry: {id, title, authors, owner: Person|null, locked, removed}|null, hints: {nameInAuthors, orcidInAuthors, orcidIsV1Owner} }`. Approve uses the transfer. Decline needs a reason |
 | `GET /admin/audit?stream&actor&action&from&to&skip&limit` | `Page<TrailEvent & { stream, intact }>` |
 
 ## Copilot

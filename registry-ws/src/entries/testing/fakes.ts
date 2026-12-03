@@ -75,6 +75,8 @@ export class FakeJournals extends JournalDirectory {
 
 export class FakePeople extends People {
   readonly shown = new Map<string, { name: string; orcid?: string }>();
+  /** Account id to the iD of a direct ORCID login. */
+  readonly verified = new Map<string, string>();
   admins: Types.ObjectId[] = [];
 
   publicNames(
@@ -92,6 +94,9 @@ export class FakePeople extends People {
   }
   contact(): Promise<null> {
     return Promise.resolve(null);
+  }
+  verifiedOrcid(accountId: string): Promise<string | null> {
+    return Promise.resolve(this.verified.get(accountId) ?? null);
   }
 }
 

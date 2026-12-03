@@ -95,15 +95,10 @@
             </dd>
           </dl>
           @if (r.duplicates.length) {
-            <div class="notice is-caution">
-              <h3>This paper may already have an entry</h3>
-              <ul>
-                @for (d of r.duplicates; track d.id) {
-                  <li><a [routerLink]="['/review', d.id]" target="_blank">{{ d.title }} <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a></li>
-                }
-              </ul>
-              <p>Continue if yours describes a different method from the same paper.</p>
-            </div>
+            <app-duplicate-notice
+              [duplicates]="r.duplicates"
+              lead="Edit or claim the entry that is there if you can, and start a new one only for a different method from the same paper"
+            />
           }
         </div>
       }

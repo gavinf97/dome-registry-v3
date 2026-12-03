@@ -58,3 +58,12 @@
 .button-row {
   margin: 0;
 }
+
+.requests-heading {
+  margin-top: var(--space-5);
+  font-size: var(--text-md);
+}
+
+.requests li + li {
+  margin-top: var(--space-2);
+}

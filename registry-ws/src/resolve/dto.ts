@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import type { DuplicateRelation } from '../permissions/claims';
 
 export class ResolveDto {
   @ApiProperty({
@@ -34,6 +35,12 @@ export class ResolvedJournalDto {
 export class DuplicateDto {
   @ApiProperty({ description: 'The short id of the entry.' }) id!: string;
   @ApiProperty() title!: string;
+  @ApiProperty({
+    enum: ['own', 'claimable', 'other'],
+    description:
+      'own: the caller owns it and can edit it. claimable: the caller can claim it now. other: the caller can ask an admin to take it over.',
+  })
+  relation!: DuplicateRelation;
 }
 
 export class ResolvedDto {

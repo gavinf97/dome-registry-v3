@@ -27,7 +27,7 @@ import { Assignment, JournalAssigner } from './journal-assigner';
 import { JournalSync } from './journal-sync';
 import { mergePublication, mergeResolved } from './publication-input';
 import { newShortId } from './short-id';
-import { clean, fullContent, fullPublication } from './text';
+import { clean, fullContent, fullPublication, storedPublication, withAuthorOrcids } from './text';
 import { EDITABLE, idOf, WriterTools } from './writer-tools';
 
 interface Edit {
@@ -136,14 +136,18 @@ export class DraftWriter {
           problems: [{ path: 'identifier', message: 'No paper was found.' }],
         });
       const assignment = await this.journals.fromResolved(found);
-      const publication = mergeResolved(fullPublication(found.publication), input.publication);
+      const publication = mergeResolved(storedPublication(found.publication), input.publication);
       return { publication: { ...publication, journal: assignment.journalName }, assignment };
     }
     const typed = mergePublication(fullPublication({}), input.publication, (p) =>
       this.journals.normalise(p),
     );
     const assignment = await this.journals.fromTyped(typed);
-    return { publication: { ...typed, journal: assignment.journalName }, assignment };
+    const publication = { ...typed, journal: assignment.journalName };
+    return {
+      publication: withAuthorOrcids(publication, assignment.authorOrcids ?? []),
+      assignment,
+    };
   }
 
   private async insertEntry(entry: Entry): Promise<Entry> {
@@ -172,7 +176,7 @@ export class DraftWriter {
 
   private unchanged(base: Revision): Edit {
     return {
-      publication: fullPublication(base.publication),
+      publication: storedPublication(base.publication),
       content: fullContent(base.content),
       details: fullDetails(base.details),
       provenance: base.provenance ?? {},

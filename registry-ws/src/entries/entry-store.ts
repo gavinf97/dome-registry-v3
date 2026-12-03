@@ -13,6 +13,7 @@ import {
 import { computeScore, isCurrent } from '../scoring/score';
 import type { ScoreDto } from './dto/views';
 import { PublicIndex } from './public-index';
+import { authorOrcidsOf } from './text';
 import type { CopilotAnswers, CopilotRun, Entry, Note, Revision, RevisionState } from '../models';
 
 const DUPLICATE_KEY = 11000;
@@ -272,15 +273,47 @@ export class EntryStore {
       .lean<Entry[]>();
   }
 
-  /** Titles of revisions that are not hidden. */
-  async visibleTitles(ids: Types.ObjectId[]): Promise<Map<string, string>> {
+  /**
+   * Other entries for the same paper that are released, or waiting for review, whoever sent them.
+   * Decision 0009. Stored on a submitted revision for its reviewers, never shown to the sender.
+   */
+  async possibleDuplicates(entry: Entry): Promise<Types.ObjectId[]> {
+    const others = await this.duplicatesOf(entry);
+    const released = others.filter((o) => o.publishedRevisionId && !o.withdrawn);
+    const working = others.filter((o) => !released.includes(o) && o.workingRevisionId && o.sentAt);
+    const waiting = working.length
+      ? await this.revisions
+          .find(
+            { _id: { $in: working.map((o) => o.workingRevisionId) }, state: 'submitted' },
+            { entryId: 1 },
+          )
+          .limit(working.length)
+          .maxTimeMS(this.ms)
+          .lean<Pick<Revision, '_id' | 'entryId'>[]>()
+      : [];
+    const sent = new Set(waiting.map((r) => String(r.entryId)));
+    return others.filter((o) => released.includes(o) || sent.has(String(o._id))).map((o) => o._id);
+  }
+
+  /** Title and author iDs of revisions that are not hidden. */
+  async visiblePapers(
+    ids: Types.ObjectId[],
+  ): Promise<Map<string, { title: string; authorOrcids: string[] }>> {
     if (!ids.length) return new Map();
     const rows = await this.revisions
-      .find({ _id: { $in: ids }, hidden: { $exists: false } }, { 'publication.title': 1 })
+      .find(
+        { _id: { $in: ids }, hidden: { $exists: false } },
+        { 'publication.title': 1, 'publication.authorOrcids': 1 },
+      )
       .limit(ids.length)
       .maxTimeMS(this.ms)
       .lean<Revision[]>();
-    return new Map(rows.map((r) => [String(r._id), r.publication?.title ?? '']));
+    return new Map(
+      rows.map((r) => [
+        String(r._id),
+        { title: r.publication?.title ?? '', authorOrcids: authorOrcidsOf(r.publication) },
+      ]),
+    );
   }
 
   /**

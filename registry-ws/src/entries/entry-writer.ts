@@ -25,6 +25,7 @@ export interface SaveInput extends RevInput {
 }
 export interface SubmitInput extends RevInput {
   changeNote?: string;
+  submitterIsAuthor?: boolean;
 }
 export interface PublishInput extends RevInput {
   /** Sent to the owner as a message. */

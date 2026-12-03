@@ -48,9 +48,14 @@
     @if (message()) {
       <div class="notice is-positive"><p>{{ message() }}</p></div>
     }
-    @if (w.duplicates.length) {
+    @if (w.duplicates.length || r.duplicateMark) {
       <div class="notice is-caution">
         <h2 class="titled"><i class="icon icon-common icon-copy" aria-hidden="true"></i>The same paper has another entry</h2>
+        @if (r.duplicateMark; as mark) {
+          <p>
+            {{ mark.submitterIsAuthor ? 'The sender says they are an author of the paper, so this entry may take the place of the other one' : 'The sender did not say they are an author, so you may decline it and point them to the other entry' }}
+          </p>
+        }
         <ul>
           @for (d of w.duplicates; track d.id) {
             <li><a [routerLink]="['/review', d.id]">{{ d.title }}</a></li>

@@ -69,6 +69,7 @@ export const PAGES: { name: string; path: string; as?: Viewer }[] = [
   { name: 'manage journals', path: '/admin/journals', as: 'admin' },
   { name: 'manage journal', path: '/admin/journals/9100001', as: 'admin' },
   { name: 'journal requests', path: '/admin/requests', as: 'admin' },
+  { name: 'claim requests', path: '/admin/claims', as: 'admin' },
   { name: 'audit', path: '/admin/audit', as: 'admin' },
   { name: 'audit with a broken chain', path: '/admin/audit?stream=broken', as: 'admin' },
 ];

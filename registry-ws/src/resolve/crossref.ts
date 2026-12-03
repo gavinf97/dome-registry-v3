@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { HttpClient, UpstreamUnavailable } from './http-client';
-import { normaliseDoi } from './identifiers';
+import { normaliseDoi, normaliseOrcids } from './identifiers';
 import { array, Json, line, object, parseObject, title } from './json';
 import { MAX, Paper } from './paper';
 
@@ -36,16 +36,19 @@ export function toPaper(m: Json, doi: string): Paper | null {
     .map((v) => title(v, MAX.journal))
     .filter(Boolean);
   const licence = creativeCommons(array(m.license, 20));
+  const people = array(m.author, MAX_AUTHORS);
+  const authorOrcids = normaliseOrcids(people.map((a) => object(a)?.ORCID));
   return {
     publication: {
       title: name,
-      authors: authors(array(m.author, MAX_AUTHORS)),
+      authors: authors(people),
       journal: venues[0] ?? '',
       year: year(m),
       doi,
       pmid: '',
       pmcid: '',
       tags: [],
+      ...(authorOrcids.length ? { authorOrcids } : {}),
     },
     ids: { doi },
     preprint,

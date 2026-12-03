@@ -1,6 +1,7 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import type { Entry, Revision } from '../models';
 import { Assignment, JournalAssigner } from './journal-assigner';
+import { withAuthorOrcids } from './text';
 import { WriterTools } from './writer-tools';
 
 export interface Assigned {
@@ -26,7 +27,11 @@ export class JournalSync {
       const known = entry.normalised ?? {};
       const assignment = await this.journals.reassign(entry, revision.publication, known);
       if (!assignment) return { revision, assignment };
-      const publication = { ...revision.publication, journal: assignment.journalName };
+      // The identifiers changed, so iDs of the authors of the old paper must not stay.
+      const publication = withAuthorOrcids(
+        { ...revision.publication, journal: assignment.journalName },
+        assignment.authorOrcids ?? [],
+      );
       return { revision: { ...revision, publication }, assignment };
     } catch (err) {
       if (mustSucceed || !(err instanceof ServiceUnavailableException)) throw err;

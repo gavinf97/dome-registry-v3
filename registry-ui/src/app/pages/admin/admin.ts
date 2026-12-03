@@ -107,6 +107,7 @@ export class Admin {
     { path: 'accounts', label: 'Accounts', icon: 'users', count: 0 },
     { path: 'journals', label: 'Journals', icon: 'book', count: 0 },
     { path: 'requests', label: 'Journal requests', icon: 'bell', count: this.desk.openRequests() ?? 0 },
+    { path: 'claims', label: 'Claim requests', icon: 'user', count: this.desk.openClaims() ?? 0 },
     { path: 'audit', label: 'Audit', icon: 'history', count: 0 },
   ]);
 }

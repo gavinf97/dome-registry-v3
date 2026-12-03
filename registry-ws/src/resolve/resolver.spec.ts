@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { JournalIndex, ListedJournal } from '../journals/journal-index';
 import type { JournalsService } from '../journals/journals.service';
-import { Crossref } from './crossref';
-import { EuropePmc, queryFor } from './europe-pmc';
+import { Crossref, toPaper as crossrefPaper } from './crossref';
+import { EuropePmc, queryFor, toPaper as epmcPaper } from './europe-pmc';
 import { HttpClient } from './http-client';
 import { ResolverService } from './resolver.service';
 
@@ -352,4 +352,55 @@ live('the real services', () => {
     const found = await resolver.resolve('10.1371/journal.pone.0182391');
     expect(found).toMatchObject({ journalId: '101285081', journalStatus: 'resolved' });
   }, 60_000);
+});
+
+describe('author ORCID iDs', () => {
+  const ORCID = '0000-0002-1825-0097';
+  const WITH_X = '0000-0002-9079-593X';
+
+  it('reads them from the author list of Europe PMC', () => {
+    const record = JSON.parse(fixture('epmc-article.json')) as {
+      resultList: { result: Record<string, unknown>[] };
+    };
+    const r = {
+      ...record.resultList.result[0],
+      authorList: {
+        author: [
+          { fullName: 'Example A', authorId: { type: 'ORCID', value: ORCID } },
+          { fullName: 'Sample B', authorId: { type: 'ORCID', value: '0000-0002-9079-593x' } },
+          { fullName: 'Other C', authorId: { type: 'OTHER', value: '0000-0001-5109-3700' } },
+          { fullName: 'Wrong D', authorId: { type: 'ORCID', value: '0000-0002-1825-0098' } },
+          { fullName: 'Again A', authorId: { type: 'ORCID', value: ORCID } },
+          { fullName: 'None E' },
+          'not an author',
+        ],
+      },
+    };
+    expect(epmcPaper(r)?.publication.authorOrcids).toEqual([ORCID, WITH_X]);
+  });
+
+  it('reads them from the authors of Crossref, with or without the address', () => {
+    const record = JSON.parse(fixture('crossref-article.json')) as {
+      message: Record<string, unknown>;
+    };
+    const m: Record<string, unknown> = {
+      ...record.message,
+      author: [
+        { given: 'Ada', family: 'Example', ORCID: `http://orcid.org/${ORCID}` },
+        { given: 'Ben', family: 'Sample', ORCID: `https://orcid.org/${WITH_X}/` },
+        { given: 'Cy', family: 'Odd', ORCID: 'https://example.org/0000-0001-5109-3700' },
+        { name: 'The Test Group' },
+      ],
+    };
+    const paper = crossrefPaper(m, String(m.DOI).toLowerCase());
+    expect(paper?.publication.authorOrcids).toEqual([ORCID, WITH_X]);
+    expect(paper?.publication.authors).toBe('Example A, Sample B, Odd C, The Test Group');
+  });
+
+  it('leaves the field out when there are none', () => {
+    const record = JSON.parse(fixture('epmc-article.json')) as {
+      resultList: { result: Record<string, unknown>[] };
+    };
+    expect(epmcPaper(record.resultList.result[0]!)?.publication).not.toHaveProperty('authorOrcids');
+  });
 });

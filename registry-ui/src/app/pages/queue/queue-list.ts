@@ -31,6 +31,9 @@ import { StateTag } from '../../shared/state-tag';
               @if (item.flag; as f) {
                 <span class="state is-danger"><i class="icon icon-common icon-flag" aria-hidden="true"></i> {{ flagLabel(f.kind) }}</span>
               }
+              @if (item.possibleDuplicate) {
+                <span class="state is-caution"><i class="icon icon-common icon-copy" aria-hidden="true"></i> Possible duplicate</span>
+              }
               @if (item.status === 'submitted') {
                 <span class="small"><strong>{{ waiting(item) }}</strong></span>
               }
@@ -38,6 +41,11 @@ import { StateTag } from '../../shared/state-tag';
             <h2><a [routerLink]="['/reviewing', item.id]">{{ item.title || 'Untitled entry' }}</a></h2>
             @if (item.removalRequested; as request) {
               <p class="small request">Reason given: {{ request.reason }}</p>
+            }
+            @if (item.possibleDuplicate) {
+              <p class="small duplicate">
+                {{ item.submitterIsAuthor ? 'The paper already had an entry, and the sender says they are an author' : 'The paper already had an entry, and the sender did not say they are an author' }}
+              </p>
             }
             <p class="muted small">
               {{ item.journalRef?.name || item.journal || 'No journal' }}{{ item.year ? ', ' + item.year : '' }}. {{ item.submitter ? (item.status === 'draft' ? 'By ' : 'Sent by ') + item.submitter.name + '.' : 'No owner.' }}
@@ -47,8 +55,14 @@ import { StateTag } from '../../shared/state-tag';
             <div><dt>Reported</dt><dd>{{ item.score.total }} of {{ item.score.max }}</dd></div>
             <div><dt>Drafted answers</dt><dd>{{ item.aiAnswers || 'None' }}</dd></div>
             <div>
-              <dt>Same paper</dt>
-              <dd>{{ item.duplicates ? plural(item.duplicates, 'other entry', 'other entries') : 'No' }}</dd>
+              <dt>Same paper as</dt>
+              <dd>
+                @for (d of item.duplicateOf; track d.id; let last = $last) {
+                  <a [routerLink]="['/review', d.id]" [attr.aria-label]="'Entry ' + d.id">{{ d.id }}</a>{{ last ? '' : ',' }}&ngsp;
+                } @empty {
+                  No other entry
+                }
+              </dd>
             </div>
             <div><dt>Reviewer</dt><dd>{{ item.assignedTo?.name ?? 'Not assigned' }}</dd></div>
           </dl>
@@ -81,6 +95,11 @@ import { StateTag } from '../../shared/state-tag';
       margin-bottom: var(--space-1);
       padding-left: var(--space-3);
       border-left: 3px solid var(--dome-danger);
+    }
+    .duplicate {
+      margin-bottom: var(--space-1);
+      padding-left: var(--space-3);
+      border-left: 3px solid var(--dome-caution);
     }
     .row.can-pick {
       grid-template-columns: 24px minmax(0, 1fr);

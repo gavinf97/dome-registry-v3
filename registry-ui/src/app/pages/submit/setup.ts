@@ -11,6 +11,7 @@ import { checked, val } from '../../core/dom';
 import { addressProblem, hostOf, keyProblem, modelProblem, tidyAddress } from '../../core/editor/own-model';
 import { CopilotMark } from '../../shared/copilot-mark';
 import { InfoTip } from '../../shared/info-tip';
+import { DuplicateNotice } from './duplicate-notice';
 import { JournalRequestForm } from './journal-request';
 import { PdfPicker } from './pdf-picker';
 import { ModelChoice, StartedRun, SubmitSession } from './submit-session';
@@ -35,7 +36,7 @@ const FIELDS: readonly [Field, string][] = [
  */
 @Component({
   selector: 'app-setup',
-  imports: [CopilotMark, InfoTip, JournalRequestForm, PdfPicker, RouterLink],
+  imports: [CopilotMark, DuplicateNotice, InfoTip, JournalRequestForm, PdfPicker, RouterLink],
   templateUrl: './setup.html',
   styleUrl: './setup.scss',
 })

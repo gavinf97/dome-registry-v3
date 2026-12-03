@@ -18,6 +18,8 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { CLAIM_REQUEST_STATES } from '../models';
+import type { ClaimRequestState } from '../models';
 import { cleanName } from './text';
 
 const clean = ({ value }: TransformFnParams): unknown =>
@@ -164,4 +166,77 @@ export class AdminAccountDto {
 /** A login of another person. Shown on the page of that account only. */
 export class AdminLoginDto extends LinkedLoginDto {
   @ApiProperty({ description: 'False when this server did not add the login.' }) valid!: boolean;
+}
+
+export class CreateClaimRequestDto {
+  @ApiProperty({ description: 'The short id of a released entry.', maxLength: 64 })
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{1,64}$/, { message: 'We could not find this entry.' })
+  entryId!: string;
+
+  @ApiPropertyOptional({ maxLength: 1000, description: 'Shown to the admin who decides.' })
+  @IfSent()
+  @IsString()
+  @MaxLength(1000)
+  message?: string;
+}
+
+export class ClaimRequestEntryRefDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() title!: string;
+}
+
+/** A person's own request. */
+export class MyClaimRequestDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ type: ClaimRequestEntryRefDto }) entry!: ClaimRequestEntryRefDto;
+  @ApiProperty({ enum: CLAIM_REQUEST_STATES }) state!: ClaimRequestState;
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
+  @ApiPropertyOptional({ type: String, format: 'date-time' }) decidedAt?: Date;
+  @ApiPropertyOptional({ description: 'Why the request was declined.' }) reason?: string;
+}
+
+export class ClaimPersonDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+}
+
+export class ClaimRequesterDto extends ClaimPersonDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'From a direct ORCID login with a valid signature, or null.',
+  })
+  orcid!: string | null;
+}
+
+export class ClaimRequestEntryDto extends ClaimRequestEntryRefDto {
+  @ApiProperty() authors!: string;
+  @ApiProperty({ type: ClaimPersonDto, nullable: true }) owner!: ClaimPersonDto | null;
+  @ApiProperty() locked!: boolean;
+  @ApiProperty() removed!: boolean;
+}
+
+/** Hints for the admin who decides. They decide nothing. */
+export class ClaimHintsDto {
+  @ApiProperty({ description: "The last word of the person's name is a word of the author list." })
+  nameInAuthors!: boolean;
+  @ApiProperty({ description: "The verified iD is one of the paper's author iDs." })
+  orcidInAuthors!: boolean;
+  @ApiProperty({ description: 'The verified iD is the one the first Registry recorded.' })
+  orcidIsV1Owner!: boolean;
+}
+
+/** For admins. */
+export class ClaimRequestDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ enum: CLAIM_REQUEST_STATES }) state!: ClaimRequestState;
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
+  @ApiProperty() message!: string;
+  @ApiPropertyOptional({ type: String, format: 'date-time' }) decidedAt?: Date;
+  @ApiPropertyOptional({ type: ClaimPersonDto }) decidedBy?: ClaimPersonDto;
+  @ApiPropertyOptional() reason?: string;
+  @ApiProperty({ type: ClaimRequesterDto }) requester!: ClaimRequesterDto;
+  @ApiProperty({ type: ClaimRequestEntryDto, nullable: true }) entry!: ClaimRequestEntryDto | null;
+  @ApiProperty({ type: ClaimHintsDto }) hints!: ClaimHintsDto;
 }

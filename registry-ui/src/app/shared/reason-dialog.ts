@@ -11,6 +11,8 @@ export interface ReasonRequest {
   reasonLabel?: string;
   reasonHelp?: string;
   reasonOptional?: boolean;
+  /** Text the box starts with, which the person can change. */
+  reasonStart?: string;
   /** One of these has to be chosen as well. */
   choices?: { label: string; options: { value: string; label: string; help: string }[] };
   confirm: string;
@@ -130,7 +132,7 @@ export class ReasonDialog {
 
   ask(request: ReasonRequest): void {
     this.request.set(request);
-    this.reason.set('');
+    this.reason.set(request.reasonStart ?? '');
     this.choice.set('');
     this.typed.set('');
     this.ticked.set(false);

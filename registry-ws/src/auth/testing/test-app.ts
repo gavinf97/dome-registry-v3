@@ -9,7 +9,14 @@ import { APP_CONFIG, AppConfig } from '../../config/configuration';
 import { ConfigModule } from '../../config/config.module';
 import { DatabaseModule } from '../../database/database.module';
 import type { Actor } from '../../permissions/permissions';
-import { Alerts, AuditInput, AuditLog, CurrentActor, JournalDirectory } from '../../seams';
+import {
+  Alerts,
+  AuditInput,
+  AuditLog,
+  CurrentActor,
+  JournalDirectory,
+  OwnershipTransfer,
+} from '../../seams';
 import { setupApp } from '../../setup';
 import { AuthModule } from '../auth.module';
 import { FakeIssuer } from './fake-issuer';
@@ -23,8 +30,10 @@ export class Seams {
   toAdmins: { template: string; data: Record<string, string>; key: string }[] = [];
   grants = new Map<string, string[]>();
   grantsFail = false;
+  transfers: object[] = [];
 
   reset(): void {
+    this.transfers = [];
     this.audit = [];
     this.auditFails = false;
     this.mail = [];
@@ -75,6 +84,15 @@ export async function startApp(
         },
       },
       {
+        provide: OwnershipTransfer,
+        useValue: {
+          transfer: (_actor: Actor, shortid: string, input: object) => {
+            seams.transfers.push({ shortid, ...input });
+            return Promise.resolve({});
+          },
+        },
+      },
+      {
         provide: JournalDirectory,
         useValue: {
           grantsFor: (id: Types.ObjectId) =>
@@ -87,7 +105,7 @@ export async function startApp(
         },
       },
     ],
-    exports: [AuditLog, Alerts, JournalDirectory],
+    exports: [AuditLog, Alerts, JournalDirectory, OwnershipTransfer],
   })
   class SeamsModule {}
 
