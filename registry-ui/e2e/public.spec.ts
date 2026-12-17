@@ -21,7 +21,7 @@ test.describe('home', () => {
 
   test('explains a transparency report and opens an example without a notice', async ({ page }) => {
     await page.goto(url('/'));
-    const part = page.getByRole('region', { name: 'What is a transparency report?' });
+    const part = page.getByRole('region', { name: 'What is a DOME transparency report?' });
     await expect(part).toContainText('supplements the paper and shows how its machine learning was built and tested');
     await expect(part.getByRole('heading', { level: 3 })).toHaveText(['What it holds', 'Who checks it', 'Where it lives']);
     // One tick for each of the 21 fields.
