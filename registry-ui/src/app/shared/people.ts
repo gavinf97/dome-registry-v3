@@ -134,7 +134,7 @@ export interface Person {
     }
 
     .links .icon {
-      color: var(--dome-surface);
+      color: var(--dome-pale);
     }
   `,
 })

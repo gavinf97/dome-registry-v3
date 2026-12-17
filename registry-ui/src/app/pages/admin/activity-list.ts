@@ -100,7 +100,7 @@ const ICONS: Record<string, string> = {
       height: 32px;
       border-radius: 50%;
       background: var(--dome-pale-tint);
-      color: var(--icon-on-light, var(--dome-navy));
+      color: var(--dome-navy);
       line-height: 1;
     }
     p {

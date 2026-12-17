@@ -63,12 +63,10 @@ import { NgTemplateOutlet } from '@angular/common';
       width: 48px;
       height: 48px;
       border-radius: 50%;
-      background: color-mix(in srgb, var(--dome-surface) 12%, var(--dome-navy));
+      background: color-mix(in srgb, var(--dome-orange) 24%, var(--dome-navy));
+      color: var(--dome-orange);
       font-size: 1.35rem;
       line-height: 1;
-    }
-    .circle .icon {
-      color: var(--icon-on-dark, var(--dome-surface));
     }
     .words {
       min-width: 0;
