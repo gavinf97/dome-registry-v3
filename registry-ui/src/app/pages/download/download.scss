@@ -2,30 +2,19 @@
   min-width: 40rem;
 }
 
-.archive .tint-card-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.zenodo {
-  border-radius: var(--radius-control);
+.archive {
+  border: 1px solid var(--dome-border);
+  border-radius: var(--radius-card);
+  background: var(--dome-surface);
 }
 
 .figures {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-
-  > div {
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--radius-control);
-    border-left: 4px solid var(--dome-orange);
-    background: var(--dome-pale-tint);
-  }
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-5);
+  border-bottom: 1px solid var(--dome-border);
 
   dt {
     color: var(--dome-muted);
@@ -36,39 +25,21 @@
   dd {
     margin: 0;
     color: var(--dome-navy);
-    font-size: var(--text-lg);
+    font-size: var(--text-md);
     font-weight: 700;
     overflow-wrap: anywhere;
   }
-
-  a {
-    font-size: var(--text-sm);
-  }
 }
 
-.files {
-  max-width: none;
-  padding: 0;
-  border: 1px solid var(--dome-border);
+.get {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+
+.zenodo {
   border-radius: var(--radius-control);
-  list-style: none;
-
-  li {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: var(--space-1) var(--space-4);
-    margin: 0;
-    padding: var(--space-2) var(--space-4);
-
-    // A file name is one long word.
-    > :first-child {
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-  }
-
-  li + li {
-    border-top: 1px solid var(--dome-border);
-  }
 }

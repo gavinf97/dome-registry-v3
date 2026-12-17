@@ -104,22 +104,22 @@ test.describe('the archive', () => {
   test('links to the newest version as long as no version is recorded', async ({ page }) => {
     await answer(page, JSON.stringify({ conceptDoi: '10.5281/zenodo.18301460', conceptUrl: CONCEPT, versionDoi: null, versionUrl: null, version: null, date: null, entries: null, files: [] }));
     await page.goto(url('/download'));
-    await expect(card(page).getByRole('link', { name: 'Open the latest archive' })).toHaveAttribute('href', CONCEPT);
+    await expect(card(page).getByRole('link', { name: 'Download from Zenodo' })).toHaveAttribute('href', CONCEPT);
     await expect(card(page).getByText('Version', { exact: true })).toHaveCount(0);
   });
 
-  test('shows the version, the date, the number of entries and the files', async ({ page }) => {
+  test('shows the version, the date, the number of entries and one DOI', async ({ page }) => {
     await answer(page, JSON.stringify({
       conceptDoi: '10.5281/zenodo.18301460', conceptUrl: CONCEPT,
       versionDoi: '10.5281/zenodo.1', versionUrl: 'https://doi.org/10.5281/zenodo.1', version: '2.0.0', date: '2026-12-01', entries: 1148,
       files: [{ name: 'entries.jsonl', size: 2_400_000, url: 'https://zenodo.org/records/1/files/entries.jsonl' }, { name: 'SHA256SUMS', size: 300 }],
     }));
     await page.goto(url('/download'));
-    for (const text of ['2.0.0', '1 December 2026', '1,148', '2.4 MB', '300 B', 'SHA256SUMS'])
+    for (const text of ['2.0.0', '1 December 2026', '1,148'])
       await expect(card(page).getByText(text, { exact: true })).toBeVisible();
     await expect(card(page).getByRole('link', { name: '10.5281/zenodo.1', exact: true })).toHaveAttribute('href', 'https://doi.org/10.5281/zenodo.1');
-    await expect(card(page).getByRole('link', { name: 'entries.jsonl' })).toBeVisible();
-    await expect(card(page).getByRole('link', { name: 'Open the latest archive' })).toHaveAttribute('href', CONCEPT);
+    await expect(card(page).getByRole('link')).toHaveCount(2);
+    await expect(card(page).getByRole('link', { name: 'Download from Zenodo' })).toHaveAttribute('href', CONCEPT);
     expect(await violations(page)).toEqual([]);
   });
 
@@ -127,7 +127,7 @@ test.describe('the archive', () => {
     test(`${name} leaves the link`, async ({ page }) => {
       await answer(page, body);
       await page.goto(url('/download'));
-      await expect(card(page).getByRole('link', { name: 'Open the latest archive' })).toHaveAttribute('href', CONCEPT);
+      await expect(card(page).getByRole('link', { name: 'Download from Zenodo' })).toHaveAttribute('href', CONCEPT);
     });
   }
 });
