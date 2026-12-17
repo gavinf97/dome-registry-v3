@@ -2,7 +2,6 @@ import { Types } from 'mongoose';
 import type { Publication } from '../models';
 import { emptyContent } from '../scoring/fields';
 import { changedPaths, compareFields } from './compare';
-import { textFilter } from './entry-search';
 import { toJsonLd } from './jsonld';
 import type { EntryDetailDto } from './dto/views';
 import { mergePublication } from './publication-input';
@@ -32,16 +31,6 @@ describe('text', () => {
     const ids = new Set(Array.from({ length: 200 }, newShortId));
     expect(ids.size).toBe(200);
     for (const id of ids) expect(id).toMatch(/^[0-9a-z]{10}$/);
-  });
-});
-
-describe('textFilter', () => {
-  it('escapes each word and limits their number', () => {
-    expect(textFilter(undefined)).toEqual({});
-    expect(textFilter('   ')).toEqual({});
-    const filter = textFilter(`a.b ${'w '.repeat(20)}`) as { $and: { $or: object[] }[] };
-    expect(filter.$and).toHaveLength(8);
-    expect(filter.$and[0]?.$or[0]).toEqual({ shortid: { $regex: 'a\\.b', $options: 'i' } });
   });
 });
 

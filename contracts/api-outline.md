@@ -59,7 +59,7 @@ type Details = Record<string /* path */, Record<string /* key */, DetailValue>>;
 
 | Route | Returns |
 |---|---|
-| `GET /entries?q&journal&year&yearFrom&yearTo&authorship=ai|human&minScore&sort=newest|oldest|score_high|score_low|title&skip&limit` (limit up to 100) | `Page<EntrySummary> & { facets: { journals: {id,name,count}[], years: {year,count}[], authorship: {ai,human}, yearRange: {from,to} | null } }`. `years` and `authorship` are counted without their own filter. `yearRange` covers every published entry |
+| `GET /entries?q&journal&year&yearFrom&yearTo&authorship=ai|human&minScore&sort=relevance|newest|oldest|score_high|score_low|title&skip&limit` (limit up to 100, `q` up to 300 characters) | `Page<EntrySummary & { matchedIn?: "answers" }> & { search?: { also: string[] }, facets: { journals: {id,name,count}[], years: {year,count}[], authorship: {ai,human}, yearRange: {from,to} | null } }`. `years` and `authorship` are counted without their own filter. `yearRange` covers every published entry. The default sort is `relevance` with `q` and `newest` without. `also` lists the other spellings searched, and `matchedIn` marks an entry whose title, authors and journal do not hold all the words |
 | `GET /entries/:id` | `EntryDetail`. 410 `{ tombstone: Tombstone }` when removed or purged |
 | `GET /entries/:id/versions/:n` | `EntryDetail` for that version. 410 `{ hiddenReason }` when hidden |
 | `GET /entries/:id/compare?from&to` | `{ from: VersionSummary, to: VersionSummary, fields: { path, before, after, changed }[] }` |

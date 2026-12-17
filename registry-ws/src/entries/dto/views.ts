@@ -118,6 +118,11 @@ export class EntrySummaryDto {
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;
   @ApiProperty({ description: 'The published version number. 0 before the first one.' })
   version!: number;
+  @ApiPropertyOptional({
+    enum: ['answers'],
+    description: 'Only in a search, when the title, authors and journal do not hold all the words.',
+  })
+  matchedIn?: 'answers';
 }
 
 export class VersionSummaryDto {
@@ -295,12 +300,20 @@ export class FacetsDto {
   })
   yearRange!: YearRangeDto | null;
 }
+export class SearchInfoDto {
+  @ApiProperty({ type: [String], example: ['AlphaFold2'] }) also!: string[];
+}
 export class EntryPageDto {
   @ApiProperty({ type: [EntrySummaryDto] }) items!: EntrySummaryDto[];
   @ApiProperty() total!: number;
   @ApiProperty() skip!: number;
   @ApiProperty() limit!: number;
   @ApiProperty({ type: FacetsDto }) facets!: FacetsDto;
+  @ApiPropertyOptional({
+    type: SearchInfoDto,
+    description: 'Other spellings that were searched too.',
+  })
+  search?: SearchInfoDto;
 }
 
 export class MyEntryDto extends EntrySummaryDto {

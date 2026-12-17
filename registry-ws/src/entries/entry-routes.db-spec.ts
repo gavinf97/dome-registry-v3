@@ -369,6 +369,16 @@ describe('Entry routes', () => {
       expect(await ids('?q=%20')).toHaveLength(2);
     });
 
+    it('says when only the answers hold the words, and which spellings it added', async () => {
+      const answers = await list('?q=uniprot');
+      expect(answers.items[0]?.matchedIn).toBe('answers');
+      expect(answers.search).toBeUndefined();
+      const title = await list('?q=beta');
+      expect(title.items[0]).not.toHaveProperty('matchedIn');
+      expect((await list('?q=alphafold')).search?.also).toContain('AlphaFold2');
+      expect((await list('')).items[0]).not.toHaveProperty('matchedIn');
+    });
+
     it.each([
       'limit=101',
       'limit=0',
@@ -382,7 +392,7 @@ describe('Entry routes', () => {
       'minScore=22',
       'q[$ne]=x',
       'journal[$ne]=x',
-      `q=${'x'.repeat(201)}`,
+      `q=${'x'.repeat(301)}`,
       'other=1',
     ])('refuses ?%s', async (query) => {
       expect((await h.as(null).get(`/entries?${query}`)).status).toBe(400);
