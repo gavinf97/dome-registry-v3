@@ -246,10 +246,10 @@ tr.is-user {
   }
 }
 
-.uses {
-  margin-left: var(--space-2);
-  color: var(--dome-orange-dark);
-  white-space: nowrap;
+/* At the end of the cell, away from the name. */
+.journal > .uses-badge {
+  align-self: center;
+  margin-left: auto;
 }
 
 .issn,
@@ -298,8 +298,19 @@ tr.is-user {
     display: none;
   }
 
-  .uses {
-    display: block;
+  /* The badge has a line of its own, under the name and in line with it. */
+  .journal {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .journal > div,
+  .journal > .uses-badge {
+    grid-column: 2;
+  }
+
+  .journal > .uses-badge {
+    justify-self: start;
     margin-left: 0;
   }
 }
@@ -321,8 +332,16 @@ tr.is-user {
     padding-inline: var(--space-3);
   }
 
+  .journal {
+    display: block;
+  }
+
   .journal > .icon {
     display: none;
+  }
+
+  .journal > .uses-badge {
+    margin-top: var(--space-1);
   }
 }
 

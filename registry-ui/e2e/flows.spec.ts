@@ -300,6 +300,7 @@ test.describe('account', () => {
     await page.goto('/login?error=login_expired');
     await expect(page.getByRole('alert')).toContainText('took too long');
     await expect(page.getByRole('button', { name: 'Continue with ORCID' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continue with LS Login' })).toBeVisible();
   });
 
   test('"sign in again" works while signed in and leads back to the account', async ({ page }) => {

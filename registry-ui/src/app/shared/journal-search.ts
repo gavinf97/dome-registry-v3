@@ -69,10 +69,11 @@ const SHORTEST = 2;
                       <span>{{ part.text }}</span>
                     }
                   }
-                  @if (row.usesRegistry) {
-                    &ngsp;<span class="uses">Uses DOME Registry</span>
-                  }
-                </span>&ngsp;<span class="count">{{ plural(row.entries, 'entry', 'entries') }}</span>
+                </span>&ngsp;
+                @if (row.usesRegistry) {
+                  <span class="uses-badge">Uses DOME Registry</span>&ngsp;
+                }
+                <span class="count">{{ plural(row.entries, 'entry', 'entries') }}</span>
               </li>
             }
           </ul>
@@ -93,6 +94,14 @@ const SHORTEST = 2;
     .box .input {
       width: 100%;
       padding-right: 44px;
+    }
+    @media (max-width: 575px) {
+      /* Under the name, as there is no room beside it. */
+      li > .uses-badge {
+        grid-row: 2;
+        grid-column: 2;
+        justify-self: start;
+      }
     }
     @media (max-width: 479px) {
       .button {
@@ -152,7 +161,7 @@ const SHORTEST = 2;
     }
     li {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
       gap: var(--space-1) var(--space-3);
       align-items: baseline;
       padding: var(--space-2) var(--space-4);
@@ -175,13 +184,12 @@ const SHORTEST = 2;
       min-width: 0;
       color: var(--dome-navy);
     }
-    .uses {
-      color: var(--dome-orange-dark);
-      font-size: var(--text-sm);
-      font-weight: 700;
-      white-space: nowrap;
+    .uses-badge {
+      grid-row: 1;
+      grid-column: 3;
     }
     .count {
+      grid-column: 4;
       color: var(--dome-muted);
       font-size: var(--text-sm);
       font-variant-numeric: tabular-nums;

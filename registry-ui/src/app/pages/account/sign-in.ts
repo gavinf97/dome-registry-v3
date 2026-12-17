@@ -32,9 +32,16 @@ import { Loading } from '../../shared/loading';
             <ul class="plain-list">
               @for (provider of providers.value(); track provider.id) {
                 <li>
-                  <button type="button" class="button wide" (click)="auth.signIn(provider.id, target())">
-                    Continue with {{ provider.label }}
-                  </button>
+                  @if (provider.id === 'lslogin') {
+                    <!-- The official button of LS Login, which has its own border and ground. -->
+                    <button type="button" class="ls-login" (click)="auth.signIn(provider.id, target())">
+                      <img src="assets/logos/ls-login.webp" alt="Continue with LS Login" width="450" height="100" />
+                    </button>
+                  } @else {
+                    <button type="button" class="button wide" (click)="auth.signIn(provider.id, target())">
+                      Continue with {{ provider.label }}
+                    </button>
+                  }
                 </li>
               }
             </ul>
@@ -57,6 +64,25 @@ import { Loading } from '../../shared/loading';
     .wide {
       width: 100%;
       margin-bottom: var(--space-3);
+    }
+    .ls-login {
+      display: block;
+      width: 100%;
+      max-width: 20rem;
+      margin: 0 auto var(--space-4);
+      padding: 0;
+      border: 0;
+      border-radius: var(--radius-card);
+      background: none;
+      cursor: pointer;
+    }
+    .ls-login:hover {
+      box-shadow: 0 0 0 3px var(--dome-navy);
+    }
+    .ls-login img {
+      display: block;
+      width: 100%;
+      height: auto;
     }
     .plain-list {
       margin-bottom: var(--space-4);

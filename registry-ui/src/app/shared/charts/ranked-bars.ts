@@ -33,10 +33,10 @@ export interface Ranked {
               } @else {
                 <span>{{ row.label }}</span>
               }
-              @if (row.note) {
-                &ngsp;<span class="note"><i class="icon icon-common icon-check-circle" aria-hidden="true"></i> {{ row.note }}</span>
-              }
             </span>
+            @if (row.note) {
+              &ngsp;<span class="uses-badge"><i class="icon icon-common icon-check-circle" aria-hidden="true"></i> {{ row.note }}</span>
+            }
             <strong>{{ row.text ?? row.value }}</strong>
           </span>
           <span class="track" aria-hidden="true">
@@ -71,10 +71,21 @@ export interface Ranked {
     .name > .code-tile {
       min-width: 2.9em;
     }
-    .note {
-      color: var(--dome-orange-dark);
-      font-weight: 700;
-      white-space: nowrap;
+    .uses-badge {
+      margin-left: auto;
+    }
+    @media (max-width: 575px) {
+      /* Under the name, as there is no room beside it. */
+      .line:has(.uses-badge) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        row-gap: var(--space-1);
+      }
+      .line > .uses-badge {
+        grid-area: 2 / 1;
+        justify-self: start;
+        margin-left: 0;
+      }
     }
     strong {
       flex: none;

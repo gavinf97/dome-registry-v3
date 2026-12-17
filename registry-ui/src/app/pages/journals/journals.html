@@ -142,9 +142,6 @@
                     <i class="icon icon-common icon-book" aria-hidden="true"></i>
                     <div>
                       <a [routerLink]="['/journals', journal.id]">{{ journal.name }}</a>
-                      @if (journal.usesRegistry) {
-                        &ngsp;<span class="uses"><i class="icon icon-common icon-check-circle" aria-hidden="true"></i> Uses DOME Registry</span>
-                      }
                       @if (journal.issns.length) {
                         &ngsp;<span class="issn">ISSN
                           @for (issn of journal.issns; track issn) {
@@ -156,6 +153,9 @@
                         &ngsp;<span class="narrow-only"><a [href]="observatoryLink(name)">DOME Observatory<span class="visually-hidden"> page of {{ journal.name }}</span></a></span>
                       }
                     </div>
+                    @if (journal.usesRegistry) {
+                      <span class="uses-badge"><i class="icon icon-common icon-check-circle" aria-hidden="true"></i> Uses DOME Registry</span>
+                    }
                   </div>
                 </th>
                 <td class="entries">

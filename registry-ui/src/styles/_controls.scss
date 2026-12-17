@@ -263,3 +263,19 @@ select.input {
     background: var(--dome-navy-tint);
   }
 }
+
+/* Marks a journal that uses DOME Registry. It stands apart from the name of the journal. */
+.uses-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  background: var(--dome-orange);
+  color: var(--dome-navy-deep);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
