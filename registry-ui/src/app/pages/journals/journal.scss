@@ -68,6 +68,17 @@
   }
 }
 
+/* The logos are drawn in black, so they stand on white. */
+.logo {
+  flex: none;
+  box-sizing: content-box;
+  max-width: calc(100% - 2 * var(--space-4));
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--dome-surface);
+  object-fit: contain;
+}
+
 .round {
   display: grid;
   flex: none;
@@ -76,7 +87,7 @@
   height: 52px;
   border-radius: 50%;
   background: var(--dome-orange);
-  color: var(--dome-navy-deep);
+  color: var(--dome-surface);
   font-size: 1.45rem;
   line-height: 1;
 }

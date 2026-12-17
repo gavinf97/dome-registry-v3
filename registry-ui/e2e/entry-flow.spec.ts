@@ -19,6 +19,16 @@ const alert = (page: Page, text: string) => page.getByRole('alert').filter({ has
 const pdf = { name: 'paper.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') };
 const addPdf = (page: Page) => page.getByLabel(/PDF of the paper and any supplements/).setInputFiles(pdf);
 
+/** Picks a provider in the list, after opening the rest of it when needed. */
+async function provider(page: Page, name: string): Promise<void> {
+  await page.locator('#own-provider').click();
+  const list = page.locator('#provider-options');
+  const option = list.locator('label').filter({ hasText: name });
+  if (!(await option.count())) await list.getByRole('button', { name: /More providers/ }).click();
+  await option.click();
+  await expect(list).toBeHidden();
+}
+
 test.describe('setting up a submission', () => {
   for (const width of [320, 768, 1440]) {
     test(`says what is missing and goes to the first at ${width}`, async ({ page }) => {
@@ -63,10 +73,12 @@ test.describe('setting up a submission', () => {
     await page.getByLabel(/Your own model/).check();
     await expect(agree(page)).not.toBeChecked();
     await start(page).click();
-    await expect(alert(page, 'Give the API address.')).toBeVisible();
+    await expect(alert(page, 'Choose a provider.')).toBeVisible();
     await expect(alert(page, 'Give the model name.')).toBeVisible();
     await expect(alert(page, 'Give your API key.')).toBeVisible();
-    await expect(page.getByLabel('API address')).toBeFocused();
+    await expect(page.locator('#own-provider')).toBeFocused();
+    await provider(page, 'Another provider');
+    await expect(alert(page, 'Give the API address.')).toBeVisible();
     await expectAccessible(page);
     await expectFits(page);
     await page.getByLabel('API address').fill('http://api.example.org/v1');
@@ -83,30 +95,63 @@ test.describe('setting up a submission', () => {
     await expect(page.getByText('21 left to check')).toBeVisible({ timeout: 15_000 });
   });
 
-  test('a company fills in the address, and another host asks for the key and the agreement again', async ({ page }) => {
+  test('a provider needs no address, and another one asks for the key and the agreement again', async ({ page }) => {
     await page.goto(url('/submit', 'author'));
     await page.getByLabel(/Your own model/).check();
-    await page.getByRole('button', { name: 'Mistral' }).click();
-    await expect(page.getByLabel('API address')).toHaveValue('https://api.mistral.example.org/v1');
-    await expect(page.getByLabel('Model name')).toBeFocused();
-    await expect(page.getByRole('link', { name: 'Mistral API keys' })).toBeVisible();
+    await provider(page, 'Mistral');
+    await expect(page.getByLabel('API address')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Get your Mistral key' })).toBeVisible();
     await page.getByLabel('API key', { exact: true }).fill('not-a-real-key');
-    await agree(page).check();
-    await page.getByRole('button', { name: 'OpenAI' }).click();
+    await page.getByLabel(/agree to send its text to Mistral/).check();
+    await provider(page, 'OpenAI');
+    await expect(page.locator('#own-models option')).toHaveCount(2);
     await expect(page.getByLabel('API key', { exact: true })).toHaveValue('');
     await expect(agree(page)).not.toBeChecked();
     await page.getByLabel(/Default model/).check();
-    await expect(page.getByLabel('API address')).toHaveCount(0);
+    await expect(page.locator('#own-provider')).toHaveCount(0);
   });
 
-  test('says when only the listed hosts work', async ({ page }) => {
+  test('the provider list stays open until a choice, works with keys alone, and folds the rest away', async ({ page }) => {
+    await page.goto(url('/submit', 'author'));
+    await page.getByLabel(/Your own model/).check();
+    const button = page.locator('#own-provider');
+    const list = page.locator('#provider-options');
+    await button.click();
+    await expect(list).toBeVisible();
+    await expect(list.getByText('Mistral')).toHaveCount(0);
+    await expectAccessible(page);
+    await page.keyboard.press('ArrowDown');
+    await expect(list).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(list).toBeHidden();
+    await expect(button).toContainText('Anthropic');
+    await expect(button).toBeFocused();
+    await button.click();
+    await page.keyboard.press('Escape');
+    await expect(list).toBeHidden();
+    await button.click();
+    await page.locator('h1').first().click();
+    await expect(list).toBeHidden();
+  });
+
+  test('small model mode can be chosen', async ({ page }) => {
+    await page.goto(url('/submit', 'author'));
+    await page.getByLabel(/Your own model/).check();
+    await page.getByText('Edit how Copilot drafts').click();
+    await expect(page.getByLabel(/Large model mode/)).toBeChecked();
+    await page.getByLabel('Small model mode').check();
+    await expectAccessible(page);
+    await expectFits(page);
+  });
+
+  test('offers no other address when only the listed hosts work', async ({ page }) => {
     await page.addInitScript(() => sessionStorage.setItem('example-known-hosts', '1'));
     await page.goto(url('/submit', 'author'));
     await page.getByLabel(/Your own model/).check();
-    await expect(page.getByText('For now only the hosts of these companies work: OpenAI')).toBeVisible();
-    await page.getByLabel('API address').fill('https://models.example.net/v1');
-    await page.getByLabel('Model name').focus();
-    await expect(alert(page, 'Choose one of the listed hosts.')).toBeVisible();
+    await page.locator('#own-provider').click();
+    await page.getByRole('button', { name: /More providers/ }).click();
+    await expect(page.locator('#provider-options').getByText('Mistral')).toBeVisible();
+    await expect(page.locator('#provider-options').getByText('Another provider')).toHaveCount(0);
   });
 
   test('explains DOME Copilot beside the form and marks a returned draft', async ({ page }) => {
@@ -321,13 +366,13 @@ test.describe('an entry page', () => {
 test('links beside the form open in a new tab, so that the form is kept', async ({ page }) => {
   await page.goto(url('/submit', 'author'));
   await page.getByLabel(/Your own model/).check();
-  await page.getByRole('button', { name: 'OpenAI', exact: true }).click();
+  await provider(page, 'OpenAI');
   const outside = page.locator('main a[href^="http"], main a[href*="/about/privacy"], main a[href="/agent-skill"]');
   expect(await outside.count()).toBeGreaterThan(2);
   for (const link of await outside.all()) await expect(link).toHaveAttribute('target', '_blank');
   const [names] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name: /agent skill/ }).first().click()]);
   await names.close();
-  await expect(page.getByLabel(/API address/)).not.toHaveValue('');
+  await expect(page.locator('#own-provider')).toContainText('OpenAI');
 });
 
 test.describe('a paper without machine learning', () => {
@@ -335,7 +380,7 @@ test.describe('a paper without machine learning', () => {
 
   async function own(page: Page): Promise<void> {
     await page.getByLabel(/Your own model/).check();
-    await page.getByRole('button', { name: 'OpenAI', exact: true }).click();
+    await provider(page, 'OpenAI');
     await page.getByLabel('Model name').fill('example-model-1');
     await page.getByLabel('API key').fill(KEY);
   }
@@ -344,7 +389,6 @@ test.describe('a paper without machine learning', () => {
     await page.goto(url('/submit', 'author'));
     await addPdf(page);
     await own(page);
-    const address = await page.getByLabel(/API address/).inputValue();
     await agree(page).check();
     await page.evaluate(() => sessionStorage.setItem('example-run-not-ml', '1'));
     await start(page).click();
@@ -354,7 +398,7 @@ test.describe('a paper without machine learning', () => {
 
     await expect(page.getByText('Add another paper.')).toBeVisible();
     await expect(page.getByText('paper.pdf')).toHaveCount(0);
-    await expect(page.getByLabel(/API address/)).toHaveValue(address);
+    await expect(page.locator('#own-provider')).toContainText('OpenAI');
     await expect(page.getByLabel('Model name')).toHaveValue('example-model-1');
     await expect(page.getByLabel('API key')).toHaveValue('');
     await expect(agree(page)).not.toBeChecked();

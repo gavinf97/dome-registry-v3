@@ -130,6 +130,9 @@
         <app-entry-nav class="rail" [done]="doneBySection()" [empty]="emptyFields()" [extras]="extras()" />
 
         <div class="content">
+          @if (isPublic()) {
+            <app-observatory-panel [id]="e.id" />
+          }
           @for (section of sections; track section.key) {
             <section class="dome-section" [id]="section.key" [attr.aria-labelledby]="'h-' + section.key">
               <div class="section-head">
@@ -248,7 +251,7 @@
               @if (e.owner; as owner) {
                 Entry by {{ owner.name }}.
                 @if (owner.orcid) {
-                  <a [href]="'https://orcid.org/' + owner.orcid">ORCID {{ owner.orcid }}</a>
+                  <a [href]="'https://orcid.org/' + owner.orcid"><img src="assets/logos/orcid-id.svg" alt="" width="14" height="14" /> ORCID {{ owner.orcid }}</a>
                 }
               }
             </p>

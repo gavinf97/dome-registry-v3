@@ -72,7 +72,7 @@
         }
         @if (problem()) {
           <div class="notice is-danger" role="alert">
-            <p>The {{ noun() }}s could not be saved in the entry but are kept for 30 days. {{ problem() }}</p>
+            <p>The {{ noun() }}s could not be saved in the entry but are kept for a year. {{ problem() }}</p>
             <p><button type="button" class="button button-small" (click)="saveAgain()">Save again</button></p>
           </div>
         } @else if (phase() === 'stopped' || phase() === 'failed') {

@@ -13,6 +13,7 @@ import {
   Journal,
   JournalStats,
   MyEntry,
+  ObservatoryPaper,
   Page,
   Publication,
   PublicStatus,
@@ -69,6 +70,9 @@ export class EntriesApi {
   }
   trail(id: string) {
     return this.cache.get<Trail>(`/api/entries/${id}/trail`);
+  }
+  observatory(id: string) {
+    return this.cache.get<{ paper: ObservatoryPaper | null }>(`/api/entries/${id}/observatory`);
   }
   /** The definition of the optional details. */
   detailsSchema() {

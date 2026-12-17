@@ -1,7 +1,8 @@
 /**
- * Companies whose address can be filled in with one press. The person writes the name of the
- * model, because a list of models would always be out of date. Any other address works too. The
- * hosts with a profile in registry-copilot are in KNOWN_HOSTS, and model-relay calls the rest.
+ * Companies to pick from a list, the same as in DOME Copilot Local (providers.yml there). `models`
+ * are only names to start from, seen on 17 December 2026, and any other name can be typed. Any other
+ * address works too. The hosts with a profile in registry-copilot are in KNOWN_HOSTS, and
+ * model-relay calls the rest.
  */
 export interface OwnKeyPreset {
   id: string;
@@ -10,6 +11,10 @@ export interface OwnKeyPreset {
   keyUrl: string;
   /** Where the provider lists the names of its models. */
   modelsUrl: string;
+  /** Shown before "More providers" is opened. */
+  main?: boolean;
+  /** Names of models to pick from. */
+  models?: readonly string[];
 }
 
 export const OWN_KEY_PRESETS: readonly OwnKeyPreset[] = [
@@ -19,6 +24,8 @@ export const OWN_KEY_PRESETS: readonly OwnKeyPreset[] = [
     baseUrl: 'https://api.openai.com/v1',
     keyUrl: 'https://platform.openai.com/api-keys',
     modelsUrl: 'https://developers.openai.com/api/docs/models',
+    main: true,
+    models: ['gpt-6.2-sol', 'gpt-6-luna', 'gpt-6.1-terra', 'gpt-6.3-astra'],
   },
   {
     id: 'anthropic',
@@ -26,6 +33,8 @@ export const OWN_KEY_PRESETS: readonly OwnKeyPreset[] = [
     baseUrl: 'https://api.anthropic.com/v1',
     keyUrl: 'https://platform.claude.com/settings/keys',
     modelsUrl: 'https://platform.claude.com/docs/en/about-claude/models/overview',
+    main: true,
+    models: ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5', 'claude-fable-5-2'],
   },
   {
     id: 'gemini',
@@ -33,6 +42,8 @@ export const OWN_KEY_PRESETS: readonly OwnKeyPreset[] = [
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     keyUrl: 'https://aistudio.google.com/apikey',
     modelsUrl: 'https://aistudio.google.com/docs/models',
+    main: true,
+    models: ['gemini-4-neon', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-4-carbon'],
   },
   {
     id: 'mistral',
@@ -40,6 +51,7 @@ export const OWN_KEY_PRESETS: readonly OwnKeyPreset[] = [
     baseUrl: 'https://api.mistral.ai/v1',
     keyUrl: 'https://console.mistral.ai/api-keys',
     modelsUrl: 'https://docs.mistral.ai/models',
+    models: ['mistral-large-4-0', 'mistral-small-latest'],
   },
   {
     id: 'xai',
@@ -47,6 +59,7 @@ export const OWN_KEY_PRESETS: readonly OwnKeyPreset[] = [
     baseUrl: 'https://api.x.ai/v1',
     keyUrl: 'https://console.x.ai',
     modelsUrl: 'https://docs.x.ai/docs/models',
+    models: ['grok-4.7', 'grok-4.6', 'grok-4.3'],
   },
   {
     id: 'deepseek',
@@ -54,6 +67,8 @@ export const OWN_KEY_PRESETS: readonly OwnKeyPreset[] = [
     baseUrl: 'https://api.deepseek.com',
     keyUrl: 'https://platform.deepseek.com/api_keys',
     modelsUrl: 'https://api-docs.deepseek.com/quick_start/pricing',
+    main: true,
+    models: ['deepseek-flash', 'deepseek-v4-pro'],
   },
   {
     id: 'zai',
@@ -61,6 +76,8 @@ export const OWN_KEY_PRESETS: readonly OwnKeyPreset[] = [
     baseUrl: 'https://api.z.ai/api/paas/v4',
     keyUrl: 'https://z.ai/manage-apikey/apikey-list',
     modelsUrl: 'https://docs.z.ai/guides/overview/pricing',
+    main: true,
+    models: ['glm-5.4', 'glm-5.3', 'glm-5.3-flash', 'glm-5.3-flashx'],
   },
   {
     id: 'qwen',
@@ -68,6 +85,7 @@ export const OWN_KEY_PRESETS: readonly OwnKeyPreset[] = [
     baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
     keyUrl: 'https://modelstudio.console.alibabacloud.com',
     modelsUrl: 'https://www.alibabacloud.com/help/en/model-studio/models',
+    models: ['qwen4-max', 'qwen3.7-plus', 'qwen3.8-flash'],
   },
   {
     id: 'kimi',
@@ -75,6 +93,7 @@ export const OWN_KEY_PRESETS: readonly OwnKeyPreset[] = [
     baseUrl: 'https://api.moonshot.ai/v1',
     keyUrl: 'https://platform.moonshot.ai/console/api-keys',
     modelsUrl: 'https://platform.moonshot.ai/docs/pricing/chat',
+    models: ['kimi-k3.1-pro', 'kimi-k3'],
   },
   {
     id: 'minimax',
@@ -82,6 +101,7 @@ export const OWN_KEY_PRESETS: readonly OwnKeyPreset[] = [
     baseUrl: 'https://api.minimax.io/v1',
     keyUrl: 'https://platform.minimax.io/user-center/basic-information/interface-key',
     modelsUrl: 'https://platform.minimax.io/docs/guides/models-intro',
+    models: ['MiniMax-M4', 'MiniMax-M4-Highspeed', 'MiniMax-M3.1-Flash', 'MiniMax-M3'],
   },
   {
     id: 'cohere',
@@ -89,6 +109,7 @@ export const OWN_KEY_PRESETS: readonly OwnKeyPreset[] = [
     baseUrl: 'https://api.cohere.ai/compatibility/v1',
     keyUrl: 'https://dashboard.cohere.com/api-keys',
     modelsUrl: 'https://docs.cohere.com/docs/models',
+    models: ['command-a-plus-05-2026', 'command-a-03-2025', 'command-r7b-12-2024'],
   },
   {
     id: 'perplexity',
@@ -103,6 +124,7 @@ export const OWN_KEY_PRESETS: readonly OwnKeyPreset[] = [
     baseUrl: 'https://openrouter.ai/api/v1',
     keyUrl: 'https://openrouter.ai/settings/keys',
     modelsUrl: 'https://openrouter.ai/models',
+    main: true,
   },
   {
     id: 'groq',
@@ -110,6 +132,7 @@ export const OWN_KEY_PRESETS: readonly OwnKeyPreset[] = [
     baseUrl: 'https://api.groq.com/openai/v1',
     keyUrl: 'https://console.groq.com/keys',
     modelsUrl: 'https://console.groq.com/docs/models',
+    models: ['openai/gpt-oss-120b'],
   },
   {
     id: 'together',
@@ -131,6 +154,7 @@ export const OWN_KEY_PRESETS: readonly OwnKeyPreset[] = [
     baseUrl: 'https://api.cerebras.ai/v1',
     keyUrl: 'https://cloud.cerebras.ai',
     modelsUrl: 'https://inference-docs.cerebras.ai/models/overview',
+    models: ['gpt-oss-120b'],
   },
   {
     id: 'nvidia',

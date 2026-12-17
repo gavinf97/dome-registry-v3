@@ -12,6 +12,8 @@ export interface RunRequest {
   /** The address of the API and the name of the model, both needed with `own`. */
   baseUrl?: string;
   model?: string;
+  /** '1' drafts one area at a time, for a small model of the reader's own. */
+  pipeline?: '1';
   consentVersion: string;
   pdfs: readonly File[];
   useOpenFullText: boolean;
@@ -72,6 +74,7 @@ export class CopilotApi {
     form.set('consentVersion', request.consentVersion);
     if (request.baseUrl) form.set('baseUrl', request.baseUrl);
     if (request.model) form.set('model', request.model);
+    if (request.pipeline) form.set('pipeline', request.pipeline);
     if (request.useOpenFullText) form.set('useOpenFullText', 'true');
     for (const pdf of request.pdfs) form.append('pdf', pdf, pdf.name);
 

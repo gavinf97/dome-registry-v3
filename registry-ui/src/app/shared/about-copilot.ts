@@ -14,9 +14,9 @@ import { Dialog } from './dialog';
       <i class="icon icon-common icon-angle-right" aria-hidden="true"></i>
     </button>
     <app-dialog heading="About DOME Copilot">
-      <p>DOME Copilot builds on the open dome-copilot project by IFCA, under the Apache 2.0 licence.</p>
+      <p>DOME Copilot drafts the 21 answers from a paper, each with a quote for you to check.</p>
       <p>
-        Results can differ from the standalone service, which uses another model.
+        It also has its own website, where you choose the model.
         @if (options(); as o) {
           @if (o.default.model) {
             The default here is {{ o.default.model }}, run by {{ o.default.provider }} in {{ o.default.country }}.
@@ -28,8 +28,8 @@ import { Dialog } from './dialog';
         }
       </p>
       <ul>
-        <li><a href="https://github.com/IFCA-Advanced-Computing/dome-copilot" target="_blank" rel="noopener">Source of dome-copilot on GitHub <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a></li>
-        <li><a href="https://dome-copilot.ifca.es/" target="_blank" rel="noopener">Standalone DOME Copilot <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a></li>
+        <li><a href="https://github.com/gavinf97/dome-copilot-local" target="_blank" rel="noopener">DOME Copilot on GitHub <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a></li>
+        <li><a href="https://copilot.elixir-ireland.ie/" target="_blank" rel="noopener">DOME Copilot website <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a></li>
         <li><a href="https://doi.org/10.64898/2026.04.16.718888" target="_blank" rel="noopener">Preprint on bioRxiv, 2026 <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a></li>
       </ul>
     </app-dialog>

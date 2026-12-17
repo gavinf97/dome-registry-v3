@@ -1,28 +1,36 @@
+import { JournalLogo } from '../journals/logos';
+
 export interface Publication {
   title: string;
   authors: string;
   journal: string;
   year: number;
   doi: string;
+  logo: JournalLogo;
 }
 
-/** Titles and author lists as the Observatory's About page gives them. */
+const NATURE_METHODS: JournalLogo = { src: 'assets/logos/journals/nature-methods.svg', width: 260, height: 32 };
+const GIGASCIENCE: JournalLogo = { src: 'assets/logos/journals/gigascience.svg', width: 188, height: 60 };
+
+/** Titles as published. Author lists as the Observatory's About page gives them. */
 export const RECOMMENDATIONS_PAPER: Publication = {
-  title: 'DOME: recommendations for machine learning validation in biology',
+  title: 'DOME: recommendations for supervised machine learning validation in biology',
   authors:
     'Walsh I, Fishman D, Garcia-Gasulla D, Titma T, Pollastri G, The ELIXIR Machine Learning focus group, Harrow J, Psomopoulos FE, Tosatto SCE.',
   journal: 'Nature Methods',
   year: 2021,
   doi: '10.1038/s41592-021-01205-4',
+  logo: NATURE_METHODS,
 };
 
 export const REGISTRY_PAPER: Publication = {
-  title: 'DOME Registry: implementing community-wide recommendations for reporting machine learning in biology',
+  title: 'DOME Registry: implementing community-wide recommendations for reporting supervised machine learning in biology',
   authors:
     'Attafi OA, Clementel D, Kyritsis K, Capriotti E, Farrell G, Fragkouli SC, Castro LJ, Hatos A, Lenaerts T, Mazurenko S, Mozaffari S, Pradelli F, Ruch P, Savojardo C, Turina P, Zambelli F, Piovesan D, Monzon AM, Psomopoulos F, Tosatto SCE.',
   journal: 'GigaScience',
   year: 2024,
   doi: '10.1093/gigascience/giae094',
+  logo: GIGASCIENCE,
 };
 
 export const PUBLICATIONS: Publication[] = [
@@ -35,5 +43,6 @@ export const PUBLICATIONS: Publication[] = [
     journal: 'Nature Methods',
     year: 2026,
     doi: '10.1038/s41592-026-03037-6',
+  logo: NATURE_METHODS,
   },
 ];

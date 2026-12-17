@@ -13,6 +13,8 @@ export interface ModelChoice {
   choice: 'default' | 'own';
   baseUrl: string;
   model: string;
+  /** Small model mode. */
+  small: boolean;
   consentVersion: string;
 }
 

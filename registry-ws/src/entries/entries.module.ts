@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { SchemaDocumentModule } from '../schema-document/schema-document.module';
 import { AdminWriter } from './admin-writer';
+import { DraftExpiry } from './draft-expiry';
 import { DraftWriter } from './draft-writer';
 import { EntryAccess } from './entry-access';
 import { EntryReader } from './entry-reader';
@@ -39,6 +40,7 @@ import { WriterTools } from './writer-tools';
     JournalSync,
     DraftWriter,
     SubmitWriter,
+    DraftExpiry,
     ReviewWriter,
     StatusWriter,
     AdminWriter,

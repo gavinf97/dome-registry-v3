@@ -398,15 +398,26 @@ details > summary {
     height: 36px;
     border-radius: var(--radius-card);
     background: var(--dome-navy);
-    color: var(--dome-surface);
+    color: var(--icon-on-dark, var(--dome-surface));
     font-size: 1rem;
     line-height: 1;
   }
 
   &.is-orange > .icon {
     background: var(--dome-orange);
-    color: var(--dome-navy-deep);
+    color: var(--dome-surface);
   }
+}
+
+// The logo of a named service in a heading, in its own colours on white.
+.service-mark {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 4px;
+  border-radius: var(--radius-control);
+  background: var(--dome-surface);
+  object-fit: contain;
 }
 
 // A white card with a pale head. The head holds a .titled heading.

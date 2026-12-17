@@ -6,13 +6,13 @@
 
 | Part | Content |
 |---|---|
-| `request` | `{ runId, provider: 'default'|'own', baseUrl?, model?, ticket?, title?, maxCostUsd, publication?, pipeline? }`. `baseUrl` is the address of an OpenAI-compatible API. Known hosts are called through the named proxy. Any other host goes to `model-relay`, with the `ticket` that `registry-ws` signed for this run and host. `pipeline` is for evaluation and `registry-ws` never sends it |
+| `request` | `{ runId, provider: 'default'|'own', baseUrl?, model?, ticket?, title?, maxCostUsd, publication?, pipeline? }`. `baseUrl` is the address of an OpenAI-compatible API. Known hosts are called through the named proxy. Any other host goes to `model-relay`, with the `ticket` that `registry-ws` signed for this run and host. `registry-ws` sends `pipeline` only when a person chose it for their own model, and evaluation uses it too |
 | `pdf` | One file or more, with no limit on the number. The first is the paper. 20 MB each, 200 MB together, checked by content. A supplement that would take the text over 600,000 characters is left out, with an `error` that is not fatal |
 | `text` | Optional. Open full text as plain text, in place of `pdf` |
 
 `GET /health` returns `{ status, defaultModel, defaultAvailable, promptVersion, relayAvailable }`.
 
-The service keeps nothing after the response ends. If `registry-ws` goes away, the run stops. `registry-ws` itself keeps reading when the browser leaves, and keeps the answers for 30 days.
+The service keeps nothing after the response ends. If `registry-ws` goes away, the run stops. `registry-ws` itself keeps reading when the browser leaves, and keeps the answers for 365 days.
 
 ## Ticket and relay
 

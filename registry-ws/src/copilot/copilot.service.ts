@@ -48,7 +48,7 @@ export const MAX_CUSTOM_RUNS = 30;
 /** The provider in the record of a run on a host we do not know. */
 const CUSTOM = 'custom';
 const RUN_MS = 25 * 60_000;
-const KEEP_ANSWERS_MS = 30 * 24 * 60 * 60_000;
+const KEEP_ANSWERS_MS = 365 * 24 * 60 * 60_000;
 const TIME = 5000;
 const EDITABLE_STATES = new Set(['draft', 'changes_requested', 'rejected', 'published']);
 const KEY = /^[\x21-\x7e]{8,512}$/;
@@ -124,7 +124,7 @@ export class CopilotService {
   /** The address of an own model, or undefined with the default model. */
   private ownAddress(dto: RunCopilotDto, key: string | undefined): ModelAddress | undefined {
     if (dto.choice !== 'own') {
-      if (dto.model || dto.baseUrl)
+      if (dto.model || dto.baseUrl || dto.pipeline)
         throw new BadRequestException('The model can be chosen only with your own key.');
       return undefined;
     }
@@ -212,6 +212,7 @@ export class CopilotService {
           ...(dto.task !== 'details' && !(target.title && (target.pmcid ?? target.identifier))
             ? { publication: true }
             : {}),
+          ...(dto.pipeline && dto.task !== 'details' ? { pipeline: dto.pipeline } : {}),
           maxCostUsd: own ? 0 : MAX_RUN_USD,
         },
         pdfs,

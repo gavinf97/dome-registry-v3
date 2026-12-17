@@ -188,7 +188,7 @@ import { DOME_SECTIONS } from '../../core/dome/fields';
       font-size: 18px;
     }
     .letter {
-      fill: var(--dome-navy-deep);
+      fill: var(--dome-surface);
       font-size: 22px;
       text-anchor: middle;
     }

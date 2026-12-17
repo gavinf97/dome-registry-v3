@@ -1,21 +1,23 @@
-<app-page-band icon="user-circle" heading="Account">
+<app-page-band icon="user-circle" heading="Account" text="Your profile, logins and entries" />
+<div class="page">
   @if (account(); as a) {
     @if (a.isAdmin || a.curatorOf.length) {
-      <div class="roles">
-        <app-role-marks class="on-navy" [admin]="a.isAdmin" [curatorOf]="a.curatorOf" />
-      </div>
+      <section class="role-card" aria-labelledby="role">
+        <div class="role">
+          <h2 id="role">Your role</h2>
+          <app-role-marks [admin]="a.isAdmin" [curatorOf]="a.curatorOf" />
+        </div>
+        <p class="button-row">
+          @if (auth.reviews()) {
+            <a class="button" routerLink="/queue"><i class="icon icon-common icon-list" aria-hidden="true"></i> Review queue</a>
+          }
+          @if (a.isAdmin) {
+            <a class="button button-primary" routerLink="/admin"><i class="icon icon-common icon-shield-alt" aria-hidden="true"></i> Administration</a>
+          }
+        </p>
+      </section>
     }
   }
-  <p action class="button-row">
-    @if (account()?.isAdmin) {
-      <a class="button button-small" routerLink="/admin">Administration</a>
-    }
-    @if (auth.reviews()) {
-      <a class="button button-small" routerLink="/queue">Review queue</a>
-    }
-  </p>
-</app-page-band>
-<div class="page">
   @if (account(); as a) {
     @if (askName()) {
       <app-name-choice />
@@ -36,15 +38,19 @@
               <label for="show-name">Show my name on entries I write or review</label>
               <p class="field-help">Otherwise shown as "A registered user"</p>
             </div>
-            <p>
-              <span class="field-label">ORCID iD</span>
+            <div class="orcid">
+              <span class="field-label"><img src="assets/logos/orcid-id.svg" alt="" width="18" height="18" />ORCID iD</span>
               @if (a.orcid) {
                 <a [href]="'https://orcid.org/' + a.orcid">{{ a.orcid }}</a>
                 <br /><span class="muted small">Confirmed by your login</span>
               } @else {
-                <span class="muted">Not linked yet</span>
+                @if (canLinkOrcid()) {
+                  <button type="button" class="button button-small" (click)="auth.link('orcid')">Link your ORCID iD</button>
+                } @else {
+                  <span class="muted">Linking opens once ORCID login is switched on for this site.</span>
+                }
               }
-            </p>
+            </div>
             <button type="submit" class="button button-primary">Save profile</button>
             @if (profileMessage(); as m) {
               <p role="status" class="after" [class.field-error]="m.bad">{{ m.text }}</p>
@@ -113,7 +119,7 @@
           <ul class="plain-list rows">
             @for (identity of a.identities; track identity.provider) {
               <li>
-                <strong>{{ providerLabel(identity.provider) }}</strong>
+                <strong class="provider">@if (identity.provider === 'orcid') {<img src="assets/logos/orcid-id.svg" alt="" width="18" height="18" />}{{ providerLabel(identity.provider) }}</strong>
                 <span class="muted">Linked on {{ identity.linkedAt | date: 'd MMM y' }}</span>
               </li>
             }

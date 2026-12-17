@@ -309,6 +309,10 @@ const routes: [string, RegExp, Handler][] = [
     return { from: v(from.version), to: v(to.version), fields: diff(from, to) };
   }],
   ['GET', /^\/api\/entries\/([^/]+)\/trail$/, (_r, [, id]) => ({ events: entries.find((e) => e.detail.id === id)?.trail ?? [], intact: true })],
+  ['GET', /^\/api\/entries\/([^/]+)\/observatory$/, () => ({ paper: {
+    url: 'https://observatory.dome-ml.org/record/00000000-0000-4000-8000-000000000000', classification: 'positive', domain: 'Biology',
+    fields: ['Structural biology'], topics: [], learning: ['supervised'], modelFamilies: ['deep learning'], modelTypes: ['convolutional neural network'], modelUse: ['trained in this study'],
+  } })],
   ['GET', /^\/api\/details\/schema$/, () => detailsSchema],
   ['GET', /^\/api\/entries\/([^/]+)\/details.json$/, (_r, [, id]) => {
     const { detail } = findEntry(id);
@@ -743,10 +747,12 @@ const routes: [string, RegExp, Handler][] = [
         ],
       },
       ownModel: { customHosts: !sessionStorage.getItem('example-known-hosts'), disclosure: ['The text of your paper is sent to the address you give, under the terms you have with the company that runs it.'], presets: [
-        { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.example.org/v1', keyUrl: 'https://keys.example.org/openai', modelsUrl: 'https://models.example.org/openai' },
-        { id: 'anthropic', label: 'Anthropic', baseUrl: 'https://api.anthropic.example.org/v1', keyUrl: 'https://keys.example.org/anthropic', modelsUrl: 'https://models.example.org/anthropic' },
-        { id: 'gemini', label: 'Google Gemini', baseUrl: 'https://gemini.example.org/v1beta/openai', keyUrl: 'https://keys.example.org/gemini', modelsUrl: 'https://models.example.org/gemini' },
+        { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.example.org/v1', keyUrl: 'https://keys.example.org/openai', modelsUrl: 'https://models.example.org/openai', main: true, models: ['example-large', 'example-small'] },
+        { id: 'anthropic', label: 'Anthropic', baseUrl: 'https://api.anthropic.example.org/v1', keyUrl: 'https://keys.example.org/anthropic', modelsUrl: 'https://models.example.org/anthropic', main: true },
+        { id: 'gemini', label: 'Google Gemini', baseUrl: 'https://gemini.example.org/v1beta/openai', keyUrl: 'https://keys.example.org/gemini', modelsUrl: 'https://models.example.org/gemini', main: true },
         { id: 'mistral', label: 'Mistral', baseUrl: 'https://api.mistral.example.org/v1', keyUrl: 'https://keys.example.org/mistral', modelsUrl: 'https://models.example.org/mistral' },
+        { id: 'xai', label: 'xAI Grok', baseUrl: 'https://xai.example.org/v1', keyUrl: 'https://keys.example.org/xai', modelsUrl: 'https://models.example.org/xai' },
+        { id: 'groq', label: 'Groq', baseUrl: 'https://groq.example.org/v1', keyUrl: 'https://keys.example.org/groq', modelsUrl: 'https://models.example.org/groq' },
       ] },
       maxPdfMb: 20,
     };

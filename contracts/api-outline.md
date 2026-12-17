@@ -64,6 +64,7 @@ type Details = Record<string /* path */, Record<string /* key */, DetailValue>>;
 | `GET /entries/:id/versions/:n` | `EntryDetail` for that version. 410 `{ hiddenReason }` when hidden |
 | `GET /entries/:id/compare?from&to` | `{ from: VersionSummary, to: VersionSummary, fields: { path, before, after, changed }[] }` |
 | `GET /entries/:id/trail` | `TrailEvent[]`, public events only, plus `{ intact: boolean }` as `{ events, intact }` |
+| `GET /entries/:id/observatory` | `{ paper: { url, classification: positive\|negative\|undetermined, domain?, fields, topics, learning, modelFamilies, modelTypes, modelUse } \| null }` from DOME Observatory, kept for a day. 503 when it does not answer |
 | `GET /entries/:id/schema.json` | The DOME schema v1.0.0 document |
 | `GET /entries/:id/jsonld` | schema.org and Bioschemas JSON-LD. For a removed entry the publication and the notice, with no answers |
 | `GET /stats` | `{ entries, journals, byYear: {year,count}[], byScore: {score,count}[], bySection: {section, meanDone, fields: {field, reportedShare}[]}[], meanScore, authorship: {ai,human}, authorshipByYear: {year,ai,human}[], meanByYear: {year,mean,entries}[], topJournals: {id,name,entries,meanScore,usesRegistry}[] (20), generated }` |
@@ -137,8 +138,8 @@ type Details = Record<string /* path */, Record<string /* key */, DetailValue>>;
 
 | Route | Notes |
 |---|---|
-| `GET /copilot/options` | `{ default: { provider, model, company, country, disclosure: string[], consentVersion, runsLeftToday, runsPerDay, available, reason? }, ownModel: { presets: { id, label, baseUrl, keyUrl, modelsUrl }[], customHosts: boolean, disclosure: string[] }, maxPdfMb }` |
-| `POST /copilot/runs` | multipart: `entryId`, `choice` = `default|own`, `baseUrl?` and `model?` (both needed with `own`), `consentVersion`, `pdf` (one or more), `useOpenFullText?`. Header `X-Model-Key` for an own key. Responds `application/x-ndjson`. See `copilot-events.md` |
+| `GET /copilot/options` | `{ default: { provider, model, company, country, disclosure: string[], consentVersion, runsLeftToday, runsPerDay, available, reason? }, ownModel: { presets: { id, label, baseUrl, keyUrl, modelsUrl, main?, models? }[], customHosts: boolean, disclosure: string[] }, maxPdfMb }` |
+| `POST /copilot/runs` | multipart: `entryId`, `choice` = `default|own`, `baseUrl?` and `model?` (both needed with `own`), `pipeline?` = `1|2` (only with `own`, `1` drafts one area at a time for a small model), `consentVersion`, `pdf` (one or more), `useOpenFullText?`. Header `X-Model-Key` for an own key. Responds `application/x-ndjson`. See `copilot-events.md` |
 
 | `GET /copilot/runs/latest?entryId` | `{ run: null }` or `{ run: { runId, state, model, host?, startedAt, finishedAt?, expiresAt?, answers: [{ path, value, quote, page, document, quoteVerified, proof }] } }`. Own runs only |
 | `POST /copilot/runs/cancel` | 204. Stops the person's run. Closing the page does not stop it |

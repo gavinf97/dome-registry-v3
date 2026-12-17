@@ -5,6 +5,7 @@ import { DuplicatesService } from './duplicates.service';
 import { EuropePmc } from './europe-pmc';
 import { HttpClient } from './http-client';
 import { LookupLimit } from './lookup-limit';
+import { Observatory } from './observatory';
 import { ResolveController } from './resolve.controller';
 import { ResolverService } from './resolver.service';
 
@@ -18,8 +19,9 @@ import { ResolverService } from './resolver.service';
     EuropePmc,
     HttpClient,
     LookupLimit,
+    Observatory,
     { provide: IdentifierResolver, useClass: ResolverService },
   ],
-  exports: [IdentifierResolver],
+  exports: [IdentifierResolver, Observatory],
 })
 export class ResolveModule {}

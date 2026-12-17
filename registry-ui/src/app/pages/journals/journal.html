@@ -17,7 +17,11 @@
     <div class="inner">
       <p class="up"><a routerLink="/journals"><i class="icon icon-common icon-angle-left" aria-hidden="true"></i> Journals</a></p>
       <div class="name">
-        <span class="round" aria-hidden="true"><i class="icon icon-common icon-book"></i></span>
+        @if (logo(); as logo) {
+          <img class="logo" [src]="logo.src" alt="" [width]="logo.width" [height]="logo.height" />
+        } @else {
+          <span class="round" aria-hidden="true"><i class="icon icon-common icon-book"></i></span>
+        }
         <div>
           <h1 id="journal-name">{{ j?.name ?? 'Journal' }}</h1>
           @if (j) {

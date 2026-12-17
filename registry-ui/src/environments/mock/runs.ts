@@ -111,7 +111,7 @@ export function latestRun(entryId: string): KeptRun | null {
     model: run.model,
     startedAt: new Date(run.startedAt).toISOString(),
     ...(state === 'running' ? {} : { finishedAt: new Date().toISOString() }),
-    expiresAt: new Date(run.startedAt + 30 * 86_400_000).toISOString(),
+    expiresAt: new Date(run.startedAt + 365 * 86_400_000).toISOString(),
     task: run.task,
     ...(run.task === 'details' ? { details: detailsOf(run) } : { answers: answersOf(run), warnings: RUN_WARNINGS, reviews: state === 'done' ? RUN_REVIEWS : [] }),
   };

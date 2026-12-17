@@ -25,14 +25,18 @@
     <section class="part" aria-labelledby="using-heading">
       <h2 id="using-heading" class="titled"><i class="icon icon-common icon-check-circle" aria-hidden="true"></i>Using DOME Registry in publishing</h2>
       <p class="under">These journals ask for a transparency report when they publish a machine learning method.</p>
-      <div class="users">
+      <app-card-row what="journals">
         @for (journal of users() ?? []; track journal.id) {
           <article class="banner-card">
-            <div class="banner-card-head">
-              <span class="round" aria-hidden="true"><i class="icon icon-common icon-book"></i></span>
-              <h3>{{ journal.name }}</h3>
+            <div class="logo">
+              @if (journal.logo; as logo) {
+                <img [src]="logo.src" alt="" [width]="logo.width" [height]="logo.height" />
+              } @else {
+                <span class="round" aria-hidden="true"><i class="icon icon-common icon-book"></i></span>
+              }
             </div>
             <div class="banner-card-body">
+              <h3>{{ journal.name }}</h3>
               <dl class="numbers">
                 <div>
                   <dt>published {{ journal.entries === 1 ? 'entry' : 'entries' }}</dt>
@@ -56,17 +60,19 @@
             </div>
           </article>
         }
-        <article class="banner-card pilot">
-          <div class="banner-card-head">
-            <span class="round" aria-hidden="true"><i class="icon icon-common icon-envelope"></i></span>
-            <h3>Pilot it at your journal</h3>
-          </div>
-          <div class="banner-card-body">
-            <p>Write to us to try transparency reports in the review of your papers.</p>
-            <p class="banner-card-foot"><a class="mail" href="mailto:contact@dome-ml.org">contact@dome-ml.org</a></p>
-          </div>
-        </article>
+      </app-card-row>
+      @if (manyUsers()) {
+        <p class="every"><a routerLink="/journals" fragment="all-journals">All journals that use DOME Registry</a></p>
+      }
+    </section>
+
+    <section class="pilot" aria-labelledby="pilot-heading">
+      <span class="round" aria-hidden="true"><i class="icon icon-common icon-envelope"></i></span>
+      <div>
+        <h2 id="pilot-heading">Pilot it at your journal</h2>
+        <p>Write to us to try transparency reports in the review of your papers.</p>
       </div>
+      <a class="button button-primary" href="mailto:contact@dome-ml.org">contact@dome-ml.org</a>
     </section>
 
     @if (stats.hasValue()) {

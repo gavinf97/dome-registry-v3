@@ -436,9 +436,18 @@ describe('Copilot routes', () => {
 
     it('takes every field of the form at once', async () => {
       fullText = 'Open words of the paper';
-      const all = { ...CUSTOM, task: 'answers', useOpenFullText: 'true' };
+      const all = { ...CUSTOM, task: 'answers', pipeline: '1', useOpenFullText: 'true' };
       await post(all, [], KEY).expect(200);
       expect(seen).toHaveLength(1);
+      expect(seen[0]!.body).toContain('"pipeline":"1"');
+    });
+
+    it('chooses how to draft only with an own model, and only as offered', async () => {
+      await post({ ...OPENAI, pipeline: '3' }, [PDF], KEY).expect(400);
+      await post({ pipeline: '1' }).expect(400);
+      expect(seen).toHaveLength(0);
+      await post(OPENAI, [PDF], KEY).expect(200);
+      expect(seen[0]!.body).not.toContain('pipeline');
     });
 
     it('has a daily limit of its own', async () => {

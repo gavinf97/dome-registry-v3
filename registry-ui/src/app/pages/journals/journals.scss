@@ -56,10 +56,26 @@
   font-size: var(--text-xl);
 }
 
-.users {
+.logo {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-  gap: var(--space-5);
+  place-items: center;
+  height: 108px;
+  padding: var(--space-4);
+  border-bottom: 3px solid var(--dome-orange);
+
+  img {
+    max-width: 100%;
+    object-fit: contain;
+  }
+}
+
+.banner-card h3 {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-lg);
+}
+
+.every {
+  margin: var(--space-3) 0 0;
 }
 
 .round {
@@ -70,7 +86,7 @@
   height: 48px;
   border-radius: 50%;
   background: var(--dome-orange);
-  color: var(--dome-navy-deep);
+  color: var(--dome-surface);
   font-size: 1.35rem;
   line-height: 1;
 }
@@ -102,31 +118,29 @@
 }
 
 .pilot {
-  // Two cards stand side by side at these widths, and this one fills the row below.
-  @media (min-width: 744px) and (max-width: 1139px) {
-    grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-5);
+  margin-bottom: var(--space-6);
+  padding: var(--space-5);
+  border: 1px solid var(--dome-border);
+  border-left: 6px solid var(--dome-orange);
+  border-radius: var(--radius-card);
+  background: var(--dome-surface);
+
+  div {
+    flex: 1 1 18rem;
+    min-width: 0;
   }
 
-  border-color: var(--dome-orange);
-  background: var(--dome-pale-tint);
-
-  .banner-card-head {
-    border-bottom-color: var(--dome-navy);
-    background: var(--dome-orange);
-
-    h3 {
-      color: var(--dome-navy-deep);
-    }
+  h2 {
+    margin-bottom: var(--space-1);
+    font-size: var(--text-xl);
   }
 
-  .round {
-    background: var(--dome-navy);
-    color: var(--dome-surface);
-  }
-
-  .mail {
-    font-size: var(--text-lg);
-    font-weight: 700;
+  p {
+    margin: 0;
   }
 }
 
@@ -242,7 +256,7 @@ tr.is-user {
 
   .journal > .icon {
     background: var(--dome-orange);
-    color: var(--dome-navy-deep);
+    color: var(--dome-surface);
   }
 }
 

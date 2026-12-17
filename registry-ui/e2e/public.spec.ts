@@ -115,9 +115,10 @@ test.describe('journals', () => {
     await page.goto(url('/journals'));
     const part = page.getByRole('region', { name: 'Using DOME Registry in publishing' });
     await expect(part.getByRole('heading', { level: 3 })).toHaveText([
-      'Journal of Example Genomics', 'Annals of Invented Bioinformatics', 'Pilot it at your journal',
+      'Journal of Example Genomics', 'Annals of Invented Bioinformatics',
     ]);
-    await expect(part.getByRole('link', { name: 'contact@dome-ml.org' })).toHaveAttribute('href', 'mailto:contact@dome-ml.org');
+    const pilot = page.getByRole('region', { name: 'Pilot it at your journal' });
+    await expect(pilot.getByRole('link', { name: 'contact@dome-ml.org' })).toHaveAttribute('href', 'mailto:contact@dome-ml.org');
     const table = page.getByRole('table');
     await expect(table.getByRole('row').nth(1)).toContainText('Uses DOME Registry');
     await expect(table.getByRole('link', { name: /DOME Observatory/ }).first()).toHaveAttribute(

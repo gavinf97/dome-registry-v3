@@ -173,8 +173,17 @@
     .icon {
       flex: none;
       width: 1.4em;
-      color: var(--dome-orange-dark);
+      color: var(--icon-on-light, var(--dome-navy));
       text-align: center;
     }
+  }
+}
+
+// A menu of two links, as on the Download pages, stands wholly on the navy head.
+@media (min-width: 992px) {
+  .section-layout:has(app-side-nav li:nth-child(2):last-child) .band:first-of-type {
+    display: grid;
+    align-content: center;
+    min-height: 170px;
   }
 }

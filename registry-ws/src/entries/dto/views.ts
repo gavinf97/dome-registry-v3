@@ -236,6 +236,24 @@ export class TrailDto {
   @ApiProperty({ description: 'False when the stored trail has been changed.' }) intact!: boolean;
 }
 
+export class ObservatoryPaperDto {
+  @ApiProperty() url!: string;
+  @ApiProperty({ enum: ['positive', 'negative', 'undetermined'] })
+  classification!: 'positive' | 'negative' | 'undetermined';
+  @ApiPropertyOptional() domain?: string;
+  @ApiProperty({ type: [String] }) fields!: string[];
+  @ApiProperty({ type: [String] }) topics!: string[];
+  @ApiProperty({ type: [String] }) learning!: string[];
+  @ApiProperty({ type: [String] }) modelFamilies!: string[];
+  @ApiProperty({ type: [String] }) modelTypes!: string[];
+  @ApiProperty({ type: [String] }) modelUse!: string[];
+}
+
+export class ObservatoryDto {
+  @ApiProperty({ type: ObservatoryPaperDto, nullable: true })
+  paper!: ObservatoryPaperDto | null;
+}
+
 export class FieldDiffDto {
   @ApiProperty({ example: 'dataset/provenance' }) path!: string;
   @ApiProperty() before!: string;

@@ -14,18 +14,20 @@ import { InfoTip } from '../../shared/info-tip';
 import { DuplicateNotice } from './duplicate-notice';
 import { JournalRequestForm } from './journal-request';
 import { PdfPicker } from './pdf-picker';
+import { OTHER, ProviderOption, ProviderPicker } from './provider-picker';
 import { ModelChoice, StartedRun, SubmitSession } from './submit-session';
 
-type Field = 'identifier' | 'pdf' | 'model' | 'address' | 'name' | 'key' | 'consent';
+type Field = 'identifier' | 'pdf' | 'model' | 'provider' | 'address' | 'name' | 'key' | 'consent';
 
 /** In the order of the page, with the part that takes focus. */
 const FIELDS: readonly [Field, string][] = [
   ['identifier', 'identifier'],
   ['pdf', 'pdf'],
   ['model', 'choice-default'],
+  ['provider', 'own-provider'],
   ['address', 'own-address'],
-  ['name', 'own-model'],
   ['key', 'own-key'],
+  ['name', 'own-model'],
   ['consent', 'consent'],
 ];
 
@@ -36,7 +38,7 @@ const FIELDS: readonly [Field, string][] = [
  */
 @Component({
   selector: 'app-setup',
-  imports: [CopilotMark, DuplicateNotice, InfoTip, JournalRequestForm, PdfPicker, RouterLink],
+  imports: [CopilotMark, DuplicateNotice, InfoTip, JournalRequestForm, PdfPicker, ProviderPicker, RouterLink],
   templateUrl: './setup.html',
   styleUrl: './setup.scss',
 })
@@ -72,6 +74,10 @@ export class Setup {
   protected readonly address = signal('');
   protected readonly model = signal('');
   protected readonly key = signal('');
+  /** Drafts one area at a time, for a small model. */
+  protected readonly small = signal(false);
+  /** The person gives an address of their own. */
+  private readonly elsewhere = signal(false);
   protected readonly consent = signal(false);
   protected readonly busy = signal<'' | 'lookup' | 'start' | 'manual'>('');
   protected readonly startProblem = signal('');
@@ -88,14 +94,17 @@ export class Setup {
       ? this.options.value().ownModel.presets.find((p) => tidyAddress(p.baseUrl) === tidyAddress(this.address()))
       : undefined,
   );
-  protected readonly hostNames = computed(() =>
-    this.options.hasValue() ? this.options.value().ownModel.presets.map((p) => p.label).join(', ') : '',
-  );
+  protected readonly provider = computed(() => (this.elsewhere() ? OTHER : (this.preset()?.id ?? (this.address() ? OTHER : ''))));
+  protected readonly providers = computed<ProviderOption[]>(() => {
+    if (!this.options.hasValue()) return [];
+    const { presets, customHosts } = this.options.value().ownModel;
+    return customHosts ? [...presets, { id: OTHER, label: 'Another provider' }] : presets;
+  });
   /** Who the agreement names. */
   protected readonly recipient = computed(() => {
     if (!this.options.hasValue()) return '';
     if (this.choice() === 'default') return this.options.value().default.provider;
-    return hostOf(this.address()) || 'the address you give';
+    return this.preset()?.label || hostOf(this.address()) || 'the provider you choose';
   });
 
   private readonly problems = computed<Partial<Record<Field, string>>>(() => {
@@ -106,7 +115,8 @@ export class Setup {
     if (!this.options.hasValue()) return found;
     if (!this.choice()) found.model = 'Choose a model.';
     if (this.choice() === 'own') {
-      found.address = addressProblem(this.address(), this.options.value().ownModel);
+      if (!this.provider()) found.provider = 'Choose a provider.';
+      else found.address = addressProblem(this.address(), this.options.value().ownModel);
       found.name = modelProblem(this.model());
       found.key = keyProblem(this.key());
     }
@@ -136,6 +146,7 @@ export class Setup {
     this.choice.set(before.choice);
     this.address.set(before.baseUrl);
     this.model.set(before.model);
+    this.small.set(before.small);
   }
 
   /** What the person gave before, and what is known about the paper of a draft. */
@@ -183,9 +194,12 @@ export class Setup {
     this.address.set(address);
   }
 
-  protected usePreset(baseUrl: string): void {
-    this.setAddress(baseUrl);
-    this.focus('own-model');
+  /** A model name belongs to its provider, so it is asked for again. */
+  protected pickProvider(id: string): void {
+    const preset = this.options.hasValue() ? this.options.value().ownModel.presets.find((p) => p.id === id) : undefined;
+    this.elsewhere.set(!preset);
+    this.setAddress(preset?.baseUrl ?? '');
+    this.model.set('');
   }
 
   /** A paper that was found belongs to the identifier it was found by. */
@@ -245,6 +259,7 @@ export class Setup {
       choice,
       baseUrl: own ? tidyAddress(this.address()) : '',
       model: own ? this.model().trim() : '',
+      small: own && this.small(),
       consentVersion: this.options.value().default.consentVersion,
     };
     this.busy.set('start');
@@ -257,7 +272,7 @@ export class Setup {
           entryId,
           task: 'answers',
           choice,
-          ...(own ? { baseUrl: picked.baseUrl, model: picked.model, key: this.key().trim() } : {}),
+          ...(own ? { baseUrl: picked.baseUrl, model: picked.model, key: this.key().trim(), ...(picked.small ? { pipeline: '1' as const } : {}) } : {}),
           consentVersion: picked.consentVersion,
           pdfs: this.pdfs(),
           useOpenFullText: this.fullText() && !this.pdfs().length,

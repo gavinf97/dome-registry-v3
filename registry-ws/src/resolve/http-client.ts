@@ -6,6 +6,7 @@ export const USER_AGENT = 'dome-registry/3 (research software)';
 const HOSTS = {
   europePmc: { origin: 'https://www.ebi.ac.uk', path: '/europepmc/webservices/rest/' },
   crossref: { origin: 'https://api.crossref.org', path: '/works/' },
+  observatory: { origin: 'https://observatory.dome-ml.org', path: '/api/records' },
 } as const;
 export type UpstreamHost = keyof typeof HOSTS;
 

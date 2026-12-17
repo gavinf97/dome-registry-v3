@@ -25,6 +25,7 @@ import { EntryDisclosure } from '../../shared/entry-disclosure';
 import { InfoTip } from '../../shared/info-tip';
 import { NoticeBand } from '../../shared/notice-band';
 import { StateTag } from '../../shared/state-tag';
+import { ObservatoryPanel } from './observatory-panel';
 import { TrailList } from '../../shared/trail-list';
 
 interface GoneBody {
@@ -48,6 +49,7 @@ interface GoneBody {
     LoadError,
     Loading,
     NoticeBand,
+    ObservatoryPanel,
     RouterLink,
     SourceLine,
     StateTag,

@@ -67,6 +67,7 @@ export class AccountPage {
   protected readonly chosenClaims = signal<ReadonlySet<string>>(new Set());
   protected readonly claimMessage = signal('');
 
+  protected readonly canLinkOrcid = computed(() => this.unlinked().some((p) => p.id === 'orcid'));
   protected readonly unlinked = computed(() => {
     if (!this.providers.hasValue()) return [];
     const linked = new Set(this.account()?.identities.map((i) => i.provider));

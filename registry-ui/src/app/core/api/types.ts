@@ -243,6 +243,19 @@ export interface JournalStats {
   generated: string;
 }
 
+/** What DOME Observatory says about the paper of an entry. */
+export interface ObservatoryPaper {
+  url: string;
+  classification: 'positive' | 'negative' | 'undetermined';
+  domain?: string;
+  fields: string[];
+  topics: string[];
+  learning: string[];
+  modelFamilies: string[];
+  modelTypes: string[];
+  modelUse: string[];
+}
+
 export interface Journal {
   id: string;
   name: string;
@@ -551,7 +564,17 @@ export interface CopilotOptions {
     reason?: string;
   };
   ownModel: {
-    presets: { id: string; label: string; baseUrl: string; keyUrl: string; modelsUrl: string }[];
+    presets: {
+      id: string;
+      label: string;
+      baseUrl: string;
+      keyUrl: string;
+      modelsUrl: string;
+      /** Shown before "More providers" is opened. */
+      main?: boolean;
+      /** Names to pick from. Any other name can be typed. */
+      models?: string[];
+    }[];
     /** False when the relay is not running. Then only the hosts of the presets can be used. */
     customHosts: boolean;
     disclosure: string[];

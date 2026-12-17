@@ -11,6 +11,8 @@ interface NavLink {
   label: string;
   /** Pages of the same group that have an address of their own. */
   also?: string[];
+  /** The first link of a new group in the account menu, with the name of the group. */
+  group?: string;
 }
 
 @Component({
@@ -45,12 +47,15 @@ export class Header {
   protected readonly accountLinks = computed<NavLink[]>(() => {
     const account = this.auth.account();
     if (!account) return [];
-    return [
-      { path: '/my-entries', label: 'My entries' },
-      { path: '/account', label: 'Account' },
+    const roles: NavLink[] = [
       ...(this.auth.reviews() ? [{ path: '/queue', label: 'Review queue' }] : []),
       ...account.curatorOf.map((j) => ({ path: `/journals/${j.id}/team`, label: j.name })),
       ...(account.isAdmin ? [{ path: '/admin', label: 'Administration' }] : []),
+    ];
+    return [
+      { path: '/my-entries', label: 'My entries' },
+      { path: '/account', label: 'Account' },
+      ...roles.map((link, i) => (i ? link : { ...link, group: account.isAdmin ? 'DOME admin' : 'Journal review' })),
     ];
   });
 

@@ -17,6 +17,7 @@ import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { Pager } from '../../shared/pager';
 import { StatTile } from '../../shared/stat-tile';
+import { journalLogo } from './logos';
 import { observatoryLink } from './observatory';
 
 const LIMIT = 10;
@@ -31,6 +32,7 @@ export class JournalPage {
   private readonly api = inject(EntriesApi);
   private readonly title = inject(RegistryTitle);
   readonly id = input.required<string>();
+  protected readonly logo = computed(() => journalLogo(this.id()));
 
   protected readonly limit = LIMIT;
   protected readonly skip = signal(0);

@@ -2,6 +2,7 @@ import { proveAnswer } from '../common/copilot-proof';
 import { HttpException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { COPILOT_RUN_MODEL, CopilotRun, NOTE_MODEL, Revision } from '../models';
+import { DraftExpiry } from './draft-expiry';
 import type { EntryDetailDto, WorkingCopyDto } from './dto/views';
 import { J1, J2 } from './testing/fakes';
 import { DOI, Harness, OTHER_DOI } from './testing/harness';
@@ -390,6 +391,32 @@ describe('EntryWriter', () => {
         state: 'published',
         rev: 1,
       });
+    });
+
+    it('discards only drafts that were never sent and have not changed for a year', async () => {
+      const age = async (shortid: string, days: number): Promise<void> => {
+        const { _id } = await h.entry(shortid);
+        const updatedAt = new Date(Date.now() - days * 86_400_000);
+        await h.entries.collection.updateOne({ _id }, { $set: { updatedAt } });
+        await h.revisions.collection.updateMany({ entryId: _id }, { $set: { updatedAt } });
+      };
+      const old = await h.draft();
+      const recent = await h.draft();
+      const sent = await h.submitted();
+      const returned = await h.submitted();
+      await h.writer.unsubmit(h.actors.owner, returned.id, returned);
+      const published = await h.published();
+      await h.writer.save(h.actors.owner, published, { rev: 1, changeNote: 'x' });
+      for (const id of [old.id, sent.id, returned.id, published]) await age(id, 366);
+      await age(recent.id, 360);
+
+      const expiry = h.app.get(DraftExpiry);
+      expect(await expiry.run()).toBe(1);
+      expect((await h.entry(old.id)).workingRevisionId).toBeNull();
+      expect((await h.actions(old.id)).at(-1)).toBe('discarded');
+      for (const id of [recent.id, sent.id, returned.id, published])
+        expect((await h.entry(id)).workingRevisionId).not.toBeNull();
+      expect(await expiry.run()).toBe(0);
     });
 
     it('does not let a save and a submit both use the same copy', async () => {

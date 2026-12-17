@@ -6,6 +6,7 @@ import { MODEL_ID } from './presets';
 
 export const TASKS: readonly Task[] = ['answers', 'details'];
 export const CHOICES = ['default', 'own'];
+export const PIPELINES = ['1', '2'];
 
 /** The text fields of the form. The files are checked by the upload interceptor. */
 export class RunCopilotDto {
@@ -43,6 +44,15 @@ export class RunCopilotDto {
   @IsIn(TASKS)
   task?: Task;
 
+  @ApiPropertyOptional({
+    enum: PIPELINES,
+    description:
+      'Only with an own model. 1 drafts one area at a time, for a small model. 2 drafts all answers together.',
+  })
+  @IsOptional()
+  @IsIn(PIPELINES)
+  pipeline?: string;
+
   @ApiPropertyOptional({ enum: ['true', 'false'] })
   @IsOptional()
   @IsIn(['true', 'false'])
@@ -76,6 +86,9 @@ class OwnPresetDto {
   @ApiProperty() keyUrl!: string;
   @ApiProperty({ description: 'Where the provider lists the names of its models.' })
   modelsUrl!: string;
+  @ApiPropertyOptional({ description: 'One of the few shown first.' }) main?: boolean;
+  @ApiPropertyOptional({ type: [String], description: 'Names of models to pick from.' })
+  models?: readonly string[];
 }
 
 class OwnModelDto {

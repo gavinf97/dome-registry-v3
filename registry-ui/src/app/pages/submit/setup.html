@@ -148,7 +148,7 @@
             <div class="choice">
               <input type="radio" name="choice" id="choice-own" [checked]="choice() === 'own'" (change)="choose('own')" />
               <label for="choice-own"><strong>Your own model</strong>, charged to your account</label>
-              <p class="field-help">Any OpenAI-compatible API, with your key</p>
+              <p class="field-help">OpenAI, Claude, Gemini and others, with your own key</p>
             </div>
           </div>
         </div>
@@ -157,70 +157,44 @@
       @if (choice() === 'own') {
         <div class="own">
           <div class="field">
-            <label for="own-address">API address</label>
-            <p class="field-help" id="address-help">
-              {{ o.ownModel.customHosts ? 'The address of any OpenAI-compatible API, starting with https://' : 'For now only the hosts of these companies work: ' + hostNames() }}
+            <span class="label" id="provider-label">Provider</span>
+            <p class="field-help" id="provider-help">
+              {{ o.ownModel.customHosts ? 'Use your own key with one of these, or with any OpenAI-compatible API' : 'Use your own key with one of these' }}
             </p>
-            <input
-              id="own-address"
-              type="url"
-              inputmode="url"
-              class="input"
-              autocomplete="off"
-              autocapitalize="off"
-              spellcheck="false"
-              maxlength="200"
-              placeholder="https://api.example.org/v1"
-              aria-describedby="address-help address-problem"
-              [attr.aria-invalid]="problem('address') ? true : null"
-              [value]="address()"
-              (input)="setAddress(val($event))"
-              (blur)="leave('address')"
-            />
-            <p class="field-error" id="address-problem" role="alert">{{ problem('address') }}</p>
-            <ul class="chips" aria-label="Fill in the address of a company">
-              @for (p of o.ownModel.presets; track p.id) {
-                <li>
-                  <button type="button" class="chip" [class.is-chosen]="preset()?.id === p.id" [attr.aria-pressed]="preset()?.id === p.id" (click)="usePreset(p.baseUrl)">
-                    @if (preset()?.id === p.id) {
-                      <i class="icon icon-common icon-check" aria-hidden="true"></i>
-                    }
-                    {{ p.label }}
-                  </button>
-                </li>
-              }
-            </ul>
+            <app-provider-picker [providers]="providers()" [value]="provider()" (pick)="pickProvider($event)" />
+            <p class="field-error" id="provider-problem" role="alert">{{ problem('provider') }}</p>
           </div>
-          <div class="field">
-            <label for="own-model">Model name</label>
-            <p class="field-help" id="model-help">
-              Written as your provider does, and recorded with your answers
-              @if (preset(); as p) {
-                - <a [href]="p.modelsUrl" target="_blank" rel="noopener">{{ p.label }} model names <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>
-              }
-            </p>
-            <input
-              id="own-model"
-              class="input"
-              autocomplete="off"
-              autocapitalize="off"
-              spellcheck="false"
-              maxlength="200"
-              aria-describedby="model-help model-problem"
-              [attr.aria-invalid]="problem('name') ? true : null"
-              [value]="model()"
-              (input)="model.set(val($event))"
-              (blur)="leave('name')"
-            />
-            <p class="field-error" id="model-problem" role="alert">{{ problem('name') }}</p>
-          </div>
+          @if (provider() === 'other') {
+            <div class="field">
+              <label for="own-address">API address</label>
+              <p class="field-help" id="address-help">The address of any OpenAI-compatible API, starting with https://</p>
+              <input
+                id="own-address"
+                type="url"
+                inputmode="url"
+                class="input"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                maxlength="200"
+                placeholder="https://api.example.org/v1"
+                aria-describedby="address-help address-problem"
+                [attr.aria-invalid]="problem('address') ? true : null"
+                [value]="address()"
+                (input)="setAddress(val($event))"
+                (blur)="leave('address')"
+              />
+              <p class="field-error" id="address-problem" role="alert">{{ problem('address') }}</p>
+            </div>
+          }
           <div class="field">
             <label for="own-key">API key</label>
             <p class="field-help" id="key-help">
-              Used for one run and never stored
+              Used for this run and never stored.
               @if (preset(); as p) {
-                - <a [href]="p.keyUrl" target="_blank" rel="noopener">{{ p.label }} API keys <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>
+                <a [href]="p.keyUrl" target="_blank" rel="noopener">Get your {{ p.label }} key <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>
               }
+              Delete it at your provider once you have finished.
             </p>
             <input
               id="own-key"
@@ -238,6 +212,51 @@
             />
             <p class="field-error" id="key-problem" role="alert">{{ problem('key') }}</p>
           </div>
+          <div class="field">
+            <label for="own-model">Model name</label>
+            <p class="field-help" id="model-help">
+              {{ preset()?.models?.length ? 'Pick one from the list, or type the name exactly as your provider writes it.' : 'Type the name exactly as your provider writes it.' }}
+              @if (preset(); as p) {
+                <a [href]="p.modelsUrl" target="_blank" rel="noopener">All {{ p.label }} models <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>
+              }
+            </p>
+            <input
+              id="own-model"
+              class="input"
+              list="own-models"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              maxlength="200"
+              aria-describedby="model-help model-problem"
+              [attr.aria-invalid]="problem('name') ? true : null"
+              [value]="model()"
+              (input)="model.set(val($event))"
+              (blur)="leave('name')"
+            />
+            <datalist id="own-models">
+              @for (name of preset()?.models; track name) {
+                <option [value]="name"></option>
+              }
+            </datalist>
+            <p class="field-error" id="model-problem" role="alert">{{ problem('name') }}</p>
+          </div>
+          <details class="fold-tile">
+            <summary>Edit how Copilot drafts</summary>
+            <fieldset class="field">
+              <legend>Which kind of model do you use?</legend>
+              <div class="choice">
+                <input type="radio" name="mode" id="mode-large" [checked]="!small()" (change)="small.set(false)" />
+                <label for="mode-large"><strong>Large model mode</strong> <span class="state is-positive">Usual choice</span></label>
+                <p class="field-help">Reads the whole paper, drafts all 21 answers together and then checks them in a second pass. Best for online models such as GPT, Claude, Gemini and DeepSeek.</p>
+              </div>
+              <div class="choice">
+                <input type="radio" name="mode" id="mode-small" [checked]="small()" (change)="small.set(true)" />
+                <label for="mode-small"><strong>Small model mode</strong></label>
+                <p class="field-help">Drafts one area at a time, so each request is shorter. Best for small models, or when the paper barely fits the model.</p>
+              </div>
+            </fieldset>
+          </details>
         </div>
       }
     } @else if (options.error()) {

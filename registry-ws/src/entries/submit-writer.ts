@@ -65,16 +65,24 @@ export class SubmitWriter {
   async discard(actor: Actor, shortid: string, input: RevInput): Promise<void> {
     const entry = await this.tools.access.require(actor, shortid, 'entry.deleteDraft');
     const working = await this.tools.workingAt(entry, input.rev, EDITABLE);
-    const frozen = await this.tools.store.casRevision(working, EDITABLE, {});
-    const cleared =
-      frozen &&
-      (await this.tools.store.casEntry(entry, { workingRevisionId: null }, ['assignedTo']));
+    const cleared = await this.drop(entry, working);
     if (!cleared) throw await this.tools.conflict(shortid);
-    await this.tools.store.supersede(working._id);
-    await this.tools.store.forgetDrafts(entry._id);
     await this.tools.record(actor, 'entry.deleteDraft', cleared, 'discarded', {
       revisionId: working._id,
     });
+  }
+
+  /** Takes a working copy off its entry. Null when somebody changed either one meanwhile. */
+  async drop(entry: Entry, working: Revision): Promise<Entry | null> {
+    const frozen = await this.tools.store.casRevision(working, EDITABLE, {});
+    if (!frozen) return null;
+    const cleared = await this.tools.store.casEntry(entry, { workingRevisionId: null }, [
+      'assignedTo',
+    ]);
+    if (!cleared) return null;
+    await this.tools.store.supersede(working._id);
+    await this.tools.store.forgetDrafts(entry._id);
+    return cleared;
   }
 
   private async markSubmitted(

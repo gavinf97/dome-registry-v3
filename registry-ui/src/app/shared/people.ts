@@ -31,7 +31,7 @@ export interface Person {
             <p class="links">
               @for (link of p.links; track link.href) {
                 <a [href]="link.href" [attr.aria-label]="link.label + ', ' + p.name"
-                  ><i class="icon icon-common icon-{{ icon(link.label) }}" aria-hidden="true"></i><span>{{ link.label }}</span></a
+                  >@if (link.label === 'ORCID') {<img src="assets/logos/orcid-id.svg" alt="" width="16" height="16" />} @else {<i class="icon icon-common icon-{{ link.label === 'GitHub' ? 'github' : 'globe' }}" aria-hidden="true"></i>}<span>{{ link.label }}</span></a
                 >
               }
             </p>
@@ -69,7 +69,7 @@ export interface Person {
       padding: var(--space-4);
     }
 
-    img,
+    .top img,
     .no-photo {
       flex: none;
       width: 96px;
@@ -134,14 +134,10 @@ export interface Person {
     }
 
     .links .icon {
-      color: var(--dome-pale);
+      color: var(--dome-surface);
     }
   `,
 })
 export class People {
   readonly people = input.required<Person[]>();
-
-  protected icon(label: string): string {
-    return label === 'ORCID' ? 'orcid' : label === 'GitHub' ? 'github' : 'globe';
-  }
 }

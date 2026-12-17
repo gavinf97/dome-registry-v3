@@ -1,13 +1,25 @@
-import { Controller, Get, Header, Param, ParseIntPipe, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Header,
+  Param,
+  ParseIntPipe,
+  Query,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import {
   ApiExtraModels,
   ApiGoneResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiServiceUnavailableResponse,
   ApiTags,
 } from '@nestjs/swagger';
 import type { Actor } from '../permissions/permissions';
 import type { SchemaDocument } from '../schema-document/to-schema-document';
+import { UpstreamUnavailable } from '../resolve/http-client';
+import { normaliseIds } from '../resolve/identifiers';
+import { Observatory } from '../resolve/observatory';
 import { CurrentActor } from '../seams';
 import { CompareQueryDto, ListEntriesDto } from './dto/inputs';
 import {
@@ -16,6 +28,7 @@ import {
   EntryDetailDto,
   EntryDetailsDto,
   EntryPageDto,
+  ObservatoryDto,
   SectionScoreDto,
   TrailDto,
 } from './dto/views';
@@ -30,6 +43,7 @@ export class EntriesController {
   constructor(
     private readonly reader: EntryReader,
     private readonly search: EntrySearch,
+    private readonly observatory: Observatory,
   ) {}
 
   @Get()
@@ -72,6 +86,22 @@ export class EntriesController {
   @ApiOkResponse({ type: TrailDto })
   trail(@Param('id') id: string): Promise<TrailDto> {
     return this.reader.publicTrail(id);
+  }
+
+  /** What DOME Observatory says about the paper of a published entry. Null when it is not there. */
+  @Get(':id/observatory')
+  @ApiOkResponse({ type: ObservatoryDto })
+  @ApiNotFoundResponse()
+  @ApiServiceUnavailableResponse({ description: 'DOME Observatory did not answer.' })
+  async inObservatory(@Param('id') id: string): Promise<ObservatoryDto> {
+    const { publication } = await this.reader.get(id, null);
+    try {
+      return { paper: await this.observatory.find(normaliseIds(publication)) };
+    } catch (err) {
+      if (err instanceof UpstreamUnavailable)
+        throw new ServiceUnavailableException('DOME Observatory did not answer.');
+      throw err;
+    }
   }
 
   @Get(':id/schema.json')

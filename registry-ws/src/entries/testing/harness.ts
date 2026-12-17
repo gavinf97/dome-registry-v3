@@ -21,6 +21,7 @@ import type { Actor } from '../../permissions/permissions';
 import { ActorRequest, Alerts, IdentifierResolver, JournalDirectory, People } from '../../seams';
 import { setupApp } from '../../setup';
 import { clearTestDb, openTestDb, TEST_DB, TEST_URI } from '../../testing/db';
+import { Observatory } from '../../resolve/observatory';
 import { EntriesModule } from '../entries.module';
 import { EntryStore } from '../entry-store';
 import { EntryWriter } from '../entry-writer';
@@ -63,6 +64,8 @@ export class Harness {
   readonly journals = new FakeJournals();
   readonly people = new FakePeople();
   readonly alerts = new FakeAlerts();
+  /** Knows no paper unless a test says otherwise. */
+  readonly observatory = { find: jest.fn().mockResolvedValue(null) };
   readonly actors = makeActors();
   app!: NestExpressApplication;
   db!: Connection;
@@ -176,6 +179,7 @@ export class Harness {
       { provide: JournalDirectory, useValue: this.journals },
       { provide: People, useValue: this.people },
       { provide: Alerts, useValue: this.alerts },
+      { provide: Observatory, useValue: this.observatory },
     ];
     @Global()
     @Module({

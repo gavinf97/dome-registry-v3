@@ -51,6 +51,29 @@
   </div>
 </section>
 
+<section class="band tint-card" aria-labelledby="publications">
+  <div class="tint-card-head">
+    <h2 id="publications" class="titled"><i class="icon icon-common icon-publication" aria-hidden="true"></i>Key publications</h2>
+  </div>
+  <div class="tint-card-body">
+    <ul class="papers">
+      @for (p of publications; track p.doi) {
+        <li>
+          <span class="paper-logo"><img [src]="p.logo.src" alt="" [attr.width]="p.logo.width" [attr.height]="p.logo.height" /></span>
+          <div class="paper-words">
+            <h3>{{ p.title }}</h3>
+            <p class="small">{{ p.authors }}</p>
+            <p><strong>{{ p.journal }}</strong> ({{ p.year }}) <a [href]="'https://doi.org/' + p.doi">doi.org/{{ p.doi }}</a></p>
+          </div>
+        </li>
+      }
+    </ul>
+    <p>
+      <a routerLink="/about/policies" fragment="cite">How to cite the Registry or an entry</a>
+    </p>
+  </div>
+</section>
+
 <section class="band is-fold" aria-labelledby="review">
   <details>
     <summary><h2 id="review" class="titled"><i class="icon icon-common icon-reviewed-data" aria-hidden="true"></i>How entries are reviewed</h2></summary>
@@ -87,26 +110,6 @@
     <p>
       See how the Registry fits with the other DOME services on the
       <a href="https://dome-ml.org/ecosystem">Ecosystem page</a>.
-    </p>
-    </div>
-  </details>
-</section>
-
-<section class="band is-fold" aria-labelledby="publications">
-  <details>
-    <summary><h2 id="publications" class="titled"><i class="icon icon-common icon-publication" aria-hidden="true"></i>Key publications</h2></summary>
-    <div>
-    <ul class="references">
-      @for (p of publications; track p.doi) {
-        <li>
-          <span class="title">{{ p.title }}</span>
-          {{ p.authors }} <em>{{ p.journal }}</em> ({{ p.year }}).
-          <a [href]="'https://doi.org/' + p.doi">doi.org/{{ p.doi }}</a>
-        </li>
-      }
-    </ul>
-    <p>
-      <a routerLink="/about/policies" fragment="cite">How to cite the Registry or an entry</a>
     </p>
     </div>
   </details>

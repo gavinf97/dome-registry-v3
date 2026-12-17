@@ -113,8 +113,8 @@ export class AboutIntegrations {
         {
           name: 'DOME Copilot',
           logo: { file: 'brand/copilot-light.svg', width: 270, height: 72 },
-          how: 'Drafts answers inside the Registry, building on the DOME Copilot of IFCA, CSIC.',
-          links: [{ label: 'DOME Copilot', href: 'https://dome-copilot.ifca.es/' }],
+          how: 'Drafts answers inside the Registry, and on its own website with a model you choose.',
+          links: [{ label: 'DOME Copilot', href: 'https://copilot.elixir-ireland.ie/' }],
         },
         {
           name: 'DOME agent skill',

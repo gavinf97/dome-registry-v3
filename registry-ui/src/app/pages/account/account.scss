@@ -51,8 +51,34 @@
   margin: var(--space-3) 0 0;
 }
 
-.roles {
-  margin-top: var(--space-2);
+.role-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-5);
+  margin-bottom: var(--space-6);
+  padding: var(--space-5);
+  border: 1px solid var(--dome-border);
+  border-left: 6px solid var(--dome-orange);
+  border-radius: var(--radius-card);
+  background: var(--dome-surface);
+
+  h2 {
+    margin-bottom: var(--space-2);
+    font-size: var(--text-lg);
+  }
+}
+
+.orcid {
+  margin-bottom: var(--space-5);
+
+  .field-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-1);
+  }
 }
 
 .button-row {
@@ -66,4 +92,11 @@
 
 .requests li + li {
   margin-top: var(--space-2);
+}
+
+// The ORCID iD icon sits beside the name of the login.
+.provider {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }

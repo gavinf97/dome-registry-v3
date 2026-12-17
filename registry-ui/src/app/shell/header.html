@@ -54,13 +54,16 @@
           </button>
           <ul id="account-menu" class="account-menu" [class.is-open]="accountOpen()">
             @for (link of accountLinks(); track link.path) {
-              <li>
+              <li [class.starts]="link.group">
+                @if (link.group; as group) {
+                  <span class="group">{{ group }}</span>
+                }
                 <a [routerLink]="link.path" routerLinkActive="is-active" ariaCurrentWhenActive="page">{{
                   link.label
                 }}</a>
               </li>
             }
-            <li><button type="button" (click)="signOut()">Sign out</button></li>
+            <li class="starts"><button type="button" (click)="signOut()">Sign out</button></li>
           </ul>
         } @else {
           <a class="sign-in" routerLink="/sign-in" [queryParams]="returnTo()">Sign in</a>

@@ -9,11 +9,13 @@ import { percent } from '../../shared/charts/shares';
 import { StackedYears } from '../../shared/charts/stacked-years';
 import { yearsSummary } from '../../shared/charts/summaries';
 import { everySplitYear } from '../../shared/charts/years';
+import { CardRow } from '../../shared/card-row';
 import { JournalSearch } from '../../shared/journal-search';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
 import { Pager } from '../../shared/pager';
 import { StatTile } from '../../shared/stat-tile';
+import { journalLogo } from './logos';
 import { observatoryLink } from './observatory';
 
 const LIMIT = 25;
@@ -25,7 +27,7 @@ const n = (value: number) => value.toLocaleString('en-GB');
 
 @Component({
   selector: 'app-journals',
-  imports: [JournalSearch, LoadError, Loading, Pager, RankedBars, RouterLink, StackedYears, StatTile],
+  imports: [CardRow, JournalSearch, LoadError, Loading, Pager, RankedBars, RouterLink, StackedYears, StatTile],
   templateUrl: './journals.html',
   styleUrl: './journals.scss',
 })
@@ -66,9 +68,13 @@ export class Journals {
       ? this.first
           .value()
           .filter((j) => j.usesRegistry)
-          .map((j) => ({ ...j, meanScore: this.figures()?.topJournals.find((t) => t.id === j.id)?.meanScore }))
+          .slice(0, LIMIT)
+          .map((j) => ({ ...j, logo: journalLogo(j.id), meanScore: this.figures()?.topJournals.find((t) => t.id === j.id)?.meanScore }))
       : null,
   );
+
+  /** More journals use the Registry than the row shows. The full list has them first. */
+  protected readonly manyUsers = computed(() => this.first.hasValue() && this.first.value().filter((j) => j.usesRegistry).length > LIMIT);
 
   protected readonly tiles = computed(() => {
     const s = this.figures();
@@ -76,7 +82,7 @@ export class Journals {
     return [
       { icon: 'documentation', value: s && n(s.entries), label: 'published entries', link: '/browse' },
       { icon: 'book', value: s && n(s.journals), label: 'journals with entries' },
-      { icon: 'check-circle', value: users && n(users.length), label: users?.length === 1 ? 'journal uses DOME Registry' : 'journals use DOME Registry' },
+      { icon: 'check-circle', value: users && n(users.length) + (this.manyUsers() ? '+' : ''), label: users?.length === 1 ? 'journal uses DOME Registry' : 'journals use DOME Registry' },
       {
         icon: 'chart-pie',
         value: s && percent(s.authorship.ai / Math.max(1, s.authorship.ai + s.authorship.human)),

@@ -125,14 +125,62 @@
   }
 }
 
-.chips {
-  margin: var(--space-2) 0 0;
+// A label that names a button, as the labels of the other fields.
+.label {
+  display: block;
+  color: var(--dome-navy);
+  font-weight: 700;
 }
 
-.chip.is-chosen {
-  border-width: 2px;
-  background: var(--dome-pale);
-  font-weight: 700;
+.fold-tile {
+  border: 1px solid var(--dome-muted);
+  border-radius: var(--radius-card);
+
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 52px;
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-card);
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      flex: none;
+      width: 8px;
+      height: 8px;
+      border: solid currentColor;
+      border-width: 0 2px 2px 0;
+      translate: 0 -2px;
+      rotate: 45deg;
+      content: '';
+    }
+
+    &:hover {
+      background: var(--dome-navy-tint);
+    }
+  }
+
+  &[open] summary::after {
+    translate: 0 2px;
+    rotate: 225deg;
+  }
+
+  fieldset {
+    margin: var(--space-3) var(--space-4) var(--space-4);
+  }
+
+  .choice > p {
+    grid-column: 2;
+  }
+
+  .state {
+    margin-left: var(--space-2);
+  }
 }
 
 .full {
