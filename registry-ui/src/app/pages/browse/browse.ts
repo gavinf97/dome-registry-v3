@@ -10,10 +10,12 @@ import { EntryList } from '../../shared/entry-list';
 import { InfoTip } from '../../shared/info-tip';
 import { LoadError } from '../../shared/load-error';
 import { Loading } from '../../shared/loading';
+import { observatorySearch } from '../../shared/observatory';
 import { Pager } from '../../shared/pager';
 import { YearRange, Years } from '../../shared/year-range';
 
 const LIMIT = 20;
+const BEST = { id: 'relevance', label: 'Best match' };
 const SORTS = [
   { id: 'newest', label: 'Newest' },
   { id: 'oldest', label: 'Oldest' },
@@ -49,7 +51,12 @@ export class Browse {
   readonly skip = input(0, { transform: (v: unknown) => numberAttribute(v, 0) });
 
   protected readonly limit = LIMIT;
-  protected readonly sorts = SORTS;
+  /** The best match comes first when there are words, and the newest entry when there are none. */
+  protected readonly sorts = computed(() => (this.q() ? [BEST, ...SORTS] : SORTS));
+  protected readonly order = computed(() => {
+    const sorts = this.sorts();
+    return sorts.find((s) => s.id === this.sort())?.id ?? sorts[0]!.id;
+  });
   protected readonly filtersOpen = signal(false);
   protected readonly val = val;
 
@@ -69,7 +76,7 @@ export class Browse {
     yearFrom: this.years().from,
     yearTo: this.years().to,
     authorship: this.kind(),
-    sort: this.sort() || 'newest',
+    sort: this.order(),
     skip: this.skip(),
     limit: LIMIT,
   }));
@@ -115,6 +122,11 @@ export class Browse {
     return chips;
   });
 
+  protected readonly also = computed(() =>
+    this.q() ? new Intl.ListFormat('en-GB').format(this.page()?.search?.also ?? []) : '',
+  );
+  protected readonly observatory = computed(() => observatorySearch(this.q() ?? '', this.years().from, this.years().to));
+
   protected readonly filterCount = computed(() => this.chips().filter((c) => c.keys[0] !== 'q').length);
 
   protected readonly count = computed(() => {
@@ -155,6 +167,10 @@ export class Browse {
 
   protected reset(): void {
     this.remove(['yearFrom', 'yearTo', 'authorship']);
+  }
+
+  protected sortBy(id: string): void {
+    this.set({ sort: id === this.sorts()[0]!.id ? '' : id });
   }
 
   protected search(event: Event, q: string): void {

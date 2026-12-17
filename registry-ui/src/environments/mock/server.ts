@@ -256,8 +256,13 @@ const routes: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/entries$/, (_r, _m, q) => {
     const text = (q.get('q') ?? '').toLowerCase();
     let list = entries.map((e) => e.detail).filter((d) => d.status === 'published');
-    const matches = (d: EntryDetail) =>
-      !text || text.split(/\s+/).every((word) => `${d.title} ${d.authors} ${d.journal} ${d.doi}`.toLowerCase().includes(word));
+    // A short form of the search in the API: the title first, then the other details, then the answers.
+    const rank = (d: EntryDetail) => {
+      const holds = (where: string) => text.split(/\s+/).every((word) => where.toLowerCase().includes(word));
+      const details = `${d.title} ${d.authors} ${d.journal} ${d.doi}`;
+      return holds(d.title) ? 1 : holds(details) ? 2 : holds(`${details} ${JSON.stringify(d.content)}`) ? 3 : 0;
+    };
+    const matches = (d: EntryDetail) => !text || rank(d) > 0;
     const allYears = list.map((d) => d.year).sort();
     const inYears = (d: EntryDetail) => d.year >= (q.get('yearFrom') ?? '') && d.year <= (q.get('yearTo') ?? '9999');
     const inKind = (d: EntryDetail) => !q.get('authorship') || d.authorship === q.get('authorship');
@@ -273,11 +278,13 @@ const routes: [string, RegExp, Handler][] = [
     };
     if (q.get('journal')) list = list.filter((d) => d.journalRef?.id === q.get('journal'));
     list = list.filter((d) => inYears(d) && inKind(d));
-    const sort = q.get('sort') ?? 'newest';
+    const sort = q.get('sort') ?? (text ? 'relevance' : 'newest');
     list.sort((a, b) =>
+      (sort === 'relevance' && rank(a) - rank(b)) ||
       sort === 'score_high' ? b.score.total - a.score.total : sort === 'score_low' ? a.score.total - b.score.total : sort === 'title' ? a.title.localeCompare(b.title) : sort === 'oldest' ? (a.publishedAt ?? '').localeCompare(b.publishedAt ?? '') : (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''),
     );
-    return { ...page(list.map(summary), q), facets };
+    const items = list.map((d) => ({ ...summary(d), ...(text && rank(d) === 3 ? { matchedIn: 'answers' as const } : {}) }));
+    return { ...page(items, q), facets, ...(text === 'svm' ? { search: { also: ['support vector machine', 'SVC', 'SVR'] } } : {}) };
   }],
   ['GET', /^\/api\/entries\/([^/]+)$/, (_r, [, id]) => {
     if (id === 'removed000') throw new Fail(410, 'This entry was removed.', { tombstone: { id, removed: { at: '2026-08-19T00:00:00Z', reason: 'Removed at the request of a person named in it.', role: 'admin' } } });
