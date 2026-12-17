@@ -7,6 +7,9 @@
 }
 
 .section-content {
+  // Words fill their card, so that the room on its right is the same as on its left.
+  --measure: none;
+
   // The page is tinted, so the heads of cards are a step darker than it.
   --head-tint: color-mix(in srgb, var(--dome-pale) 80%, var(--dome-surface));
 
@@ -136,7 +139,7 @@
   // Links to other pages, as tiles with an icon beside the words.
   .link-tiles {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
     gap: var(--space-3);
     max-width: none;
     margin: var(--space-4) 0 0;

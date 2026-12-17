@@ -1,14 +1,30 @@
 // A group of pages with links beside them and bands that reach both edges, as on the Observatory.
+app-section-layout {
+  display: block;
+  container-type: inline-size;
+}
+
 .section-layout {
   --rail-width: 250px;
   --rail-gap: var(--space-6);
-  --rail-inset: var(--space-5);
+  --rail-edge: var(--space-5);
+  // The links and the content stand in the middle of the window as one block. It is as wide as both
+  // and the gap, with the content at its full 1080px.
+  --rail-inset: max(
+    var(--rail-edge),
+    calc((100cqi - var(--rail-width) - var(--rail-gap) - 1080px) / 2)
+  );
   --rail: calc(var(--rail-inset) + var(--rail-width) + var(--rail-gap));
 
   display: grid;
   grid-template-columns: var(--rail-width) minmax(0, 1fr);
   column-gap: var(--rail-gap);
   padding-left: var(--rail-inset);
+
+  // The same room on the right as on the left.
+  .section-content .band:not(:first-child, :first-of-type) {
+    margin-right: var(--rail-inset);
+  }
 
   > app-side-nav {
     z-index: 2;
@@ -18,11 +34,12 @@
   @media (min-width: 992px) and (max-width: 1199px) {
     --rail-width: 220px;
     --rail-gap: var(--space-4);
-    --rail-inset: var(--space-4);
+    --rail-edge: var(--space-4);
   }
 
   @media (max-width: 991px) {
     --rail: 0px;
+    --rail-edge: var(--space-4);
 
     grid-template-columns: minmax(0, 1fr);
     padding-left: 0;
@@ -85,6 +102,14 @@
 
     > * {
       max-width: 1080px;
+    }
+
+    // Rows of a record, from the Registry mark, stand at the end of the title where there is room.
+    &:not(:has(.notice)) {
+      @media (min-width: 1200px) {
+        background: var(--dome-navy) url('/assets/brand/band-art.svg') right var(--rail-inset, var(--space-5)) center /
+          auto min(100%, 150px) no-repeat;
+      }
     }
 
     @media (max-width: 991px) {
@@ -302,8 +327,6 @@
 }
 
 .faq {
-  max-width: 52rem;
-
   details {
     border-bottom: 1px solid var(--dome-border);
   }

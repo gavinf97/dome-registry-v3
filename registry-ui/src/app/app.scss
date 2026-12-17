@@ -8,6 +8,14 @@ main {
   flex: 1 0 auto;
 }
 
+// The sign in page fills the space above the footer, so that it can centre its button in it.
+main:has(app-sign-in),
+main:has(app-sign-in) > div:not([hidden]) {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
 .skip-link {
   position: absolute;
   z-index: 200;

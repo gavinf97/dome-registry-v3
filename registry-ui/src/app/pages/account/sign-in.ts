@@ -57,19 +57,39 @@ import { Loading } from '../../shared/loading';
     </div>
   `,
   styles: `
+    /* The box stands in the middle of the space between the title and the footer. */
+    :host,
+    .page {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+    }
+    .page {
+      padding-bottom: 0;
+    }
+    .page-head {
+      margin-bottom: 0;
+    }
     .box {
+      width: 100%;
       max-width: 26rem;
-      margin: 0 auto;
+      margin: auto;
+      padding-block: var(--space-7);
+    }
+    .box > :last-child {
+      margin-bottom: 0;
+    }
+    .plain-list {
+      display: grid;
+      gap: var(--space-3);
     }
     .wide {
       width: 100%;
-      margin-bottom: var(--space-3);
     }
     .ls-login {
       display: block;
-      width: 100%;
-      max-width: 20rem;
-      margin: 0 auto var(--space-4);
+      width: 200px;
+      margin: 0 auto;
       padding: 0;
       border: 0;
       border-radius: var(--radius-card);
@@ -77,15 +97,12 @@ import { Loading } from '../../shared/loading';
       cursor: pointer;
     }
     .ls-login:hover {
-      box-shadow: 0 0 0 3px var(--dome-navy);
+      box-shadow: 0 0 0 2px var(--dome-navy);
     }
     .ls-login img {
       display: block;
       width: 100%;
       height: auto;
-    }
-    .plain-list {
-      margin-bottom: var(--space-4);
     }
   `,
 })
