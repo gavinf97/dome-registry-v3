@@ -19,19 +19,19 @@ async function open(page: Page, gone: (loads: number) => boolean): Promise<() =>
   return () => loads;
 }
 
-const training = (page: Page) => page.getByRole('contentinfo').getByRole('link', { name: 'Training' });
+const guidelines = (page: Page) => page.getByRole('contentinfo').getByRole('link', { name: 'Guidelines' });
 
 test('a link works in a tab that stayed open over an update', async ({ page }) => {
   const loads = await open(page, (n) => n === 1);
-  await training(page).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Training' })).toBeVisible();
-  await expect(page).toHaveURL(/\/training$/);
+  await guidelines(page).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Guidelines' })).toBeVisible();
+  await expect(page).toHaveURL(/\/guidelines$/);
   expect(loads()).toBe(2);
 });
 
 test('a page that is still missing after the full load says so and does not repeat', async ({ page }) => {
   const loads = await open(page, () => true);
-  await training(page).click();
+  await guidelines(page).click();
   await expect.poll(loads).toBe(2);
   await expect(page.getByRole('heading', { level: 1, name: 'This page did not load' })).toBeVisible();
   await page.waitForTimeout(3000);
@@ -42,15 +42,15 @@ test('a site that is back within seconds opens the page', async ({ page }) => {
   const loads = await open(page, (n) => n === 1);
   let looks = 0;
   await page.route('**/index.html', (route) => (++looks < 3 ? route.fulfill({ status: 502, body: '' }) : route.continue()));
-  await training(page).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Training' })).toBeVisible({ timeout: 15_000 });
+  await guidelines(page).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Guidelines' })).toBeVisible({ timeout: 15_000 });
   expect(loads()).toBe(2);
 });
 
 test('a site that does not answer leaves a message and no broken page', async ({ page }) => {
   const loads = await open(page, () => true);
   await page.route('**/index.html', (route) => route.abort());
-  await training(page).click();
+  await guidelines(page).click();
   await expect(page.getByRole('heading', { level: 1, name: 'This page did not load' })).toBeVisible({ timeout: 20_000 });
   expect(loads()).toBe(1);
 });
@@ -58,7 +58,7 @@ test('a site that does not answer leaves a message and no broken page', async ({
 test('a newer click ends an older recovery', async ({ page }) => {
   const loads = await open(page, () => true);
   await page.route('**/index.html', (route) => route.abort());
-  await training(page).click();
+  await guidelines(page).click();
   await page.waitForTimeout(500);
   await page.getByRole('contentinfo').getByRole('link', { name: 'Trends' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Reporting trends' })).toBeVisible();

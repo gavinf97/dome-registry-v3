@@ -23,8 +23,6 @@ export const HELP_SECTION: SectionData = {
   links: [
     { label: 'Using the Registry', icon: 'list', route: '/help' },
     { label: 'Guidelines', icon: 'book', route: '/guidelines' },
-    { label: 'Training', icon: 'graduation-cap', route: '/training' },
-    { label: 'Agent skill', icon: 'code', route: '/agent-skill' },
   ],
 };
 

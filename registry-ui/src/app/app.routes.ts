@@ -1,5 +1,5 @@
-import { inject } from '@angular/core';
-import { RedirectFunction, Router, Routes } from '@angular/router';
+import { DOCUMENT, inject } from '@angular/core';
+import { CanActivateFn, RedirectFunction, Router, Routes } from '@angular/router';
 import { signedInGuard, unsavedGuard } from './core/auth/guards';
 import { ABOUT_SECTION, DOWNLOAD_SECTION, HELP_SECTION } from './pages/section/sections';
 
@@ -8,6 +8,13 @@ const to =
   (path: string, section?: string): RedirectFunction =>
   ({ queryParams, fragment }) =>
     inject(Router).createUrlTree([path], { queryParams, fragment: fragment ?? section });
+
+const leave =
+  (address: string): CanActivateFn =>
+  () => {
+    inject(DOCUMENT).location.replace(address);
+    return false;
+  };
 
 const sectionLayout = () => import('./pages/section/section-layout').then((m) => m.SectionLayout);
 
@@ -35,6 +42,8 @@ export const routes: Routes = [
   { path: 'faq', redirectTo: to('/about/support', 'faq') },
   { path: 'api', redirectTo: to('/download/api') },
   { path: 'help/api', redirectTo: to('/download/api') },
+  // Training is kept in one place, on dome-ml.org.
+  { path: 'training', canActivate: [leave('https://dome-ml.org/training')], children: [] },
 
   { path: 'browse', title: 'Browse', data: ahead, loadComponent: () => import('./pages/browse/browse').then((m) => m.Browse) },
   { path: 'review/:id', data: ahead, loadComponent: () => import('./pages/entry/entry').then((m) => m.Entry) },
@@ -80,18 +89,20 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'agent-skill',
+    data: ABOUT_SECTION,
+    loadComponent: sectionLayout,
+    children: [
+      { path: '', pathMatch: 'full', title: 'DOME agent skill', loadComponent: () => import('./pages/agent-skill/agent-skill').then((m) => m.AgentSkill) },
+    ],
+  },
+  {
     path: '',
     data: HELP_SECTION,
     loadComponent: sectionLayout,
     children: [
       { path: 'help', title: 'Using the Registry', loadComponent: () => import('./pages/help/help').then((m) => m.Help) },
       { path: 'guidelines', title: 'Guidelines', loadComponent: () => import('./pages/guidelines/guidelines').then((m) => m.Guidelines) },
-      { path: 'training', title: 'Training', loadComponent: () => import('./pages/training/training').then((m) => m.Training) },
-      {
-        path: 'agent-skill',
-        title: 'DOME agent skill',
-        loadComponent: () => import('./pages/agent-skill/agent-skill').then((m) => m.AgentSkill),
-      },
     ],
   },
 

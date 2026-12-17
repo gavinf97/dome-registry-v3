@@ -1,51 +1,59 @@
 <section class="band">
   <div>
     <h1 class="titled is-orange"><i class="icon icon-common icon-book" aria-hidden="true"></i>Guidelines</h1>
-    <p class="lead">The 21 questions each entry answers, explained in full on <a href="https://dome-ml.org/guidelines">dome-ml.org</a>.</p>
+    <p class="lead">The DOME Recommendations in full, as published on <a href="https://dome-ml.org/guidelines">dome-ml.org</a>.</p>
   </div>
 </section>
 
-<section class="band is-fold" aria-labelledby="levels">
-  <details>
-    <summary><h2 id="levels" class="titled"><i class="icon icon-common icon-balance-scale" aria-hidden="true"></i>Two levels</h2></summary>
-    <div>
-    <p>
-      A <strong>requirement</strong> is essential for reproducibility, and a <strong>recommendation</strong> improves the report.
-    </p>
-    <p>
-      Read the <a href="https://doi.org/10.1038/s41592-021-01205-4">2021 paper in Nature Methods</a> or join the discussion
-      <a href="https://github.com/MachineLearning-ELIXIR/dome-ml">on GitHub</a>.
-    </p>
+<section class="band" aria-labelledby="levels">
+  <div>
+    <h2 id="levels" class="titled"><i class="icon icon-common icon-balance-scale" aria-hidden="true"></i>Two levels</h2>
+    <dl class="levels">
+      <div class="is-required">
+        <dt><span class="level">Requirement</span></dt>
+        <dd>A critical step considered essential for transparent and reproducible ML.</dd>
+      </div>
+      <div>
+        <dt><span class="level">Recommendation</span></dt>
+        <dd>A highly advised best practice that further enhances the quality and rigor of the work.</dd>
+      </div>
+    </dl>
+    <div class="open-all">
+      <p>Read the <a href="https://doi.org/10.1038/s41592-021-01205-4">2021 paper in Nature Methods</a>.</p>
+      <button type="button" class="button" (click)="toggleAll()">{{ allOpen() ? 'Close all questions' : 'Open all questions' }}</button>
     </div>
-  </details>
+  </div>
 </section>
 
-@for (section of sections; track section.key) {
-  <section class="band part" [attr.aria-labelledby]="section.key">
+@for (part of parts; track part.key) {
+  <section class="band part" [attr.aria-labelledby]="part.key">
     <div>
       <div class="dome-head">
-        <span class="letter" aria-hidden="true">{{ section.letter }}</span>
+        <span class="letter" aria-hidden="true">{{ part.letter }}</span>
         <div>
-          <h2 [id]="section.key">{{ section.label }}</h2>
-          <p>{{ section.intro }}</p>
+          <h2 [id]="part.key">{{ part.title }}</h2>
+          <p>{{ part.intro }}</p>
         </div>
       </div>
-      <dl class="questions">
-        @for (field of section.fields; track field.path) {
-          <div [class.is-required]="field.level === 'Requirement'">
-            <dt>
-              <span class="code-tile">{{ field.code }}</span>
-              <span>
-                {{ field.question }}
-                <app-info-tip [about]="field.label">{{ field.help }}</app-info-tip>
-              </span>
-            </dt>
-            <dd>
-              <p class="level">{{ field.level }}</p>
-            </dd>
+      @for (item of part.items; track item.number) {
+        <details class="guideline" [class.is-required]="item.level === 'Requirement'">
+          <summary>
+            <h3>{{ item.number }} {{ item.title }}</h3>
+            <span class="level">{{ item.level }}</span>
+          </summary>
+          <div>
+            <ul>
+              @for (question of item.questions; track question) {
+                <li [innerHTML]="question"></li>
+              }
+            </ul>
+            <p class="why"><strong>Why it matters:</strong> {{ item.why }}</p>
+            @if (item.field; as field) {
+              <p class="muted small">In a Registry entry this is {{ field.code }}, {{ field.label }}.</p>
+            }
           </div>
-        }
-      </dl>
+        </details>
+      }
     </div>
   </section>
 }

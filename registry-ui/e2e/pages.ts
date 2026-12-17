@@ -29,7 +29,6 @@ export const PAGES: { name: string; path: string; as?: Viewer }[] = [
   { name: 'news', path: '/news' },
   { name: 'help', path: '/help' },
   { name: 'guidelines', path: '/guidelines' },
-  { name: 'training', path: '/training' },
   { name: 'agent skill', path: '/agent-skill' },
   { name: 'download', path: '/download' },
   { name: 'api', path: '/download/api' },

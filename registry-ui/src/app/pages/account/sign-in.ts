@@ -88,7 +88,7 @@ import { Loading } from '../../shared/loading';
     }
     .ls-login {
       display: block;
-      width: 200px;
+      width: 240px;
       margin: 0 auto;
       padding: 0;
       border: 0;

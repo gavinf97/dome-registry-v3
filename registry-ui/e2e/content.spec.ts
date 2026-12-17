@@ -4,7 +4,7 @@ import { url } from './pages';
 
 const SECTION_PAGES = [
   '/about', '/about/team', '/about/governance', '/about/integrations', '/about/policies', '/about/privacy', '/about/support',
-  '/help', '/guidelines', '/training', '/agent-skill', '/download', '/download/api',
+  '/help', '/guidelines', '/agent-skill', '/download', '/download/api',
 ];
 
 const CONCEPT = 'https://doi.org/10.5281/zenodo.18301460';
@@ -53,6 +53,22 @@ test('help says which states there are and how to ask for a notice or removal', 
   await expect(page.getByRole('heading', { name: 'Ask for a notice or removal' })).toBeVisible();
   await page.getByRole('heading', { name: 'Find an entry' }).click();
   await expect(page.getByText(/GigaScience or GigaByte and as AI assisted otherwise/)).toBeVisible();
+});
+
+test('guidelines open each of the 21 questions in full, and training is on dome-ml.org', async ({ page }) => {
+  await page.goto(url('/guidelines'));
+  const main = page.locator('main');
+  await expect(main.locator('details')).toHaveCount(21);
+  await expect(main.getByText('In a Registry entry this is')).toHaveCount(21);
+  await page.getByRole('heading', { name: '1.1 Provenance' }).click();
+  await expect(main.getByText('What is the source of the data (database, publication, direct experiment)?')).toBeVisible();
+  await expect(main.getByText('How were the sets split?')).toBeHidden();
+  await page.getByRole('button', { name: 'Open all questions' }).click();
+  await expect(main.locator('details[open]')).toHaveCount(21);
+  await expect(main.locator('a[href*="github.com"]')).toHaveCount(0);
+  const help = page.getByRole('navigation', { name: 'Help pages' });
+  await expect(help.getByRole('link')).toHaveText(['Using the Registry', 'Guidelines']);
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Training' })).toHaveAttribute('href', 'https://dome-ml.org/training');
 });
 
 test('integrations show a logo for each service and leave out what is not there', async ({ page }) => {

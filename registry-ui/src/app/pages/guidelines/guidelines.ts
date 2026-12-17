@@ -1,33 +1,24 @@
-import { Component } from '@angular/core';
+import { Component, ElementRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { InfoTip } from '../../shared/info-tip';
-import { DOME_SECTIONS } from '../../core/dome/fields';
-
-/** The fields that dome-ml.org/guidelines labels as a requirement. The others are recommendations. */
-const REQUIRED = new Set([
-  'dataset/availability',
-  'dataset/provenance',
-  'dataset/redundancy',
-  'dataset/splits',
-  'optimization/algorithm',
-  'optimization/meta',
-  'optimization/regularization',
-  'model/availability',
-  'model/output',
-  'evaluation/measure',
-  'evaluation/method',
-  'evaluation/comparison',
-]);
+import { fieldByPath } from '../../core/dome/fields';
+import { GUIDELINES } from './guidelines-text';
 
 @Component({
   selector: 'app-guidelines',
-  imports: [InfoTip, RouterLink],
+  imports: [RouterLink],
   templateUrl: './guidelines.html',
   styleUrl: './guidelines.scss',
 })
 export class Guidelines {
-  protected readonly sections = DOME_SECTIONS.map((s) => ({
-    ...s,
-    fields: s.fields.map((f) => ({ ...f, level: REQUIRED.has(f.path) ? 'Requirement' : 'Recommendation' })),
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly allOpen = signal(false);
+  protected readonly parts = GUIDELINES.map((part) => ({
+    ...part,
+    items: part.items.map((item) => ({ ...item, field: fieldByPath(item.path) })),
   }));
+
+  protected toggleAll(): void {
+    this.allOpen.update((open) => !open);
+    for (const fold of this.host.nativeElement.querySelectorAll('details')) fold.open = this.allOpen();
+  }
 }
