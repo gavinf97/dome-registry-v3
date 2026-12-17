@@ -6,11 +6,13 @@
 
 | Part | Content |
 |---|---|
-| `request` | `{ runId, provider: 'default'|'own', baseUrl?, model?, ticket?, title?, maxCostUsd, publication?, pipeline? }`. `baseUrl` is the address of an OpenAI-compatible API. Known hosts are called through the named proxy. Any other host goes to `model-relay`, with the `ticket` that `registry-ws` signed for this run and host. `registry-ws` sends `pipeline` only when a person chose it for their own model, and evaluation uses it too |
+| `request` | `{ runId, provider: 'default:deepseek'|'default:ai4eosc'|'own', baseUrl?, model?, ticket?, title?, maxCostUsd, publication?, pipeline? }`. `baseUrl` is the address of an OpenAI-compatible API. Known hosts are called through the named proxy. Any other host goes to `model-relay`, with the `ticket` that `registry-ws` signed for this run and host. `registry-ws` sends `pipeline` only when a person chose it for their own model, and evaluation uses it too |
 | `pdf` | One file or more, with no limit on the number. The first is the paper. 20 MB each, 200 MB together, checked by content. A supplement that would take the text over 600,000 characters is left out, with an `error` that is not fatal |
 | `text` | Optional. Open full text as plain text, in place of `pdf` |
 
-`GET /health` returns `{ status, defaultModel, defaultAvailable, promptVersion, relayAvailable }`.
+`provider` names one of the built-in models or the reader's own. `default` alone is still read as `default:deepseek`.
+
+`GET /health` returns `{ status, defaults: [{ id, model, embedModel?, pipeline, available }], defaultModel, defaultAvailable, promptVersion, relayAvailable }`. `defaults` lists the built-in models in a fixed order, and `defaultModel` and `defaultAvailable` describe the first one.
 
 The service keeps nothing after the response ends. If `registry-ws` goes away, the run stops. `registry-ws` itself keeps reading when the browser leaves, and keeps the answers for 365 days.
 
@@ -26,10 +28,10 @@ One JSON object on each line, `application/x-ndjson`. `registry-ws` passes these
 |---|---|
 | `started` | `model`, `promptVersion`, `pages`, `characters` |
 | `warning` | `code`: `hidden_instructions`, `hidden_text`, `ai_instructions`, `odd_characters`, `repeated_text`, `scan`, `not_drawn`, `answer_removed`; `message`; `document`; `page` or null |
-| `stage` | `stage`: `reading`, `checking`, `drafting`, `reviewing`; `message` |
+| `stage` | `stage`: `reading`, `indexing`, `checking`, `drafting`, `reviewing`; `message` |
 | `gate` | `isMachineLearning`: boolean, `reason` |
 | `answer` | `path` such as `dataset/provenance`, `value`, `quote` or null, `page` or null, `document`: 0 for the paper, `quoteVerified`: boolean |
-| `review` | Pipeline 2, after the answers. `kind`: `wrong`, `unsupported`, `contradiction`, `repeated`, `wrong_field`, `missed`; `paths`; `reason`; `changed`: true when the answer was replaced |
+| `review` | Pipelines 2 and 3, after the answers. `kind`: `wrong`, `unsupported`, `contradiction`, `repeated`, `wrong_field`, `missed`, `other_model`; `paths`; `reason`; `changed`: true when the answer was replaced |
 | `publication` | Only when asked for with `publication: true`, in pipeline 2. `field`: `title`, `authors`, `year`, `doi`, `pmid`, `pmcid`; `value`; `page` or null. Printed word for word on the first two pages, or left out. A DOI is added to an entry only when its record has the same title |
 | `progress` | `done`, `total` |
 | `usage` | `inputTokens`, `outputTokens`, `costUsd` or null |
@@ -48,7 +50,9 @@ A paper is never trusted. Before any model call the service leaves out text that
 
 ## Pipelines
 
-`COPILOT_PIPELINE` is `1` or `2`. Compose sets 2. Pipeline 1 sends each section's answers as they come. Pipeline 2 drafts, compares all 21 answers with the paper in one more call, and then sends them. The model only proposes: a change is used when its quote is in the paper, or when it empties an answer whose own quote is not. If that call fails, the drafts are sent with an `error` that is not fatal. A details run is the same in both. `promptVersion` in `started` says which words were used.
+Each built-in model has its own pipeline. DeepSeek uses 2 and AI4EOSC uses 3. `COPILOT_PIPELINE` is `1` or `2` and sets the pipeline of a reader's own model. Compose sets 2. Pipeline 1 sends each section's answers as they come. Pipeline 2 drafts, compares all 21 answers with the paper in one more call, and then sends them. The model only proposes: a change is used when its quote is in the paper, or when it empties an answer whose own quote is not. If that call fails, the drafts are sent with an `error` that is not fatal. A details run is the same in all three.
+
+Pipeline 3 is the AI4EOSC model, after the method of the DOME Copilot paper (decision 0010). It cuts the text into passages and indexes them with an embedding model. During `indexing` no passage leaves the service except to the embedding model. One call writes a short card of the paper's own task, model, data and evaluation, and of the models it only uses or cites. Each of the 21 fields then gets the ten passages closest to its question, the card, and one call, with `progress` after each. A last call reads the card and all 21 answers together, as in pipeline 2, and may also empty an answer about a model that is not the paper's own (`other_model`). Passages, vectors and the card are kept only in memory and never sent to `registry-ws`. `promptVersion` in `started` says which words were used.
 
 ## Second step: details
 
