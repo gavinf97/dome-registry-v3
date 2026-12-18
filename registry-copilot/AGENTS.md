@@ -23,7 +23,8 @@ Read the root `AGENTS.md` and `contracts/copilot-events.md` first.
 | `copilot/upload.py` | Multipart limits while reading |
 | `copilot/pdf.py`, `pdfworker.py` | PDF text in a separate process with limits |
 | `copilot/hostile.py` | Papers that give orders or waste a run: what is cut, refused, flagged and checked in the output |
-| `copilot/pipeline2.py`, `prompts2.py` | Pipeline 2: draft, then a final check of all answers. `COPILOT_PIPELINE` chooses |
+| `copilot/pipeline2.py`, `prompts2.py` | Pipeline 2: draft, then a final check of all answers. `COPILOT_PIPELINE` chooses for a reader's own model |
+| `copilot/pipeline3.py`, `prompts3.py`, `retrieve.py` | Pipeline 3, the AI4EOSC model: passages found by meaning and words, a card of the paper's own work, one call a field, and a final check. Decision 0010 |
 | `copilot/textutil.py` | Email removal and quote matching |
 | `copilot/prompts.py`, `parse.py` | Our wrapper, and reading the output |
 | `copilot/address.py` | What an address may look like. The same rule is in `registry-ws/src/copilot/address.ts` |
@@ -36,6 +37,6 @@ Read the root `AGENTS.md` and `contracts/copilot-events.md` first.
 
 Python 3.13 in `.venv`: `pip install --require-hashes -r requirements.txt -r requirements-dev.txt`, then `ruff check .`, `ruff format --check .` and `python -m pytest`. Change packages in the `.in` files and run `pip-compile --generate-hashes --strip-extras --allow-unsafe`. After a change to the proxy run `docker/egress/test.sh`.
 
-People write the name of the model for their own API key, so `models.json` holds only the default model and prices. A change to `KNOWN_PROVIDERS` also needs `registry-ws/src/copilot/presets.ts` and `docker/egress/squid.conf`, and a test compares them.
+People write the name of the model for their own API key, so `models.json` holds only the built-in models and prices. Each built-in model has its own key in `/run/secrets` (`deepseek_api_key`, `ai4eosc_api_key`) and its own `COPILOT_<ID>_MODEL` and `COPILOT_<ID>_PIPELINE`. `COPILOT_BUILTINS` lists them. One without its key is shown as not available. A change to `KNOWN_PROVIDERS` also needs `registry-ws/src/copilot/presets.ts` and `docker/egress/squid.conf`, and a test compares them.
 
 `copilot/details.lock.json` pins the version and sha256 of `schema/details`. The service does not start with another file. After a new details version, read the change, update the lock and change `PROMPT_VERSION`.

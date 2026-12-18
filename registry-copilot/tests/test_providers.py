@@ -20,7 +20,7 @@ from copilot.providers import (
     provider_for,
 )
 
-from .fake_provider import anthropic_reply, openai_reply
+from .fake_provider import anthropic_reply, openai_reply, vector
 
 CALL = Call("system words", "paper words", "task words json", {"type": "object"}, 9000)
 KEY = "sk-" + "canary-" * 3
@@ -388,3 +388,99 @@ def test_odd_token_counts_do_no_harm(fake, count):
     result = through_relay(fake)
     assert 0 <= result.input_miss <= 10**9
     assert 0 <= result.output <= 10**9
+
+
+def test_the_built_in_ai4eosc_model_has_a_fixed_address_and_settings():
+    assert list(DEFAULT_PROVIDERS) == ["deepseek", "ai4eosc"]
+    built_in = DEFAULT_PROVIDERS["ai4eosc"]
+    assert built_in.base_url == "https://vllm.cloud.ai4eosc.eu/v1"
+    assert (built_in.json_mode, built_in.body, built_in.generic) == (
+        "json_object",
+        {"temperature": 0},
+        False,
+    )
+    # A reader's own AI4EOSC key keeps the generic profile and the path that was typed.
+    assert KNOWN_PROVIDERS["vllm.cloud.ai4eosc.eu"].generic is True
+
+
+def embed(provider, url, texts, *, embed_model="org/embed-1", relay=None):
+    async def go():
+        async with new_http_client() as http:
+            caller = Caller(
+                http,
+                replace(provider, base_url=url),
+                KEY,
+                "m-1",
+                own_key=False,
+                embed_model=embed_model,
+                relay=relay,
+                sleep=_nap,
+            )
+            return await caller.embed(texts)
+
+    return asyncio.run(go())
+
+
+def test_embeddings_come_in_batches_and_in_order(fake):
+    texts = [f"text number {i}" for i in range(70)]
+    found = embed(DEFAULT_PROVIDERS["ai4eosc"], fake.url, texts)
+    assert [len(r["body"]["input"]) for r in fake.requests] == [32, 32, 6]
+    assert {r["path"] for r in fake.requests} == {"/embeddings"}
+    assert fake.requests[0]["body"]["model"] == "org/embed-1"
+    assert fake.requests[0]["headers"]["Authorization"] == f"Bearer {KEY}"
+    assert found.vectors == [vector(t) for t in texts]
+    assert found.tokens == 700
+
+
+def test_a_long_answer_of_vectors_is_read(fake):
+    def script(entry, _):
+        rows = [{"index": i, "embedding": [0.123456789] * 12_000} for i in range(3)]
+        return 200, {}, json.dumps({"data": rows}).encode()
+
+    fake.script = script
+    found = embed(DEFAULT_PROVIDERS["ai4eosc"], fake.url, ["a", "b", "c"])
+    assert len(found.vectors) == 3
+    assert found.tokens == 0
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"data": [{"index": 0, "embedding": [1.0]}]},
+        {"data": [{"index": 0, "embedding": [1.0]}, {"index": 0, "embedding": [1.0]}]},
+        {"data": [{"index": 0, "embedding": [1.0]}, {"index": 1, "embedding": [1.0, 2.0]}]},
+        {"data": [{"index": 0, "embedding": [1.0]}, {"index": 1, "embedding": ["x"]}]},
+        {"data": [{"index": 0, "embedding": [1.0]}, {"index": 1, "embedding": [float("nan")]}]},
+        {"data": [{"index": 0, "embedding": [1.0]}, {"index": 5, "embedding": [1.0]}]},
+        {"data": [{"index": 0, "embedding": [1.0]}, {"index": True, "embedding": [1.0]}]},
+        {"data": [{"index": 0, "embedding": []}, {"index": 1, "embedding": []}]},
+        {"data": "nothing"},
+        [1, 2],
+    ],
+)
+def test_odd_vectors_are_lost(fake, data):
+    fake.script = lambda *_: (200, {}, json.dumps(data).encode())
+    with pytest.raises(LostCall):
+        embed(DEFAULT_PROVIDERS["ai4eosc"], fake.url, ["a", "b"])
+
+
+def test_an_embedding_fault_is_ours_and_not_the_readers(fake):
+    fake.script = lambda *_: (401, {}, b"bad api key")
+    with pytest.raises(RunError) as caught:
+        embed(DEFAULT_PROVIDERS["ai4eosc"], fake.url, ["a"])
+    assert caught.value.code == "provider_down"
+
+
+@pytest.mark.parametrize("how", ["generic", "no model", "relay"])
+def test_only_a_built_in_model_finds_passages(fake, how):
+    provider = ALL["ai4eosc"] if how == "generic" else DEFAULT_PROVIDERS["ai4eosc"]
+    model = None if how == "no model" else "org/embed-1"
+    relay = Relay(new_relay_client(), fake.url, "t") if how == "relay" else None
+    with pytest.raises(RunError):
+        embed(provider, fake.url, ["a"], embed_model=model, relay=relay)
+    assert fake.requests == []
+
+
+def test_an_unsafe_embedding_model_is_refused():
+    with pytest.raises(RunError):
+        Caller(None, CUSTOM, KEY, "m-1", own_key=True, embed_model="a//b")

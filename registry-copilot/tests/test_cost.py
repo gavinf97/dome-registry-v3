@@ -74,6 +74,25 @@ def test_an_own_key_has_no_cost():
     assert ledger.input_tokens == 10
 
 
+def test_a_free_model_costs_nothing_and_never_stops():
+    ledger = Ledger("AI4EOSC/default", 0.0, True, lambda: PEAK, free=True)
+    tokens, held = ledger.hold(10_000_000, 12_000, 1_000)
+    assert (tokens, held) == (12_000, 0.0)
+    ledger.settle(held, 9_000, 1_000, 500)
+    assert (ledger.cost_usd, ledger.input_tokens, ledger.output_tokens) == (0.0, 10_000, 500)
+
+
+def test_the_ai4eosc_models_have_no_price():
+    for model in (
+        "AI4EOSC/mistralai/Mistral-Small-3.1-24B-Instruct-2503",
+        "AI4EOSC/Qwen/Qwen3-Embedding-4B",
+    ):
+        rate = rate_for(model, PEAK)
+        assert (rate.input_miss, rate.input_hit, rate.output) == (0, 0, 0)
+        ledger = Ledger(model, 0.0, True, lambda: OFF)
+        assert ledger.hold(50_000, 2_000, 500) == (2_000, 0.0)
+
+
 def test_estimates_are_cautious():
     assert estimate_tokens("word " * 1000) > 1250
     assert estimate_tokens("\u6f22" * 1000) >= 1000
