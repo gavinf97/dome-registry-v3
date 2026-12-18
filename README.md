@@ -46,6 +46,14 @@ docker compose -f docker-compose-test.yml up -d --wait
 cd registry-ws && npm ci && npm test && npm run test:db
 ```
 
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately, as [SECURITY.md](SECURITY.md) says.
+
+## Cite
+
+Cite the [DOME Copilot preprint](https://doi.org/10.64898/2026.04.16.718888), the [DOME Registry paper](https://doi.org/10.1093/gigascience/giae094) and the [DOME recommendations](https://doi.org/10.1038/s41592-021-01205-4). [CITATION.cff](CITATION.cff) has the details, and GitHub shows them under "Cite this repository".
+
 ## Licence
 
-The software is under the [MIT licence](LICENSE). Registry data and documentation are CC BY 4.0. Prompts in `registry-copilot/vendor` come from [dome-copilot](https://github.com/IFCA-Advanced-Computing/dome-copilot) under Apache-2.0.
+The software is under the [MIT licence](LICENSE). Registry data and documentation are under CC BY 4.0, as [LICENSE-DATA.md](LICENSE-DATA.md) says. Prompts in `registry-copilot/vendor` come from [dome-copilot](https://github.com/IFCA-Advanced-Computing/dome-copilot) under Apache-2.0.

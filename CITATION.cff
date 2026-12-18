@@ -1,0 +1,152 @@
+cff-version: 1.2.0
+message: "If you use DOME Registry v3 in your work, please cite the DOME Copilot preprint as below, together with the DOME Registry paper and the DOME recommendations."
+title: "DOME Registry v3"
+abstract: "A public database of reports on machine learning methods in biology, written against DOME schema v1.0.0, with DOME Copilot to draft answers from a paper."
+type: software
+license: MIT
+version: 0.1.0
+repository-code: "https://github.com/gavinf97/dome-registry-v3"
+url: "https://registry.dome-ml.org"
+keywords:
+  - DOME
+  - DOME Registry
+  - DOME Copilot
+  - machine learning
+  - reproducibility
+  - FAIR
+  - ELIXIR
+  - bioinformatics
+authors:
+  - family-names: Farrell
+    given-names: Gavin
+    affiliation: University of Padova
+    orcid: "https://orcid.org/0000-0001-5166-8551"
+preferred-citation:
+  type: article
+  title: "DOME Copilot: A resource to automate transparent reporting of artificial intelligence methods"
+  journal: "bioRxiv"
+  year: 2026
+  doi: 10.64898/2026.04.16.718888
+  authors:
+    - family-names: Farrell
+      given-names: Gavin
+    - family-names: Attafi
+      given-names: Omar Abdelghani
+    - family-names: Fragkouli
+      given-names: Styliani-Christina
+    - family-names: Heredia
+      given-names: Ignacio
+    - family-names: Fernández Tobías
+      given-names: Saul
+    - family-names: Harrison
+      given-names: Melissa
+    - family-names: Hermjakob
+      given-names: Henning
+    - family-names: Jeffryes
+      given-names: Matt
+    - family-names: Mehdiabadi
+      given-names: Mahta
+    - family-names: Obregón Ruiz
+      given-names: Marta
+    - family-names: Pearce
+      given-names: Matt
+    - family-names: Pechlivanis
+      given-names: Nikos
+    - family-names: Quaglia
+      given-names: Federica
+    - family-names: López García
+      given-names: Alvaro
+    - family-names: Psomopoulos
+      given-names: Fotis
+    - family-names: Tosatto
+      given-names: Silvio C. E.
+references:
+  - type: article
+    title: "DOME Registry: implementing community-wide recommendations for reporting supervised machine learning in biology"
+    journal: "GigaScience"
+    volume: 13
+    year: 2024
+    doi: 10.1093/gigascience/giae094
+    authors:
+      - family-names: Attafi
+        given-names: Omar Abdelghani
+      - family-names: Clementel
+        given-names: Damiano
+      - family-names: Kyritsis
+        given-names: Konstantinos
+      - family-names: Capriotti
+        given-names: Emidio
+      - family-names: Farrell
+        given-names: Gavin
+      - family-names: Fragkouli
+        given-names: Styliani-Christina
+      - family-names: Castro
+        given-names: Leyla Jael
+      - family-names: Hatos
+        given-names: András
+      - family-names: Lenaerts
+        given-names: Tom
+      - family-names: Mazurenko
+        given-names: Stanislav
+      - family-names: Mozaffari
+        given-names: Soroush
+      - family-names: Pradelli
+        given-names: Franco
+      - family-names: Ruch
+        given-names: Patrick
+      - family-names: Savojardo
+        given-names: Castrense
+      - family-names: Turina
+        given-names: Paola
+      - family-names: Zambelli
+        given-names: Federico
+      - family-names: Piovesan
+        given-names: Damiano
+      - family-names: Monzon
+        given-names: Alexander Miguel
+      - family-names: Psomopoulos
+        given-names: Fotis
+      - family-names: Tosatto
+        given-names: Silvio C. E.
+  - type: article
+    title: "DOME: recommendations for supervised machine learning validation in biology"
+    journal: "Nature Methods"
+    volume: 18
+    issue: "10"
+    start: "1122"
+    end: "1127"
+    year: 2021
+    doi: 10.1038/s41592-021-01205-4
+    authors:
+      - family-names: Walsh
+        given-names: Ian
+      - family-names: Fishman
+        given-names: Dmytro
+      - family-names: Garcia-Gasulla
+        given-names: Dario
+      - family-names: Titma
+        given-names: Tiina
+      - family-names: Pollastri
+        given-names: Gianluca
+      - name: ELIXIR Machine Learning Focus Group
+      - family-names: Harrow
+        given-names: Jennifer
+      - family-names: Psomopoulos
+        given-names: Fotis E.
+      - family-names: Tosatto
+        given-names: Silvio C. E.
+  - type: software
+    title: "dome-copilot"
+    abstract: "The prompts in registry-copilot/vendor come from this repository."
+    repository-code: "https://github.com/IFCA-Advanced-Computing/dome-copilot"
+    license: Apache-2.0
+    authors:
+      - name: IFCA Advanced Computing
+  - type: software
+    title: "DOME schema"
+    abstract: "The copy of DOME schema v1.0.0 in schema/vendor comes from this repository."
+    repository-code: "https://github.com/BioComputingUP/dome-schema"
+    license: CC-BY-4.0
+    version: 1.0.0
+    authors:
+      - name: BioComputingUP, University of Padova
