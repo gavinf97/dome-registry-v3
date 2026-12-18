@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseAddress } from './address';
-import { CONSENT_VERSION, DISCLOSURE, OWN_DISCLOSURE } from './disclosure';
+import {
+  AI4EOSC_DISCLOSURE,
+  builtinOf,
+  CONSENT_VERSION,
+  DISCLOSURE,
+  OWN_DISCLOSURE,
+} from './disclosure';
 import { KNOWN_HOSTS, MODEL_ID, OWN_KEY_PRESETS, presetsFor, providerOf } from './presets';
 
 const read = (path: string): string =>
@@ -87,7 +93,32 @@ describe('disclosure', () => {
     const own = OWN_DISCLOSURE.join(' ');
     for (const fact of ['host', 'your key', 'email addresses', 'Check every answer'])
       expect(own.toLowerCase()).toContain(fact.toLowerCase());
-    expect(text + own).not.toMatch(new RegExp(`[${String.fromCharCode(0x2013, 0x2014)}!]`));
+    const ai4eosc = AI4EOSC_DISCLOSURE.join(' ');
+    for (const fact of [
+      'Mistral',
+      'Qwen',
+      'IFCA-CSIC',
+      'Spain',
+      'European research infrastructure',
+      'server logs',
+      'train models',
+      'not part of its legal terms',
+      'passages',
+      'email addresses',
+      'under review',
+      'Check every answer',
+      '17 December 2026',
+    ])
+      expect(ai4eosc).toContain(fact);
+    expect(text + own + ai4eosc).not.toMatch(
+      new RegExp(`[${String.fromCharCode(0x2013, 0x2014)}!]`),
+    );
     expect(CONSENT_VERSION).toMatch(/^\d{4}-\d{2}-\d{2}\.\d+$/);
+  });
+
+  it('reads the old choice default as DeepSeek', () => {
+    expect(builtinOf('default')).toBe('deepseek');
+    expect(builtinOf('ai4eosc')).toBe('ai4eosc');
+    expect(builtinOf('own')).toBeUndefined();
   });
 });
