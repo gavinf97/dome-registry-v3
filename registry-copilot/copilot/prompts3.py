@@ -15,7 +15,7 @@ from . import prompts, prompts2
 from .fields import NULL_TEXT, PATHS, SECTIONS
 from .retrieve import QUERY_PREFIX
 
-PROMPT_VERSION = "ifca-e157c7b/r3.1"
+PROMPT_VERSION = "ifca-e157c7b/r3.2"
 KINDS = ("wrong", "unsupported", "contradiction", "repeated", "wrong_field", "other_model")
 ACTIONS = ("keep", "trim", "clear")
 REMINDER = prompts2.REMINDER
@@ -115,7 +115,7 @@ Look for these problems:
   parameters or measures of a tool in usedOrCitedOnly. A tool that only made the paper's own input
   data may still be named where an answer says where that data came from, and that is no problem.
 * repeated: the same content is in several fields, and the question of this field does not ask
-  for it.
+  for it. The card is never part of the form, so content that is also in the card is no repeat.
 * unsupported: the answer says more than its quote, or quoteFound is false and nothing else in the
   answers supports it.
 * contradiction: the answer does not agree with the card or with another answer.
