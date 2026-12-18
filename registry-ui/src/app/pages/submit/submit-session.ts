@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import { CopilotEvent, Resolved } from '../../core/api/types';
+import { BuiltinId, CopilotEvent, Resolved } from '../../core/api/types';
 
 /** A run that has been sent to the server, read by the page that shows its progress. */
 export interface StartedRun {
@@ -10,7 +10,7 @@ export interface StartedRun {
 
 /** The model of the last run, so that "Try again" need not ask for it. Never the key. */
 export interface ModelChoice {
-  choice: 'default' | 'own';
+  choice: BuiltinId | 'own';
   baseUrl: string;
   model: string;
   /** Small model mode. */

@@ -183,6 +183,7 @@ test.describe('writing an entry', () => {
     );
     await expect(page.getByRole('button', { name: 'Remove s30.pdf' })).toBeVisible();
     await expectAccessible(page);
+    await page.locator('#choice-deepseek').check();
     await page.getByLabel(/I am allowed to share this paper/).check();
     await page.getByRole('button', { name: 'Draft with DOME Copilot' }).click();
     await expect(page.getByText('21 left to check')).toBeVisible({ timeout: 15_000 });
@@ -208,6 +209,7 @@ test.describe('writing an entry', () => {
     await page.locator('#identifier').fill('10.5555/example.4499');
     await page.getByRole('button', { name: 'Find paper' }).click();
     await expect(page.getByText('Set from the identifier').first()).toBeVisible();
+    await page.locator('#choice-deepseek').check();
     await page.getByLabel(/I am allowed to share this paper/).check();
     await page.getByRole('button', { name: 'Draft with DOME Copilot' }).click();
 

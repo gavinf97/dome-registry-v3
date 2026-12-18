@@ -111,7 +111,7 @@
     <h2 class="titled">
       <i class="icon icon-common icon-cogs" aria-hidden="true"></i>
       <span id="h-model">The model</span>
-      <app-info-tip about="the models">We benchmarked the default model, and results with your own may vary with its intelligence and settings.</app-info-tip>
+      <app-info-tip about="the models">We benchmarked DeepSeek, and results with AI4EOSC or your own model may vary with its intelligence and settings.</app-info-tip>
     </h2>
   </div>
   <div class="tint-card-body">
@@ -120,31 +120,41 @@
       <fieldset class="field" [attr.aria-describedby]="'model-choice-problem'">
         <legend class="visually-hidden">Model</legend>
         <div class="options">
-          <div class="option" [class.is-chosen]="choice() === 'default'">
-            <div class="choice">
-              <input
-                type="radio"
-                name="choice"
-                id="choice-default"
-                [disabled]="!o.default.available"
-                [checked]="choice() === 'default'"
-                (change)="choose('default')"
-              />
-              <label for="choice-default"><strong>Default model</strong>, no charge</label>
-              <p class="field-help">
-                {{ o.default.model ? o.default.model + ', run' : 'Run' }} by {{ o.default.provider }} in {{ o.default.country }}
-              </p>
-              @if (o.default.available) {
-                <p class="usage" [class.is-low]="o.default.runsLeftToday <= 1">
-                  <i class="icon icon-common icon-chart-bar" aria-hidden="true"></i>
-                  {{ o.default.runsLeftToday }} of {{ o.default.runsPerDay }} runs left today
+          @for (b of o.builtins; track b.id) {
+            <div class="option builtin" [class.is-chosen]="choice() === b.id" [class.is-off]="!b.available">
+              <div class="choice">
+                <input
+                  type="radio"
+                  name="choice"
+                  [id]="'choice-' + b.id"
+                  [attr.aria-describedby]="'about-' + b.id"
+                  [disabled]="!b.available"
+                  [checked]="choice() === b.id"
+                  (change)="choose(b.id)"
+                />
+                <label [for]="'choice-' + b.id">
+                  <span class="builtin-logo" aria-hidden="true">
+                    <img [src]="'assets/logos/providers/' + b.id + '.svg'" alt="" height="28" />
+                  </span>
+                  <span><strong>{{ b.provider }}</strong>, no charge</span>
+                </label>
+                <p class="field-help" [id]="'about-' + b.id">{{ summary[b.id] }}</p>
+                <p class="field-help where">
+                  <i class="icon icon-common icon-globe" aria-hidden="true"></i>
+                  {{ b.model ? shortModel(b.model) + ', run' : 'Run' }} by {{ b.provider }} in {{ b.country }}
                 </p>
-              } @else {
-                <p class="field-error">Not available now: {{ o.default.reason }}</p>
-              }
+                @if (b.available) {
+                  <p class="usage" [class.is-low]="b.runsLeftToday <= 1">
+                    <i class="icon icon-common icon-chart-bar" aria-hidden="true"></i>
+                    {{ b.runsLeftToday }} of {{ b.runsPerDay }} runs left today
+                  </p>
+                } @else {
+                  <p class="field-error">Not available now: {{ b.reason }}</p>
+                }
+              </div>
             </div>
-          </div>
-          <div class="option" [class.is-chosen]="choice() === 'own'">
+          }
+          <div class="option own-choice" [class.is-chosen]="choice() === 'own'">
             <div class="choice">
               <input type="radio" name="choice" id="choice-own" [checked]="choice() === 'own'" (change)="choose('own')" />
               <label for="choice-own"><strong>Your own model</strong>, charged to your account</label>
@@ -278,37 +288,46 @@
     </div>
     <div class="tint-card-body">
       <p>
-        @if (choice() === 'default') {
-          The text of your paper goes to {{ o.default.provider }} in {{ o.default.country }}, so do not send a confidential paper.
-        } @else {
+        @if (builtin(); as b) {
+          The text of your paper goes to {{ b.provider }} in {{ b.country }}, so do not send a confidential paper.
+        } @else if (choice() === 'own') {
           The text of your paper goes to <strong>{{ recipient() }}</strong>, under your own agreement with the company that runs it.
+        } @else {
+          Choose a model above to see where the text of your paper goes.
         }
       </p>
       <details class="full">
         <summary>Read the full notice</summary>
-        @if (choice() === 'default') {
+        @if (builtin(); as b) {
           <dl class="facts">
             <dt>Company</dt>
-            <dd>{{ o.default.company }}</dd>
+            <dd>{{ b.company }}</dd>
             <dt>Processed in</dt>
-            <dd>{{ o.default.country }}</dd>
-            @if (o.default.model) {
+            <dd>{{ b.country }}</dd>
+            @if (b.model) {
               <dt>Model</dt>
-              <dd>{{ o.default.model }}</dd>
+              <dd>{{ b.model }}</dd>
             }
           </dl>
           <ul>
-            @for (line of o.default.disclosure; track line) {
+            @for (line of b.disclosure; track line) {
               <li>{{ line }}</li>
             }
           </ul>
-        } @else {
+        } @else if (choice() === 'own') {
           <ul>
             @for (line of o.ownModel.disclosure; track line) {
               <li>{{ line }}</li>
             }
             <li>Your account is charged, and a long paper with supplements costs more.</li>
-            <li>Answers can differ from those of the default model, and neither has been shown to be better.</li>
+            <li>Answers can differ from those of the built-in models, and none has been shown to be better.</li>
+          </ul>
+        } @else {
+          <ul>
+            @for (b of o.builtins; track b.id) {
+              <li>{{ b.provider }}: the text goes to {{ b.company }} in {{ b.country }}.</li>
+            }
+            <li>Your own model: the text goes to the host of the address you give.</li>
           </ul>
         }
         <p><a routerLink="/about/privacy" fragment="copilot" target="_blank">More about DOME Copilot and privacy <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a></p>

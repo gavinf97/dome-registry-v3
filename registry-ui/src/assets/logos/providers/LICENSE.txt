@@ -19,3 +19,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+ai4eosc.svg is the logo of the AI4EOSC initiative, taken from https://ai4eosc.eu on 18 December 2026.
+It names the AI4EOSC service that runs a built-in Copilot model, and the licence above does not cover it.

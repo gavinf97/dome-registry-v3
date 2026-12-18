@@ -17,12 +17,8 @@ import { Dialog } from './dialog';
       <p>DOME Copilot drafts the 21 answers from a paper, each with a quote for you to check.</p>
       <p>
         It also has its own website, where you choose the model.
-        @if (options(); as o) {
-          @if (o.default.model) {
-            The default here is {{ o.default.model }}, run by {{ o.default.provider }} in {{ o.default.country }}.
-          } @else {
-            The default here is run by {{ o.default.provider }} in {{ o.default.country }}.
-          }
+        @if (options()?.builtins?.length) {
+          Here you can use DeepSeek or AI4EOSC at no charge, or a model of your own.
         } @else {
           The model is named before each run.
         }

@@ -472,7 +472,7 @@ export class CopilotPage {
     const model = here ? this.session.model() : null;
     const pdfs = here ? this.session.pdfs() : [];
     const fullText = here && !!this.session.resolved()?.fullText;
-    if (model?.choice !== 'default' || (!pdfs.length && !fullText)) {
+    if (!model || model.choice === 'own' || (!pdfs.length && !fullText)) {
       this.lostFiles.set(!pdfs.length);
       this.phase.set('setup');
       setTimeout(() => this.document.getElementById('h-paper')?.scrollIntoView());
@@ -483,7 +483,7 @@ export class CopilotPage {
       {
         entryId: this.id(),
         task: 'answers',
-        choice: 'default',
+        choice: model.choice,
         consentVersion: model.consentVersion,
         pdfs,
         useOpenFullText: !pdfs.length,

@@ -5,7 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { errorMessage } from '../../core/api/api-error';
 import { CopilotApi } from '../../core/api/copilot.api';
 import { EntriesApi } from '../../core/api/entries.api';
-import { Resolved, WorkingCopy } from '../../core/api/types';
+import { BuiltinId, Resolved, WorkingCopy } from '../../core/api/types';
 import { Announcer } from '../../core/announcer';
 import { checked, val } from '../../core/dom';
 import { addressProblem, hostOf, keyProblem, modelProblem, tidyAddress } from '../../core/editor/own-model';
@@ -17,13 +17,22 @@ import { PdfPicker } from './pdf-picker';
 import { OTHER, ProviderOption, ProviderPicker } from './provider-picker';
 import { ModelChoice, StartedRun, SubmitSession } from './submit-session';
 
+/** One sentence on what each built-in model is good at and what it gives up. */
+const SUMMARY: Readonly<Record<BuiltinId, string>> = {
+  deepseek: 'Reads the whole paper in one go and is the most thorough, but the company can change the model or access without notice.',
+  ai4eosc: 'Runs on European research hardware with smaller models that use less energy, but reads the paper in passages and can miss details.',
+};
+
+/** The name of a model without the folders some services put before it. */
+const shortModel = (model: string): string => model.split('/').pop() ?? model;
+
 type Field = 'identifier' | 'pdf' | 'model' | 'provider' | 'address' | 'name' | 'key' | 'consent';
 
 /** In the order of the page, with the part that takes focus. */
 const FIELDS: readonly [Field, string][] = [
   ['identifier', 'identifier'],
   ['pdf', 'pdf'],
-  ['model', 'choice-default'],
+  ['model', 'choice-model'],
   ['provider', 'own-provider'],
   ['address', 'own-address'],
   ['key', 'own-key'],
@@ -70,7 +79,9 @@ export class Setup {
   private lookedUp = '';
   private finding: Promise<void> = Promise.resolve();
   protected readonly lookupProblem = signal('');
-  protected readonly choice = signal<'' | 'default' | 'own'>('');
+  protected readonly summary = SUMMARY;
+  protected readonly shortModel = shortModel;
+  protected readonly choice = signal<'' | BuiltinId | 'own'>('');
   protected readonly address = signal('');
   protected readonly model = signal('');
   protected readonly key = signal('');
@@ -87,7 +98,15 @@ export class Setup {
   private readonly left = signal<ReadonlySet<Field>>(new Set());
 
   protected readonly fullText = computed(() => !!this.resolved()?.fullText);
-  protected readonly available = computed(() => this.options.hasValue() && this.options.value().default.available);
+  /** The built-in model that is chosen, if one is. */
+  protected readonly builtin = computed(() =>
+    this.options.hasValue() ? this.options.value().builtins.find((b) => b.id === this.choice()) : undefined,
+  );
+  /** Where the focus goes when no model is chosen: the first that can be used. */
+  private readonly firstChoice = computed(() => {
+    const open = this.options.hasValue() ? this.options.value().builtins.find((b) => b.available) : undefined;
+    return open ? `choice-${open.id}` : 'choice-own';
+  });
   /** The company whose address is in the field. */
   protected readonly preset = computed(() =>
     this.options.hasValue()
@@ -103,7 +122,8 @@ export class Setup {
   /** Who the agreement names. */
   protected readonly recipient = computed(() => {
     if (!this.options.hasValue()) return '';
-    if (this.choice() === 'default') return this.options.value().default.provider;
+    const builtin = this.builtin();
+    if (builtin) return builtin.provider;
     return this.preset()?.label || hostOf(this.address()) || 'the provider you choose';
   });
 
@@ -131,9 +151,11 @@ export class Setup {
     });
     effect(() => {
       if (!this.options.hasValue()) return;
-      const available = this.options.value().default.available;
+      const builtins = this.options.value().builtins;
+      // Neither model is chosen for the person, and one that is off is chosen no longer.
       untracked(() => {
-        if (!this.choice() || (this.choice() === 'default' && !available)) this.choice.set(available ? 'default' : 'own');
+        const choice = this.choice();
+        if (choice && choice !== 'own' && !builtins.find((b) => b.id === choice)?.available) this.choice.set('');
       });
     });
     inject(DestroyRef).onDestroy(() => this.key.set(''));
@@ -180,10 +202,10 @@ export class Setup {
   }
 
   /** Agreeing to one recipient does not carry over to another, and neither does a key. */
-  protected choose(choice: 'default' | 'own'): void {
+  protected choose(choice: BuiltinId | 'own'): void {
     this.choice.set(choice);
     this.consent.set(false);
-    if (choice === 'default') this.key.set('');
+    if (choice !== 'own') this.key.set('');
   }
 
   protected setAddress(address: string): void {
@@ -251,7 +273,7 @@ export class Setup {
     if (!this.options.hasValue()) this.startProblem.set('The models have not loaded, so try again in a moment or answer by hand.');
     if (first || !choice || !this.options.hasValue()) {
       const id = first?.[1] ?? '';
-      this.focus(id === 'choice-default' && !this.available() ? 'choice-own' : id);
+      this.focus(id === 'choice-model' ? this.firstChoice() : id);
       return;
     }
     const own = choice === 'own';
@@ -260,7 +282,7 @@ export class Setup {
       baseUrl: own ? tidyAddress(this.address()) : '',
       model: own ? this.model().trim() : '',
       small: own && this.small(),
-      consentVersion: this.options.value().default.consentVersion,
+      consentVersion: this.builtin()?.consentVersion ?? this.options.value().builtins[0]?.consentVersion ?? '',
     };
     this.busy.set('start');
     try {

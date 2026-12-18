@@ -3,12 +3,12 @@ import { Injectable, InjectionToken, inject } from '@angular/core';
 import { AuthStore } from '../auth/auth.store';
 import { readLines } from './ndjson';
 import { toParams } from './query';
-import { CopilotEvent, CopilotOptions, KeptRun, Task } from './types';
+import { BuiltinId, CopilotEvent, CopilotOptions, KeptRun, Task } from './types';
 
 export interface RunRequest {
   entryId: string;
   task: Task;
-  choice: 'default' | 'own';
+  choice: BuiltinId | 'own';
   /** The address of the API and the name of the model, both needed with `own`. */
   baseUrl?: string;
   model?: string;

@@ -550,8 +550,12 @@ export interface AuditEvent extends TrailEvent {
   intact: boolean;
 }
 
+/** The models the Registry pays for, in the order the page shows them. */
+export type BuiltinId = 'deepseek' | 'ai4eosc';
+
 export interface CopilotOptions {
-  default: {
+  builtins: {
+    id: BuiltinId;
     provider: string;
     model: string;
     company: string;
@@ -562,7 +566,7 @@ export interface CopilotOptions {
     runsPerDay: number;
     available: boolean;
     reason?: string;
-  };
+  }[];
   ownModel: {
     presets: {
       id: string;

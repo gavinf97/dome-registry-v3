@@ -732,20 +732,31 @@ const routes: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/copilot\/options$/, () => {
     need();
     return {
-      default: {
-        provider: 'DeepSeek', model: 'deepseek-flash', company: 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.', country: 'China', consentVersion: '2026-11-30.1', runsLeftToday: 4, runsPerDay: 5, available: true,
-        disclosure: [
-          'The default model is DeepSeek Flash. Hangzhou DeepSeek Artificial Intelligence Co., Ltd. runs it, in China.',
-          'The text of your paper is sent to that company. Its privacy policy of 10 February 2026 says it processes and stores personal data in China.',
-          'Its platform terms, in effect since 29 April 2026, do not exclude the use of what you send to train models.',
-          'It gives no fixed period after which it deletes data.',
-          'The law of mainland China governs its terms.',
-          'The Registry removes email addresses from the text before sending it. Author names and other details in the paper stay in the text.',
-          'Do not send a confidential paper or one under review. Use your own model or the agent skill for those.',
-          'Copilot makes mistakes. Check every answer against the paper before you accept it.',
-          'These facts were checked on 30 November 2026.',
-        ],
-      },
+      builtins: [
+        {
+          id: 'deepseek',
+          provider: 'DeepSeek', model: 'deepseek-flash', company: 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.', country: 'China', consentVersion: '2026-12-17.1', runsLeftToday: 4, runsPerDay: 5, available: true,
+          disclosure: [
+            'The default model is DeepSeek Flash. Hangzhou DeepSeek Artificial Intelligence Co., Ltd. runs it, in China.',
+            'The text of your paper is sent to that company. Its privacy policy of 10 February 2026 says it processes and stores personal data in China.',
+            'Its platform terms, in effect since 29 April 2026, do not exclude the use of what you send to train models.',
+            'It gives no fixed period after which it deletes data.',
+            'The law of mainland China governs its terms.',
+            'The Registry removes email addresses from the text before sending it. Author names and other details in the paper stay in the text.',
+            'Do not send a confidential paper or one under review. Use your own model or the agent skill for those.',
+            'Copilot makes mistakes. Check every answer against the paper before you accept it.',
+            'These facts were checked on 30 November 2026.',
+          ],
+        },
+        {
+          id: 'ai4eosc', provider: 'AI4EOSC', model: 'AI4EOSC/mistralai/Mistral-Small-3.1-24B-Instruct-2503', company: 'IFCA-CSIC for the AI4EOSC initiative', country: 'Spain', consentVersion: '2026-12-17.1', runsLeftToday: 5, runsPerDay: 5, available: true,
+          disclosure: [
+            'The AI4EOSC model is a Mistral model, with a Qwen model that finds the passages of your paper to read. The AI4EOSC initiative runs both on European research infrastructure, coordinated by IFCA-CSIC in Santander, Spain.',
+            'The text of your paper is sent to that service in passages. Its privacy policy says the API stores nothing sent to it, apart from server logs of the address, time, length, size and errors of each request.',
+            'Copilot makes mistakes. Check every answer against the paper before you accept it.',
+          ],
+        },
+      ],
       ownModel: { customHosts: !sessionStorage.getItem('example-known-hosts'), disclosure: ['The text of your paper is sent to the address you give, under the terms you have with the company that runs it.'], presets: [
         { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.example.org/v1', keyUrl: 'https://keys.example.org/openai', modelsUrl: 'https://models.example.org/openai', main: true, models: ['example-large', 'example-small'] },
         { id: 'anthropic', label: 'Anthropic', baseUrl: 'https://api.anthropic.example.org/v1', keyUrl: 'https://keys.example.org/anthropic', modelsUrl: 'https://models.example.org/anthropic', main: true },

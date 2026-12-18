@@ -39,12 +39,18 @@ test.describe('setting up a submission', () => {
       await start(page).click();
       await expect(alert(page, 'Add the PDF of the paper.')).toBeVisible();
       await expect(alert(page, 'Tick the box to agree.')).toBeVisible();
+      await expect(alert(page, 'Choose a model.')).toBeVisible();
+      await expect(page.locator('#choice-deepseek')).not.toBeChecked();
+      await expect(page.locator('#choice-ai4eosc')).not.toBeChecked();
       await expect(page.locator('#pdf')).toBeFocused();
       await expect(page).toHaveURL(/\/submit(\?|$)/);
       await expectAccessible(page);
       await expectFits(page);
       await addPdf(page);
       await expect(alert(page, 'Add the PDF')).toHaveCount(0);
+      await start(page).click();
+      await expect(page.locator('#choice-deepseek')).toBeFocused();
+      await page.locator('#choice-deepseek').check();
       await start(page).click();
       await expect(agree(page)).toBeFocused();
     });
@@ -69,6 +75,7 @@ test.describe('setting up a submission', () => {
     await page.setViewportSize({ width: 320, height: 900 });
     await page.goto(url('/submit', 'author'));
     await addPdf(page);
+    await page.locator('#choice-deepseek').check();
     await agree(page).check();
     await page.getByLabel(/Your own model/).check();
     await expect(agree(page)).not.toBeChecked();
@@ -107,7 +114,7 @@ test.describe('setting up a submission', () => {
     await expect(page.locator('#own-models option')).toHaveCount(2);
     await expect(page.getByLabel('API key', { exact: true })).toHaveValue('');
     await expect(agree(page)).not.toBeChecked();
-    await page.getByLabel(/Default model/).check();
+    await page.locator('#choice-deepseek').check();
     await expect(page.locator('#own-provider')).toHaveCount(0);
   });
 
@@ -165,6 +172,7 @@ test.describe('setting up a submission', () => {
     await aside.getByRole('link', { name: /Counting seabird nests/ }).click();
     await expect(page.getByRole('heading', { name: 'Set up your draft' })).toBeVisible();
     await expect(page.locator('#identifier')).toHaveCount(0);
+    await page.locator('#choice-deepseek').check();
     await agree(page).check();
     await start(page).click();
     await expect(page.getByText('21 left to check')).toBeVisible({ timeout: 15_000 });
@@ -185,6 +193,7 @@ test.describe('a draft', () => {
   test('opens the check by itself, tells its notes once, and "back" leads to the setup', async ({ page }) => {
     await page.goto('/submit?as=author');
     await addPdf(page);
+    await page.locator('#choice-deepseek').check();
     await agree(page).check();
     await start(page).click();
     await expect(page.getByRole('heading', { name: 'Drafting answers' })).toBeVisible();
@@ -210,6 +219,7 @@ test.describe('a draft', () => {
     await page.goto(url('/submit', 'author'));
     await page.evaluate(() => sessionStorage.setItem('example-run-fails', '1'));
     await addPdf(page);
+    await page.locator('#choice-deepseek').check();
     await agree(page).check();
     await start(page).click();
     await expect(alert(page, 'The model did not answer')).toContainText('The answers so far are saved');
@@ -222,6 +232,7 @@ test.describe('a draft', () => {
   test('that failed before a reload asks for the PDF again', async ({ page }) => {
     await page.goto(url('/submit/q5empty0dd/copilot', 'author'));
     await page.evaluate(() => sessionStorage.setItem('example-run-fails', '1'));
+    await page.locator('#choice-deepseek').check();
     await agree(page).check();
     await start(page).click();
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
@@ -231,6 +242,7 @@ test.describe('a draft', () => {
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.locator('#pdf')).toBeVisible();
     await addPdf(page);
+    await page.locator('#choice-deepseek').check();
     await agree(page).check();
     await start(page).click();
     await expect(page.getByText('21 left to check')).toBeVisible({ timeout: 15_000 });
@@ -419,6 +431,7 @@ test.describe('a paper without machine learning', () => {
     await page.locator('#identifier').fill('10.5555/example.4499');
     await page.getByRole('button', { name: 'Find paper' }).click();
     await expect(page.getByText('Set from the identifier').first()).toBeVisible();
+    await page.locator('#choice-deepseek').check();
     await agree(page).check();
     await page.evaluate(() => sessionStorage.setItem('example-run-not-ml', '1'));
     await start(page).click();
@@ -435,7 +448,7 @@ for (const width of [320, 1440]) {
     await page.goto(url('/submit', 'author'));
     await page.getByRole('button', { name: 'About the models' }).hover();
     const tip = page.getByRole('tooltip');
-    await expect(tip).toContainText('We benchmarked the default model');
+    await expect(tip).toContainText('We benchmarked DeepSeek');
     const box = (await tip.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
