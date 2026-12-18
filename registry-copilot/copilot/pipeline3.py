@@ -48,6 +48,9 @@ MAX_NAMES = 12
 MAX_NAME = 160
 MAX_DECISIONS = 2 * len(PATHS)
 # Shorter content is too common to call repeated.
+LEAST_REPEATED = 20
+# Seconds a field waits before it asks again, when the provider is not answering.
+DOWN_WAITS = (20, 60)
 LEAST_NAME = 3
 MAX_LABEL = 60
 
@@ -160,6 +163,13 @@ def read_review(text: str) -> list[Decision]:
 def _names(names: Any) -> list[str]:
     folded = (fold(n).lower() for n in names)
     return [n for n in folded if len(n) >= LEAST_NAME]
+
+
+def covers_one(part: str, answers: list[parse.Answer]) -> bool:
+    """True when a folded line is in one of the answers or quotes."""
+    return any(
+        part in fold(a.value).lower() or part in fold(a.quote or "").lower() for a in answers
+    )
 
 
 def _content(value: str) -> str:
@@ -329,21 +339,28 @@ class Run3(Run2):
         async with slots:
             found = self._passages.search(query, vector)
             paper = prompts3.passages_block(self._passages.render(found), self._title)
-            try:
-                answer = await self._ask_json(
-                    prompts3.field_task(path, self._card.text()),
-                    prompts3.field_schema(path),
-                    FIELD_TOKENS,
-                    LEAST_FIELD,
-                    lambda text: read_field(text, path),
-                    paper,
-                )
-            except RunError as error:
-                if error.code not in ("internal", "cost_cap"):
-                    raise
-                failed.append(error)
-            else:
-                self._drafts[path] = await self._checked(answer)
+            for wait in (*DOWN_WAITS, None):
+                try:
+                    answer = await self._ask_json(
+                        prompts3.field_task(path, self._card.text()),
+                        prompts3.field_schema(path),
+                        FIELD_TOKENS,
+                        LEAST_FIELD,
+                        lambda text: read_field(text, path),
+                        paper,
+                    )
+                except RunError as error:
+                    # The research cloud drops calls for a minute or two at times. One field
+                    # waits and asks again, and then is left without a draft, not the whole run.
+                    if error.code == "provider_down" and wait is not None:
+                        await asyncio.sleep(wait)
+                        continue
+                    if error.code not in ("internal", "cost_cap", "provider_down"):
+                        raise
+                    failed.append(error)
+                else:
+                    self._drafts[path] = await self._checked(answer)
+                break
         self._handled += 1
         await self._progress()
 
@@ -386,28 +403,73 @@ class Run3(Run2):
             note = f"The final check was not made. {error.message}"
             await self._error(RunError(error.code, note), fatal=False)
             return []
+        # Repairs may only use the answers as they were before the check changed any of them.
+        self._before = dict(self._drafts)
         return [said for decision in decisions if (said := self._decide(decision))]
 
     def _decide(self, decision: Decision) -> dict[str, Any] | None:
-        """Uses the decision or not. None when there was no answer to decide on."""
+        """Uses the decision or not. None when there was no answer to decide on.
+
+        Code agrees before an answer is emptied or repaired. Otherwise a note of low confidence is
+        added to its text, and the answer itself is kept as it is.
+        """
         path = decision.path
         old = self._drafts.get(path)
         if old is None or old.value == NULL_TEXT:
             return None
-        # An answer is emptied only when code agrees: it names a tool the card lists as used or
-        # cited and not the paper's own model, or its quote is not in the paper. Otherwise a note
-        # of low confidence is added to its text, and the answer itself is kept as it is.
         found = self._find(old) is not None
+        repaired = self._repaired(old, decision.value) if decision.action == "repair" else None
         empty = decision.action == "clear" and (
             (decision.kind == "other_model" and self._about_other(old))
             or (decision.kind in ("wrong", "unsupported") and not found)
+            or (decision.kind in ("repeated", "wrong_field") and self._repeated(old))
         )
         if empty:
             self._drafts[path] = parse.Answer(path, NULL_TEXT, None, None, 0)
+        elif repaired is not None:
+            self._drafts[path] = repaired
         else:
             self._drafts[path] = replace(old, value=f"{old.value}\n{self._note(decision)}")
-        use = True
-        return self._told(decision.kind, (path,), decision.reason, use)
+        return self._told(decision.kind, (path,), decision.reason, True)
+
+    def _evidence(self) -> list[parse.Answer]:
+        return [a for a in self._before.values() if a.value != NULL_TEXT]
+
+    def _repeated(self, answer: parse.Answer) -> bool:
+        """True when all the content of the answer is in another answer too."""
+        mine = _content(answer.value)
+        if len(mine) < LEAST_REPEATED:
+            return False
+        return any(
+            mine in _content(other.value) for other in self._evidence() if other.path != answer.path
+        )
+
+    def _repaired(self, old: parse.Answer, value: str) -> parse.Answer | None:
+        """The repaired answer, made only of lines that are in the answers or their quotes."""
+        if not value or parse.says_nothing(value) or value.strip() == old.value.strip():
+            return None
+        parts = [fold(line.strip().removeprefix("- ")).lower() for line in value.split("\n")]
+        parts = [p for p in parts if p]
+        if not parts:
+            return None
+
+        def covers(answer: parse.Answer) -> bool:
+            have = (fold(answer.value).lower(), fold(answer.quote or "").lower())
+            return all(any(p in text for text in have) for p in parts)
+
+        if not all(covers_one(p, self._evidence()) for p in parts):
+            return None
+        if self._guard.refuses(value, old.quote):
+            return None
+        # The quote of the answer that holds all of it, its own first. With none, no quote.
+        source = next(
+            (a for a in [old, *self._evidence()] if a.quote and covers(a) and self._find(a)),
+            None,
+        )
+        text = self._guard.links(value.strip())
+        if source is None:
+            return parse.Answer(old.path, text, None, None, 0)
+        return parse.Answer(old.path, text, *parse.place_of(source))
 
     def _note(self, decision: Decision) -> str:
         reason = " ".join(decision.reason.split())

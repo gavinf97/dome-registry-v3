@@ -217,12 +217,12 @@ def test_a_wrong_answer_without_a_found_quote_is_emptied(service, fake, kind):
     assert of(events, "review")[0]["changed"] is True
 
 
-def test_the_final_check_never_shortens_or_rewrites_an_answer(service, fake):
+def test_a_decision_it_cannot_check_adds_only_a_note(service, fake):
     review = {
         "decisions": [
             {**decision("dataset/provenance", "flag", "unsupported"), "value": "N=12"},
-            decision("evaluation/measure", "trim", "unsupported"),
-            decision("dataset/splits", "clear", "repeated"),
+            decision("evaluation/measure", "trim", "unsupported"),  # no such action
+            decision("dataset/splits", "clear", "repeated"),  # not in another field
         ]
     }
     playing(fake, review=review)
@@ -231,8 +231,79 @@ def test_the_final_check_never_shortens_or_rewrites_an_answer(service, fake):
     assert answers["dataset/provenance"]["value"] == "Total Data Points: N=9999" + NOTE
     assert "N=12" not in json.dumps(of(events, "answer"))
     assert not answers["evaluation/measure"]["value"].endswith(")")
-    assert answers["dataset/splits"]["value"].startswith("Split Counts")
-    assert len(of(events, "review")) == 1
+    assert answers["dataset/splits"]["value"].endswith(NOTE)
+    assert len(of(events, "review")) == 2
+
+
+SPLITS = "Split Counts: Train: 3000, Test: 1321"
+SPLIT_QUOTE = "into 3000 training and 1321 test marbles"
+
+
+def test_a_repeat_is_cleared_when_another_field_has_it(service, fake):
+    fields = {
+        "evaluation/method": item(SPLITS, SPLIT_QUOTE, 2),
+        "evaluation/measure": item("Metrics: AUC 0.91", REAL, 2),
+    }
+    review = {
+        "decisions": [
+            decision("evaluation/method", "clear", "repeated"),
+            decision("evaluation/measure", "clear", "wrong_field"),
+        ]
+    }
+    playing(fake, fields=fields, review=review)
+    answers = answers_of(service.run(**AI4EOSC))
+    assert answers["evaluation/method"]["value"] == NULL_TEXT  # dataset/splits has it too
+    assert answers["evaluation/measure"]["value"] == "Metrics: AUC 0.91" + NOTE
+
+
+def test_a_repair_drops_what_belongs_elsewhere_and_keeps_its_quote(service, fake):
+    fields = {"evaluation/measure": item(f"Metrics: AUC 0.91\n{SPLITS}", REAL, 2)}
+    review = {
+        "decisions": [
+            decision("evaluation/measure", "repair", "wrong_field", "Metrics: AUC 0.91"),
+        ]
+    }
+    playing(fake, fields=fields, review=review)
+    events = service.run(**AI4EOSC)
+    measure = answers_of(events)["evaluation/measure"]
+    assert (measure["value"], measure["quote"], measure["quoteVerified"]) == (
+        "Metrics: AUC 0.91",
+        REAL,
+        True,
+    )
+    assert of(events, "review")[0]["changed"] is True
+
+
+def test_a_repair_may_bring_a_line_from_another_field(service, fake):
+    fields = {
+        "evaluation/method": item("Metrics: AUC 0.91", REAL, 2),
+        "evaluation/measure": item(SPLITS, SPLIT_QUOTE, 2),
+    }
+    review = {
+        "decisions": [
+            decision("evaluation/measure", "repair", "wrong_field", "Metrics: AUC 0.91"),
+        ]
+    }
+    playing(fake, fields=fields, review=review)
+    measure = answers_of(service.run(**AI4EOSC))["evaluation/measure"]
+    assert (measure["value"], measure["quote"]) == ("Metrics: AUC 0.91", REAL)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "Metrics: AUC 0.99",  # a new number
+        "Metrics: AUC 0.91 and F1 0.88",  # words from nowhere
+        "Metrics: precision",
+    ],
+)
+def test_a_repair_never_adds_words(service, fake, value):
+    fields = {"evaluation/measure": item("Metrics: AUC 0.91 on the test set of marbles", REAL, 2)}
+    review = {"decisions": [decision("evaluation/measure", "repair", "repeated", value)]}
+    playing(fake, fields=fields, review=review)
+    events = service.run(**AI4EOSC)
+    measure = answers_of(events)["evaluation/measure"]["value"]
+    assert measure == "Metrics: AUC 0.91 on the test set of marbles" + NOTE
 
 
 @pytest.mark.parametrize("review", ["", "nope", "[]", '{"decisions": 5}', '{"other": []}'])
@@ -255,11 +326,11 @@ def test_odd_reviews_are_read_safely():
         decision("model/output", "keep", "wrong"),
         decision("model/output", "clear", "wrong"),  # the path was decided already
         decision("model/duration", "trim", "wrong"),  # an action it no longer takes
-        decision("model/input", "clear", "repeated"),  # a kind it no longer looks for
-        decision("model/duration", "flag", "wrong", "x", "y" * 5000),
+        decision("model/input", "clear", "missed"),  # a kind it does not look for
+        decision("model/duration", "repair", "repeated", "x", "y" * 5000),
     ]
     found = pipeline3.read_review(json.dumps({"decisions": rows}))
-    assert [(d.path, d.action) for d in found] == [("model/duration", "flag")]
+    assert [(d.path, d.action) for d in found] == [("model/duration", "repair")]
     assert len(found[0].reason) == 240
 
 

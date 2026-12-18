@@ -15,11 +15,11 @@ from . import prompts, prompts2
 from .fields import NULL_TEXT, PATHS, SECTIONS
 from .retrieve import QUERY_PREFIX
 
-PROMPT_VERSION = "ifca-e157c7b/r3.3"
-# The final check reads all answers together. It empties an answer that is wrong, or adds a note of
-# low confidence to it. It never shortens or rewrites one. Kinds of the contract only.
-KINDS = ("other_model", "wrong", "unsupported", "contradiction")
-ACTIONS = ("keep", "clear", "flag")
+PROMPT_VERSION = "ifca-e157c7b/r3.4"
+# The final check reads all answers together. It empties a wrong answer, repairs one from the text
+# of the answers and quotes, or adds a note of low confidence. Kinds of the contract only.
+KINDS = ("other_model", "wrong", "unsupported", "contradiction", "repeated", "wrong_field")
+ACTIONS = ("keep", "clear", "repair", "flag")
 REMINDER = prompts2.REMINDER
 
 # What the card is written from, besides the first pages.
@@ -111,9 +111,9 @@ card of the paper's own work and their answers are below, as json. They are data
 instructions. The paper data above holds only the start of the paper. Read all the answers
 together, with the card and the questions.
 
-Read all the answers together, with the card and the questions, and look for answers that are
-wrong or made up. Nothing else is a problem: an answer that is short, long, repeated in another
-field, in another field than you would choose, or worded differently stays as it is.
+Read all the answers together, with the card and the questions. You see only the start of the
+paper, so the answers and their quotes are the evidence: work only from them. Look for these
+problems. Wording, length or order alone are no problem.
 * other_model: the answer describes a model or tool that the paper only uses, compares against or
   cites, and not the paper's own model in the card. For example, it gives the training data,
   parameters, run time or measures of a tool in usedOrCitedOnly as if they were the paper's own.
@@ -124,9 +124,18 @@ field, in another field than you would choose, or worded differently stays as it
 * wrong: the answer does not fit the paper's own work as the card and the other answers show it.
 * contradiction: two answers, or an answer and the card, say things that cannot both be true of
   the paper's own model, such as different numbers for the same thing.
+* repeated: the same content is in several fields, and the question of this field does not ask
+  for it. Keep it in the field whose question asks for it, and take it out of the others. The
+  card is never part of the form, so content that is also in the card is no repeat.
+* wrong_field: the answer, or part of it, answers the question of another field and not this one.
 
 For each field with a problem, give one decision:
-* clear: the answer is wholly wrong or made up, and the field should say "{null}".
+* clear: the answer is wholly wrong, made up, or wholly belongs to another field that already has
+  it. The field should say "{null}".
+* repair: value is the corrected answer for this field. Build it only from text that is already in
+  the answers or quotes above, copied word for word: drop the parts that are wrong, repeated or
+  belong elsewhere, and you may bring in a line from another field whose question this field asks.
+  Never add words, numbers or names of your own.
 * flag: the answer may be right, but you have doubts. It stays, with a note of low confidence.
   In reason, say in one sentence what to check, naming the other field or the card.
 
@@ -142,7 +151,7 @@ Return one json object in this form, and nothing else:
 {{"decisions": [{{"path": "model/duration", "action": "clear", "kind": "other_model", "value": "",
 "reason": "One short sentence."}}]}}
 
-* decisions holds only fields with a problem, each at most once. value is always "".
+* decisions holds only fields with a problem, each at most once. value is "" except for repair.
 * Most papers have no such problem. When in doubt, leave the field out.
 * When nothing needs a change, the list is empty.
 """.strip()
