@@ -6,9 +6,17 @@ import type { AppConfig } from '../config/configuration';
 import type { Task } from './events';
 import { StoredPdf } from './upload';
 
+export interface BuiltinHealth {
+  id: string;
+  model: string;
+  available: boolean;
+}
+
 export interface CopilotHealth {
   defaultModel: string;
   defaultAvailable: boolean;
+  /** The built-in models the service can run. An older service sends only the first, as defaultModel. */
+  defaults: BuiltinHealth[];
   promptVersion: string;
   /** True when model-relay and its proxy answer. */
   relayAvailable: boolean;
@@ -18,7 +26,7 @@ export interface ExtractInput {
   request: {
     runId: string;
     task: Task;
-    provider: 'default' | 'own';
+    provider: 'default:deepseek' | 'default:ai4eosc' | 'own';
     baseUrl?: string;
     model?: string;
     /** Lets model-relay call the host of baseUrl. Known hosts need none. */
@@ -32,6 +40,20 @@ export interface ExtractInput {
   text?: string;
   modelKey?: string;
 }
+
+/** Only well formed entries with a known id, each id once. */
+const readDefaults = (items: unknown[]): BuiltinHealth[] => {
+  const seen = new Set<string>();
+  const out: BuiltinHealth[] = [];
+  for (const item of items.slice(0, 10)) {
+    const { id, model, available } = (item ?? {}) as Partial<BuiltinHealth>;
+    if (typeof id !== 'string' || !/^[a-z0-9]{1,30}$/.test(id) || seen.has(id)) continue;
+    if (typeof model !== 'string') continue;
+    seen.add(id);
+    out.push({ id, model: model.slice(0, 100), available: available === true });
+  }
+  return out;
+};
 
 /** The service did not start the run, so nothing was spent. */
 export class NotStarted extends Error {
@@ -88,9 +110,14 @@ export class CopilotClient {
       const ok =
         res.ok && typeof body.defaultModel === 'string' && typeof body.promptVersion === 'string';
       if (!ok) return null;
+      const defaultModel = body.defaultModel!.slice(0, 100);
+      const defaultAvailable = body.defaultAvailable === true;
       return {
-        defaultModel: body.defaultModel!.slice(0, 100),
-        defaultAvailable: body.defaultAvailable === true,
+        defaultModel,
+        defaultAvailable,
+        defaults: Array.isArray(body.defaults)
+          ? readDefaults(body.defaults)
+          : [{ id: 'deepseek', model: defaultModel, available: defaultAvailable }],
         promptVersion: body.promptVersion!.slice(0, 100),
         relayAvailable: body.relayAvailable === true,
       };

@@ -5,7 +5,8 @@ import type { Task } from './events';
 import { MODEL_ID } from './presets';
 
 export const TASKS: readonly Task[] = ['answers', 'details'];
-export const CHOICES = ['default', 'own'];
+/** `default` is the old name of `deepseek`, kept for pages and scripts that still send it. */
+export const CHOICES = ['deepseek', 'ai4eosc', 'own', 'default'];
 export const PIPELINES = ['1', '2'];
 
 /** The text fields of the form. The files are checked by the upload interceptor. */
@@ -64,7 +65,8 @@ export class RunCopilotDto {
   pdf?: unknown;
 }
 
-class DefaultModelDto {
+class BuiltinModelDto {
+  @ApiProperty({ enum: ['deepseek', 'ai4eosc'] }) id!: string;
   @ApiProperty() provider!: string;
   @ApiProperty() model!: string;
   @ApiProperty() company!: string;
@@ -73,7 +75,9 @@ class DefaultModelDto {
   @ApiProperty() consentVersion!: string;
   @ApiProperty({ description: 'An answers run and a details run each count as one run.' })
   runsLeftToday!: number;
-  @ApiProperty({ description: 'The daily limit of each person on the default model.' })
+  @ApiProperty({
+    description: 'The daily limit of each person on this model, counted apart from the other.',
+  })
   runsPerDay!: number;
   @ApiProperty() available!: boolean;
   @ApiPropertyOptional() reason?: string;
@@ -99,7 +103,8 @@ class OwnModelDto {
 }
 
 export class CopilotOptionsDto {
-  @ApiProperty({ type: DefaultModelDto }) default!: DefaultModelDto;
+  @ApiProperty({ type: [BuiltinModelDto], description: 'The built-in models, in the order shown.' })
+  builtins!: BuiltinModelDto[];
   @ApiProperty({ type: OwnModelDto }) ownModel!: OwnModelDto;
   @ApiProperty() maxPdfMb!: number;
 }

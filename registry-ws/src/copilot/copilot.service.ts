@@ -32,16 +32,23 @@ import { Actor, can } from '../permissions/permissions';
 import { IdentifierResolver, Resolved } from '../seams';
 import { CopilotOptionsDto, LatestRunDto, RunCopilotDto } from './copilot.dto';
 import { ModelAddress, parseAddress } from './address';
-import { CONSENT_VERSION, DEFAULT_MODEL_FACTS, DISCLOSURE, OWN_DISCLOSURE } from './disclosure';
+import {
+  BUILTIN_IDS,
+  BuiltinId,
+  BUILTINS,
+  builtinOf,
+  CONSENT_VERSION,
+  OWN_DISCLOSURE,
+} from './disclosure';
 import { CopilotEvent, lines, parseEvent, Task } from './events';
 import { KNOWN_HOSTS, presetsFor, providerOf } from './presets';
 import { dayOf, SpendService } from './spend.service';
 import { makeTicket } from './ticket';
 import { explain, MAX_WARNINGS } from './warnings';
 import { MAX_PDF_MB, StoredPdf } from './upload';
-import { CopilotClient, CopilotHealth, ExtractInput, NotStarted } from './upstream';
+import { BuiltinHealth, CopilotClient, CopilotHealth, ExtractInput, NotStarted } from './upstream';
 
-/** The most one run on our own model may cost. It is reserved before the run starts. */
+/** The most one run on a built-in model may cost. It is reserved before the run starts, for a model with a price. */
 export const MAX_RUN_USD = 0.2;
 /** Runs of one person on hosts we do not know, in one day. */
 export const MAX_CUSTOM_RUNS = 30;
@@ -89,24 +96,31 @@ export class CopilotService {
   ) {}
 
   async options(actor: Actor): Promise<CopilotOptionsDto> {
+    const accountId = new Types.ObjectId(actor.accountId);
     const [health, used, room] = await Promise.all([
       this.client.health(),
-      this.defaultRunsToday(new Types.ObjectId(actor.accountId)),
+      Promise.all(BUILTIN_IDS.map((id) => this.builtinRunsToday(accountId, id))),
       this.spend.hasRoom(dayOf(new Date()), MAX_RUN_USD, this.config.copilot.dailySpendCapUsd),
     ]);
-    const runsLeftToday = Math.max(0, this.config.copilot.dailyRunsPerUser - used);
-    const reason = this.whyNot(health, runsLeftToday, room);
-    return {
-      default: {
-        ...DEFAULT_MODEL_FACTS,
-        model: health?.defaultModel ?? '',
-        disclosure: DISCLOSURE,
+    const runsPerDay = this.config.copilot.dailyRunsPerUser;
+    const builtins = BUILTIN_IDS.map((id, i) => {
+      const { priced, ...facts } = BUILTINS[id];
+      const found = health?.defaults.find((d) => d.id === id);
+      const runsLeftToday = Math.max(0, runsPerDay - (used[i] ?? 0));
+      const reason = this.whyNot(id, health, found, runsLeftToday, room || !priced);
+      return {
+        id,
+        ...facts,
+        model: found?.model ?? '',
         consentVersion: CONSENT_VERSION,
         runsLeftToday,
-        runsPerDay: this.config.copilot.dailyRunsPerUser,
+        runsPerDay,
         available: reason === undefined,
         ...(reason === undefined ? {} : { reason }),
-      },
+      };
+    });
+    return {
+      builtins,
       ownModel: {
         presets: presetsFor(this.customHosts(health)),
         customHosts: this.customHosts(health),
@@ -139,14 +153,19 @@ export class CopilotService {
     return address;
   }
 
-  private whyNot(health: CopilotHealth | null, left: number, room: boolean): string | undefined {
+  private whyNot(
+    id: BuiltinId,
+    health: CopilotHealth | null,
+    found: BuiltinHealth | undefined,
+    left: number,
+    room: boolean,
+  ): string | undefined {
+    const name = BUILTINS[id].provider;
     if (!this.client.configured) return 'Copilot is not set up on this server.';
     if (!health) return 'Copilot is not available, please try again later.';
-    if (!health.defaultAvailable) return 'The default model is off, but you can use your own key.';
-    if (left === 0)
-      return 'You have used your runs on the default model for today, but you can use your own key.';
-    if (!room)
-      return 'The daily budget for the default model is used up until midnight UTC, but you can use your own key.';
+    if (!found?.available) return offMessage(name);
+    if (left === 0) return usedMessage(name);
+    if (!room) return budgetMessage(name);
     return undefined;
   }
 
@@ -165,33 +184,38 @@ export class CopilotService {
         'The notice about Copilot has changed, so reload the page and read it again.',
       );
     const own = this.ownAddress(dto, key);
+    const builtin = own ? undefined : builtinOf(dto.choice);
+    if (!own && !builtin) throw new BadRequestException('Choose a model and try again.');
     const target = await this.target(actor, dto.entryId);
     const text = await this.source(dto, pdfs, target);
     const health = await this.client.health();
     if (!health)
       throw new ServiceUnavailableException('Copilot is not available, please try again later.');
-    if (!own && !health.defaultAvailable)
-      throw new ServiceUnavailableException(
-        'The default model is off, but you can use your own key.',
-      );
+    const found = builtin ? health.defaults.find((d) => d.id === builtin) : undefined;
+    if (builtin && !found?.available)
+      throw new ServiceUnavailableException(offMessage(BUILTINS[builtin].provider));
     if (own && !KNOWN_HOSTS.has(own.host) && !this.customHosts(health))
       throw new ServiceUnavailableException(
         'This server can call only the listed companies at the moment, so choose one of those.',
       );
 
-    const run = await this.begin(actor, dto, target, health, own);
+    const run = await this.begin(
+      actor,
+      dto,
+      target,
+      health,
+      own,
+      builtin && { id: builtin, model: found!.model },
+    );
     const day = dayOf(run.startedAt);
     let reserved = 0;
     const abort = new AbortController();
     const runId = run._id.toHexString();
     this.active.set(runId, abort);
     try {
-      if (!own) {
+      if (builtin && BUILTINS[builtin].priced) {
         if (!(await this.spend.reserve(day, MAX_RUN_USD, this.config.copilot.dailySpendCapUsd)))
-          throw new HttpException(
-            'The daily budget for the default model is used up until midnight UTC, but you can use your own key.',
-            429,
-          );
+          throw new HttpException(budgetMessage(BUILTINS[builtin].provider), 429);
         reserved = MAX_RUN_USD;
       }
     } catch (err) {
@@ -206,7 +230,7 @@ export class CopilotService {
         request: {
           runId,
           task: dto.task ?? 'answers',
-          provider: own ? 'own' : 'default',
+          provider: builtin ? `default:${builtin}` : 'own',
           ...(own ? { baseUrl: own.base, model: run.model, ...this.ticketFor(runId, own) } : {}),
           ...(target.title ? { title: target.title } : {}),
           ...(dto.task !== 'details' && !(target.title && (target.pmcid ?? target.identifier))
@@ -534,10 +558,11 @@ export class CopilotService {
     }
   }
 
-  private defaultRunsToday(accountId: Types.ObjectId): Promise<number> {
+  /** Each built-in model has its own runs for each person. */
+  private builtinRunsToday(accountId: Types.ObjectId, id: BuiltinId): Promise<number> {
     const since = new Date(`${dayOf(new Date())}T00:00:00Z`);
     return this.runs
-      .countDocuments({ accountId, startedAt: { $gte: since }, ownKey: false })
+      .countDocuments({ accountId, startedAt: { $gte: since }, ownKey: false, provider: id })
       .maxTimeMS(TIME)
       .exec();
   }
@@ -560,11 +585,10 @@ export class CopilotService {
     target: Target,
     health: CopilotHealth,
     own: ModelAddress | undefined,
+    builtin: { id: BuiltinId; model: string } | undefined,
   ): Promise<CopilotRun> {
     const accountId = new Types.ObjectId(actor.accountId);
-    const provider = own
-      ? (providerOf(own.host) ?? CUSTOM)
-      : DEFAULT_MODEL_FACTS.provider.toLowerCase();
+    const provider = own ? (providerOf(own.host) ?? CUSTOM) : builtin!.id;
     const custom = provider === CUSTOM;
     const run: CopilotRun = {
       _id: new Types.ObjectId(),
@@ -572,7 +596,7 @@ export class CopilotService {
       entryId: target.entryId,
       task: dto.task ?? 'answers',
       provider,
-      model: own ? dto.model! : health.defaultModel,
+      model: own ? dto.model! : builtin!.model,
       ...(own ? { host: own.host } : {}),
       ownKey: own !== undefined,
       promptVersion: health.promptVersion,
@@ -589,7 +613,7 @@ export class CopilotService {
           startedAt: { $gte: new Date(Date.now() - RUN_MS) },
         })
         .maxTimeMS(TIME),
-      own ? 0 : this.defaultRunsToday(accountId),
+      builtin ? this.builtinRunsToday(accountId, builtin.id) : 0,
       custom ? this.customRunsToday(accountId) : 0,
     ]).catch(async (err: unknown) => {
       await this.runs.deleteOne({ _id: run._id }).maxTimeMS(TIME);
@@ -602,7 +626,7 @@ export class CopilotService {
       throw new HttpException(
         custom
           ? 'You have used your runs on your own addresses for today, so try again tomorrow.'
-          : 'You have used your runs on the default model for today, but you can use your own key.',
+          : usedMessage(BUILTINS[builtin!.id].provider),
         429,
       );
     }
@@ -642,5 +666,12 @@ export class CopilotService {
     }
   }
 }
+
+const offMessage = (name: string): string =>
+  `${name} is off at the moment, but you can choose the other model or your own key.`;
+const usedMessage = (name: string): string =>
+  `You have used your runs on ${name} for today, but you can choose the other model or your own key.`;
+const budgetMessage = (name: string): string =>
+  `The daily budget for ${name} is used up until midnight UTC, but you can choose the other model or your own key.`;
 
 const errorName = (err: unknown): string => (err instanceof Error ? err.name : 'unknown');

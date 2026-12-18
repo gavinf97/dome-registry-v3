@@ -708,9 +708,9 @@ describe('Copilot routes', () => {
     expect(await runs.countDocuments()).toBe(0);
     expect(await spent()).toBeCloseTo(1.9, 6);
     const res = await supertest(app.getHttpServer()).get('/api/copilot/options').expect(200);
-    const body = res.body as { default: { available: boolean; reason: string } };
-    expect(body.default.available).toBe(false);
-    expect(body.default.reason).toContain('budget');
+    const body = res.body as { builtins: { available: boolean; reason: string }[] };
+    expect(body.builtins[0]!.available).toBe(false);
+    expect(body.builtins[0]!.reason).toContain('budget');
   });
 
   it('gives everything back when the service is busy or away', async () => {
@@ -955,7 +955,7 @@ describe('Copilot routes', () => {
     it('counts as one of the runs of the day', async () => {
       const left = async (): Promise<number> => {
         const res = await supertest(app.getHttpServer()).get('/api/copilot/options').expect(200);
-        return (res.body as { default: { runsLeftToday: number } }).default.runsLeftToday;
+        return (res.body as { builtins: { runsLeftToday: number }[] }).builtins[0]!.runsLeftToday;
       };
       respond = (res) => send(res, GOOD);
       await post().expect(200);
@@ -1055,21 +1055,110 @@ describe('Copilot routes', () => {
     expect(after).toEqual(before);
   });
 
+  describe('two built-in models', () => {
+    const get = () => supertest(app.getHttpServer()).get('/api/copilot/options');
+    const both = (): void => {
+      health = {
+        ...health,
+        defaults: [
+          { id: 'deepseek', model: 'deepseek-flash', pipeline: '2', available: true },
+          {
+            id: 'ai4eosc',
+            model: 'mistral-small',
+            embedModel: 'qwen-embed',
+            pipeline: '3',
+            available: true,
+          },
+        ],
+      };
+    };
+    const left = async (): Promise<number[]> => {
+      const res = await get().expect(200);
+      return (res.body as CopilotOptionsDto).builtins.map((b) => b.runsLeftToday);
+    };
+
+    it('runs AI4EOSC with its own model and no spending', async () => {
+      both();
+      await post({ choice: 'ai4eosc' }).expect(200);
+      expect(seen[0]!.body).toContain('"provider":"default:ai4eosc"');
+      expect(await runs.findOne().lean()).toMatchObject({
+        provider: 'ai4eosc',
+        model: 'mistral-small',
+        ownKey: false,
+      });
+      expect(await spent()).toBe(0);
+    });
+
+    it('names DeepSeek, whether the page says deepseek or default', async () => {
+      both();
+      await post({ choice: 'deepseek' }).expect(200);
+      await post().expect(200);
+      for (const call of seen) expect(call.body).toContain('"provider":"default:deepseek"');
+    });
+
+    it('counts the runs of each model apart', async () => {
+      both();
+      for (let i = 0; i < 3; i++) await post({ choice: 'ai4eosc' }).expect(200);
+      expect(await left()).toEqual([3, 0]);
+      const res = await post({ choice: 'ai4eosc' }).expect(429);
+      expect(text(res)).toContain('AI4EOSC');
+      await post({ choice: 'deepseek' }).expect(200);
+      expect(await left()).toEqual([2, 0]);
+    });
+
+    it('keeps AI4EOSC open when the budget is used up', async () => {
+      both();
+      await days.create({ _id: dayOf(new Date()), reservedUsd: 1.9 });
+      const res = await get().expect(200);
+      const [deepseek, ai4eosc] = (res.body as CopilotOptionsDto).builtins;
+      expect(deepseek).toMatchObject({ available: false });
+      expect(ai4eosc).toMatchObject({ available: true });
+      await post({ choice: 'deepseek' }).expect(429);
+      await post({ choice: 'ai4eosc' }).expect(200);
+      expect(await spent()).toBeCloseTo(1.9, 6);
+    });
+
+    it('refuses AI4EOSC when the service has it off', async () => {
+      both();
+      (health.defaults as { available: boolean }[])[1]!.available = false;
+      await post({ choice: 'ai4eosc' }).expect(503);
+      expect(seen).toHaveLength(0);
+      expect(await runs.countDocuments()).toBe(0);
+    });
+
+    it('takes no model or address with a built-in model', async () => {
+      both();
+      await post({ choice: 'ai4eosc', model: 'other' }).expect(400);
+      expect(seen).toHaveLength(0);
+    });
+  });
+
   describe('options', () => {
     const get = () => supertest(app.getHttpServer()).get('/api/copilot/options');
     it('lists the choices', async () => {
       await post().expect(200);
       const res = await get().expect(200);
       expect(res.body).toMatchObject({
-        default: {
-          provider: 'DeepSeek',
-          model: 'deepseek-flash',
-          country: 'China',
-          consentVersion: CONSENT_VERSION,
-          runsLeftToday: 2,
-          runsPerDay: 3,
-          available: true,
-        },
+        builtins: [
+          {
+            id: 'deepseek',
+            provider: 'DeepSeek',
+            model: 'deepseek-flash',
+            country: 'China',
+            consentVersion: CONSENT_VERSION,
+            runsLeftToday: 2,
+            runsPerDay: 3,
+            available: true,
+          },
+          // A service that names only one model has no AI4EOSC.
+          {
+            id: 'ai4eosc',
+            provider: 'AI4EOSC',
+            country: 'Spain',
+            runsLeftToday: 3,
+            available: false,
+          },
+        ],
         maxPdfMb: 20,
       });
       const body = res.body as CopilotOptionsDto;
@@ -1078,7 +1167,8 @@ describe('Copilot routes', () => {
       for (const preset of presets) expect(preset.baseUrl).toMatch(/^https:/);
       expect(customHosts).toBe(true);
       expect(disclosure.join(' ')).toContain('host of the address you give');
-      expect(body.default.disclosure.length).toBeGreaterThan(5);
+      for (const builtin of body.builtins) expect(builtin.disclosure.length).toBeGreaterThan(5);
+      expect(body.builtins[1]!.disclosure.join(' ')).toContain('IFCA-CSIC');
       expect(JSON.stringify(res.body)).not.toContain(SHARED);
       expect(JSON.stringify(res.body)).not.toContain(RELAY);
     });
@@ -1108,8 +1198,15 @@ describe('Copilot routes', () => {
     it('says why the default is off', async () => {
       health = { ...health, defaultAvailable: false };
       const res = await get().expect(200);
-      expect((res.body as { default: { available: boolean } }).default.available).toBe(false);
+      expect((res.body as { builtins: { available: boolean }[] }).builtins[0]!.available).toBe(
+        false,
+      );
       await post().expect(503);
+    });
+
+    it('refuses a choice it does not know', async () => {
+      await post({ choice: 'mistral' }).expect(400);
+      expect(seen).toHaveLength(0);
     });
 
     it('needs a signed-in person', async () => {
