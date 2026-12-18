@@ -64,6 +64,41 @@
   gap: var(--space-3);
 }
 
+// The two built-in models sit side by side as equals, and your own model takes the row below.
+.own-choice {
+  grid-column: 1 / -1;
+}
+
+.builtin {
+  label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  &.is-off {
+    opacity: 0.75;
+  }
+}
+
+.builtin-logo {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+
+  img {
+    width: auto;
+    height: 28px;
+  }
+}
+
+.where {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
 // The whole card is the target of its label.
 .option {
   position: relative;

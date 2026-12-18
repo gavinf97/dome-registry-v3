@@ -7,6 +7,7 @@ const copilot = `/submit/${ENTRY}/copilot?as=author`;
 
 async function startDrafting(page: Page, answers = 3): Promise<void> {
   await page.goto(copilot);
+  await page.locator('#choice-deepseek').check();
   await page.getByLabel(/I am allowed to share this paper/).check();
   await page.getByRole('button', { name: 'Draft with DOME Copilot' }).click();
   await expect(page.getByRole('heading', { name: 'Drafting answers' })).toBeVisible();
@@ -152,6 +153,7 @@ test.describe('notes of a run', () => {
   test('show what was odd in the paper and what the final check found', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 900 });
     await page.goto('/submit/q5empty0dd/copilot?as=author&fast');
+    await page.locator('#choice-deepseek').check();
     await page.getByLabel(/I am allowed to share this paper/).check();
     await page.getByRole('button', { name: 'Draft with DOME Copilot' }).click();
     await expect(page.getByText('21 left to check')).toBeVisible({ timeout: 15_000 });

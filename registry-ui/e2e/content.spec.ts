@@ -91,7 +91,7 @@ test('links into a page open the part they name', async ({ page }) => {
   await page.goto('/about/policies#cite');
   await expect(page.getByRole('heading', { name: 'One entry' })).toBeVisible();
   await page.goto('/about/privacy#copilot');
-  await expect(page.getByRole('heading', { name: 'With the default model' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'With DeepSeek' })).toBeVisible();
   await page.goto('/about#score');
   await expect(page.locator('h2#score')).toBeInViewport();
 });

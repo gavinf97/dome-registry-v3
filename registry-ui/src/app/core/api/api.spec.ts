@@ -118,7 +118,7 @@ describe('requests', () => {
   });
 
   it('send a run at once, also when it is read later', () => {
-    const run: RunRequest = { entryId: 'e1', task: 'answers', choice: 'default', consentVersion: '1', pdfs: [], useOpenFullText: true };
+    const run: RunRequest = { entryId: 'e1', task: 'answers', choice: 'deepseek', consentVersion: '1', pdfs: [], useOpenFullText: true };
     TestBed.inject(CopilotApi).run(run, new AbortController().signal);
     expect(calls).toHaveLength(1);
   });
