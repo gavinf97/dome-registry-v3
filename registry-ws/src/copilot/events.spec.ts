@@ -22,9 +22,11 @@ describe('Copilot events', () => {
     { type: 'error', code: 'bad_pdf', message: 'm', fatal: true },
     { type: 'done', answers: 21 },
     { type: 'stage', stage: 'reviewing', message: 'Checking.' },
+    { type: 'stage', stage: 'indexing', message: 'Finding the passages of the paper.' },
     { type: 'warning', code: 'hidden_text', message: 'm', document: 0, page: null },
     { type: 'warning', code: 'ai_instructions', message: 'm', document: 1, page: 4 },
     { type: 'review', kind: 'missed', paths: ['dataset/splits'], reason: '', changed: true },
+    { type: 'review', kind: 'other_model', paths: ['model/output'], reason: '', changed: false },
     { type: 'publication', field: 'doi', value: '10.5555/x', page: 1 },
   ])('keeps $type unchanged', (event) => {
     expect(parseEvent(JSON.stringify(event), 'answers')).toEqual(event);

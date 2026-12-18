@@ -17,7 +17,8 @@ PASSAGE = 4_000
 OVERLAP = 800
 # Pieces are no longer than this, so that neighbours can share text.
 PIECE = 800
-TOP = 10
+# Five passages a question, as DOME Copilot v1 (LlamaIndex, similarity_top_k=5).
+TOP = 5
 FUSION = 60
 BM25_K1 = 1.5
 BM25_B = 0.75

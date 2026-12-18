@@ -28,7 +28,10 @@ const paths: Check = (v) =>
 /** The events in contracts/copilot-events.md. A line that does not fit is not passed on. */
 const EVENTS: Record<string, Record<string, Check>> = {
   started: { model: text(100), promptVersion: text(100), pages: count, characters: count },
-  stage: { stage: oneOf('reading', 'checking', 'drafting', 'reviewing'), message: text(500) },
+  stage: {
+    stage: oneOf('reading', 'indexing', 'checking', 'drafting', 'reviewing'),
+    message: text(500),
+  },
   gate: { isMachineLearning: bool, reason: text(500) },
   answer: {
     path: (v) => typeof v === 'string' && DOME_FIELD_PATHS.includes(v),
@@ -45,7 +48,15 @@ const EVENTS: Record<string, Record<string, Check>> = {
     page: orNull(count),
   },
   review: {
-    kind: oneOf('wrong', 'unsupported', 'contradiction', 'repeated', 'wrong_field', 'missed'),
+    kind: oneOf(
+      'wrong',
+      'unsupported',
+      'contradiction',
+      'repeated',
+      'wrong_field',
+      'missed',
+      'other_model',
+    ),
     paths,
     reason: text(300),
     changed: bool,

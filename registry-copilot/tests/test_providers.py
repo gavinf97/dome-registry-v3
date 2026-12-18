@@ -401,6 +401,59 @@ def test_the_built_in_ai4eosc_model_has_a_fixed_address_and_settings():
     )
     # A reader's own AI4EOSC key keeps the generic profile and the path that was typed.
     assert KNOWN_PROVIDERS["vllm.cloud.ai4eosc.eu"].generic is True
+    # Both stream, as its gateway ends a silent call after about 50 seconds.
+    assert built_in.stream
+    assert KNOWN_PROVIDERS["vllm.cloud.ai4eosc.eu"].stream
+    assert not any(p.stream for p in KNOWN_PROVIDERS.values() if p.id != "ai4eosc")
+
+
+def sse(*events, done=True):
+    lines = [f"data: {json.dumps(e)}\n\n" for e in events]
+    if done:
+        lines.append("data: [DONE]\n\n")
+    return 200, {"content-type": "text/event-stream"}, "".join(lines).encode()
+
+
+def part(text=None, finish=None):
+    return {"choices": [{"delta": {"content": text} if text else {}, "finish_reason": finish}]}
+
+
+USAGE = {"choices": [], "usage": {"prompt_tokens": 7463, "completion_tokens": 638}}
+
+
+def test_a_streamed_answer_is_put_together(fake):
+    fake.script = lambda *_: sse(part('{"a": '), part('"b"}'), part(finish="stop"), USAGE)
+    result = ask(DEFAULT_PROVIDERS["ai4eosc"], fake.url, own_key=False)
+    assert result.text == '{"a": "b"}'
+    assert (result.input_miss, result.output, result.cut_short) == (7463, 638, False)
+    body = fake.requests[0]["body"]
+    assert body["stream"] is True
+    assert body["stream_options"] == {"include_usage": True}
+
+
+def test_a_streamed_answer_that_ran_out_is_seen(fake):
+    fake.script = lambda *_: sse(part("{"), part(finish="length"))
+    assert ask(DEFAULT_PROVIDERS["ai4eosc"], fake.url, own_key=False).cut_short is True
+
+
+def test_a_stream_that_is_cut_is_lost(fake):
+    fake.script = lambda *_: sse(part('{"a"'), done=False)
+    with pytest.raises(LostCall) as caught:
+        ask(DEFAULT_PROVIDERS["ai4eosc"], fake.url, own_key=False)
+    assert caught.value.error.code == "provider_down"
+    assert len(fake.requests) == 1  # It may have been paid for, so it is not asked again.
+
+
+def test_a_service_that_ignores_stream_is_read_as_usual(fake):
+    result = ask(DEFAULT_PROVIDERS["ai4eosc"], fake.url, own_key=False)
+    assert result.text
+    assert fake.requests[0]["body"]["stream"] is True
+
+
+def test_other_companies_are_not_streamed(fake):
+    ask(DEFAULT_PROVIDERS["deepseek"], fake.url, own_key=False)
+    assert fake.requests[0]["body"]["stream"] is False
+    assert "stream_options" not in fake.requests[0]["body"]
 
 
 def embed(provider, url, texts, *, embed_model="org/embed-1", relay=None):
@@ -424,7 +477,7 @@ def embed(provider, url, texts, *, embed_model="org/embed-1", relay=None):
 def test_embeddings_come_in_batches_and_in_order(fake):
     texts = [f"text number {i}" for i in range(70)]
     found = embed(DEFAULT_PROVIDERS["ai4eosc"], fake.url, texts)
-    assert [len(r["body"]["input"]) for r in fake.requests] == [32, 32, 6]
+    assert [len(r["body"]["input"]) for r in fake.requests] == [10] * 7
     assert {r["path"] for r in fake.requests} == {"/embeddings"}
     assert fake.requests[0]["body"]["model"] == "org/embed-1"
     assert fake.requests[0]["headers"]["Authorization"] == f"Bearer {KEY}"

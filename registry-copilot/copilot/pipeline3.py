@@ -1,8 +1,9 @@
 """Pipeline 3: the AI4EOSC model reads the paper in passages, after the DOME Copilot paper.
 
 The passages are indexed with the embedding model. One call writes a card of the paper's own work,
-and is also the machine learning check. Each of the 21 fields then gets its ten closest passages,
-the card and one call. A last call reads the card and all answers together.
+and is also the machine learning check. Each of the 21 fields then gets its five closest passages,
+as in DOME Copilot v1, the card and one call. A last call reads the card and all answers together.
+Every call stays within the input limit of AI4EOSC's model, and its answer is streamed.
 
 In that last call the model only proposes, and this code decides. An answer is emptied when its
 quote is not in the paper, when it names a model that the card lists as only used or cited and
@@ -18,7 +19,7 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from typing import Any
 
-from . import hostile, parse, pipeline2, prompts3, retrieve
+from . import hostile, parse, pipeline2, prompts, prompts3, retrieve
 from .cost import estimate_tokens
 from .errors import RunError
 from .fields import NULL_TEXT, PATHS
@@ -38,12 +39,20 @@ FIELD_TOKENS = 2_000
 LEAST_FIELD = 600
 REVIEW_TOKENS = 4_000
 LEAST_REVIEW = 1_500
+# AI4EOSC's Mistral server refuses more than 11,008 tokens of input (December 2026). Every call
+# is kept within this many characters, about 8,500 tokens of dense scientific text, with room for
+# the markers and the title.
+INPUT_CHARS = 28_000
+MARGIN = 600
 # The card reads the first pages and the passages closest to a few questions about the work.
-CARD_FRONT = 12_000
+CARD_FRONT = 8_000
 CARD_PASSAGES = 24_000
 CARD_TOP = 3
 # The last call reads the start of the paper, the card and the answers, and no passages.
 REVIEW_FRONT = 4_000
+LEAST_REVIEW_FRONT = 2_000
+# The longest answer and quote the final check reads, shortened step by step until the call fits.
+REVIEW_CUTS = ((2_000, 600), (800, 300), (400, 200), (250, 120), (150, 60))
 MAX_TEXT = 400
 MAX_NAMES = 12
 MAX_NAME = 160
@@ -89,6 +98,10 @@ class Decision:
     kind: str
     value: str
     reason: str
+
+
+def _cut(text: str, most: int) -> str:
+    return text if len(text) <= most else text[: most - 3].rstrip() + "..."
 
 
 def _short(value: Any, most: int = MAX_TEXT) -> str:
@@ -257,9 +270,18 @@ class Run3(Run2):
             for question, vector in zip(prompts3.CARD_QUERIES, vectors, strict=True)
             for passage in self._passages.search(question, vector, CARD_TOP)
         ]
-        text = f"{self._front(CARD_FRONT)}\n\n"
-        text += self._passages.render(retrieve.merge(found), CARD_PASSAGES)
+        room = self._room(
+            prompts3.card_task(self._job.publication), prompts3.card_schema(self._job.publication)
+        )
+        front = self._front(min(CARD_FRONT, room * 2 // 5))
+        rest = max(0, min(CARD_PASSAGES, room - len(front) - 2))
+        text = f"{front}\n\n{self._passages.render(retrieve.merge(found), rest)}"
         return prompts3.passages_block(text, self._title)
+
+    def _room(self, task: str, schema: dict[str, Any]) -> int:
+        """The characters of paper that one call can hold with this task and schema."""
+        fixed = len(self._system) + len(task) + len(json.dumps(schema, separators=(",", ":")))
+        return max(2_000, INPUT_CHARS - fixed - MARGIN - len(prompts.RETRY_LINE))
 
     async def _ask_gate(self) -> tuple[bool, str]:
         publication = self._job.publication
@@ -346,12 +368,14 @@ class Run3(Run2):
                 await self._progress()
                 return
             found = self._passages.search(query, vector)
-            paper = prompts3.passages_block(self._passages.render(found), self._title)
+            task, schema = prompts3.field_task(path, self._card.text()), prompts3.field_schema(path)
+            room = self._room(task, schema)
+            paper = prompts3.passages_block(self._passages.render(found, room), self._title)
             for wait in (*DOWN_WAITS, None):
                 try:
                     answer = await self._ask_json(
-                        prompts3.field_task(path, self._card.text()),
-                        prompts3.field_schema(path),
+                        task,
+                        schema,
                         FIELD_TOKENS,
                         LEAST_FIELD,
                         lambda text: read_field(text, path),
@@ -401,14 +425,15 @@ class Run3(Run2):
         if not rows:
             return []
         await self._stage("reviewing", "Checking the answers against each other.")
+        task, room = self._review_call(rows)
         try:
             decisions = await self._ask_json(
-                prompts3.review_task(self._card.text(), rows),
+                task,
                 prompts3.review_schema(),
                 REVIEW_TOKENS,
                 LEAST_REVIEW,
                 read_review,
-                prompts3.passages_block(self._front(REVIEW_FRONT), self._title),
+                prompts3.passages_block(self._front(min(REVIEW_FRONT, room)), self._title),
             )
         except RunError as error:
             note = f"The final check was not made. {error.message}"
@@ -417,6 +442,25 @@ class Run3(Run2):
         # Repairs may only use the answers as they were before the check changed any of them.
         self._before = dict(self._drafts)
         return [said for decision in decisions if (said := self._decide(decision))]
+
+    def _review_call(self, rows: list[dict[str, Any]]) -> tuple[str, int]:
+        """The task of the final check and the room left for the start of the paper.
+
+        Long answers and quotes are shortened in what the check reads until the call fits. The
+        answers themselves are not changed here.
+        """
+        schema = prompts3.review_schema()
+        task, room = "", 0
+        for value, quote in REVIEW_CUTS:
+            shown = [
+                {**row, "value": _cut(row["value"], value), "quote": _cut(row["quote"], quote)}
+                for row in rows
+            ]
+            task = prompts3.review_task(self._card.text(), shown)
+            room = self._room(task, schema)
+            if room >= LEAST_REVIEW_FRONT:
+                break
+        return task, room
 
     def _decide(self, decision: Decision) -> dict[str, Any] | None:
         """Uses the decision or not. None when there was no answer to decide on.

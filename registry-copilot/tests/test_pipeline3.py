@@ -1,4 +1,5 @@
 import json
+import random
 import re
 
 import httpx
@@ -65,10 +66,12 @@ def playing(fake, the_card=None, fields=None, review=None):
 
 
 def kinds(fake):
+    """The calls in order. Embeddings in batches one after another count as one."""
     out = []
     for r in fake.requests:
         if r["path"].endswith("/embeddings"):
-            out.append("embed")
+            if not out or out[-1] != "embed":
+                out.append("embed")
             continue
         task = FakeProvider.task(r)
         out.append("review" if REVIEW in task else "card" if CARD in task else "field")
@@ -106,12 +109,14 @@ def test_a_whole_run(service, fake):
 def test_the_calls_go_to_the_ai4eosc_models_with_their_key(service, fake):
     playing(fake)
     service.run(**AI4EOSC)
-    embed, chat = fake.requests[0], fake.requests[1]
-    assert embed["path"] == "/embeddings"
+    first = next(n for n, r in enumerate(fake.requests) if r["path"].endswith("/completions"))
+    embeds, chat = fake.requests[:first], fake.requests[first]
+    embed = embeds[0]
+    assert {r["path"] for r in embeds} == {"/embeddings"}
     assert embed["body"]["model"] == EMBED
     assert embed["headers"]["Authorization"] == "Bearer ai4eosc-default-canary-000000"
-    texts = embed["body"]["input"]
-    assert 1 <= len(texts) <= 32
+    assert all(1 <= len(r["body"]["input"]) <= 10 for r in embeds)
+    texts = [t for r in embeds for t in r["body"]["input"]]
     assert texts[-1].startswith("Instruct: Given a question about a scientific paper")
     assert not any(t.startswith("Instruct:") for t in texts[: -len(prompts3.CARD_QUERIES)])
     assert chat["path"] == "/chat/completions"
@@ -121,7 +126,8 @@ def test_the_calls_go_to_the_ai4eosc_models_with_their_key(service, fake):
     assert "response_format" not in body  # its Mistral server refuses it
     assert "fit this JSON schema" in body["messages"][-1]["content"]
     assert "thinking" not in body
-    queries = fake.requests[2]["body"]["input"]
+    after = fake.requests[first + 1 :]
+    queries = [t for r in after if r["path"].endswith("/embeddings") for t in r["body"]["input"]]
     assert len(queries) == len(PATHS)
     assert all(q.startswith("Instruct:") and "MarbleForest" in q for q in queries)
 
@@ -526,3 +532,26 @@ def test_every_section_is_asked_for():
         assert f'### Field "{path}"' in task
         assert task.count("### Field") == 1
         assert prompts3.field_query(path)
+
+
+def test_every_call_of_a_long_paper_fits_the_input_limit_of_ai4eosc(service, fake):
+    playing(fake)
+    words = random.Random(7)  # noqa: S311
+    vocabulary = [
+        f"{a}{b}"
+        for a in ("mar", "glo", "spin", "tess", "quar", "vel")
+        for b in ("ble", "dor", "ite", "ance", "ume", "ix", "ora", "ent")
+    ]
+    sentences = [
+        " ".join(words.choice(vocabulary) for _ in range(18)) + f" {n}." for n in range(4000)
+    ]
+    events = service.run(text="\n\n".join(sentences), **AI4EOSC)
+    assert events[-1]["type"] == "done"
+    chats = [r for r in fake.requests if r["path"].endswith("/completions")]
+    assert len(chats) == 23
+    for r in chats:
+        size = sum(len(m["content"]) for m in r["body"]["messages"])
+        assert size <= pipeline3.INPUT_CHARS
+        assert r["body"]["stream"] is True
+    field = next(r for r in chats if FIELD in FakeProvider.task(r))
+    assert field["body"]["messages"][1]["content"].count("[Passage ") <= 5

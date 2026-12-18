@@ -15,7 +15,7 @@ from . import prompts, prompts2
 from .fields import NULL_TEXT, PATHS, SECTIONS
 from .retrieve import QUERY_PREFIX
 
-PROMPT_VERSION = "ifca-e157c7b/r3.4"
+PROMPT_VERSION = "ifca-e157c7b/r3.5"
 # The final check reads all answers together. It empties a wrong answer, repairs one from the text
 # of the answers and quotes, or adds a note of low confidence. Kinds of the contract only.
 KINDS = ("other_model", "wrong", "unsupported", "contradiction", "repeated", "wrong_field")

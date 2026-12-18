@@ -616,7 +616,7 @@ export interface CopilotWarning {
 
 /** What the final check of all answers found. `changed` means the answer was replaced. */
 export interface CopilotReview {
-  kind: 'wrong' | 'unsupported' | 'contradiction' | 'repeated' | 'wrong_field' | 'missed';
+  kind: 'wrong' | 'unsupported' | 'contradiction' | 'repeated' | 'wrong_field' | 'missed' | 'other_model';
   paths: string[];
   reason: string;
   changed: boolean;
@@ -649,7 +649,7 @@ export interface KeptRun {
 
 export type CopilotEvent =
   | { type: 'started'; runId: string; model: string; promptVersion: string; pages: number; characters: number }
-  | { type: 'stage'; stage: 'reading' | 'checking' | 'drafting' | 'reviewing'; message: string }
+  | { type: 'stage'; stage: 'reading' | 'indexing' | 'checking' | 'drafting' | 'reviewing'; message: string }
   | { type: 'gate'; isMachineLearning: boolean; reason: string }
   | {
       type: 'answer';

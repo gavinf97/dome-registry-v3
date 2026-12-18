@@ -23,7 +23,8 @@ ANTHROPIC_VERSION = "2026-10-21"
 MAX_RESPONSE = 2 * 1024 * 1024
 # A batch of vectors is longer than any answer: 32 vectors of 4,096 numbers are about 3 MB.
 MAX_VECTORS_RESPONSE = 16 * 1024 * 1024
-EMBED_BATCH = 32
+# Ten texts a call, the LlamaIndex default that DOME Copilot v1 uses.
+EMBED_BATCH = 10
 MAX_DIMENSIONS = 16_384
 CALL_SECONDS = 300
 MAX_TRIES = 3
@@ -41,6 +42,9 @@ class Provider:
     body: dict[str, Any] = field(default_factory=dict)
     # Little is known about the service, so what it refuses is left out step by step.
     generic: bool = False
+    # The answer comes in parts. AI4EOSC's gateway ends a call that sends nothing for about 50
+    # seconds, and its model writes about 20 tokens a second. DOME Copilot v1 streams too.
+    stream: bool = False
 
 
 # registry-ws/src/copilot/presets.ts and docker/egress/squid.conf name the same hosts, and a test
@@ -83,6 +87,7 @@ KNOWN_PROVIDERS: dict[str, Provider] = {
         "openai",
         "https://vllm.cloud.ai4eosc.eu",
         generic=True,
+        stream=True,
     ),
 }
 # The built-in models, on the maintainer's keys, in the order they are listed. The AI4EOSC one has a
@@ -98,6 +103,7 @@ DEFAULT_PROVIDERS: dict[str, Provider] = {
         # Its Mistral server refuses response_format (December 2026): the schema goes in the prompt.
         json_mode="none",
         body={"temperature": 0},
+        stream=True,
     ),
 }
 
@@ -193,7 +199,13 @@ class LostCall(Exception):
         self.error = error
 
 
-def _generic_body(model: str, call: Call, style: Style) -> dict[str, Any]:
+def _streamed(stream: bool) -> dict[str, Any]:
+    if not stream:
+        return {"stream": False}
+    return {"stream": True, "stream_options": {"include_usage": True}}
+
+
+def _generic_body(model: str, call: Call, style: Style, stream: bool = False) -> dict[str, Any]:
     mode, tokens = JSON_MODES[style.json], TOKEN_MODES[style.tokens]
     task = call.task
     if mode != "json_schema":
@@ -205,7 +217,7 @@ def _generic_body(model: str, call: Call, style: Style) -> dict[str, Any]:
             {"role": "system", "content": call.system},
             {"role": "user", "content": f"{call.paper}\n\n{task}"},
         ],
-        "stream": False,
+        **_streamed(stream),
     }
     if mode == "json_schema":
         body["response_format"] = {
@@ -226,7 +238,8 @@ def _request(
 ) -> tuple[str, dict[str, str], dict[str, Any]]:
     if provider.generic:
         headers = {"Authorization": f"Bearer {key}"}
-        return f"{provider.base_url}/chat/completions", headers, _generic_body(model, call, style)
+        body = _generic_body(model, call, style, provider.stream)
+        return f"{provider.base_url}/chat/completions", headers, body
     schema = {"type": "json_schema", "schema": call.schema}
     if provider.adapter == "anthropic":
         # Thinking settings and temperature are left out: current models refuse some of them.
@@ -272,7 +285,7 @@ def _request(
             {"role": "user", "content": f"{call.paper}\n\n{task}"},
         ],
         **({"response_format": response_format} if response_format else {}),
-        "stream": False,
+        **_streamed(provider.stream),
         provider.tokens_field: call.max_tokens,
         **provider.body,
     }
@@ -551,6 +564,9 @@ class Caller:
             asyncio.timeout(CALL_SECONDS),
             http.stream("POST", url, headers=headers, json=body) as response,
         ):
+            events = "text/event-stream" in response.headers.get("content-type", "")
+            if body.get("stream") is True and response.status_code == 200 and events:
+                return 200, 0.0, await _joined(response, most)
             data = bytearray()
             async for chunk in response.aiter_bytes(65_536):
                 data += chunk
@@ -561,6 +577,58 @@ class Caller:
                 status, value = _relayed(status, response.headers)
             retry_after = min(20.0, float(value)) if value.isascii() and value.isdecimal() else 0.0
             return status, retry_after, bytes(data)
+
+
+async def _joined(response: httpx.Response, most: int) -> bytes:
+    """A streamed answer, put together as the one JSON answer of a call that is not streamed.
+
+    Each part is a `data:` line of server-sent events. A stream that ends without `[DONE]` or a
+    reason to stop was cut, and counts as lost.
+    """
+    parts: list[str] = []
+    size = 0
+    finish: str | None = None
+    usage: dict[str, Any] | None = None
+    refusal = False
+    done = False
+    async for line in response.aiter_lines():
+        if len(line) > most:
+            raise _TooBig
+        if not line.startswith("data:"):
+            continue
+        data = line[5:].strip()
+        if data == "[DONE]":
+            done = True
+            break
+        try:
+            event = json.loads(data)
+        except (ValueError, RecursionError):
+            continue
+        if not isinstance(event, dict):
+            continue
+        if isinstance(event.get("usage"), dict):
+            usage = event["usage"]
+        choices = event.get("choices")
+        choice = choices[0] if isinstance(choices, list) and choices else None
+        if not isinstance(choice, dict):
+            continue
+        delta = choice.get("delta") if isinstance(choice.get("delta"), dict) else {}
+        text = delta.get("content")
+        if isinstance(text, str) and text:
+            parts.append(text)
+            size += len(text)
+            if size > most:
+                raise _TooBig
+        refusal = refusal or bool(delta.get("refusal"))
+        if isinstance(choice.get("finish_reason"), str):
+            finish = choice["finish_reason"]
+    if not done and finish is None:
+        raise httpx.ReadError("stream cut")
+    message: dict[str, Any] = {"role": "assistant", "content": "".join(parts)}
+    if refusal:
+        message["refusal"] = True
+    whole = {"choices": [{"message": message, "finish_reason": finish}], "usage": usage or {}}
+    return json.dumps(whole).encode()
 
 
 def _down() -> RunError:
