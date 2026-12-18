@@ -118,7 +118,8 @@ def test_the_calls_go_to_the_ai4eosc_models_with_their_key(service, fake):
     body = chat["body"]
     assert body["model"] == MODEL
     assert body["temperature"] == 0
-    assert body["response_format"] == {"type": "json_object"}
+    assert "response_format" not in body  # its Mistral server refuses it
+    assert "fit this JSON schema" in body["messages"][-1]["content"]
     assert "thinking" not in body
     queries = fake.requests[2]["body"]["input"]
     assert len(queries) == len(PATHS)

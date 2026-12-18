@@ -395,7 +395,7 @@ def test_the_built_in_ai4eosc_model_has_a_fixed_address_and_settings():
     built_in = DEFAULT_PROVIDERS["ai4eosc"]
     assert built_in.base_url == "https://vllm.cloud.ai4eosc.eu/v1"
     assert (built_in.json_mode, built_in.body, built_in.generic) == (
-        "json_object",
+        "none",
         {"temperature": 0},
         False,
     )

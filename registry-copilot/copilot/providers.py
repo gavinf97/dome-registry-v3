@@ -36,7 +36,7 @@ class Provider:
     label: str
     adapter: str  # "openai" or "anthropic"
     base_url: str
-    json_mode: str = "json_schema"  # or "json_object"
+    json_mode: str = "json_schema"  # or "json_object", or "none" with the schema in the prompt
     tokens_field: str = "max_tokens"
     body: dict[str, Any] = field(default_factory=dict)
     # Little is known about the service, so what it refuses is left out step by step.
@@ -95,7 +95,8 @@ DEFAULT_PROVIDERS: dict[str, Provider] = {
         "AI4EOSC",
         "openai",
         "https://vllm.cloud.ai4eosc.eu/v1",
-        json_mode="json_object",
+        # Its Mistral server refuses response_format (December 2026): the schema goes in the prompt.
+        json_mode="none",
         body={"temperature": 0},
     ),
 }
@@ -251,8 +252,14 @@ def _request(
         }
         headers = {"x-api-key": key, "anthropic-version": ANTHROPIC_VERSION}
         return f"{provider.base_url}/messages", headers, body
-    if provider.json_mode == "json_object":
-        response_format: dict[str, Any] = {"type": "json_object"}
+    task = call.task
+    response_format: dict[str, Any] | None
+    if provider.json_mode == "none":
+        response_format = None
+        task += "\nReply with one json object only. It must fit this JSON schema:\n"
+        task += json.dumps(call.schema, separators=(",", ":"))
+    elif provider.json_mode == "json_object":
+        response_format = {"type": "json_object"}
     else:
         response_format = {
             "type": "json_schema",
@@ -262,9 +269,9 @@ def _request(
         "model": model,
         "messages": [
             {"role": "system", "content": call.system},
-            {"role": "user", "content": f"{call.paper}\n\n{call.task}"},
+            {"role": "user", "content": f"{call.paper}\n\n{task}"},
         ],
-        "response_format": response_format,
+        **({"response_format": response_format} if response_format else {}),
         "stream": False,
         provider.tokens_field: call.max_tokens,
         **provider.body,
