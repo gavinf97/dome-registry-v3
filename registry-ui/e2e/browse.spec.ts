@@ -165,3 +165,63 @@ test.describe('moving around', () => {
     expect(await page.evaluate(() => history.length)).toBe(length + 2);
   });
 });
+
+test.describe('a search on Browse', () => {
+  const titles = (page: import('@playwright/test').Page) => page.locator('app-entry-list h3');
+
+  test('puts the best match first and says when only the answers match', async ({ page }) => {
+    await page.goto('/browse');
+    await expect(page.getByLabel('Sort by')).toHaveValue('newest');
+    await expect(page.getByLabel('Sort by').locator('option')).not.toContainText(['Best match']);
+    await page.getByRole('searchbox').fill('support vector');
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await expect(page).toHaveURL(/\/browse\?q=support%20vector$/);
+    await expect(page.getByLabel('Sort by')).toHaveValue('relevance');
+    await expect(titles(page).first()).toContainText('Support vector machines');
+    await expect(page.locator('app-entry-list li').first()).not.toContainText('Found in the answers');
+  });
+
+  test('keeps another order in the address', async ({ page }) => {
+    await page.goto('/browse?q=protein');
+    await page.getByLabel('Sort by').selectOption('newest');
+    await expect(page).toHaveURL(/q=protein&sort=newest/);
+    await page.reload();
+    await expect(page.getByLabel('Sort by')).toHaveValue('newest');
+    await page.getByLabel('Sort by').selectOption('relevance');
+    await expect(page).toHaveURL(/\/browse\?q=protein$/);
+  });
+
+  test('names the other spellings it looked for', async ({ page }) => {
+    await page.goto('/browse?q=svm');
+    await expect(page.getByText('Also searched as support vector machine, SVC and SVR')).toBeVisible();
+    await page.goto('/browse?q=protein');
+    await expect(titles(page).first()).toBeVisible();
+    await expect(page.getByText('Also searched as')).toHaveCount(0);
+  });
+
+  test('carries the words and years on to DOME Observatory', async ({ page }) => {
+    const link = page.getByRole('region', { name: 'Find papers in DOME Observatory' }).getByRole('link');
+    await page.goto('/browse');
+    await expect(link).toHaveAttribute('href', 'https://observatory.dome-ml.org/search');
+    await page.goto('/browse?q=protein%20%26%20rna&yearFrom=2020&yearTo=2024');
+    await expect(link).toHaveAttribute('href', 'https://observatory.dome-ml.org/search?q=protein+%26+rna&year=2020-2024');
+    await expect(link).toHaveAttribute('target', '_blank');
+    await page.goto('/browse?q=nothingmatchesthis');
+    await expect(page.getByRole('heading', { name: 'Nothing matches this search' })).toBeVisible();
+    await expect(link).toHaveAttribute('href', /q=nothingmatchesthis$/);
+  });
+
+  test('shows DOME Observatory under the filters, or after the results on a phone', async ({ page }) => {
+    const top = async (selector: string) => (await page.locator(selector).boundingBox())!;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/browse');
+    await expect(titles(page).first()).toBeVisible();
+    const filters = await top('#filters');
+    const wide = await top('.observatory');
+    expect(wide.y).toBeGreaterThanOrEqual(filters.y + filters.height);
+    expect(Math.abs(wide.x - filters.x)).toBeLessThan(2);
+    await page.setViewportSize({ width: 320, height: 800 });
+    const results = await top('.results');
+    expect((await top('.observatory')).y).toBeGreaterThanOrEqual(results.y + results.height);
+  });
+});

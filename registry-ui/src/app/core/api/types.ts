@@ -89,6 +89,8 @@ export interface EntrySummary {
   publishedAt: string | null;
   updatedAt: string;
   version: number;
+  /** Only in a search, when the title, authors and journal do not hold all the words. */
+  matchedIn?: 'answers';
 }
 
 export interface VersionSummary {
@@ -192,6 +194,8 @@ export interface Page<T> {
 }
 
 export interface EntryPage extends Page<EntrySummary> {
+  /** Other spellings that were searched too. */
+  search?: { also: string[] };
   facets: {
     journals: { id: string; name: string; count: number }[];
     /** Counted without the year filter. */

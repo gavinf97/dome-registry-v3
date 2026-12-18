@@ -2,19 +2,22 @@
   <div class="inner">
     <h1>Browse entries</h1>
     <form role="search" class="input-row" (submit)="search($event, text.value)">
-      <label class="visually-hidden" for="browse-search">Search by title, author, journal or DOI</label>
+      <label class="visually-hidden" for="browse-search">Search by title, author, method, journal or DOI</label>
       <input
         #text
         id="browse-search"
         type="search"
         class="input"
-        placeholder="Title, author, journal or DOI"
+        placeholder="Title, author, method, journal or DOI"
+        maxlength="300"
+        aria-describedby="search-hint"
         [value]="q() ?? ''"
       />
       <button type="submit" class="button button-search">
         <i class="icon icon-common icon-search" aria-hidden="true"></i> Search
       </button>
     </form>
+    <p id="search-hint" class="hint">Use quote marks for an exact phrase, or a DOI or PMID for one paper</p>
   </div>
 </section>
 
@@ -76,7 +79,7 @@
       </div>
     </aside>
 
-    <section aria-labelledby="results-heading">
+    <section class="results" aria-labelledby="results-heading">
       <div class="results-bar">
         <div role="status" class="found">
           <h2 id="results-heading">{{ count() }}</h2>
@@ -86,9 +89,9 @@
         </div>
         <div class="sort">
           <label for="sort">Sort by</label>
-          <select id="sort" class="input" (change)="set({ sort: val($event) === 'newest' ? '' : val($event) })">
-            @for (s of sorts; track s.id) {
-              <option [value]="s.id" [selected]="(sort() || 'newest') === s.id">{{ s.label }}</option>
+          <select id="sort" class="input" (change)="sortBy(val($event))">
+            @for (s of sorts(); track s.id) {
+              <option [value]="s.id" [selected]="order() === s.id">{{ s.label }}</option>
             }
           </select>
         </div>
@@ -109,6 +112,10 @@
         </ul>
       }
 
+      @if (also()) {
+        <p class="also">Also searched as {{ also() }}</p>
+      }
+
       @if (results.error()) {
         <app-load-error [error]="results.error()" (retry)="results.reload()" />
       } @else if (page(); as p) {
@@ -120,13 +127,20 @@
         } @else {
           <div class="empty">
             <h3>Nothing matches this search</h3>
-            <p>Check the spelling, use fewer words, or remove a filter.</p>
+            <p>Check the spelling, use fewer words, or look for the paper in DOME Observatory.</p>
             <p><button type="button" class="button" (click)="clear()">Clear the search</button></p>
           </div>
         }
       } @else {
         <app-loading label="Loading entries" [count]="5" />
       }
+    </section>
+
+    <section class="observatory" aria-labelledby="observatory-heading">
+      <h2 id="observatory-heading" class="titled"><img src="assets/brand/observatory-mark.svg" alt="" width="36" height="36" />Find papers in DOME Observatory</h2>
+      <p>Search the Observatory for machine learning papers in the life sciences, then check here for their DOME entry.</p>
+      <a class="button" [href]="observatory()" target="_blank" rel="noopener">
+        Search Observatory <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>
     </section>
   </div>
 </div>

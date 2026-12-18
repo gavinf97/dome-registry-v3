@@ -85,10 +85,6 @@ import { AdminDesk } from './desk';
     }
     .icon {
       flex: none;
-      color: var(--icon-on-light, var(--dome-navy));
-    }
-    .is-active .icon {
-      color: inherit;
     }
     .count {
       display: inline-block;

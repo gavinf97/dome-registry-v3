@@ -30,6 +30,9 @@ import { ScoreBar } from './score-bar';
               @if (entry.authorship === 'ai') {
                 <span class="ai"><app-copilot-mark [size]="18" /> AI assisted</span>
               }
+              @if (entry.matchedIn === 'answers') {
+                <span class="found-in"><i class="icon icon-common icon-search" aria-hidden="true"></i> Found in the answers</span>
+              }
               @if (showDate() && entry.publishedAt) {
                 <span>Added <time [attr.datetime]="entry.publishedAt">{{ entry.publishedAt | date: 'd MMM y' }}</time></span>
               }

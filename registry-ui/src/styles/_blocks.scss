@@ -398,14 +398,14 @@ details > summary {
     height: 36px;
     border-radius: var(--radius-card);
     background: var(--dome-navy);
-    color: var(--icon-on-dark, var(--dome-surface));
+    color: var(--dome-surface);
     font-size: 1rem;
     line-height: 1;
   }
 
   &.is-orange > .icon {
     background: var(--dome-orange);
-    color: var(--dome-surface);
+    color: var(--dome-navy-deep);
   }
 }
 

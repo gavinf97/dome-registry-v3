@@ -115,10 +115,23 @@ describe('The public entries in memory', () => {
       '2021',
       '(',
       'o’neill',
+      'enzyme study',
+      'enzyme-studies',
+      '"zeta enzyme"',
+      'zeta enzyme study',
+      'kin*',
+      'zyme',
+      'A O’Neill',
+      'Andrew O’Neill',
+      'neural network',
+      'the',
+      OTHER_DOI,
+      `https://doi.org/${OTHER_DOI}`,
     ];
     for (const q of words)
       for (const over of [
         {},
+        { sort: 'newest' },
         { sort: 'score_low' },
         { sort: 'title' },
         { authorship: 'ai' },
@@ -142,13 +155,14 @@ describe('The public entries in memory', () => {
     it.each(queries.map((q) => [JSON.stringify(q), q] as const))(
       'agrees on %s',
       async (_, over) => {
-        const query: ListEntriesDto = { skip: 0, limit: 20, sort: 'newest', ...over };
+        const query: ListEntriesDto = { skip: 0, limit: 20, ...over };
         const rows = await index().current();
         expect(rows).toHaveLength(9);
         const plain = (found: Awaited<ReturnType<EntrySearch['fromDatabase']>>) => ({
           ...found,
-          items: found.items.map(({ source, journalId }) => ({
+          items: found.items.map(({ source, journalId, rank }) => ({
             journalId,
+            rank,
             id: source.entry.shortid,
             ai: source.entry.isAiGenerated,
             versions: source.entry.publishedVersions,

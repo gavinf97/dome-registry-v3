@@ -187,6 +187,7 @@ export class PageQueryDto {
 
 /** `score` is the old name of `score_high`. */
 export const ENTRY_SORTS = [
+  'relevance',
   'newest',
   'oldest',
   'score_high',
@@ -195,11 +196,18 @@ export const ENTRY_SORTS = [
   'title',
 ] as const;
 
+/** Long enough for a whole title. */
+const MAX_SEARCH = 300;
+
 export class ListEntriesDto extends PageQueryDto {
-  @ApiPropertyOptional({ maxLength: 200 })
+  @ApiPropertyOptional({
+    description:
+      'Words, a name, a DOI, a PMID or an entry id. Quote marks ask for an exact phrase, and a star for the beginning of a word.',
+    maxLength: MAX_SEARCH,
+  })
   @IsOptional()
   @IsString()
-  @MaxLength(200)
+  @MaxLength(MAX_SEARCH)
   q?: string;
 
   @ApiPropertyOptional({ description: 'A journal id.', maxLength: 100 })
@@ -242,10 +250,13 @@ export class ListEntriesDto extends PageQueryDto {
   @Max(21)
   minScore?: number;
 
-  @ApiPropertyOptional({ enum: ENTRY_SORTS, default: 'newest' })
+  @ApiPropertyOptional({
+    enum: ENTRY_SORTS,
+    description: 'Relevance when there is a search, and newest when there is none.',
+  })
   @IsOptional()
   @IsIn(ENTRY_SORTS)
-  sort: (typeof ENTRY_SORTS)[number] = 'newest';
+  sort?: (typeof ENTRY_SORTS)[number];
 }
 
 export class MyEntriesDto extends PageQueryDto {
