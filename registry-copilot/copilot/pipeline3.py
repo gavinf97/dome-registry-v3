@@ -30,7 +30,8 @@ from .textutil import fold
 log = logging.getLogger("copilot.run")
 
 RUN_SECONDS = 600
-PARALLEL_FIELDS = 3
+# Two at a time, so that one run never crowds the research cloud.
+PARALLEL_FIELDS = 2
 CARD_TOKENS = 1_500
 LEAST_CARD = 500
 FIELD_TOKENS = 2_000
@@ -50,7 +51,7 @@ MAX_DECISIONS = 2 * len(PATHS)
 # Shorter content is too common to call repeated.
 LEAST_REPEATED = 20
 # Seconds a field waits before it asks again, when the provider is not answering.
-DOWN_WAITS = (20, 60)
+DOWN_WAITS = (30,)
 LEAST_NAME = 3
 MAX_LABEL = 60
 
@@ -195,6 +196,7 @@ class Run3(Run2):
         self._card = Card(False, "")
         self._card_vectors: list[list[float]] | None = None
         self._by_meaning = False
+        self._gave_up = False
 
     async def _index(self) -> None:
         await self._stage("indexing", "Finding the passages of the paper.")
@@ -337,6 +339,12 @@ class Run3(Run2):
         failed: list[RunError],
     ) -> None:
         async with slots:
+            if self._gave_up:
+                # The provider stopped answering: no more calls, the drafts so far are kept.
+                self._handled += 1
+                failed.append(RunError("provider_down", "The provider stopped answering."))
+                await self._progress()
+                return
             found = self._passages.search(query, vector)
             paper = prompts3.passages_block(self._passages.render(found), self._title)
             for wait in (*DOWN_WAITS, None):
@@ -357,6 +365,7 @@ class Run3(Run2):
                         continue
                     if error.code not in ("internal", "cost_cap", "provider_down"):
                         raise
+                    self._gave_up = self._gave_up or error.code == "provider_down"
                     failed.append(error)
                 else:
                     self._drafts[path] = await self._checked(answer)
@@ -377,6 +386,8 @@ class Run3(Run2):
 
     async def _review(self) -> list[dict[str, Any]]:
         """Changes the drafts and returns what the person is told."""
+        if self._gave_up:
+            return []
         rows = [
             {
                 "path": a.path,

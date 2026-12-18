@@ -306,6 +306,24 @@ def test_a_repair_never_adds_words(service, fake, value):
     assert measure == "Metrics: AUC 0.91 on the test set of marbles" + NOTE
 
 
+def test_a_provider_that_stops_answering_is_not_asked_again_and_again(service, fake):
+    playing(fake)
+    script = fake.script
+
+    def down(entry, info):
+        if FIELD in FakeProvider.task(entry) if entry["path"].endswith("/completions") else False:
+            return 503, {}, b"{}"
+        return script(entry, info)
+
+    fake.script = down
+    events = service.run(**AI4EOSC)
+    # Two fields at a time, each asked 3 times, then 3 more after a wait. No review call.
+    assert kinds(fake).count("field") <= 2 * 6
+    assert "review" not in kinds(fake)
+    assert events[-1]["type"] == "done"
+    assert any("no draft" in e["message"] for e in of(events, "error"))
+
+
 @pytest.mark.parametrize("review", ["", "nope", "[]", '{"decisions": 5}', '{"other": []}'])
 def test_a_review_that_fails_costs_no_answer(service, fake, review):
     playing(fake, review=review)
