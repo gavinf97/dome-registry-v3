@@ -15,7 +15,7 @@ import asyncio
 import json
 import logging
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from . import hostile, parse, pipeline2, prompts3, retrieve
@@ -48,7 +48,6 @@ MAX_NAMES = 12
 MAX_NAME = 160
 MAX_DECISIONS = 2 * len(PATHS)
 # Shorter content is too common to call repeated.
-LEAST_REPEATED = 20
 LEAST_NAME = 3
 MAX_LABEL = 60
 
@@ -395,20 +394,26 @@ class Run3(Run2):
         old = self._drafts.get(path)
         if old is None or old.value == NULL_TEXT:
             return None
-        if decision.action == "clear":
-            use = (
-                self._find(old) is None
-                or (decision.kind == "other_model" and self._about_other(old))
-                or (decision.kind == "repeated" and self._repeated(old))
-            )
-            if use:
-                self._drafts[path] = parse.Answer(path, NULL_TEXT, None, None, 0)
+        # An answer is emptied only when code agrees: it names a tool the card lists as used or
+        # cited and not the paper's own model, or its quote is not in the paper. Otherwise a note
+        # of low confidence is added to its text, and the answer itself is kept as it is.
+        found = self._find(old) is not None
+        empty = decision.action == "clear" and (
+            (decision.kind == "other_model" and self._about_other(old))
+            or (decision.kind in ("wrong", "unsupported") and not found)
+        )
+        if empty:
+            self._drafts[path] = parse.Answer(path, NULL_TEXT, None, None, 0)
         else:
-            trimmed = self._trimmed(old, decision.value)
-            use = trimmed is not None
-            if trimmed is not None:
-                self._drafts[path] = trimmed
+            self._drafts[path] = replace(old, value=f"{old.value}\n{self._note(decision)}")
+        use = True
         return self._told(decision.kind, (path,), decision.reason, use)
+
+    def _note(self, decision: Decision) -> str:
+        reason = " ".join(decision.reason.split())
+        if not reason or self._guard.refuses(reason, None):
+            reason = "Check this answer against the paper."
+        return f"(Low confidence: {self._guard.links(reason)})"
 
     def _about_other(self, answer: parse.Answer) -> bool:
         """True when the answer names a model the paper only uses or cites, and not its own."""
@@ -417,32 +422,6 @@ class Run3(Run2):
         others = _names(n for n, _ in self._card.used_only)
         own = _names(self._card.own_models)
         return any(n in said for n in others) and not any(n in value for n in own)
-
-    def _repeated(self, answer: parse.Answer) -> bool:
-        """True when all the content of the answer is in another answer too."""
-        mine = _content(answer.value)
-        if len(mine) < LEAST_REPEATED:
-            return False
-        return any(
-            mine in _content(other.value)
-            for other in self._drafts.values()
-            if other.path != answer.path and other.value != NULL_TEXT
-        )
-
-    def _trimmed(self, old: parse.Answer, value: str) -> parse.Answer | None:
-        """The shorter answer, made only of the answer's own words or its verified quote."""
-        if not old.quote or self._find(old) is None:
-            return None
-        if not value or parse.says_nothing(value) or len(fold(value)) >= len(fold(old.value)):
-            return None
-        have = (fold(old.value).lower(), fold(old.quote).lower())
-        for line in value.split("\n"):
-            part = fold(line.strip().removeprefix("- ")).lower()
-            if part and not any(part in text for text in have):
-                return None
-        if self._guard.refuses(value, old.quote):
-            return None
-        return parse.Answer(old.path, self._guard.links(value), *parse.place_of(old))
 
 
 def make(job: Any, emit: Any, pipeline: str) -> Run:

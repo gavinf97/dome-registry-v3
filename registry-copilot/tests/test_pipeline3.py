@@ -149,6 +149,9 @@ def test_each_field_reads_only_its_passages(service, fake):
     assert "[Document 0: the paper]" in task
 
 
+NOTE = "\n(Low confidence: One short sentence.)"
+
+
 def test_an_answer_about_a_tool_only_used_is_cleared(service, fake):
     fields = {
         "model/duration": item("Run Time: AlphaFold2 took 3 hours for each marble.", REAL, 2),
@@ -157,7 +160,7 @@ def test_an_answer_about_a_tool_only_used_is_cleared(service, fake):
     review = {
         "decisions": [
             decision("model/duration", "clear", "other_model"),
-            # It is about the paper's own model too, so code keeps it.
+            # It is about the paper's own model too, so code keeps it, with a note.
             decision("model/output", "clear", "other_model"),
         ]
     }
@@ -166,10 +169,12 @@ def test_an_answer_about_a_tool_only_used_is_cleared(service, fake):
     answers = answers_of(events)
     assert answers["model/duration"]["value"] == NULL_TEXT
     assert answers["model/duration"]["quote"] is None
-    assert answers["model/output"]["value"].startswith("Output: MarbleForest")
+    assert answers["model/output"]["value"] == (
+        "Output: MarbleForest uses AlphaFold2 structures." + NOTE
+    )
     assert [(r["kind"], r["paths"], r["changed"]) for r in of(events, "review")] == [
         ("other_model", ["model/duration"], True),
-        ("other_model", ["model/output"], False),
+        ("other_model", ["model/output"], True),
     ]
     assert events[-1] == {"type": "done", "answers": 21}
 
@@ -179,87 +184,55 @@ def test_a_tool_the_card_does_not_list_is_not_cleared(service, fake):
     review = {"decisions": [decision("model/duration", "clear", "other_model")]}
     playing(fake, card(usedOrCitedOnly=[]), fields, review)
     answers = answers_of(service.run(**AI4EOSC))
-    assert answers["model/duration"]["value"].startswith("Run Time")
-
-
-def test_repeated_text_is_trimmed(service, fake):
-    splits = "Split Counts: Train: 3000, Test: 1321"
-    fields = {"evaluation/measure": item(f"Metrics: AUC 0.91\n{splits}", REAL, 2)}
-    review = {
-        "decisions": [decision("evaluation/measure", "trim", "repeated", "Metrics: AUC 0.91")]
-    }
-    playing(fake, fields=fields, review=review)
-    events = service.run(**AI4EOSC)
-    measure = answers_of(events)["evaluation/measure"]
-    assert (measure["value"], measure["quote"], measure["quoteVerified"]) == (
-        "Metrics: AUC 0.91",
-        REAL,
-        True,
-    )
-    assert of(events, "review")[0]["changed"] is True
-
-
-def test_a_repeated_answer_is_cleared_only_when_it_is_somewhere_else(service, fake):
-    splits = "Split Counts: Train: 3000, Test: 1321"
-    fields = {
-        "evaluation/method": item(splits, "into 3000 training and 1321 test marbles", 2),
-        "evaluation/measure": item("Metrics: AUC 0.91", REAL, 2),
-    }
-    review = {
-        "decisions": [
-            decision("evaluation/method", "clear", "repeated"),
-            decision("evaluation/measure", "clear", "repeated"),
-        ]
-    }
-    playing(fake, fields=fields, review=review)
-    answers = answers_of(service.run(**AI4EOSC))
-    assert answers["evaluation/method"]["value"] == NULL_TEXT
-    assert answers["evaluation/measure"]["value"] == "Metrics: AUC 0.91"
+    assert answers["model/duration"]["value"] == "Run Time: AlphaFold2 took 3 hours." + NOTE
 
 
 @pytest.mark.parametrize(
-    "trim",
+    ("action", "kind"),
     [
-        "Metrics: AUC 0.99",  # a new number
-        "Metrics: AUC 0.91 and F1 0.88",  # longer
-        "Metrics: precision",  # words from nowhere
+        ("flag", "unsupported"),
+        ("flag", "contradiction"),
+        ("clear", "contradiction"),
+        ("clear", "wrong"),
+        ("clear", "unsupported"),
     ],
 )
-def test_a_trim_never_adds_words(service, fake, trim):
-    fields = {"evaluation/measure": item("Metrics: AUC 0.91 on the test set of marbles", REAL, 2)}
-    review = {"decisions": [decision("evaluation/measure", "trim", "unsupported", trim)]}
+def test_an_answer_with_a_found_quote_is_kept_with_a_note(service, fake, action, kind):
+    fields = {"evaluation/measure": item("Metrics: AUC 0.91", REAL, 2)}
+    review = {"decisions": [decision("evaluation/measure", action, kind)]}
     playing(fake, fields=fields, review=review)
     events = service.run(**AI4EOSC)
-    assert answers_of(events)["evaluation/measure"]["value"].endswith("test set of marbles")
-    assert of(events, "review")[0]["changed"] is False
+    measure = answers_of(events)["evaluation/measure"]
+    assert (measure["value"], measure["quote"]) == ("Metrics: AUC 0.91" + NOTE, REAL)
+    assert of(events, "review")[0]["changed"] is True
 
 
-def test_an_answer_without_a_found_quote_never_comes_back_invented(service, fake):
+@pytest.mark.parametrize("kind", ["wrong", "unsupported"])
+def test_a_wrong_answer_without_a_found_quote_is_emptied(service, fake, kind):
     # The stand-in's provenance quote is not in the paper.
+    review = {"decisions": [decision("dataset/provenance", "clear", kind)]}
+    playing(fake, review=review)
+    events = service.run(**AI4EOSC)
+    assert answers_of(events)["dataset/provenance"]["value"] == NULL_TEXT
+    assert of(events, "review")[0]["changed"] is True
+
+
+def test_the_final_check_never_shortens_or_rewrites_an_answer(service, fake):
     review = {
         "decisions": [
-            decision("dataset/provenance", "trim", "unsupported", "Total Data Points: N=12"),
-            decision("dataset/splits", "clear", "unsupported"),
+            {**decision("dataset/provenance", "flag", "unsupported"), "value": "N=12"},
+            decision("evaluation/measure", "trim", "unsupported"),
+            decision("dataset/splits", "clear", "repeated"),
         ]
     }
     playing(fake, review=review)
     events = service.run(**AI4EOSC)
     answers = answers_of(events)
-    provenance = answers["dataset/provenance"]
-    assert provenance["value"] == "Total Data Points: N=9999"
-    assert provenance["quoteVerified"] is False
-    # A found quote keeps its answer.
-    assert answers["dataset/splits"]["value"].startswith("Split Counts")
-    assert [r["changed"] for r in of(events, "review")] == [False, False]
+    assert answers["dataset/provenance"]["value"] == "Total Data Points: N=9999" + NOTE
     assert "N=12" not in json.dumps(of(events, "answer"))
-
-
-def test_an_answer_without_a_found_quote_may_be_emptied(service, fake):
-    review = {"decisions": [decision("dataset/provenance", "clear", "unsupported")]}
-    playing(fake, review=review)
-    events = service.run(**AI4EOSC)
-    assert answers_of(events)["dataset/provenance"]["value"] == NULL_TEXT
-    assert of(events, "review")[0]["changed"] is True
+    assert not answers["evaluation/measure"]["value"].endswith(")")
+    assert answers["dataset/splits"]["value"].startswith("Split Counts")
+    assert len(of(events, "review")) == 1
 
 
 @pytest.mark.parametrize("review", ["", "nope", "[]", '{"decisions": 5}', '{"other": []}'])
@@ -281,10 +254,12 @@ def test_odd_reviews_are_read_safely():
         decision("nothing/here", "clear", "wrong"),
         decision("model/output", "keep", "wrong"),
         decision("model/output", "clear", "wrong"),  # the path was decided already
-        decision("model/duration", "trim", "repeated", "x", "y" * 5000),
+        decision("model/duration", "trim", "wrong"),  # an action it no longer takes
+        decision("model/input", "clear", "repeated"),  # a kind it no longer looks for
+        decision("model/duration", "flag", "wrong", "x", "y" * 5000),
     ]
     found = pipeline3.read_review(json.dumps({"decisions": rows}))
-    assert [(d.path, d.action) for d in found] == [("model/duration", "trim")]
+    assert [(d.path, d.action) for d in found] == [("model/duration", "flag")]
     assert len(found[0].reason) == 240
 
 
