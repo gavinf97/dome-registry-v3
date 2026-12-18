@@ -98,6 +98,8 @@ export class Setup {
   private readonly left = signal<ReadonlySet<Field>>(new Set());
 
   protected readonly fullText = computed(() => !!this.resolved()?.fullText);
+  /** No PDF and no open full text yet: the Draft button looks unavailable until there is one. */
+  protected readonly noPaper = computed(() => !this.pdfs().length && !this.fullText());
   /** The built-in model that is chosen, if one is. */
   protected readonly builtin = computed(() =>
     this.options.hasValue() ? this.options.value().builtins.find((b) => b.id === this.choice()) : undefined,

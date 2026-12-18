@@ -357,7 +357,16 @@
   or use the <a routerLink="/agent-skill" target="_blank">agent skill <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>
 </p>
 <div class="begin">
-  <button type="button" class="button button-draft" (click)="draft()">
+  <button
+    type="button"
+    class="button button-draft"
+    [attr.aria-disabled]="noPaper() ? true : null"
+    [attr.aria-describedby]="noPaper() ? 'draft-waits' : null"
+    (click)="draft()"
+  >
     <app-copilot-mark [size]="28" /> {{ busy() === 'start' ? 'Starting the draft' : 'Draft with DOME Copilot' }}
   </button>
+  @if (noPaper()) {
+    <p class="draft-waits" id="draft-waits">Add the PDF of the paper above to start</p>
+  }
 </div>

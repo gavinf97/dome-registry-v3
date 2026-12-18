@@ -36,7 +36,10 @@ test.describe('setting up a submission', () => {
       await page.goto(url('/submit', 'author'));
       await expect(agree(page)).toBeVisible();
       await expect(page.getByText(/To start:|Nothing is sent before/)).toHaveCount(0);
-      await start(page).click();
+      // It looks unavailable until there is a paper, and a press still says what is missing.
+      await expect(start(page)).toHaveAttribute('aria-disabled', 'true');
+      await expect(page.getByText('Add the PDF of the paper above to start')).toBeVisible();
+      await start(page).click({ force: true });
       await expect(alert(page, 'Add the PDF of the paper.')).toBeVisible();
       await expect(alert(page, 'Tick the box to agree.')).toBeVisible();
       await expect(alert(page, 'Choose a model.')).toBeVisible();
@@ -48,17 +51,17 @@ test.describe('setting up a submission', () => {
       await expectFits(page);
       await addPdf(page);
       await expect(alert(page, 'Add the PDF')).toHaveCount(0);
-      await start(page).click();
+      await start(page).click({ force: true });
       await expect(page.locator('#choice-deepseek')).toBeFocused();
       await page.locator('#choice-deepseek').check();
-      await start(page).click();
+      await start(page).click({ force: true });
       await expect(agree(page)).toBeFocused();
     });
   }
 
   test('no entry is made before everything is given', async ({ page }) => {
     await page.goto(url('/submit', 'author'));
-    await start(page).click();
+    await start(page).click({ force: true });
     await expect(page.locator('#pdf')).toBeFocused();
     await page.getByRole('link', { name: 'All my entries' }).click();
     await expect(page.getByRole('heading', { name: 'Untitled draft' })).toHaveCount(0);
@@ -79,7 +82,7 @@ test.describe('setting up a submission', () => {
     await agree(page).check();
     await page.getByLabel(/Your own model/).check();
     await expect(agree(page)).not.toBeChecked();
-    await start(page).click();
+    await start(page).click({ force: true });
     await expect(alert(page, 'Choose a provider.')).toBeVisible();
     await expect(alert(page, 'Give the model name.')).toBeVisible();
     await expect(alert(page, 'Give your API key.')).toBeVisible();
@@ -98,7 +101,7 @@ test.describe('setting up a submission', () => {
     await page.getByLabel(/agree to send its text to models.example.net/).check();
     const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
     expect(stored).not.toContain('not-a-real-key');
-    await start(page).click();
+    await start(page).click({ force: true });
     await expect(page.getByText('21 left to check')).toBeVisible({ timeout: 15_000 });
   });
 
@@ -174,7 +177,7 @@ test.describe('setting up a submission', () => {
     await expect(page.locator('#identifier')).toHaveCount(0);
     await page.locator('#choice-deepseek').check();
     await agree(page).check();
-    await start(page).click();
+    await start(page).click({ force: true });
     await expect(page.getByText('21 left to check')).toBeVisible({ timeout: 15_000 });
   });
 
@@ -195,7 +198,7 @@ test.describe('a draft', () => {
     await addPdf(page);
     await page.locator('#choice-deepseek').check();
     await agree(page).check();
-    await start(page).click();
+    await start(page).click({ force: true });
     await expect(page.getByRole('heading', { name: 'Drafting answers' })).toBeVisible();
     await expectAccessible(page);
     await expect(page.getByText('21 left to check')).toBeVisible({ timeout: 20_000 });
@@ -221,7 +224,7 @@ test.describe('a draft', () => {
     await addPdf(page);
     await page.locator('#choice-deepseek').check();
     await agree(page).check();
-    await start(page).click();
+    await start(page).click({ force: true });
     await expect(alert(page, 'The model did not answer')).toContainText('The answers so far are saved');
     await expect(page.getByRole('heading', { name: 'Drafting did not finish', level: 2 })).toBeFocused();
     await expectAccessible(page);
@@ -234,7 +237,7 @@ test.describe('a draft', () => {
     await page.evaluate(() => sessionStorage.setItem('example-run-fails', '1'));
     await page.locator('#choice-deepseek').check();
     await agree(page).check();
-    await start(page).click();
+    await start(page).click({ force: true });
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
     await page.reload();
     await expect(page.getByText('Drafting ended early.')).toBeVisible();
@@ -244,7 +247,7 @@ test.describe('a draft', () => {
     await addPdf(page);
     await page.locator('#choice-deepseek').check();
     await agree(page).check();
-    await start(page).click();
+    await start(page).click({ force: true });
     await expect(page.getByText('21 left to check')).toBeVisible({ timeout: 15_000 });
   });
 
@@ -403,7 +406,7 @@ test.describe('a paper without machine learning', () => {
     await own(page);
     await agree(page).check();
     await page.evaluate(() => sessionStorage.setItem('example-run-not-ml', '1'));
-    await start(page).click();
+    await start(page).click({ force: true });
     await expect(alert(page, 'found no machine learning method')).toBeVisible();
     await expectAccessible(page);
     await page.getByRole('button', { name: 'Use another paper' }).click();
@@ -417,12 +420,12 @@ test.describe('a paper without machine learning', () => {
     const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
     expect(stored).not.toContain(KEY);
 
-    await start(page).click();
+    await start(page).click({ force: true });
     await expect(alert(page, 'Add the PDF of the paper.')).toBeVisible();
     await addPdf(page);
     await page.getByLabel('API key').fill(KEY);
     await agree(page).check();
-    await start(page).click();
+    await start(page).click({ force: true });
     await expect(page.getByText('21 left to check')).toBeVisible({ timeout: 15_000 });
   });
 
@@ -434,7 +437,7 @@ test.describe('a paper without machine learning', () => {
     await page.locator('#choice-deepseek').check();
     await agree(page).check();
     await page.evaluate(() => sessionStorage.setItem('example-run-not-ml', '1'));
-    await start(page).click();
+    await start(page).click({ force: true });
     await page.getByRole('button', { name: 'Use another paper' }).click();
     await expect(page).toHaveURL(/\/submit(\?|$)/);
     await expect(page.getByText('Add another paper.')).toBeVisible();

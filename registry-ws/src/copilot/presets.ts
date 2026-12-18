@@ -51,6 +51,7 @@ export const OWN_KEY_PRESETS: readonly OwnKeyPreset[] = [
     baseUrl: 'https://api.mistral.ai/v1',
     keyUrl: 'https://console.mistral.ai/api-keys',
     modelsUrl: 'https://docs.mistral.ai/models',
+    main: true,
     models: ['mistral-large-4-0', 'mistral-small-latest'],
   },
   {

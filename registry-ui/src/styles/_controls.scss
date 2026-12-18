@@ -84,6 +84,14 @@
     background: var(--dome-surface);
     color: var(--dome-muted);
   }
+
+  // Waiting for something, such as the paper. A press still says what is missing.
+  &[aria-disabled='true'],
+  &[aria-disabled='true']:hover {
+    border-color: var(--dome-border);
+    background: var(--dome-surface-alt);
+    color: var(--dome-muted);
+  }
 }
 
 .button-danger {
