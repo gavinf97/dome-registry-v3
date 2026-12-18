@@ -9,6 +9,7 @@ const KINDS: Record<CopilotReview['kind'], string> = {
   repeated: 'May say the same thing',
   wrong_field: 'May belong in another field',
   missed: 'Something may be missing',
+  other_model: 'May be about another model',
 };
 
 /** What DOME Copilot found odd in the paper, and what its final check of all answers found. */
