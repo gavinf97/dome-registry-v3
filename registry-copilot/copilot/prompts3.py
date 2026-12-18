@@ -15,7 +15,7 @@ from . import prompts, prompts2
 from .fields import NULL_TEXT, PATHS, SECTIONS
 from .retrieve import QUERY_PREFIX
 
-PROMPT_VERSION = "ifca-e157c7b/r3.0"
+PROMPT_VERSION = "ifca-e157c7b/r3.1"
 KINDS = ("wrong", "unsupported", "contradiction", "repeated", "wrong_field", "other_model")
 ACTIONS = ("keep", "trim", "clear")
 REMINDER = prompts2.REMINDER
@@ -112,7 +112,8 @@ together, with the card and the questions.
 Look for these problems:
 * other_model: the answer describes a model or tool that the paper only uses, compares against or
   cites, and not the paper's own model in the card. For example, it gives the training data,
-  parameters or measures of a tool in usedOrCitedOnly.
+  parameters or measures of a tool in usedOrCitedOnly. A tool that only made the paper's own input
+  data may still be named where an answer says where that data came from, and that is no problem.
 * repeated: the same content is in several fields, and the question of this field does not ask
   for it.
 * unsupported: the answer says more than its quote, or quoteFound is false and nothing else in the
