@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Response } from 'express';
+import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { Model, Types } from 'mongoose';
 import { DraftedAnswer, DraftedDetail, proveAnswer, proveDetail } from '../common/copilot-proof';
@@ -262,6 +263,32 @@ export class CopilotService {
   }
 
   /** Only for a host that model-relay calls. Nobody but the API can make one. */
+  /** The models at a person's own address, with their key. Nothing is stored. */
+  async models(actor: Actor, baseUrl: string, key: string | undefined): Promise<string[]> {
+    if (!this.client.configured)
+      throw new ServiceUnavailableException('Copilot is not set up on this server.');
+    const address = parseAddress(baseUrl);
+    if (!address)
+      throw new BadRequestException(
+        'Give the full https address of a public API, such as https://api.example.org/v1',
+      );
+    if (!KEY.test(key ?? '')) throw new BadRequestException('Add your API key and try again.');
+    const health = await this.client.health();
+    if (!health)
+      throw new ServiceUnavailableException('Copilot is not available, please try again later.');
+    if (!KNOWN_HOSTS.has(address.host) && !this.customHosts(health))
+      throw new ServiceUnavailableException(
+        'This server can call only the listed companies at the moment, so choose one of those.',
+      );
+    const id = `models-${actor.accountId}-${randomBytes(8).toString('hex')}`;
+    try {
+      return await this.client.models(address.base, key!, this.ticketFor(id, address).ticket);
+    } catch (err) {
+      if (err instanceof NotStarted) throw new HttpException(err.message, err.status);
+      throw err;
+    }
+  }
+
   private ticketFor(runId: string, { host, base }: ModelAddress): { ticket?: string } {
     const { relayKey } = this.config.copilot;
     if (KNOWN_HOSTS.has(host) || !relayKey) return {};

@@ -36,6 +36,10 @@ MAX_RESPONSE = 2 * 1024 * 1024
 MAX_AHEAD = 3600
 BODY_SECONDS = 60
 CALL_SECONDS = 290
+LIST_SECONDS = 20
+# Some lists, such as OpenRouter's, describe each model and run to megabytes.
+MAX_LIST = 4 * 1024 * 1024
+MODELS = "/models"
 _KEY = re.compile(r"[\x21-\x7e]{8,512}")
 _TICKET = re.compile(r"([A-Za-z0-9_-]{20,1000})\.([A-Za-z0-9_-]{43})")
 
@@ -115,20 +119,25 @@ async def _proxy_listens() -> bool:
 
 
 async def _call(
-    client: httpx.AsyncClient, url: str, key: str, body: bytes
+    client: httpx.AsyncClient, url: str, key: str, body: bytes | None
 ) -> tuple[int, bytes, str]:
-    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    """A POST of `body`, or a GET of the list of models when there is none."""
+    headers = {"Authorization": f"Bearer {key}"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    method, seconds = ("POST", CALL_SECONDS) if body is not None else ("GET", LIST_SECONDS)
+    most = MAX_RESPONSE if body is not None else MAX_LIST
     data = bytearray()
     async with (
-        asyncio.timeout(CALL_SECONDS),
-        client.stream("POST", url, headers=headers, content=body) as response,
+        asyncio.timeout(seconds),
+        client.stream(method, url, headers=headers, content=body) as response,
     ):
         # Identity was asked for. Packed data could grow without limit when it is opened.
         if response.headers.get("content-encoding", "identity").lower() != "identity":
             raise httpx.DecodingError("packed")
         async for chunk in response.aiter_raw(65_536):
             data += chunk
-            if len(data) > MAX_RESPONSE:
+            if len(data) > most:
                 raise httpx.DecodingError("size")
         wait = response.headers.get("retry-after", "")
         return response.status_code, bytes(data), wait if re.fullmatch(r"[0-9]{1,4}", wait) else "0"
@@ -167,6 +176,14 @@ def create_app(
 
     @app.post("/call")
     async def call(request: Request) -> Response:
+        return await _relay(request, list_models=False)
+
+    @app.post("/models")
+    async def models(request: Request) -> Response:
+        """The list of models at the address of the ticket, so a person can pick a name."""
+        return await _relay(request, list_models=True)
+
+    async def _relay(request: Request, *, list_models: bool) -> Response:
         nonlocal running
         try:
             ticket = request.headers.get("x-relay-ticket", "")
@@ -178,7 +195,7 @@ def create_app(
                 raise Refused(503, "busy")
             running += 1
             try:
-                body = await _read_body(request)
+                body = None if list_models else await _read_body(request)
                 count(run, end)
                 return await _send(request, base, model_key, body)
             finally:
@@ -189,8 +206,9 @@ def create_app(
         except (ClientDisconnect, TimeoutError):
             return _no(408, "body")
 
-    async def _send(request: Request, base: str, model_key: str, body: bytes) -> Response:
-        work = asyncio.create_task(_call(http, base + address.SUFFIX, model_key, body))
+    async def _send(request: Request, base: str, model_key: str, body: bytes | None) -> Response:
+        url = base + (address.SUFFIX if body is not None else MODELS)
+        work = asyncio.create_task(_call(http, url, model_key, body))
         gone = asyncio.create_task(_gone(request))
         try:
             await asyncio.wait({work, gone}, return_when=asyncio.FIRST_COMPLETED)

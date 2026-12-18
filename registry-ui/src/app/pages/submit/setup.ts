@@ -85,6 +85,15 @@ export class Setup {
   protected readonly address = signal('');
   protected readonly model = signal('');
   protected readonly key = signal('');
+  /** The models the provider listed for the key, as in DOME Copilot. Empty until loaded. */
+  protected readonly loaded = signal<readonly string[]>([]);
+  protected readonly loadedNote = signal('');
+  protected readonly loadProblem = signal('');
+  protected readonly loading = signal(false);
+  protected readonly modelNames = computed(() => {
+    const known = this.preset()?.models ?? [];
+    return [...known, ...this.loaded().filter((m) => !known.includes(m))];
+  });
   /** Drafts one area at a time, for a small model. */
   protected readonly small = signal(false);
   /** The person gives an address of their own. */
@@ -214,6 +223,7 @@ export class Setup {
     if (hostOf(address) !== hostOf(this.address())) {
       this.consent.set(false);
       this.key.set('');
+      this.forgetModels();
     }
     this.address.set(address);
   }
@@ -224,6 +234,39 @@ export class Setup {
     this.elsewhere.set(!preset);
     this.setAddress(preset?.baseUrl ?? '');
     this.model.set('');
+  }
+
+  /** Asks the provider for its models with the key, so one can be picked from the list. */
+  protected async loadModels(): Promise<void> {
+    const address = tidyAddress(this.address());
+    const key = this.key().trim();
+    this.forgetModels();
+    if (!address) {
+      this.loadProblem.set('Choose a provider first.');
+      return;
+    }
+    if (!key) {
+      this.loadProblem.set('Add your API key first, so the provider can list its models.');
+      return;
+    }
+    this.loading.set(true);
+    try {
+      const { models } = await firstValueFrom(this.copilot.models(address, key));
+      this.loaded.set(models);
+      const words = models.length === 1 ? '1 model found' : `${models.length} models found`;
+      this.loadedNote.set(models.length ? `${words}. Pick one from the list or type a name.` : 'The provider listed no models, so type the name.');
+      this.announcer.say(this.loadedNote());
+    } catch (error) {
+      this.loadProblem.set(errorMessage(error));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  private forgetModels(): void {
+    this.loaded.set([]);
+    this.loadedNote.set('');
+    this.loadProblem.set('');
   }
 
   /** A paper that was found belongs to the identifier it was found by. */

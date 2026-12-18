@@ -109,6 +109,17 @@ export class CopilotOptionsDto {
   @ApiProperty() maxPdfMb!: number;
 }
 
+/** Asks a provider for its models, with the person's own key in the X-Model-Key header. */
+export class ListModelsDto {
+  @ApiProperty({ description: 'The https address of an OpenAI-compatible API.' })
+  @MaxLength(MAX_ADDRESS, { message: `Use an address of up to ${MAX_ADDRESS} characters.` })
+  baseUrl!: string;
+}
+
+export class ModelListDto {
+  @ApiProperty({ type: [String], description: 'The model names, sorted.' }) models!: string[];
+}
+
 export class LatestRunQueryDto {
   @ApiProperty({ description: 'The public id of the entry.' })
   @Matches(/^[A-Za-z0-9_-]{1,64}$/)

@@ -225,11 +225,12 @@
           <div class="field">
             <label for="own-model">Model name</label>
             <p class="field-help" id="model-help">
-              {{ preset()?.models?.length ? 'Pick one from the list, or type the name exactly as your provider writes it.' : 'Type the name exactly as your provider writes it.' }}
+              Pick one from the list, or load the models with your key, or type the name exactly as your provider writes it.
               @if (preset(); as p) {
                 <a [href]="p.modelsUrl" target="_blank" rel="noopener">All {{ p.label }} models <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>
               }
             </p>
+            <div class="input-row">
             <input
               id="own-model"
               class="input"
@@ -238,18 +239,23 @@
               autocapitalize="off"
               spellcheck="false"
               maxlength="200"
-              aria-describedby="model-help model-problem"
+              aria-describedby="model-help model-problem model-count"
               [attr.aria-invalid]="problem('name') ? true : null"
               [value]="model()"
               (input)="model.set(val($event))"
               (blur)="leave('name')"
             />
+            <button type="button" class="button" id="models-load" [disabled]="loading()" (click)="loadModels()">
+              {{ loading() ? 'Loading' : 'Load models' }}
+            </button>
+            </div>
             <datalist id="own-models">
-              @for (name of preset()?.models; track name) {
+              @for (name of modelNames(); track name) {
                 <option [value]="name"></option>
               }
             </datalist>
-            <p class="field-error" id="model-problem" role="alert">{{ problem('name') }}</p>
+            <p class="field-help" id="model-count" role="status">{{ loadedNote() }}</p>
+            <p class="field-error" id="model-problem" role="alert">{{ problem('name') || loadProblem() }}</p>
           </div>
           <details class="fold-tile">
             <summary>Edit how Copilot drafts</summary>

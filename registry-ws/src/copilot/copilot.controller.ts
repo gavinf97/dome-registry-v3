@@ -27,7 +27,15 @@ import {
 import type { Response } from 'express';
 import type { Actor } from '../permissions/permissions';
 import { RequiredActor } from '../seams';
-import { CopilotOptionsDto, LatestRunDto, LatestRunQueryDto, RunCopilotDto } from './copilot.dto';
+import { Throttle } from '@nestjs/throttler';
+import {
+  CopilotOptionsDto,
+  LatestRunDto,
+  LatestRunQueryDto,
+  ListModelsDto,
+  ModelListDto,
+  RunCopilotDto,
+} from './copilot.dto';
 import { CopilotService } from './copilot.service';
 import { PdfUploadInterceptor, takeModelKey } from './upload';
 import type { StoredPdf, UploadRequest } from './upload';
@@ -64,6 +72,20 @@ export class CopilotController {
   @ApiOkResponse({ type: LatestRunDto })
   latest(@RequiredActor() actor: Actor, @Query() query: LatestRunQueryDto): Promise<LatestRunDto> {
     return this.copilot.latest(actor, query.entryId);
+  }
+
+  /** The models at your own address, as in DOME Copilot. The key is used once and never stored. */
+  @Post('models')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiHeader({ name: 'X-Model-Key', required: true, description: 'Your own key. Never stored.' })
+  @ApiOkResponse({ type: ModelListDto })
+  async models(
+    @RequiredActor() actor: Actor,
+    @Body() dto: ListModelsDto,
+    @Req() req: UploadRequest,
+  ): Promise<ModelListDto> {
+    return { models: await this.copilot.models(actor, dto.baseUrl, req.modelKey) };
   }
 
   @Post('runs/cancel')

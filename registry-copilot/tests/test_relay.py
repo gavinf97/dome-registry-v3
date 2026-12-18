@@ -299,9 +299,10 @@ def test_bad_keys(setup, key):
     assert setup.seen == []
 
 
-def test_there_is_one_route_and_a_health_answer(setup):
+def test_there_are_two_routes_and_a_health_answer(setup):
     assert setup.post(method="GET").status_code == 405
-    for path in ("/", "/docs", "/openapi.json", "/call/x"):
+    assert setup.post(method="GET", path="/models").status_code == 405
+    for path in ("/", "/docs", "/openapi.json", "/call/x", "/models/x"):
         assert setup.post(path=path).status_code == 404
     assert setup.post(method="GET", path="/health").json() == {"status": "ok", "ready": True}
     setup.ready = False
@@ -421,3 +422,29 @@ def test_a_caller_that_goes_away_stops_the_call(tmp_path):
     assert "call stopped" in text
     for secret in (KEY, "llm.example.org", "/v1", "zebrafinch", ticket(), "r" * 64):
         assert secret not in text
+
+
+def test_the_list_of_models_at_the_address_of_the_ticket(setup):
+    setup.reply = lambda _: httpx.Response(200, json={"data": [{"id": "org/model-1"}]})
+    response = setup.post(path="/models", body=b"", **{"Authorization": "Bearer other"})
+    assert response.status_code == 200
+    assert response.headers["x-relay"] == "answer"
+    assert response.headers["x-relay-status"] == "200"
+    assert response.json() == {"data": [{"id": "org/model-1"}]}
+    (request,) = setup.seen
+    assert request.method == "GET"
+    assert str(request.url) == f"{BASE}/models"
+    assert request.headers["authorization"] == f"Bearer {KEY}"
+    assert request.content == b""
+
+
+def test_a_list_counts_as_a_call_of_the_ticket(setup):
+    tickets = [GOOD] * (relay.CALLS_A_TICKET + 1)
+    assert setup.post(tickets, path="/models", body=b"").headers["x-relay"] == "calls"
+    assert len(setup.seen) == relay.CALLS_A_TICKET
+
+
+def test_a_list_needs_a_good_ticket_and_key(setup):
+    assert setup.post(ticket(key="x" * 64), path="/models", body=b"").status_code == 401
+    assert setup.post(path="/models", body=b"", key="short").status_code == 400
+    assert setup.seen == []

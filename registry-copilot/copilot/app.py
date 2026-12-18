@@ -23,6 +23,7 @@ from . import providers as catalogue
 from .cost import Ledger, now_utc, rate_for
 from .details import schema as details_schema
 from .errors import RunError
+from .models import list_models
 from .pipeline3 import make, prompt_version
 from .run import Job
 from .settings import Builtin, Settings
@@ -213,6 +214,35 @@ def create_app(
             raise BadUpload(400, "This address cannot be used.")
         way = catalogue.Relay(relay_client, relay_url, ticket)
         return catalogue.Caller(client, catalogue.CUSTOM, key, model, own_key=True, relay=way)
+
+    @app.post("/models")
+    async def models(request: Request) -> Response:
+        """The models at a person's own address, with their key. Nothing is kept."""
+        given = request.headers.get("x-copilot-key", "").encode("latin-1", "replace")
+        if not hmac.compare_digest(given, settings.shared_key.encode()):
+            return JSONResponse({"detail": "Not allowed."}, 401)
+        key = request.headers.get("x-model-key", "")
+        if not _KEY.fullmatch(key):
+            return JSONResponse({"detail": "Add your key for this provider."}, 400)
+        try:
+            data = json.loads(await request.body())
+        except (ValueError, RecursionError):
+            data = None
+        base = data.get("baseUrl") if isinstance(data, dict) else None
+        ticket = data.get("ticket") if isinstance(data, dict) else None
+        if not isinstance(base, str) or len(base) > 200:
+            return JSONResponse({"detail": "This address cannot be used."}, 400)
+        provider = catalogue.provider_for(base, known)
+        way = None
+        if provider is None:
+            if not isinstance(ticket, str) or len(ticket) > 2000:
+                return JSONResponse({"detail": "This address cannot be used."}, 400)
+            way = catalogue.Relay(relay_client, relay_url, ticket)
+        try:
+            names = await list_models(client, provider, key, way)
+        except RunError as error:
+            return JSONResponse({"detail": error.message, "code": error.code}, 502)
+        return JSONResponse({"models": names})
 
     @app.post("/extract")
     async def extract(request: Request) -> Response:

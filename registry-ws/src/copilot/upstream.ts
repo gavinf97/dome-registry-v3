@@ -81,6 +81,22 @@ const DETAILS = new Set([
   'The text is too long.',
 ]);
 
+/** Sentences of registry-copilot about a list of models. Any other text is not passed on. */
+const LIST_DETAILS = new Set([
+  'Add your key for this provider.',
+  'This address cannot be used.',
+  'The provider did not accept the key, so check it.',
+  'This address does not list its models, so type the model name instead.',
+  'The provider is busy, so wait a moment or type the model name.',
+  'The provider could not list its models, so type the model name.',
+  'The list of models is too long to read.',
+  'The provider sent a list that could not be read, so type the name.',
+  'This address could not be reached, so check it and try again later.',
+]);
+const LIST_MS = 45_000;
+const MAX_NAMES = 5000;
+const NAME = /^(?!.*(?:\/\/|\.\.))[A-Za-z0-9@](?:[A-Za-z0-9._:/@+-]{0,198}[A-Za-z0-9])?$/;
+
 /** Calls registry-copilot. No error from here holds a header, a key or a response body. */
 @Injectable()
 export class CopilotClient {
@@ -155,6 +171,39 @@ export class CopilotClient {
     }
     if (res.status !== 200 || !res.body) throw await this.refusal(res);
     return res.body;
+  }
+
+  /** The models at an address, or NotStarted with a sentence that is safe to show. */
+  async models(baseUrl: string, key: string, ticket?: string): Promise<string[]> {
+    let res: globalThis.Response;
+    try {
+      res = await fetch(new URL('/models', this.config.copilot.url), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Copilot-Key': this.config.copilot.sharedKey ?? '',
+          'X-Model-Key': key,
+        },
+        body: JSON.stringify({ baseUrl, ...(ticket ? { ticket } : {}) }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(LIST_MS),
+      });
+    } catch {
+      throw new NotStarted(503, 'Copilot is not available, please try again later.');
+    }
+    let body: { models?: unknown; detail?: unknown } = {};
+    try {
+      body = (await res.json()) as typeof body;
+    } catch {
+      body = {};
+    }
+    if (res.status === 200 && Array.isArray(body.models))
+      return body.models
+        .slice(0, MAX_NAMES)
+        .filter((m): m is string => typeof m === 'string' && NAME.test(m));
+    const known = typeof body.detail === 'string' && LIST_DETAILS.has(body.detail);
+    if (known) throw new NotStarted(res.status === 400 ? 400 : 502, body.detail as string);
+    throw new NotStarted(503, 'Copilot is not available, please try again later.');
   }
 
   private async refusal(res: globalThis.Response): Promise<NotStarted> {

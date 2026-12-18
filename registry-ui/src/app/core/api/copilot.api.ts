@@ -53,6 +53,15 @@ export class CopilotApi {
     });
   }
 
+  /** The models at the reader's own address. The key is sent once as a header and not kept. */
+  models(baseUrl: string, key: string) {
+    return this.http.post<{ models: string[] }>(
+      '/api/copilot/models',
+      { baseUrl },
+      { headers: { 'X-Model-Key': key } },
+    );
+  }
+
   /** Stops the person's run. Answers that arrived stay. */
   cancel() {
     return this.http.post<void>('/api/copilot/runs/cancel', {});
