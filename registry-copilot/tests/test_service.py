@@ -554,6 +554,7 @@ def test_keys_and_paper_text_never_appear_anywhere(service, fake):
         KEY,
         SHARED,
         "sk-default-canary-000000",
+        "ai4eosc-default-canary-000000",
         CANARY_SENTENCE,
         "zebrafinch",
         "secretpath",
@@ -594,6 +595,14 @@ def test_keys_and_paper_text_never_appear_anywhere(service, fake):
     ):
         fake.script = script
         service_out(key=KEY, **own("secretpath.example.org/zebrafinch", ticket=TICKET))
+    for script in (
+        None,
+        lambda *_: (401, {}, b"CANARY-BODY"),
+        lambda *_: (200, {}, b"CANARY-BODY not json"),
+        lambda *_: (200, {}, openai_reply("CANARY-BODY " + CANARY_SENTENCE)),
+    ):
+        fake.script = script
+        service_out(provider="default:ai4eosc", title=CANARY_SENTENCE)
     fake.script = None
     service_out(shared=KEY)
     service_out(provider=KEY)
