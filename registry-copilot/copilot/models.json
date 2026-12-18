@@ -15,6 +15,20 @@
       "peak": { "inputMiss": 0.3, "inputHit": 0.006, "output": 1.2 },
       "peakHoursUtc": [[1, 4], [6, 10]],
       "peakDays": "Monday to Friday"
+    },
+    "AI4EOSC/mistralai/Mistral-Small-3.1-24B-Instruct-2503": {
+      "unit": "USD per 1M tokens",
+      "offPeak": { "inputMiss": 0, "inputHit": 0, "output": 0 },
+      "peak": { "inputMiss": 0, "inputHit": 0, "output": 0 },
+      "peakHoursUtc": [],
+      "peakDays": "AI4EOSC has no price per token"
+    },
+    "AI4EOSC/Qwen/Qwen3-Embedding-4B": {
+      "unit": "USD per 1M tokens",
+      "offPeak": { "inputMiss": 0, "inputHit": 0, "output": 0 },
+      "peak": { "inputMiss": 0, "inputHit": 0, "output": 0 },
+      "peakHoursUtc": [],
+      "peakDays": "AI4EOSC has no price per token"
     }
   }
 }

@@ -5,6 +5,7 @@ Any other host is called by model-relay, with the ticket that registry-ws signed
 
 import asyncio
 import json
+import math
 import random
 import re
 from collections.abc import Awaitable, Callable
@@ -20,6 +21,10 @@ MODEL_ID = re.compile(r"(?!.*(?://|\.\.))[A-Za-z0-9@](?:[A-Za-z0-9._:/@+-]{0,198
 RELAY_URL = "http://model-relay:8001"
 ANTHROPIC_VERSION = "2026-10-21"
 MAX_RESPONSE = 2 * 1024 * 1024
+# A batch of vectors is longer than any answer: 32 vectors of 4,096 numbers are about 3 MB.
+MAX_VECTORS_RESPONSE = 16 * 1024 * 1024
+EMBED_BATCH = 32
+MAX_DIMENSIONS = 16_384
 CALL_SECONDS = 300
 MAX_TRIES = 3
 RETRY_STATUS = frozenset({429, 500, 502, 503, 504, 529})
@@ -80,7 +85,20 @@ KNOWN_PROVIDERS: dict[str, Provider] = {
         generic=True,
     ),
 }
-DEFAULT_PROVIDERS: dict[str, Provider] = {"deepseek": KNOWN_PROVIDERS["api.deepseek.com"]}
+# The built-in models, on the maintainer's keys, in the order they are listed. The AI4EOSC one has a
+# fixed address and the settings that its vLLM server is known to take. A reader's own AI4EOSC key
+# still uses the generic profile above.
+DEFAULT_PROVIDERS: dict[str, Provider] = {
+    "deepseek": KNOWN_PROVIDERS["api.deepseek.com"],
+    "ai4eosc": Provider(
+        "ai4eosc",
+        "AI4EOSC",
+        "openai",
+        "https://vllm.cloud.ai4eosc.eu/v1",
+        json_mode="json_object",
+        body={"temperature": 0},
+    ),
+}
 
 
 def provider_for(base_url: str, known: dict[str, Provider]) -> Provider | None:
@@ -158,6 +176,12 @@ class Completion:
     output: int
     cut_short: bool
     declined: bool
+
+
+@dataclass(frozen=True)
+class Embedded:
+    vectors: list[list[float]] = field(repr=False)
+    tokens: int
 
 
 class LostCall(Exception):
@@ -304,6 +328,38 @@ def _parse(provider: Provider, data: Any) -> Completion:
     )
 
 
+def _vectors(data: Any, count: int) -> list[list[float]]:
+    """The vectors of one batch, in the order of the texts. ValueError for any other shape."""
+    rows = data.get("data") if isinstance(data, dict) else None
+    if not isinstance(rows, list) or len(rows) != count:
+        raise ValueError
+    out: list[list[float] | None] = [None] * count
+    size = None
+    for place, row in enumerate(rows):
+        if not isinstance(row, dict):
+            raise ValueError
+        index = row.get("index", place)
+        vector = row.get("embedding")
+        if (
+            not isinstance(index, int)
+            or isinstance(index, bool)
+            or not 0 <= index < count
+            or out[index] is not None
+            or not isinstance(vector, list)
+            or not 0 < len(vector) <= MAX_DIMENSIONS
+            or len(vector) != (size or len(vector))
+        ):
+            raise ValueError
+        size = len(vector)
+        numbers = [
+            float(x) for x in vector if isinstance(x, int | float) and not isinstance(x, bool)
+        ]
+        if len(numbers) != size or not all(math.isfinite(x) for x in numbers):
+            raise ValueError
+        out[index] = numbers
+    return [v for v in out if v is not None]
+
+
 def _fault(status: int, body: bytes, own_key: bool) -> RunError:
     """Maps a status to a contract code. The provider's words are read here and never passed on."""
     words = body[:20_000].decode("utf-8", "replace").lower()
@@ -373,9 +429,10 @@ class Caller:
         own_key: bool,
         thinking: bool = False,
         relay: Relay | None = None,
+        embed_model: str | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
-        if not MODEL_ID.fullmatch(model):
+        if not MODEL_ID.fullmatch(model) or not MODEL_ID.fullmatch(embed_model or model):
             raise RunError("internal", "This model name is not valid.")
         self._http = http
         self._provider = provider
@@ -386,22 +443,61 @@ class Caller:
         self._style = Style()
         self._sleep = sleep
         self.model = model
+        self.embed_model = embed_model
 
     @property
     def relayed(self) -> bool:
         return self._relay is not None
 
     async def ask(self, call: Call) -> Completion:
-        down = RunError("provider_down", "The provider is not answering, please try again later.")
+        data = await self._post(
+            lambda style: _request(
+                self._provider, self._key, self.model, call, self._thinking, style
+            )
+        )
+        try:
+            return _parse(self._provider, json.loads(data))
+        except (ValueError, RecursionError):
+            raise LostCall(_down()) from None
+
+    async def embed(self, texts: list[str]) -> Embedded:
+        """The vectors of the texts from the embedding model, asked for in batches.
+
+        Only a built-in model has one. It is called through the proxy, as its chat model is.
+        """
+        if self._relay is not None or self.embed_model is None or self._provider.generic:
+            raise RunError("internal", "This model cannot find passages in a paper.")
+        url = f"{self._provider.base_url}/embeddings"
+        headers = {"Authorization": f"Bearer {self._key}"}
+        vectors: list[list[float]] = []
+        tokens = 0
+        for at in range(0, len(texts), EMBED_BATCH):
+            batch = texts[at : at + EMBED_BATCH]
+            body = {"model": self.embed_model, "input": batch, "encoding_format": "float"}
+            data = await self._post(lambda _, b=body: (url, headers, b), MAX_VECTORS_RESPONSE)
+            try:
+                found = json.loads(data)
+                vectors += _vectors(found, len(batch))
+            except (ValueError, TypeError, RecursionError, OverflowError):
+                raise LostCall(_down()) from None
+            usage = found.get("usage") if isinstance(found.get("usage"), dict) else {}
+            tokens += _count(usage.get("prompt_tokens")) or _count(usage.get("total_tokens"))
+        return Embedded(vectors, tokens)
+
+    async def _post(
+        self,
+        build: Callable[[Style], tuple[str, dict[str, str], dict[str, Any]]],
+        most: int = MAX_RESPONSE,
+    ) -> bytes:
+        """The body of a 200 answer. Tries again when it may, and maps faults to contract codes."""
+        down = _down()
         attempt = 1
         while True:
             wait = min(20.0, 1.5 * 2**attempt) * random.uniform(0.5, 1.0)  # noqa: S311
             style = replace(self._style)
-            url, headers, body = _request(
-                self._provider, self._key, self.model, call, self._thinking, style
-            )
+            url, headers, body = build(style)
             try:
-                status, retry_after, data = await self._send(url, headers, body)
+                status, retry_after, data = await self._send(url, headers, body, most)
             except _NotConnected as not_connected:
                 # Nothing reached the provider, so nothing was billed.
                 if attempt == MAX_TRIES:
@@ -418,10 +514,7 @@ class Caller:
             except (httpx.HTTPError, TimeoutError, _TooBig):
                 raise LostCall(_unreachable() if self._relay else down) from None
             if status == 200:
-                try:
-                    return _parse(self._provider, json.loads(data))
-                except (ValueError, RecursionError):
-                    raise LostCall(down) from None
+                return data
             if status in RETRY_STATUS and attempt < MAX_TRIES:
                 attempt += 1
                 await self._sleep(max(wait, retry_after))
@@ -440,7 +533,7 @@ class Caller:
         return self._style.next(data[:20_000].decode("utf-8", "replace").lower())
 
     async def _send(
-        self, url: str, headers: dict[str, str], body: dict[str, Any]
+        self, url: str, headers: dict[str, str], body: dict[str, Any], most: int = MAX_RESPONSE
     ) -> tuple[int, float, bytes]:
         http = self._http
         if self._relay:
@@ -454,13 +547,17 @@ class Caller:
             data = bytearray()
             async for chunk in response.aiter_bytes(65_536):
                 data += chunk
-                if len(data) > MAX_RESPONSE:
+                if len(data) > most:
                     raise _TooBig
             value, status = response.headers.get("retry-after", ""), response.status_code
             if self._relay:
                 status, value = _relayed(status, response.headers)
             retry_after = min(20.0, float(value)) if value.isascii() and value.isdecimal() else 0.0
             return status, retry_after, bytes(data)
+
+
+def _down() -> RunError:
+    return RunError("provider_down", "The provider is not answering, please try again later.")
 
 
 def _unreachable() -> RunError:

@@ -25,7 +25,7 @@ from .details import schema as details_schema
 from .errors import RunError
 from .pipeline2 import make, prompt_version
 from .run import Job
-from .settings import Settings
+from .settings import Builtin, Settings
 from .upload import MAX_BODY, BadUpload, Upload, receive
 
 log = logging.getLogger("copilot.app")
@@ -141,13 +141,13 @@ def create_app(
     *,
     http: httpx.AsyncClient | None = None,
     own: dict[str, catalogue.Provider] | None = None,
-    default: catalogue.Provider | None = None,
+    defaults: dict[str, catalogue.Provider] | None = None,
     relay_url: str = catalogue.RELAY_URL,
 ) -> FastAPI:
-    """`own`, `default` and `relay_url` exist for tests, which point them at local fakes."""
+    """`own`, `defaults` and `relay_url` exist for tests, which point them at local fakes."""
     details_schema()  # A changed schema file stops the start.
     known = own or catalogue.KNOWN_PROVIDERS
-    default_provider = default or catalogue.DEFAULT_PROVIDERS[settings.default_provider]
+    built_in = defaults or catalogue.DEFAULT_PROVIDERS
     client = http or catalogue.new_http_client()
     relay_client = catalogue.new_relay_client()
     relay = RelayWatch(relay_client, relay_url)
@@ -156,10 +156,15 @@ def create_app(
     relaying = 0
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
-    def default_available() -> bool:
-        return (
-            bool(settings.default_key) and rate_for(settings.default_model, now_utc()) is not None
-        )
+    def available(builtin: Builtin) -> bool:
+        priced = builtin.free or rate_for(builtin.model, now_utc()) is not None
+        return bool(builtin.key) and priced
+
+    def described(builtin: Builtin) -> dict[str, Any]:
+        found = {"id": builtin.id, "model": builtin.model}
+        if builtin.embed_model and builtin.pipeline == "3":
+            found["embedModel"] = builtin.embed_model
+        return {**found, "pipeline": builtin.pipeline, "available": available(builtin)}
 
     @app.exception_handler(Exception)
     async def failed(_: Request, error: Exception) -> Response:
@@ -168,27 +173,31 @@ def create_app(
 
     @app.get("/health")
     async def health() -> dict[str, Any]:
+        first = settings.builtins[0]
         return {
             "status": "ok",
-            "defaultModel": settings.default_model,
-            "defaultAvailable": default_available(),
+            "defaults": [described(b) for b in settings.builtins],
+            "defaultModel": first.model,
+            "defaultAvailable": available(first),
             "promptVersion": prompt_version(settings.pipeline),
             "relayAvailable": await relay.ready(),
         }
 
     def caller_for(request: Request, data: dict[str, Any]) -> catalogue.Caller:
-        if data["provider"] == "default":
-            if not default_available() or settings.default_key is None:
+        builtin = builtin_of(settings, data)
+        if builtin is not None:
+            if not available(builtin) or builtin.key is None:
                 raise BadUpload(503, "Copilot's own model is not available.")
-            if data.get("model") not in (None, settings.default_model):
+            if data.get("model") not in (None, builtin.model):
                 raise BadUpload(400, "Copilot's own model cannot be changed.")
             return catalogue.Caller(
                 client,
-                default_provider,
-                settings.default_key,
-                settings.default_model,
+                built_in[builtin.id],
+                builtin.key,
+                builtin.model,
                 own_key=False,
-                thinking=settings.default_thinking,
+                thinking=builtin.thinking,
+                embed_model=builtin.embed_model,
             )
         key = request.headers.get("x-model-key", "")
         if not _KEY.fullmatch(key):
@@ -254,25 +263,47 @@ def create_app(
         except BaseException:
             cleanup()
             raise
-        pipeline = upload.request.get("pipeline") or settings.pipeline
-        job = _job(upload, caller, settings, pdf_gate)
+        builtin = builtin_of(settings, upload.request)
+        chosen = builtin.pipeline if builtin else settings.pipeline
+        pipeline = upload.request.get("pipeline") or chosen
+        job = _job(upload, caller, builtin, pdf_gate)
         return EventStream(lambda emit: make(job, emit, pipeline).execute(), cleanup)
 
     return app
 
 
+def builtin_of(settings: Settings, data: dict[str, Any]) -> Builtin | None:
+    """The built-in model that a request names, or None for a reader's own model.
+
+    A built-in model that is not set up here is refused as not available.
+    """
+    provider = data["provider"]
+    if provider == "own":
+        return None
+    name = "deepseek" if provider == "default" else provider.removeprefix("default:")
+    builtin = settings.builtin(name)
+    if builtin is None:
+        raise BadUpload(503, "Copilot's own model is not available.")
+    return builtin
+
+
 def _job(
-    upload: Upload, caller: catalogue.Caller, settings: Settings, pdf_gate: asyncio.Semaphore
+    upload: Upload, caller: catalogue.Caller, builtin: Builtin | None, pdf_gate: asyncio.Semaphore
 ) -> Job:
-    priced = upload.request["provider"] == "default"
+    priced = builtin is not None
     return Job(
         caller=caller,
-        ledger=Ledger(caller.model, float(upload.request["maxCostUsd"]), priced),
+        ledger=Ledger(
+            caller.model,
+            float(upload.request["maxCostUsd"]),
+            priced,
+            free=builtin is not None and builtin.free,
+        ),
         pdf_gate=pdf_gate,
         pdfs=upload.pdfs,
         text=upload.text,
         title=upload.request.get("title"),
         task=upload.request.get("task", "answers"),
         publication=upload.request.get("publication", False),
-        thinking=priced and settings.default_thinking,
+        thinking=builtin is not None and builtin.thinking,
     )

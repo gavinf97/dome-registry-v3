@@ -25,6 +25,16 @@ def test_health(service):
     body = httpx.get(f"{service.url}/health", trust_env=False).json()
     assert body == {
         "status": "ok",
+        "defaults": [
+            {"id": "deepseek", "model": "deepseek-flash", "pipeline": "1", "available": True},
+            {
+                "id": "ai4eosc",
+                "model": "AI4EOSC/mistralai/Mistral-Small-3.1-24B-Instruct-2503",
+                "embedModel": "AI4EOSC/Qwen/Qwen3-Embedding-4B",
+                "pipeline": "3",
+                "available": True,
+            },
+        ],
         "defaultModel": "deepseek-flash",
         "defaultAvailable": True,
         "promptVersion": "ifca-e157c7b/w2",

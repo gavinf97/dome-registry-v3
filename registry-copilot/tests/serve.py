@@ -1,6 +1,8 @@
 """Runs the real service with its providers and the relay pointed at a fake one.
 
-Arguments: PORT FAKE_URL.
+Arguments: PORT FAKE_URL [PIPELINE] [BUILTINS]. PIPELINE is that of DeepSeek and of a reader's own
+model. BUILTINS is a comma list, "deepseek,ai4eosc" when left out; "ai4eosc-nokey" sets AI4EOSC up
+without its key.
 """
 
 import sys
@@ -9,21 +11,29 @@ from dataclasses import replace
 from copilot.app import create_app
 from copilot.providers import DEFAULT_PROVIDERS, KNOWN_PROVIDERS
 from copilot.server import serve
-from copilot.settings import Settings
+from copilot.settings import AI4EOSC_EMBED_MODEL, AI4EOSC_MODEL, Builtin, Settings
 
 port, fake = int(sys.argv[1]), sys.argv[2]
-settings = Settings(
-    shared_key="s" * 40,
-    default_key="sk-default-canary-000000",
-    default_provider="deepseek",
-    default_model="deepseek-flash",
-    pipeline=sys.argv[3] if len(sys.argv) > 3 else "1",
-)
+pipeline = sys.argv[3] if len(sys.argv) > 3 else "1"
+names = (sys.argv[4] if len(sys.argv) > 4 else "deepseek,ai4eosc").split(",")
+made = {
+    "deepseek": Builtin("deepseek", "sk-default-canary-000000", "deepseek-flash", pipeline),
+    "ai4eosc": Builtin(
+        "ai4eosc",
+        "ai4eosc-default-canary-000000",
+        AI4EOSC_MODEL,
+        "3",
+        embed_model=AI4EOSC_EMBED_MODEL,
+        free=True,
+    ),
+}
+made["ai4eosc-nokey"] = replace(made["ai4eosc"], key=None)
+settings = Settings(shared_key="s" * 40, builtins=tuple(made[n] for n in names), pipeline=pipeline)
 serve(
     create_app(
         settings,
         own={k: replace(p, base_url=fake) for k, p in KNOWN_PROVIDERS.items()},
-        default=replace(DEFAULT_PROVIDERS["deepseek"], base_url=fake),
+        defaults={k: replace(p, base_url=fake) for k, p in DEFAULT_PROVIDERS.items()},
         relay_url=fake,
     ),
     "127.0.0.1",

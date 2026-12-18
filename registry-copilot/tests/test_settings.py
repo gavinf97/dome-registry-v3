@@ -8,15 +8,73 @@ def folder(tmp_path, monkeypatch):
     (tmp_path / "copilot_shared_key").write_text("k" * 64 + "\n")
     (tmp_path / "deepseek_api_key").write_text("")
     monkeypatch.setenv("COPILOT_SECRETS_DIR", str(tmp_path))
+    for name in (
+        "COPILOT_BUILTINS",
+        "COPILOT_PIPELINE",
+        "COPILOT_DEFAULT_MODEL",
+        "COPILOT_DEFAULT_THINKING",
+        "COPILOT_DEFAULT_BASE_URL",
+    ):
+        monkeypatch.delenv(name, raising=False)
     return tmp_path
 
 
 def test_defaults(folder):
     s = settings.load()
-    assert s.default_model == "deepseek-flash"
-    assert s.default_key is None
-    assert s.default_thinking is False
+    assert [b.id for b in s.builtins] == ["deepseek", "ai4eosc"]
+    deepseek, ai4eosc = s.builtins
+    assert deepseek.model == "deepseek-flash"
+    assert deepseek.key is None
+    assert deepseek.thinking is False
+    assert deepseek.pipeline == "2"
+    assert deepseek.free is False
+    assert ai4eosc.model == "AI4EOSC/mistralai/Mistral-Small-3.1-24B-Instruct-2503"
+    assert ai4eosc.embed_model == "AI4EOSC/Qwen/Qwen3-Embedding-4B"
+    assert ai4eosc.pipeline == "3"
+    assert ai4eosc.free is True
+    assert s.pipeline == "1"
     assert "kkkk" not in repr(s)
+
+
+def test_each_key_comes_from_its_own_file(folder):
+    (folder / "deepseek_api_key").write_text("sk-deep-canary\n")
+    (folder / "ai4eosc_api_key").write_text("ai4-canary\n")
+    s = settings.load()
+    assert s.builtin("deepseek").key == "sk-deep-canary"
+    assert s.builtin("ai4eosc").key == "ai4-canary"
+    assert "canary" not in repr(s)
+
+
+def test_a_missing_ai4eosc_key_is_no_reason_to_stop(folder):
+    assert settings.load().builtin("ai4eosc").key is None
+
+
+def test_the_older_settings_still_set_deepseek(folder, monkeypatch):
+    monkeypatch.setenv("COPILOT_DEFAULT_MODEL", "deepseek-other")
+    monkeypatch.setenv("COPILOT_DEFAULT_THINKING", "enabled")
+    monkeypatch.setenv("COPILOT_PIPELINE", "1")
+    deepseek = settings.load().builtin("deepseek")
+    assert (deepseek.model, deepseek.thinking, deepseek.pipeline) == ("deepseek-other", True, "1")
+    monkeypatch.setenv("COPILOT_DEEPSEEK_MODEL", "deepseek-newer")
+    monkeypatch.setenv("COPILOT_DEEPSEEK_PIPELINE", "2")
+    deepseek = settings.load().builtin("deepseek")
+    assert (deepseek.model, deepseek.pipeline) == ("deepseek-newer", "2")
+
+
+def test_each_model_has_its_own_settings(folder, monkeypatch):
+    monkeypatch.setenv("COPILOT_BUILTINS", "ai4eosc")
+    monkeypatch.setenv("COPILOT_AI4EOSC_MODEL", "AI4EOSC/default")
+    monkeypatch.setenv("COPILOT_AI4EOSC_EMBED_MODEL", "AI4EOSC/default-embeddings")
+    monkeypatch.setenv("COPILOT_AI4EOSC_PIPELINE", "2")
+    s = settings.load()
+    assert [b.id for b in s.builtins] == ["ai4eosc"]
+    assert s.builtin("deepseek") is None
+    only = s.builtins[0]
+    assert (only.model, only.embed_model, only.pipeline) == (
+        "AI4EOSC/default",
+        "AI4EOSC/default-embeddings",
+        "2",
+    )
 
 
 @pytest.mark.parametrize(
@@ -24,8 +82,17 @@ def test_defaults(folder):
     [
         ("COPILOT_DEFAULT_BASE_URL", "https://evil.example.org"),
         ("COPILOT_DEFAULT_BASE_URL", "http://api.deepseek.com"),
+        ("COPILOT_DEFAULT_BASE_URL", "https://vllm.cloud.ai4eosc.eu/v1"),
         ("COPILOT_DEFAULT_MODEL", "a b"),
         ("COPILOT_DEFAULT_THINKING", "maybe"),
+        ("COPILOT_BUILTINS", "deepseek,evil"),
+        ("COPILOT_BUILTINS", "deepseek,deepseek"),
+        ("COPILOT_BUILTINS", ",,"),
+        ("COPILOT_DEEPSEEK_PIPELINE", "3"),
+        ("COPILOT_AI4EOSC_PIPELINE", "9"),
+        ("COPILOT_AI4EOSC_MODEL", "a//b"),
+        ("COPILOT_AI4EOSC_EMBED_MODEL", "x y"),
+        ("COPILOT_PIPELINE", "3"),
     ],
 )
 def test_bad_settings_stop_the_start(folder, monkeypatch, name, value):

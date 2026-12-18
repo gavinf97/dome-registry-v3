@@ -58,6 +58,7 @@ class Run:
     """Pipeline 1. Pipeline 2 changes how answers are drafted and sent."""
 
     version = prompts.PROMPT_VERSION
+    run_seconds = RUN_SECONDS
 
     def __init__(self, job: Job, emit: Emit) -> None:
         self._job = job
@@ -81,7 +82,7 @@ class Run:
         """Runs to the end. Faults become events. Only a cancel gets out."""
         beat = asyncio.create_task(self._heartbeat())
         try:
-            async with asyncio.timeout(RUN_SECONDS):
+            async with asyncio.timeout(self.run_seconds):
                 await self._steps()
         except RunError as error:
             await self._last_usage()
@@ -124,12 +125,16 @@ class Run:
         )
         for warning in self._findings.warnings:
             await self._warning(warning)
+        await self._index()
         await self._stage("checking", "Checking that the paper uses machine learning.")
         await self._check()
         await self._stage("drafting", "Drafting details." if self._details else "Drafting answers.")
         await self._progress()
         await self._draft()
         await self._emit({"type": "done", "answers": self._done})
+
+    async def _index(self) -> None:
+        """Pipelines 1 and 2 send the whole paper, so there is nothing to index."""
 
     async def _read(self) -> None:
         job = self._job
@@ -143,8 +148,8 @@ class Run:
             self._documents.append(await self._made_safe(0, [text]))
         else:
             await self._read_files()
-        title = strip_emails(hostile.tidy(clean(job.title))[0]) if job.title else None
-        self._paper = prompts.paper_block(self._documents, title, pages=self._has_pages)
+        self._title = strip_emails(hostile.tidy(clean(job.title))[0]) if job.title else None
+        self._paper = prompts.paper_block(self._documents, self._title, pages=self._has_pages)
         self._paper_tokens = estimate_tokens(self._system + self._paper)
         self._finder = QuoteFinder(self._documents)
         self._guard = hostile.Guard(self._documents, self._findings, self._system)

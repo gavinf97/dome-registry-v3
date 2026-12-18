@@ -27,6 +27,9 @@ def _rate(values: dict) -> Rate:
     return Rate(values["inputMiss"], values["inputHit"], values["output"])
 
 
+FREE = Rate(0.0, 0.0, 0.0)
+
+
 def rate_for(model: str, at: datetime) -> Rate | None:
     """The price now, or the peak price when a peak period starts within the next 10 minutes."""
     price = MODELS["prices"].get(model)
@@ -48,15 +51,23 @@ def now_utc() -> datetime:
 class Ledger:
     """Holds back the worst cost of each call before it is made, and corrects it after.
 
-    Without a known price (a reader's own key) cost is None and nothing is held back.
+    Without a known price (a reader's own key) cost is None and nothing is held back. A free model
+    (a built-in one with no price per token, whatever its id) counts tokens and costs 0.
     """
 
     def __init__(
-        self, model: str, limit_usd: float, priced: bool, clock: Callable[[], datetime] = now_utc
+        self,
+        model: str,
+        limit_usd: float,
+        priced: bool,
+        clock: Callable[[], datetime] = now_utc,
+        *,
+        free: bool = False,
     ) -> None:
         self._model = model
         self._limit = limit_usd
         self._priced = priced
+        self._free = free
         self._clock = clock
         self._held = 0.0
         self._calls = 0
@@ -77,7 +88,7 @@ class Ledger:
         return self._calls > 0
 
     def _now(self) -> Rate:
-        rate = rate_for(self._model, self._clock())
+        rate = FREE if self._free else rate_for(self._model, self._clock())
         if rate is None:
             raise RunError("cost_cap", "The cost of this model is not known, so it was not used.")
         return rate
@@ -87,8 +98,11 @@ class Ledger:
         if not self._priced:
             return wanted, 0.0
         rate = self._now()
-        left = self._limit - self.spent - self._held
-        afford = int((left - rate.cost(input_tokens, 0, 0)) * 1_000_000 / rate.output)
+        left = self._limit - self.spent - self._held - rate.cost(input_tokens, 0, 0)
+        if rate.output > 0:
+            afford = int(left * 1_000_000 / rate.output)
+        else:
+            afford = wanted if left >= 0 else 0
         if afford < least:
             raise RunError("cost_cap", "This run reached its cost limit, so it stopped early.")
         tokens = min(wanted, afford)

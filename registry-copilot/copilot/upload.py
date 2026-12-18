@@ -12,7 +12,7 @@ from python_multipart.multipart import MultipartParser, parse_options_header
 
 from . import address
 from .pdf import has_magic
-from .providers import MODEL_ID
+from .providers import DEFAULT_PROVIDERS, MODEL_ID
 
 MAX_FILE = 20 * 1024 * 1024
 MAX_TEXT = 4 * 1024 * 1024
@@ -24,6 +24,8 @@ MAX_BODY = MAX_TOTAL + MAX_TEXT + 1024 * 1024
 UPLOAD_SECONDS = 120
 TASKS = ("answers", "details")
 PIPELINES = ("1", "2")
+# "default" alone is still read as DeepSeek, the one built-in model there was before.
+PROVIDERS = ("own", "default", *(f"default:{name}" for name in DEFAULT_PROVIDERS))
 _FIELDS = {"runId", "task", "provider", "model", "title", "maxCostUsd", "pipeline", "publication"}
 _FIELDS |= {"baseUrl", "ticket"}
 _TICKET = re.compile(r"[A-Za-z0-9_-]{1,1000}\.[A-Za-z0-9_-]{43}")
@@ -155,7 +157,7 @@ def _check_request(raw: bytes | None) -> dict[str, Any]:
         or data.get("task", "answers") not in TASKS
         or not isinstance(data.get("publication", False), bool)
         or data.get("pipeline") not in (None, *PIPELINES)
-        or data.get("provider") not in ("default", "own")
+        or data.get("provider") not in PROVIDERS
         or (base is None) == own
         or (own and (not isinstance(base, str) or address.parse(base) is None))
         or (ticket is not None and not (own and isinstance(ticket, str)))
