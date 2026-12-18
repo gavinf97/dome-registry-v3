@@ -23,7 +23,7 @@ from . import providers as catalogue
 from .cost import Ledger, now_utc, rate_for
 from .details import schema as details_schema
 from .errors import RunError
-from .pipeline2 import make, prompt_version
+from .pipeline3 import make, prompt_version
 from .run import Job
 from .settings import Builtin, Settings
 from .upload import MAX_BODY, BadUpload, Upload, receive

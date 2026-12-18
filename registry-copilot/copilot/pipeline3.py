@@ -1,0 +1,456 @@
+"""Pipeline 3: the AI4EOSC model reads the paper in passages, after the DOME Copilot paper.
+
+The passages are indexed with the embedding model. One call writes a card of the paper's own work,
+and is also the machine learning check. Each of the 21 fields then gets its ten closest passages,
+the card and one call. A last call reads the card and all answers together.
+
+In that last call the model only proposes, and this code decides. An answer is emptied when its
+quote is not in the paper, when it names a model that the card lists as only used or cited and
+not the paper's own, or when all of its content is in another answer. A trim keeps the answer's
+verified quote and only words that are already in the answer or the quote. Nothing is written
+from nothing.
+"""
+
+import asyncio
+import json
+import logging
+from collections import Counter
+from dataclasses import dataclass
+from typing import Any
+
+from . import hostile, parse, pipeline2, prompts3, retrieve
+from .cost import estimate_tokens
+from .errors import RunError
+from .fields import NULL_TEXT, PATHS
+from .pipeline2 import Run2
+from .providers import LostCall
+from .run import Run
+from .textutil import fold
+
+log = logging.getLogger("copilot.run")
+
+RUN_SECONDS = 600
+PARALLEL_FIELDS = 3
+CARD_TOKENS = 1_500
+LEAST_CARD = 500
+FIELD_TOKENS = 2_000
+LEAST_FIELD = 600
+REVIEW_TOKENS = 4_000
+LEAST_REVIEW = 1_500
+# The card reads the first pages and the passages closest to a few questions about the work.
+CARD_FRONT = 12_000
+CARD_PASSAGES = 24_000
+CARD_TOP = 3
+# The last call reads the start of the paper, the card and the answers, and no passages.
+REVIEW_FRONT = 4_000
+MAX_TEXT = 400
+MAX_NAMES = 12
+MAX_NAME = 160
+MAX_DECISIONS = 2 * len(PATHS)
+# Shorter content is too common to call repeated.
+LEAST_REPEATED = 20
+LEAST_NAME = 3
+MAX_LABEL = 60
+
+
+@dataclass(frozen=True)
+class Card:
+    """The paper's own work, as the model read it. It never reaches registry-ws."""
+
+    is_ml: bool
+    reason: str
+    task: str = ""
+    own_models: tuple[str, ...] = ()
+    data: str = ""
+    evaluation: str = ""
+    used_only: tuple[tuple[str, str], ...] = ()
+
+    def text(self) -> str:
+        return json.dumps(
+            {
+                "task": self.task,
+                "ownModels": list(self.own_models),
+                "data": self.data,
+                "evaluation": self.evaluation,
+                "usedOrCitedOnly": [{"name": n, "use": u} for n, u in self.used_only],
+            },
+            ensure_ascii=False,
+            indent=0,
+        )
+
+
+@dataclass(frozen=True)
+class Decision:
+    path: str
+    action: str
+    kind: str
+    value: str
+    reason: str
+
+
+def _short(value: Any, most: int = MAX_TEXT) -> str:
+    return " ".join(parse.plain(value).split())[:most]
+
+
+def read_card(text: str) -> tuple[Card, dict[str, Any]]:
+    """The card and the publication details proposed with it. Odd parts are left empty."""
+    is_ml, reason = parse.gate(text)
+    data = parse.load_object(text)
+    given = data.get("ownModels")
+    own = [_short(n, MAX_NAME) for n in given[:MAX_NAMES]] if isinstance(given, list) else []
+    used: list[tuple[str, str]] = []
+    given = data.get("usedOrCitedOnly")
+    for item in given[:MAX_NAMES] if isinstance(given, list) else []:
+        if isinstance(item, str):
+            item = {"name": item}
+        if isinstance(item, dict) and (name := _short(item.get("name"), MAX_NAME)):
+            used.append((name, _short(item.get("use"), MAX_NAME)))
+    card = Card(
+        is_ml,
+        reason,
+        _short(data.get("task")),
+        tuple(n for n in own if n),
+        _short(data.get("data")),
+        _short(data.get("evaluation")),
+        tuple(used),
+    )
+    proposed = data.get("publication")
+    return card, proposed if isinstance(proposed, dict) else {}
+
+
+def read_field(text: str, path: str) -> parse.Answer:
+    data = parse.load_object(text)
+    inner = data.get("answers")
+    source = inner if isinstance(inner, dict) else data
+    item = source.get(path)
+    if item is None and "value" in source:
+        item = source
+    if isinstance(item, str):
+        item = {"value": item}
+    if not isinstance(item, dict):
+        raise parse.BadOutput
+    return parse.answer(path, item)
+
+
+def read_review(text: str) -> list[Decision]:
+    """Keeps only known paths, actions and kinds. Each path is decided once."""
+    data = parse.load_object(text)
+    items = data.get("decisions")
+    if not isinstance(items, list):
+        raise parse.BadOutput
+    seen: set[str] = set()
+    out: list[Decision] = []
+    for item in items[:MAX_DECISIONS]:
+        if not isinstance(item, dict):
+            continue
+        path, action, kind = item.get("path"), item.get("action"), item.get("kind")
+        if (
+            path not in PATHS
+            or path in seen
+            or action not in prompts3.ACTIONS
+            or kind not in prompts3.KINDS
+        ):
+            continue
+        seen.add(path)
+        if action != "keep":
+            reason = _short(item.get("reason"), pipeline2.MAX_REASON)
+            out.append(Decision(path, action, kind, parse.plain(item.get("value")), reason))
+    return out
+
+
+def _names(names: Any) -> list[str]:
+    folded = (fold(n).lower() for n in names)
+    return [n for n in folded if len(n) >= LEAST_NAME]
+
+
+def _content(value: str) -> str:
+    """The value without its labels, folded, so that the same content can be compared."""
+    out = []
+    for line in value.split("\n"):
+        line = line.strip().removeprefix("- ").strip()
+        head, colon, rest = line.partition(": ")
+        if colon and len(head) <= MAX_LABEL and "//" not in head:
+            line = rest
+        out.append(fold(line).lower())
+    return "".join(out)
+
+
+class Run3(Run2):
+    """Passages, a card, one call a field, and a last call over all the answers."""
+
+    version = prompts3.PROMPT_VERSION
+    run_seconds = RUN_SECONDS
+
+    def __init__(self, *args: Any) -> None:
+        super().__init__(*args)
+        self._card = Card(False, "")
+        self._card_vectors: list[list[float]] | None = None
+        self._by_meaning = False
+
+    async def _index(self) -> None:
+        await self._stage("indexing", "Finding the passages of the paper.")
+        self._passages = retrieve.Index(self._documents, numbered=self._has_pages)
+        texts = [self._passages.text(p) for p in self._passages.passages]
+        questions = [prompts3.query(q) for q in prompts3.CARD_QUERIES]
+        vectors = await self._embed(texts + questions)
+        if vectors is not None:
+            self._passages.add_vectors(vectors[: len(texts)])
+            self._card_vectors = vectors[len(texts) :]
+            self._by_meaning = True
+
+    async def _embed(self, texts: list[str]) -> list[list[float]] | None:
+        """The vectors, or None when the embedding model failed and words alone must do."""
+        job = self._job
+        _, held = job.ledger.hold(sum(estimate_tokens(t) for t in texts), 0, 0)
+        try:
+            found = await job.caller.embed(texts)
+        except LostCall as lost:
+            job.ledger.lost(held)
+            await self._usage()
+            error = lost.error
+        except RunError as refused:
+            job.ledger.release(held)
+            error = refused
+        except asyncio.CancelledError:
+            job.ledger.lost(held)
+            raise
+        else:
+            job.ledger.settle(held, found.tokens, 0, 0)
+            await self._usage()
+            return found.vectors
+        if error.code not in ("internal", "provider_down"):
+            raise error
+        log.info("embedding failed with %s", error.code)
+        note = "The passages were found by their words alone, because the embedding model "
+        note += "did not answer."
+        await self._error(RunError(error.code, note), fatal=False)
+        self._by_meaning = False
+        return None
+
+    def _front(self, most: int) -> str:
+        """The first pages of the paper, up to `most` characters, with their markers."""
+        lines, size = ["[Document 0: the paper]"], 0
+        for number, page in enumerate(self._documents[0] if self._documents else [], 1):
+            if size >= most:
+                break
+            if self._has_pages:
+                lines.append(f"[Page {number}]")
+            lines.append(page[: most - size])
+            size += len(page)
+        return "\n".join(lines)
+
+    def _card_paper(self) -> str:
+        vectors = self._card_vectors or [None] * len(prompts3.CARD_QUERIES)
+        found = [
+            passage
+            for question, vector in zip(prompts3.CARD_QUERIES, vectors, strict=True)
+            for passage in self._passages.search(question, vector, CARD_TOP)
+        ]
+        text = f"{self._front(CARD_FRONT)}\n\n"
+        text += self._passages.render(retrieve.merge(found), CARD_PASSAGES)
+        return prompts3.passages_block(text, self._title)
+
+    async def _ask_gate(self) -> tuple[bool, str]:
+        publication = self._job.publication
+        card, proposed = await self._ask_json(
+            prompts3.card_task(publication),
+            prompts3.card_schema(publication),
+            CARD_TOKENS,
+            LEAST_CARD,
+            read_card,
+            self._card_paper(),
+        )
+        self._card = self._safe(card)
+        if publication:
+            await self._publish(proposed)
+        return card.is_ml, card.reason
+
+    def _safe(self, card: Card) -> Card:
+        """The card goes into every later call, so nothing in it may give orders or links."""
+
+        def keep(text: str) -> str:
+            return "" if self._guard.refuses(text, None) else self._guard.links(text)
+
+        return Card(
+            card.is_ml,
+            card.reason,
+            keep(card.task),
+            tuple(n for n in map(keep, card.own_models) if n),
+            keep(card.data),
+            keep(card.evaluation),
+            tuple((keep(n), keep(u)) for n, u in card.used_only if keep(n)),
+        )
+
+    async def _draft(self) -> None:
+        try:
+            await self._draft_fields()
+        except RunError:
+            # What was drafted before the fault is still of use.
+            await self._send_all([])
+            raise
+        self._blank_same_text()
+        reviews = await self._review()
+        await self._send_all(reviews)
+
+    def _query(self, path: str) -> str:
+        own = "; ".join(self._card.own_models)
+        query = prompts3.field_query(path)
+        return f"{query} The paper's own model: {own}" if own else query
+
+    async def _draft_fields(self) -> None:
+        queries = [self._query(p) for p in PATHS]
+        vectors: list[list[float] | None] = [None] * len(PATHS)
+        if self._by_meaning:
+            found = await self._embed([prompts3.query(q) for q in queries])
+            vectors = list(found) if found is not None else vectors
+        slots = asyncio.Semaphore(PARALLEL_FIELDS)
+        failed: list[RunError] = []
+        first: RunError | None = None
+        try:
+            async with asyncio.TaskGroup() as group:
+                for path, query, vector in zip(PATHS, queries, vectors, strict=True):
+                    group.create_task(self._field(path, query, vector, slots, failed))
+        except* RunError as faults:
+            first = next(e for e in faults.exceptions if isinstance(e, RunError))
+        if first is not None:
+            raise first
+        if failed:
+            fields = "field has" if len(failed) == 1 else "fields have"
+            note = f"{len(failed)} {fields} no draft. {failed[0].message}"
+            await self._error(RunError(failed[0].code, note), fatal=False)
+
+    async def _field(
+        self,
+        path: str,
+        query: str,
+        vector: list[float] | None,
+        slots: asyncio.Semaphore,
+        failed: list[RunError],
+    ) -> None:
+        async with slots:
+            found = self._passages.search(query, vector)
+            paper = prompts3.passages_block(self._passages.render(found), self._title)
+            try:
+                answer = await self._ask_json(
+                    prompts3.field_task(path, self._card.text()),
+                    prompts3.field_schema(path),
+                    FIELD_TOKENS,
+                    LEAST_FIELD,
+                    lambda text: read_field(text, path),
+                    paper,
+                )
+            except RunError as error:
+                if error.code not in ("internal", "cost_cap"):
+                    raise
+                failed.append(error)
+            else:
+                self._drafts[path] = await self._checked(answer)
+        self._handled += 1
+        await self._progress()
+
+    def _blank_same_text(self) -> None:
+        """The same long text in several fields is a sign of a paper that gives orders."""
+        values = [a.value for a in self._drafts.values() if a.value != NULL_TEXT]
+        if not hostile.one_text_everywhere(values):
+            return
+        counts = Counter(fold(v).lower() for v in values)
+        for path, answer in list(self._drafts.items()):
+            if counts[fold(answer.value).lower()] >= hostile.SAME_TEXT:
+                self._drafts[path] = parse.Answer(path, NULL_TEXT, None, None, 0)
+        log.info("the same text in several fields was made blank")
+
+    async def _review(self) -> list[dict[str, Any]]:
+        """Changes the drafts and returns what the person is told."""
+        rows = [
+            {
+                "path": a.path,
+                "value": a.value,
+                "quote": a.quote or "",
+                "quoteFound": self._find(a) is not None,
+            }
+            for a in (self._drafts[p] for p in PATHS if p in self._drafts)
+            if a.value != NULL_TEXT
+        ]
+        if not rows:
+            return []
+        await self._stage("reviewing", "Checking the answers against each other.")
+        try:
+            decisions = await self._ask_json(
+                prompts3.review_task(self._card.text(), rows),
+                prompts3.review_schema(),
+                REVIEW_TOKENS,
+                LEAST_REVIEW,
+                read_review,
+                prompts3.passages_block(self._front(REVIEW_FRONT), self._title),
+            )
+        except RunError as error:
+            note = f"The final check was not made. {error.message}"
+            await self._error(RunError(error.code, note), fatal=False)
+            return []
+        return [said for decision in decisions if (said := self._decide(decision))]
+
+    def _decide(self, decision: Decision) -> dict[str, Any] | None:
+        """Uses the decision or not. None when there was no answer to decide on."""
+        path = decision.path
+        old = self._drafts.get(path)
+        if old is None or old.value == NULL_TEXT:
+            return None
+        if decision.action == "clear":
+            use = (
+                self._find(old) is None
+                or (decision.kind == "other_model" and self._about_other(old))
+                or (decision.kind == "repeated" and self._repeated(old))
+            )
+            if use:
+                self._drafts[path] = parse.Answer(path, NULL_TEXT, None, None, 0)
+        else:
+            trimmed = self._trimmed(old, decision.value)
+            use = trimmed is not None
+            if trimmed is not None:
+                self._drafts[path] = trimmed
+        return self._told(decision.kind, (path,), decision.reason, use)
+
+    def _about_other(self, answer: parse.Answer) -> bool:
+        """True when the answer names a model the paper only uses or cites, and not its own."""
+        said = fold(f"{answer.value} {answer.quote or ''}").lower()
+        value = fold(answer.value).lower()
+        others = _names(n for n, _ in self._card.used_only)
+        own = _names(self._card.own_models)
+        return any(n in said for n in others) and not any(n in value for n in own)
+
+    def _repeated(self, answer: parse.Answer) -> bool:
+        """True when all the content of the answer is in another answer too."""
+        mine = _content(answer.value)
+        if len(mine) < LEAST_REPEATED:
+            return False
+        return any(
+            mine in _content(other.value)
+            for other in self._drafts.values()
+            if other.path != answer.path and other.value != NULL_TEXT
+        )
+
+    def _trimmed(self, old: parse.Answer, value: str) -> parse.Answer | None:
+        """The shorter answer, made only of the answer's own words or its verified quote."""
+        if not old.quote or self._find(old) is None:
+            return None
+        if not value or parse.says_nothing(value) or len(fold(value)) >= len(fold(old.value)):
+            return None
+        have = (fold(old.value).lower(), fold(old.quote).lower())
+        for line in value.split("\n"):
+            part = fold(line.strip().removeprefix("- ")).lower()
+            if part and not any(part in text for text in have):
+                return None
+        if self._guard.refuses(value, old.quote):
+            return None
+        return parse.Answer(old.path, self._guard.links(value), *parse.place_of(old))
+
+
+def make(job: Any, emit: Any, pipeline: str) -> Run:
+    # The details have their own words and read the whole paper in every pipeline.
+    if pipeline == "3" and job.task != "details":
+        return Run3(job, emit)
+    return pipeline2.make(job, emit, pipeline)
+
+
+def prompt_version(pipeline: str) -> str:
+    return prompts3.PROMPT_VERSION if pipeline == "3" else pipeline2.prompt_version(pipeline)

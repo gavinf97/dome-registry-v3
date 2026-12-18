@@ -1,6 +1,8 @@
 """A local stand-in for a model provider. It records requests and answers from a script."""
 
+import hashlib
 import json
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -11,6 +13,24 @@ from copilot.details import schema as details_schema
 from copilot.fields import NULL_TEXT, SECTIONS
 
 GATE = {"isMachineLearning": True, "reason": "It trains a random forest."}
+DIMENSIONS = 64
+
+
+def vector(text: str) -> list[float]:
+    """A bag of words hashed into a few numbers, so that texts with the same words are close."""
+    out = [0.0] * DIMENSIONS
+    for word in re.findall(r"\w+", text.lower()):
+        out[int(hashlib.sha256(word.encode()).hexdigest()[:8], 16) % DIMENSIONS] += 1.0
+    return out
+
+
+def embeddings_reply(texts: list[str]) -> bytes:
+    rows = [
+        {"object": "embedding", "index": i, "embedding": vector(t)} for i, t in enumerate(texts)
+    ]
+    # In reverse, because a provider may return them in any order with their index.
+    usage = {"prompt_tokens": 10 * len(texts), "total_tokens": 10 * len(texts)}
+    return json.dumps({"object": "list", "data": rows[::-1], "usage": usage}).encode()
 
 
 def section_of(task: str) -> str | None:
@@ -158,11 +178,19 @@ class FakeProvider:
 
     def text_for(self, entry: dict[str, Any]) -> str:
         task = self.task(entry)
+        if '{"decisions"' in task:
+            return json.dumps({"decisions": []})
         section = section_of(task)
         make = good_details if '"details"' in task else good_answers
         return json.dumps(make(section) if section else GATE)
 
     def default(self, entry: dict[str, Any]) -> Reply:
+        if entry["path"].endswith("/embeddings"):
+            return (
+                200,
+                {"content-type": "application/json"},
+                embeddings_reply(entry["body"]["input"]),
+            )
         make = anthropic_reply if entry["path"].endswith("/messages") else openai_reply
         return 200, {"content-type": "application/json"}, make(self.text_for(entry))
 
