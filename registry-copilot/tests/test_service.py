@@ -37,7 +37,7 @@ def test_health(service):
         ],
         "defaultModel": "deepseek-flash",
         "defaultAvailable": True,
-        "promptVersion": "ifca-e157c7b/w2",
+        "promptVersion": "ifca-e157c7b/w3",
         "relayAvailable": False,
     }
 
@@ -192,7 +192,8 @@ def test_not_machine_learning(service, fake):
     assert len(fake.requests) == 1
 
 
-def test_blank_output_is_asked_once_more(service, fake):
+def test_blank_output_is_asked_again_after_a_wait(service, fake):
+    # A blank reply means a busy provider, so the same task is asked again after a wait.
     blank_once = set()
 
     def script(entry, _):
@@ -200,7 +201,6 @@ def test_blank_output_is_asked_once_more(service, fake):
         if section not in blank_once:
             blank_once.add(section)
             return 200, {}, openai_reply("    ")
-        assert "json" in fake.task(entry).splitlines()[-1]
         return None
 
     fake.script = script
@@ -258,7 +258,7 @@ def test_a_call_that_is_cut_off_counts_in_full(service, fake):
 def test_a_details_run(service, fake):
     events = service.run(task="details")
     assert [e["stage"] for e in of(events, "stage")] == ["reading", "checking", "drafting"]
-    assert of(events, "started")[0]["promptVersion"] == "ifca-e157c7b/w2"
+    assert of(events, "started")[0]["promptVersion"] == "ifca-e157c7b/w3"
     assert of(events, "answer") == []
     found = {f"{e['path']}/{e['key']}": e for e in of(events, "detail")}
     for e in found.values():
@@ -320,7 +320,8 @@ def test_details_keep_the_gate_the_cost_limit_and_the_retry(service, fake):
     events = service.run(task="details")
     assert [e["fatal"] for e in of(events, "error")] == [False]
     assert "Model section" in of(events, "error")[0]["message"]
-    assert len(fake.requests) - before == 6
+    # The check, three sections, and the model section asked once and after each of 3 waits.
+    assert len(fake.requests) - before == 8
     assert not any(e["path"].startswith("model/") for e in of(events, "detail"))
 
 
@@ -497,7 +498,7 @@ def test_only_so_many_runs_at_once(service, fake):
     fake.delay = 1.5
     clients, streams = [], []
     try:
-        for _ in range(2):
+        for _ in range(3):
             client = httpx.Client(trust_env=False, timeout=30)
             request = client.build_request(
                 "POST",

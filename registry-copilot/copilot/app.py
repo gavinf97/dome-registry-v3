@@ -283,7 +283,8 @@ def create_app(
             caller = caller_for(request, upload.request)
             # A slow host that a person typed must leave room for the other models.
             if caller.relayed:
-                if relaying >= max(1, settings.max_runs - 1):
+                # One place stays for an AI4EOSC run waiting in line, one for another model.
+                if relaying >= max(1, settings.max_runs - 2):
                     raise BadUpload(503, "Copilot is busy, please try again in a few minutes.")
                 relaying += 1
                 relayed = True
