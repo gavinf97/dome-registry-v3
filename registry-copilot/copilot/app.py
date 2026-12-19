@@ -31,6 +31,9 @@ from .upload import MAX_BODY, BadUpload, Upload, receive
 
 log = logging.getLogger("copilot.app")
 RELAY_SECONDS = 10
+# A run in line says so this often, so the caller knows it is still there.
+LINE_SECONDS = 15
+IN_LINE = "Waiting for another run on this model to finish, yours starts next."
 RELAY_WAIT = 1.5
 _KEY = re.compile(r"[\x21-\x7e]{8,512}")
 
@@ -153,6 +156,9 @@ def create_app(
     relay_client = catalogue.new_relay_client()
     relay = RelayWatch(relay_client, relay_url)
     pdf_gate = asyncio.Semaphore(1)
+    # A model that takes one run at a time has a line: runs wait in it, and one more is refused.
+    lanes = {b.id: asyncio.Semaphore(b.at_once) for b in settings.builtins if b.at_once}
+    waiting = dict.fromkeys(lanes, 0)
     running = 0
     relaying = 0
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -297,7 +303,34 @@ def create_app(
         chosen = builtin.pipeline if builtin else settings.pipeline
         pipeline = upload.request.get("pipeline") or chosen
         job = _job(upload, caller, builtin, pdf_gate)
-        return EventStream(lambda emit: make(job, emit, pipeline).execute(), cleanup)
+        lane = lanes.get(builtin.id) if builtin else None
+        if lane is None:
+            return EventStream(lambda emit: make(job, emit, pipeline).execute(), cleanup)
+        name = builtin.id if builtin else ""
+        if lane.locked() and waiting[name] >= 1:
+            cleanup()
+            return JSONResponse(
+                {"detail": "Copilot is busy, please try again in a few minutes."}, 503
+            )
+
+        async def in_line(emit: Callable[[dict[str, Any]], Any]) -> None:
+            waiting[name] += 1
+            try:
+                while lane.locked():
+                    await emit({"type": "stage", "stage": "reading", "message": IN_LINE})
+                    with contextlib.suppress(TimeoutError):
+                        await asyncio.wait_for(lane.acquire(), LINE_SECONDS)
+                        break
+                else:
+                    await lane.acquire()
+            finally:
+                waiting[name] -= 1
+            try:
+                await make(job, emit, pipeline).execute()
+            finally:
+                lane.release()
+
+        return EventStream(in_line, cleanup)
 
     return app
 

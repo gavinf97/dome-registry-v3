@@ -25,13 +25,16 @@ class Builtin:
     thinking: bool = False
     # No price per token, so the run counts tokens and costs nothing, whatever the model id.
     free: bool = False
+    # Runs of this model at the same time, others wait in line. 0 for no limit of its own.
+    at_once: int = 0
 
 
 @dataclass(frozen=True)
 class Settings:
     shared_key: str = field(repr=False)
     builtins: tuple[Builtin, ...]
-    max_runs: int = 2
+    # One AI4EOSC run, one waiting for it, and one on another model.
+    max_runs: int = 3
     # The pipeline of a reader's own model.
     pipeline: str = "1"
 
@@ -96,6 +99,8 @@ def _ai4eosc() -> Builtin:
         embed_model=_model(("COPILOT_AI4EOSC_EMBED_MODEL",), AI4EOSC_EMBED_MODEL),
         pipeline=_pipeline(("COPILOT_AI4EOSC_PIPELINE",), "3", ("1", "2", "3")),
         free=True,
+        # Under load AI4EOSC sends blank replies and fields are lost (December 2026).
+        at_once=1,
     )
 
 
