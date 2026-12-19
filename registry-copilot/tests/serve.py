@@ -8,10 +8,15 @@ without its key.
 import sys
 from dataclasses import replace
 
+from copilot import pipeline3, run
 from copilot.app import create_app
 from copilot.providers import DEFAULT_PROVIDERS, KNOWN_PROVIDERS
 from copilot.server import serve
 from copilot.settings import AI4EOSC_EMBED_MODEL, AI4EOSC_MODEL, Builtin, Settings
+
+# The waits after a blank reply or a provider that is down are cut short, so tests stay quick.
+run.BUSY_WAITS = (0.05, 0.05, 0.05)
+pipeline3.DOWN_WAITS = (0.05, 0.05, 0.05)
 
 port, fake = int(sys.argv[1]), sys.argv[2]
 pipeline = sys.argv[3] if len(sys.argv) > 3 else "1"
@@ -25,6 +30,7 @@ made = {
         "3",
         embed_model=AI4EOSC_EMBED_MODEL,
         free=True,
+        at_once=1,
     ),
 }
 made["ai4eosc-nokey"] = replace(made["ai4eosc"], key=None)

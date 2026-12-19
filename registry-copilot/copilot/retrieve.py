@@ -255,6 +255,9 @@ class Index:
                 chosen.append(i)
             if len(chosen) >= most:
                 break
+        if not chosen:
+            # Not even one fits: the best one is read, and render cuts it to the room.
+            return self.search(query, vector, 1)
         return merge([self.passages[j] for j in chosen])
 
     def render(self, found: list[Passage], most: int | None = None) -> str:
