@@ -40,7 +40,7 @@ One JSON object on each line, `application/x-ndjson`. `registry-ws` passes these
 
 Rules
 
-- `value` is plain text for one schema field. When the paper says nothing, `value` is `Not enough information is available`, `quote` is null and `quoteVerified` is false.
+- `value` is Markdown for one schema field: one bullet for each item with a bold label, and its entries on nested bullets. The model sends it as a list of lines, which the service joins with line breaks. When the paper says nothing, `value` is `Not enough information is available`, `quote` is null and `quoteVerified` is false.
 - `quoteVerified` is true only when the quote is found in the extracted text after white space, hyphen and ligature folding.
 - Messages are plain sentences. They never include provider response bodies, keys or paper text.
 
@@ -52,7 +52,7 @@ A paper is never trusted. Before any model call the service leaves out text that
 
 Each built-in model has its own pipeline. DeepSeek uses 2 and AI4EOSC uses 3. `COPILOT_PIPELINE` is `1` or `2` and sets the pipeline of a reader's own model. Compose sets 2. Pipeline 1 sends each section's answers as they come. Pipeline 2 drafts, compares all 21 answers with the paper in one more call, and then sends them. The model only proposes: a change is used when its quote is in the paper, or when it empties an answer whose own quote is not. If that call fails, the drafts are sent with an `error` that is not fatal. A details run is the same in all three.
 
-Pipeline 3 is the AI4EOSC model, after the method of the DOME Copilot paper (decision 0010). It cuts the text into passages and indexes them with an embedding model. During `indexing` no passage leaves the service except to the embedding model. One call writes a short card of the paper's own task, model, data and evaluation, and of the models it only uses or cites. Each of the 21 fields then gets the ten passages closest to its question, the card, and one call, with `progress` after each. A last call reads the card and all 21 answers together, as in pipeline 2, and may also empty an answer about a model that is not the paper's own (`other_model`). Passages, vectors and the card are kept only in memory and never sent to `registry-ws`. `promptVersion` in `started` says which words were used.
+Pipeline 3 is the AI4EOSC model, after the method of the DOME Copilot paper (decision 0010). It cuts the text into passages and indexes them with an embedding model. During `indexing` no passage leaves the service except to the embedding model. One call writes a short card of the paper's own task, model, data and evaluation, and of the models it only uses or cites. Each of the 21 fields then gets the passages closest to its question that fit in the call, best first and at most eight, the card, and one call, with `progress` after each. There is no last call over all the answers and no `reviewing` stage: on AI4EOSC it emptied right answers (study of December 2026). AI4EOSC takes one run at a time; a run that waits says so in a `stage` event of `reading` every 15 seconds. Passages, vectors and the card are kept only in memory and never sent to `registry-ws`. `promptVersion` in `started` says which words were used.
 
 ## Second step: details
 
