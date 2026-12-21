@@ -78,12 +78,57 @@ The development computer crashes. Commit each small working step. `scripts/check
 
 The development computer has 15 GB of memory, and it has frozen when builds ran together. Run every build, test, lint, type check and browser through `scripts/heavy.sh`, which takes one at a time under a limit. Run tests with few workers: Jest `--runInBand`, Playwright `--workers=1`. Do not start the Docker stack or `ng serve` while other lanes work, and stop what you started.
 
+## Skills and checks
+
+Upkeep tasks are written as skills in `.claude/skills/<name>/SKILL.md`. Read the file and follow its steps when a task matches. Stop where a step says to ask.
+
+| Skill | Use for |
+|---|---|
+| `add-field-or-page` | Adding or changing an API field, a detail or a page |
+| `copilot-eval` | Measuring how well Copilot drafts answers against checked entries |
+| `db-clone` | Copying a Registry database into the test database, after approval |
+| `db-migrate` | Turning the raw copy into v3 entries and verifying it |
+| `deploy` | Redeploying the OVHcloud preview, only when the maintainer says deploy |
+| `journals-refresh` | Rebuilding and reviewing the fixed journal list |
+| `live-check` | Health of the live preview sites: status, headers, CORS and certificate |
+| `prompts-sync` | Changing a Copilot prompt and keeping both repositories and both sites in step |
+| `release` | Preparing a version tag, without deploying |
+| `run-local` | Starting, checking and stopping the local stack |
+| `schema-sync` | Checking or updating the pinned DOME schema |
+| `security-check` | Checking a change for security faults before merge |
+| `ui-review` | Reviewing pages for design, reading flow and accessibility |
+| `write-copy` | Writing or editing any text people read |
+| `zenodo-archive` | Exporting the Registry and keeping its Zenodo copy up to date |
+
+Two scripts do the same checks without an agent, and a person can run them by hand. Both read only.
+
+- `scripts/prompts-check.sh` compares the Copilot prompts here with DOME Copilot: the files, the versions and the tags. `--remote` asks GitHub for the tags, and `--live` compares with the live Registry. `COPILOT_REPO` names the other repository.
+- `scripts/live-check.sh` checks the two preview sites: status, redirect, headers, CORS and certificate. `REGISTRY_URL` and `COPILOT_URL` name the sites.
+
+### Keep skills and checks current
+
+A skill or check that describes an old flow is worse than none, because an agent will follow it. Any change that touches a flow below updates the matching skill or script in the same pull request, and says so in the report. If the other repository needs the same change, say so too.
+
+| If you change | Update |
+|---|---|
+| `dome-ovh-deploy` (`deploy.sh`, `Caddyfile`, `compose.yaml`), site addresses, health routes | `deploy`, `live-check`, `scripts/live-check.sh` |
+| Copilot prompt files, `version.json`, the versions tool, mode names, tag format, `/api/copilot/modes` | `prompts-sync`, `scripts/prompts-check.sh`, and `prompts-sync` in DOME Copilot |
+| CORS, security headers, sign-in callback or search blocking | `live-check`, `scripts/live-check.sh`, `security-check` |
+| `tools/clone`, `tools/migrate`, `tools/archive`, the schema pin, the journal list | `db-clone`, `db-migrate`, `zenodo-archive`, `schema-sync`, `journals-refresh` |
+| Compose files, ports or local secrets | `run-local`, `README.md` |
+| Adding, renaming or removing a skill | The table above, and `README.md` if it names it |
+
+Run `scripts/prompts-check.sh` and `scripts/live-check.sh` after such a change. A script that now fails because the flow changed is fixed in the same change, never left failing.
+
+Run `scripts/prompts-check.sh` after any change to Copilot, and both scripts after every deploy.
+
 ## Before you finish
 
 1. Run lint, tests and build for each folder you changed.
 2. Run `npm run check` at the root. It runs the copy, private data and schema checks.
 3. Try the change in the running app. A passing test is not enough for a page.
-4. Say what you did not test.
+4. If the change touches a flow that a skill or check script describes, update it, as "Keep skills and checks current" says.
+5. Say what you did not test.
 
 Commits are plain sentences in the imperative. No tool credits or co-author lines for AI tools.
 
