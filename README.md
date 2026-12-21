@@ -46,6 +46,17 @@ docker compose -f docker-compose-test.yml up -d --wait
 cd registry-ws && npm ci && npm test && npm run test:db
 ```
 
+## Deploy and keep in step
+
+The preview runs on an OVHcloud server, deployed from `../dome-ovh-deploy`. Two read only scripts check that all is in step, and anyone can run them:
+
+```bash
+scripts/prompts-check.sh --remote   # Copilot prompts, versions and tags match in both repositories
+scripts/live-check.sh               # the live sites answer, with the right headers and no foreign CORS
+```
+
+Run them after every deploy, with `scripts/prompts-check.sh --live` to compare the live versions. The skills in `.claude/skills` (`deploy`, `prompts-sync`, `live-check`) say how, and [AGENTS.md](AGENTS.md) lists them all.
+
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately, as [SECURITY.md](SECURITY.md) says.
