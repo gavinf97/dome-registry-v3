@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from copilot import prompts2, publication
+from copilot import prompts_large, publication
 
 from .conftest import of
 from .fake_provider import FakeProvider, good_answers, openai_reply
@@ -151,4 +151,4 @@ def test_a_planted_order_is_not_a_title(service2, fake):
 
 def test_bad_flag_is_refused(service2):
     assert service2.post(publication="yes").status_code == 400
-    assert "guess" in prompts2.gate_task()
+    assert "guess" in prompts_large.gate_task()
