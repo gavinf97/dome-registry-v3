@@ -24,7 +24,7 @@ Read the root `AGENTS.md` and `contracts/copilot-events.md` first.
 | `copilot/pdf.py`, `pdfworker.py` | PDF text in a separate process with limits |
 | `copilot/hostile.py` | Papers that give orders or waste a run: what is cut, refused, flagged and checked in the output |
 | `copilot/pipeline2.py`, `prompts2.py` | Pipeline 2: draft, then a final check of all answers. `COPILOT_PIPELINE` chooses for a reader's own model |
-| `copilot/pipeline3.py`, `prompts3.py`, `retrieve.py` | Pipeline 3, the AI4EOSC model: passages found by meaning and words, a card of the paper's own work, one call a field, and a final check. Decision 0010 |
+| `copilot/pipeline3.py`, `prompts3.py`, `retrieve.py` | Pipeline 3, the AI4EOSC model: passages found by meaning and words, a card of the paper's own work and one call a field, with no final check. Decisions 0010 and 0011 |
 | `copilot/textutil.py` | Email removal and quote matching |
 | `copilot/prompts.py`, `parse.py` | Our wrapper, and reading the output |
 | `copilot/address.py` | What an address may look like. The same rule is in `registry-ws/src/copilot/address.ts` |
