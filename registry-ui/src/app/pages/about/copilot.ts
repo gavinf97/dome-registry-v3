@@ -22,13 +22,18 @@ export interface PromptLink {
 const REPOSITORY = 'https://github.com/gavinf97/dome-copilot-local';
 const FOLDER = 'src/dome_copilot/core/prompts';
 
+/** The modes with a settings file of their own. Paper details uses the shared settings alone. */
+const WITH_SETTINGS = new Set(['large', 'small', 'short-context']);
+
 /** The prompts of one mode at the tag of its version. Tags are made at release. */
 export function promptLinks(id: string, version: string): PromptLink[] {
   const tag = `prompts-${id}-${version}`;
   return [
     { label: 'Prompts', href: `${REPOSITORY}/tree/${tag}/${FOLDER}/${id}` },
     { label: 'Shared words', href: `${REPOSITORY}/tree/${tag}/${FOLDER}/shared` },
-    { label: 'Settings', href: `${REPOSITORY}/blob/${tag}/${FOLDER}/${id}/settings.json` },
+    ...(WITH_SETTINGS.has(id)
+      ? [{ label: 'Settings', href: `${REPOSITORY}/blob/${tag}/${FOLDER}/${id}/settings.json` }]
+      : []),
     { label: 'Changes', href: `${REPOSITORY}/blob/${tag}/${FOLDER}/${id}/CHANGELOG.md` },
   ];
 }

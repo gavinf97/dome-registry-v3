@@ -82,11 +82,19 @@ describe('About Copilot', () => {
 
 describe('promptLinks', () => {
   it('points at the tag of the version', () => {
-    expect(promptLinks('details', '1.0.0').map((l) => l.href)).toEqual([
-      `${REPO}/tree/prompts-details-1.0.0/src/dome_copilot/core/prompts/details`,
-      `${REPO}/tree/prompts-details-1.0.0/src/dome_copilot/core/prompts/shared`,
-      `${REPO}/blob/prompts-details-1.0.0/src/dome_copilot/core/prompts/details/settings.json`,
-      `${REPO}/blob/prompts-details-1.0.0/src/dome_copilot/core/prompts/details/CHANGELOG.md`,
+    expect(promptLinks('large', '1.0.0').map((l) => l.href)).toEqual([
+      `${REPO}/tree/prompts-large-1.0.0/src/dome_copilot/core/prompts/large`,
+      `${REPO}/tree/prompts-large-1.0.0/src/dome_copilot/core/prompts/shared`,
+      `${REPO}/blob/prompts-large-1.0.0/src/dome_copilot/core/prompts/large/settings.json`,
+      `${REPO}/blob/prompts-large-1.0.0/src/dome_copilot/core/prompts/large/CHANGELOG.md`,
+    ]);
+  });
+
+  it('leaves out settings for the paper details, which have no file of their own', () => {
+    expect(promptLinks('details', '1.0.0').map((l) => l.label)).toEqual([
+      'Prompts',
+      'Shared words',
+      'Changes',
     ]);
   });
 });
