@@ -6,11 +6,11 @@
 </section>
 
 @for (mode of sections; track mode.id) {
-  <section class="band is-plain" [attr.aria-labelledby]="mode.id">
-    <div>
-      <h2 [id]="mode.id" class="titled">
-        <i class="icon icon-common icon-{{ mode.icon }}" aria-hidden="true"></i>{{ title(mode.id) }}
-      </h2>
+  <section class="band tint-card" [attr.aria-labelledby]="mode.id">
+    <div class="tint-card-head">
+      <h2 [id]="mode.id" class="titled"><i class="icon icon-common icon-{{ mode.icon }}" aria-hidden="true"></i>{{ title(mode.id) }}</h2>
+    </div>
+    <div class="tint-card-body">
       <p>{{ mode.suits }}</p>
       <ol class="steps">
         @for (step of mode.steps; track step) {
@@ -29,9 +29,11 @@
   </section>
 }
 
-<section class="band is-plain" aria-labelledby="versions">
-  <div>
+<section class="band tint-card" aria-labelledby="versions">
+  <div class="tint-card-head">
     <h2 id="versions" class="titled"><i class="icon icon-common icon-history" aria-hidden="true"></i>How versions work</h2>
+  </div>
+  <div class="tint-card-body">
     <p>Each mode has a version of its own, such as 1.0.0, and each draft records the version it was made with.</p>
     <ul>
       <li><strong>MAJOR</strong> changes when the form of the answers changes.</li>
