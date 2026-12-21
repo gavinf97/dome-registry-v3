@@ -139,9 +139,9 @@ type Details = Record<string /* path */, Record<string /* key */, DetailValue>>;
 | Route | Notes |
 |---|---|
 | `GET /copilot/options` | `{ builtins: { id: 'deepseek'|'ai4eosc', provider, model, company, country, disclosure: string[], consentVersion, runsLeftToday, runsPerDay, available, reason? }[], ownModel: { presets: { id, label, baseUrl, keyUrl, modelsUrl, main?, models? }[], customHosts: boolean, disclosure: string[] }, maxPdfMb }` |
-| `POST /copilot/runs` | multipart: `entryId`, `choice` = `deepseek|ai4eosc|own` (`default` is read as `deepseek`), `baseUrl?` and `model?` (both needed with `own`), `pipeline?` = `1|2` (only with `own`, `1` drafts one area at a time for a small model), `consentVersion`, `pdf` (one or more), `useOpenFullText?`. Header `X-Model-Key` for an own key. Responds `application/x-ndjson`. See `copilot-events.md` |
-
-| `GET /copilot/runs/latest?entryId` | `{ run: null }` or `{ run: { runId, state, model, host?, startedAt, finishedAt?, expiresAt?, answers: [{ path, value, quote, page, document, quoteVerified, proof }] } }`. Own runs only |
+| `POST /copilot/runs` | multipart: `entryId`, `choice` = `deepseek|ai4eosc|own` (`default` is read as `deepseek`), `baseUrl?` and `model?` (both needed with `own`), `mode?` = `large|small` (only with `own` and for answers: `large` drafts all answers together and checks them, `small` drafts one area at a time), `pipeline?` = `1|2` (the old name of mode, `1` is small and `2` is large; a mode and a number that disagree get a 400), `consentVersion`, `pdf` (one or more), `useOpenFullText?`. Header `X-Model-Key` for an own key. Responds `application/x-ndjson`. See `copilot-events.md` |
+| `GET /copilot/runs/latest?entryId` | `{ run: null }` or `{ run: { runId, state, model, host?, promptVersion?, startedAt, finishedAt?, expiresAt?, answers: [{ path, value, quote, page, document, quoteVerified, proof }] } }`. Own runs only |
+| `GET /copilot/modes` | `{ modes: [{ id, label, version }] }`: the modes of the Copilot service with the semantic version of their prompts, such as `{ id: 'large', label: 'Large model', version: '1.0.0' }`. No sign-in. Empty when Copilot is not available |
 | `POST /copilot/runs/cancel` | 204. Stops the person's run. Closing the page does not stop it |
 
 `builtins` is in a fixed order. Each built-in model has its own `runsPerDay` for each person, counted apart. The daily spending cap applies only to a model with a price. `customHosts` is false when the relay is not running. Then only the hosts of the presets can be used.

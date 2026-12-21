@@ -1,6 +1,6 @@
 import { Component, DOCUMENT, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { errorMessage, errorStatus } from '../../core/api/api-error';
 import { CopilotApi, CopilotRequestError } from '../../core/api/copilot.api';
@@ -9,6 +9,7 @@ import { CopilotEvent, KeptRun, WorkingCopy } from '../../core/api/types';
 import { Announcer } from '../../core/announcer';
 import { DetailsLoader, slotCount, slotsOf } from '../../core/dome/details';
 import { DOME_SECTIONS } from '../../core/dome/fields';
+import { parsePromptVersion } from '../../core/dome/prompt-version';
 import {
   DraftPatch,
   RunState,
@@ -46,7 +47,7 @@ type Phase = 'loading' | 'setup' | 'running' | 'saving' | 'opening' | 'stopped' 
  */
 @Component({
   selector: 'app-copilot',
-  imports: [CopilotBanner, LoadError, Loading, RunNotes, Setup, Steps],
+  imports: [CopilotBanner, LoadError, Loading, RouterLink, RunNotes, Setup, Steps],
   providers: [RunWatch],
   templateUrl: './copilot.html',
   styleUrl: './copilot.scss',
@@ -110,6 +111,8 @@ export class CopilotPage {
 
   /** A run of the details, started in an earlier version of the site, may still be shown. */
   protected readonly isDetails = computed(() => this.run().task === 'details');
+  /** The mode and version of the prompts, for a run since the modes had names. */
+  protected readonly prompts = computed(() => parsePromptVersion(this.run().promptVersion));
   protected readonly noun = computed(() => (this.isDetails() ? 'detail' : 'answer'));
   protected readonly draftCount = computed(() => this.run().drafts.size);
   protected readonly total = computed(() => (this.isDetails() ? this.run().total || slotCount() || 1 : 21));
@@ -283,6 +286,7 @@ export class CopilotPage {
       ...run,
       runId: read.runId,
       model: read.model,
+      promptVersion: read.promptVersion || run.promptVersion,
       task: read.task,
       drafts: new Map([...run.drafts, ...read.drafts]),
       publication: run.publication.length ? run.publication : read.publication,

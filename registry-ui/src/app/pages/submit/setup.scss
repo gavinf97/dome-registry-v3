@@ -134,6 +134,12 @@
     inset: 0;
     content: '';
   }
+
+  // A link in the card stands above the label that covers it.
+  a {
+    position: relative;
+    z-index: 1;
+  }
 }
 
 .usage {

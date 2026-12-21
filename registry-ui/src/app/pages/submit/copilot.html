@@ -42,7 +42,7 @@
               {{ doneCount() }} of 21 questions done
             }
             @if (run().model) {
-              <span class="muted">with {{ run().model }}</span>
+              <span class="muted">with {{ run().model }}@if (prompts(); as p) {, <a routerLink="/about/copilot" [fragment]="p.id">{{ p.label }}, prompts {{ p.version }}</a>}</span>
             }
           </p>
         </div>

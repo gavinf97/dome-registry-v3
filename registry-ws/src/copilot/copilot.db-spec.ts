@@ -450,6 +450,71 @@ describe('Copilot routes', () => {
       expect(seen[0]!.body).not.toContain('pipeline');
     });
 
+    describe('modes by name', () => {
+      const MODES = [
+        { id: 'large', label: 'Large model', version: '1.0.0' },
+        { id: 'small', label: 'Small model', version: '1.0.0' },
+        { id: 'short-context', label: 'Short context', version: '1.0.0' },
+        { id: 'details', label: 'Paper details', version: '1.0.0' },
+      ];
+
+      it('sends the name to a service that lists modes, from the name or the old number', async () => {
+        health = { ...health, modes: MODES };
+        await post({ ...OPENAI, mode: 'small' }, [PDF], KEY).expect(200);
+        await post({ ...OPENAI, pipeline: '1' }, [PDF], KEY).expect(200);
+        await post({ ...OPENAI, mode: 'large' }, [PDF], KEY).expect(200);
+        expect(seen.map((s) => /"mode":"([a-z-]+)"/.exec(s.body)?.[1])).toEqual([
+          'small',
+          'small',
+          'large',
+        ]);
+        for (const s of seen) expect(s.body).not.toContain('pipeline');
+      });
+
+      it('sends the old number to a service that lists no modes', async () => {
+        await post({ ...OPENAI, mode: 'large' }, [PDF], KEY).expect(200);
+        expect(seen[0]!.body).toContain('"pipeline":"2"');
+        expect(seen[0]!.body).not.toContain('"mode"');
+      });
+
+      it('refuses a mode with a built-in model, two that disagree, and one the service lacks', async () => {
+        await post({ mode: 'large' }).expect(400);
+        await post({ choice: 'deepseek', mode: 'small' }).expect(400);
+        await post({ ...OPENAI, mode: 'large', pipeline: '1' }, [PDF], KEY).expect(400);
+        await post({ ...OPENAI, mode: 'pipeline-2' }, [PDF], KEY).expect(400);
+        await post({ ...OPENAI, mode: 'short-context' }, [PDF], KEY).expect(400);
+        expect(seen).toHaveLength(0);
+        expect(await runs.countDocuments()).toBe(0);
+      });
+
+      it('never sends a mode for the details', async () => {
+        health = { ...health, modes: MODES };
+        await post({ ...OPENAI, task: 'details', mode: 'small' }, [PDF], KEY).expect(200);
+        expect(seen[0]!.body).not.toContain('"mode"');
+        expect(seen[0]!.body).not.toContain('pipeline');
+      });
+
+      it('lists the modes to a visitor who is not signed in', async () => {
+        actor = null;
+        health = { ...health, modes: [...MODES, { id: 'Bad', label: 'x', version: '1' }] };
+        const res = await supertest(app.getHttpServer()).get('/api/copilot/modes').expect(200);
+        expect(res.body).toEqual({ modes: MODES });
+        await supertest(app.getHttpServer()).get('/api/copilot/options').expect(401);
+      });
+
+      it('keeps the prompt version of a run for the page', async () => {
+        respond = (res) =>
+          send(res, [
+            { ...started, promptVersion: 'small@1.0.0' },
+            answer,
+            usage,
+            { type: 'done', answers: 1 },
+          ]);
+        await post({ ...OPENAI, mode: 'small' }, [PDF], KEY).expect(200);
+        expect((await latest())!.promptVersion).toBe('small@1.0.0');
+      });
+    });
+
     it('has a daily limit of its own', async () => {
       const past = { accountId: owner, entryId: new Types.ObjectId(), provider: 'custom' };
       const rest = { model: 'm', ownKey: true, promptVersion: 'p', consentVersion: 'c' };

@@ -173,4 +173,11 @@ describe('notes of a run', () => {
       reviews: [found], warnings: [{ text: 'a', pages: [] }],
     });
   });
+
+  it('keep the prompts the run used, when it starts and when it is read back', () => {
+    const started = { type: 'started', runId: 'r1', model: 'm', promptVersion: 'small@1.0.0', pages: 1, characters: 2 } as const;
+    expect(applyEvent(newRun(), started).promptVersion).toBe('small@1.0.0');
+    expect(fromKept(kept({ promptVersion: 'large@1.0.0' })).promptVersion).toBe('large@1.0.0');
+    expect(fromKept(kept()).promptVersion).toBe('');
+  });
 });

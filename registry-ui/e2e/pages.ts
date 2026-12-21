@@ -23,6 +23,7 @@ export const PAGES: { name: string; path: string; as?: Viewer }[] = [
   { name: 'team', path: '/about/team' },
   { name: 'governance', path: '/about/governance' },
   { name: 'integrations', path: '/about/integrations' },
+  { name: 'about copilot', path: '/about/copilot' },
   { name: 'policies', path: '/about/policies' },
   { name: 'privacy', path: '/about/privacy' },
   { name: 'support', path: '/about/support' },

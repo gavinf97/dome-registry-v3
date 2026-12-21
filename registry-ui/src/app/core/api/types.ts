@@ -633,6 +633,8 @@ export interface KeptRun {
   runId: string;
   state: 'running' | 'done' | 'failed' | 'cancelled';
   model: string;
+  /** The prompts used, such as `large@1.0.0`. Older runs have other forms. */
+  promptVersion?: string;
   startedAt: string;
   finishedAt?: string;
   /** When the kept answers are deleted. */
@@ -645,6 +647,13 @@ export interface KeptRun {
   warnings?: CopilotWarning[];
   reviews?: CopilotReview[];
   publication?: FoundPublication[];
+}
+
+/** One way Copilot drafts, with the version of its prompts, from `GET /api/copilot/modes`. */
+export interface CopilotMode {
+  id: string;
+  label: string;
+  version: string;
 }
 
 export type CopilotEvent =

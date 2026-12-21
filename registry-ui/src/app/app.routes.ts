@@ -74,6 +74,7 @@ export const routes: Routes = [
       { path: 'team', title: 'Team', loadComponent: () => import('./pages/about/team').then((m) => m.AboutTeam) },
       { path: 'governance', title: 'Governance', loadComponent: () => import('./pages/about/governance').then((m) => m.AboutGovernance) },
       { path: 'integrations', title: 'Integrations', loadComponent: () => import('./pages/about/integrations').then((m) => m.AboutIntegrations) },
+      { path: 'copilot', title: 'DOME Copilot', loadComponent: () => import('./pages/about/copilot').then((m) => m.AboutCopilot) },
       { path: 'policies', title: 'Policies and licence', loadComponent: () => import('./pages/about/policies').then((m) => m.AboutPolicies) },
       { path: 'privacy', title: 'Privacy', loadComponent: () => import('./pages/about/privacy').then((m) => m.AboutPrivacy) },
       { path: 'support', title: 'Support', loadComponent: () => import('./pages/about/support').then((m) => m.AboutSupport) },

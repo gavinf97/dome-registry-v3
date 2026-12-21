@@ -198,7 +198,7 @@ function saveDetails(w: MockWorking, patches: DetailPatch[], curator = false): v
     group[d.key] = value;
     if (curator) w.copy.provenance[id] = { source: 'curator', accepted: true };
     else if (d.source === 'copilot' && (!drafted || (d.runId && d.runId !== previous.runId)))
-      w.copy.provenance[id] = { source: 'copilot', accepted: d.accepted ?? false, model: 'deepseek-flash', promptVersion: '2026-04', runId: d.runId, ...(d.quote ? { quote: d.quote, page: d.page, quoteVerified: true } : {}) };
+      w.copy.provenance[id] = { source: 'copilot', accepted: d.accepted ?? false, model: 'deepseek-flash', promptVersion: 'large@1.0.0', runId: d.runId, ...(d.quote ? { quote: d.quote, page: d.page, quoteVerified: true } : {}) };
     else if (drafted) w.copy.provenance[id] = { ...previous, edited: true, accepted: d.accepted ?? false };
     else w.copy.provenance[id] = { source: 'manual', accepted: true };
   }
@@ -250,6 +250,20 @@ function checkRev(w: MockWorking, rev: number): void {
 }
 
 const body = <T>(request: HttpRequest<unknown>) => request.body as T;
+
+/** As the Copilot service lists them. */
+const COPILOT_MODES = [
+  { id: 'large', label: 'Large model', version: '1.0.0' },
+  { id: 'small', label: 'Small model', version: '1.0.0' },
+  { id: 'short-context', label: 'Short context', version: '1.0.0' },
+  { id: 'details', label: 'Paper details', version: '1.0.0' },
+];
+
+/** The prompts a made-up run reports, from the mode it was sent with. */
+const promptVersionOf = (form: FormData, task: string): string => {
+  const id = task === 'details' ? 'details' : form.get('mode') === 'small' ? 'small' : form.get('choice') === 'ai4eosc' ? 'short-context' : 'large';
+  return `${id}@1.0.0`;
+};
 
 const routes: [string, RegExp, Handler][] = [
   // Public
@@ -515,7 +529,7 @@ const routes: [string, RegExp, Handler][] = [
       else if (a.source === 'copilot' && (!drafted || (a.runId && a.runId !== previous.runId))) {
         const proven = a.proof === proofOf(a.path, a.value, a.quote ?? null, a.page ?? null);
         w.copy.provenance[a.path] = {
-          source: 'copilot', accepted: a.accepted ?? false, model: 'deepseek-flash', promptVersion: '2026-04', runId: a.runId,
+          source: 'copilot', accepted: a.accepted ?? false, model: 'deepseek-flash', promptVersion: 'large@1.0.0', runId: a.runId,
           ...(proven ? (a.quote ? { quote: a.quote, page: a.page, quoteVerified: true } : {}) : { edited: true }),
         };
       } else if (drafted) w.copy.provenance[a.path] = { ...previous, edited: true, accepted: a.source ? (a.accepted ?? false) : true };
@@ -734,6 +748,7 @@ const routes: [string, RegExp, Handler][] = [
   }],
 
   // Copilot
+  ['GET', /^\/api\/copilot\/modes$/, () => ({ modes: COPILOT_MODES })],
   ['GET', /^\/api\/copilot\/runs\/latest$/, (_r, _m, q) => { need(); return { run: latestRun(q.get('entryId') ?? '') }; }],
   ['POST', /^\/api\/copilot\/runs\/cancel$/, () => { need(); cancelRun(); return null; }],
   ['GET', /^\/api\/copilot\/options$/, () => {
@@ -815,7 +830,7 @@ export const mockStream: typeof fetch = async (_input, init) => {
         controller.enqueue(bytes.slice(20));
       };
       send({ type: 'stage', stage: 'reading', message: 'Reading the paper' });
-      send({ type: 'started', runId: run.runId, model: run.model, promptVersion: '2026-04', pages: 0, characters: 51_200 });
+      send({ type: 'started', runId: run.runId, model: run.model, promptVersion: promptVersionOf(form, run.task), pages: 0, characters: 51_200 });
       send({ type: 'warning', code: 'ai_instructions', message: RUN_WARNINGS[0].text, document: 0, page: 4 });
       send({ type: 'stage', stage: 'checking', message: 'Checking that the paper describes a machine learning method' });
       if (run.notMl) {

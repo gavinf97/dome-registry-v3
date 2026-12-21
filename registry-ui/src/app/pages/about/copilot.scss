@@ -1,0 +1,18 @@
+.steps li {
+  padding-left: var(--space-1);
+}
+
+// The version and where its prompts are, on one line where there is room.
+.prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--dome-border);
+
+  > span:first-child {
+    color: var(--dome-muted);
+    font-weight: 700;
+  }
+}

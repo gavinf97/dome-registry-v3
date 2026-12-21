@@ -105,13 +105,15 @@ describe('requests', () => {
   });
 
   it('send a model key as a header for one run and keep it out of the body', async () => {
-    const run: RunRequest = { entryId: 'e1', task: 'details', choice: 'own', baseUrl: 'https://api.example.org/v1', model: 'org/some-model', consentVersion: '1', pdfs: [], useOpenFullText: true, key: 'k' };
+    const run: RunRequest = { entryId: 'e1', task: 'details', choice: 'own', baseUrl: 'https://api.example.org/v1', model: 'org/some-model', mode: 'small', consentVersion: '1', pdfs: [], useOpenFullText: true, key: 'k' };
     await collect(TestBed.inject(CopilotApi).run(run, new AbortController().signal));
     expect(calls[0].headers.get('X-Model-Key')).toBe('k');
     expect(calls[0].headers.get('X-CSRF-Token')).toBe('tok');
     expect(calls[0].body.get('task')).toBe('details');
     expect(calls[0].body.get('baseUrl')).toBe('https://api.example.org/v1');
     expect(calls[0].body.get('model')).toBe('org/some-model');
+    expect(calls[0].body.get('mode')).toBe('small');
+    expect(calls[0].body.has('pipeline')).toBe(false);
     expect([...calls[0].body.entries()].some(([, value]) => value === 'k')).toBe(false);
     await collect(TestBed.inject(CopilotApi).run({ ...run, key: undefined }, new AbortController().signal));
     expect(calls[1].headers.has('X-Model-Key')).toBe(false);
@@ -121,5 +123,6 @@ describe('requests', () => {
     const run: RunRequest = { entryId: 'e1', task: 'answers', choice: 'deepseek', consentVersion: '1', pdfs: [], useOpenFullText: true };
     TestBed.inject(CopilotApi).run(run, new AbortController().signal);
     expect(calls).toHaveLength(1);
+    expect(calls[0].body.has('mode')).toBe(false);
   });
 });

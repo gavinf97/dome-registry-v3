@@ -109,6 +109,7 @@ export function latestRun(entryId: string): KeptRun | null {
     runId: run.runId,
     state,
     model: run.model,
+    promptVersion: run.task === 'details' ? 'details@1.0.0' : 'large@1.0.0',
     startedAt: new Date(run.startedAt).toISOString(),
     ...(state === 'running' ? {} : { finishedAt: new Date().toISOString() }),
     expiresAt: new Date(run.startedAt + 365 * 86_400_000).toISOString(),

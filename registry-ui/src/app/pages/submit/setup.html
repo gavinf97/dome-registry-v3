@@ -138,7 +138,10 @@
                   </span>
                   <span><strong>{{ b.provider }}</strong>, no charge</span>
                 </label>
-                <p class="field-help" [id]="'about-' + b.id">{{ summary[b.id] }}</p>
+                <p class="field-help">
+                  <span [id]="'about-' + b.id">{{ summary[b.id] }}</span>&ngsp;
+                  <a routerLink="/about/copilot" [fragment]="modeOf[b.id]" target="_blank">How this works <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>
+                </p>
                 <p class="field-help where">
                   <i class="icon icon-common icon-globe" aria-hidden="true"></i>
                   {{ b.model ? shortModel(b.model) + ', run' : 'Run' }} by {{ b.provider }} in {{ b.country }}
@@ -262,14 +265,20 @@
             <fieldset class="field">
               <legend>Which kind of model do you use?</legend>
               <div class="choice">
-                <input type="radio" name="mode" id="mode-large" [checked]="!small()" (change)="small.set(false)" />
-                <label for="mode-large"><strong>Large model mode</strong> <span class="state is-positive">Usual choice</span></label>
-                <p class="field-help">Reads the whole paper, drafts all 21 answers together and then checks them in a second pass. Best for online models such as GPT, Claude, Gemini and DeepSeek.</p>
+                <input type="radio" name="mode" id="mode-large" aria-describedby="mode-large-help" [checked]="!small()" (change)="small.set(false)" />
+                <label for="mode-large"><strong>Large model</strong> <span class="state is-positive">Usual choice</span></label>
+                <p class="field-help">
+                  <span id="mode-large-help">Drafts all 21 answers together from the whole paper and checks them in a second pass, for online models such as GPT, Claude, Gemini and DeepSeek.</span>&ngsp;
+                  <a routerLink="/about/copilot" fragment="large" target="_blank">How this works <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>
+                </p>
               </div>
               <div class="choice">
-                <input type="radio" name="mode" id="mode-small" [checked]="small()" (change)="small.set(true)" />
-                <label for="mode-small"><strong>Small model mode</strong></label>
-                <p class="field-help">Drafts one area at a time, so each request is shorter. Best for small models, or when the paper barely fits the model.</p>
+                <input type="radio" name="mode" id="mode-small" aria-describedby="mode-small-help" [checked]="small()" (change)="small.set(true)" />
+                <label for="mode-small"><strong>Small model</strong></label>
+                <p class="field-help">
+                  <span id="mode-small-help">Drafts one area at a time from the whole paper, so each request is shorter, for a smaller model such as one on your own computer.</span>&ngsp;
+                  <a routerLink="/about/copilot" fragment="small" target="_blank">How this works <i class="icon icon-common icon-external-link-alt new-tab" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>
+                </p>
               </div>
             </fieldset>
           </details>
