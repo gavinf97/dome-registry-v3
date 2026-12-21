@@ -1,0 +1,22 @@
+name: An entry is wrong or missing
+description: An answer in a published entry is wrong, or a paper has no entry
+title: '[Entry] '
+labels: ['entry']
+body:
+  - type: markdown
+    attributes:
+      value: If the entry is about your own paper and you would rather not write in public, email contact@dome-ml.org.
+  - type: input
+    id: entry
+    attributes:
+      label: Which entry or paper
+      description: The short id or link of the entry, or the DOI or PMID of the paper
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong
+      description: Name the question and say what the paper reports instead
+    validations:
+      required: true

@@ -1,0 +1,11 @@
+name: A question or suggestion
+description: How something works, an idea or a possible collaboration
+title: '[Question] '
+labels: ['question']
+body:
+  - type: textarea
+    id: body
+    attributes:
+      label: What is on your mind
+    validations:
+      required: true

@@ -1,0 +1,26 @@
+name: Something on the site is broken
+description: A page errors, looks wrong or does not do what it says
+title: '[Bug] '
+labels: ['bug']
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did and what the site did instead - a screenshot helps
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Which page
+      placeholder: Paste the address from your browser
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      description: Needed only for layout problems
+      placeholder: Firefox 141 on Linux
+  - type: markdown
+    attributes:
+      value: Never paste a password, a token, a key or another person's data.

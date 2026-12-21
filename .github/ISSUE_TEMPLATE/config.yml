@@ -1,0 +1,13 @@
+# Blank issues stay open. The forms are there to save guesswork, not to turn anything away.
+blank_issues_enabled: true
+
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/gavinf97/dome-registry-v3/security/advisories/new
+    about: Report it privately here, and do not open a public issue
+  - name: Email the DOME team
+    url: mailto:contact@dome-ml.org
+    about: For anything you would rather not raise in public, such as the removal of an entry
+  - name: DOME support group
+    url: https://groups.google.com/g/dome-support
+    about: News of the DOME services and discussion among the people who use them

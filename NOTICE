@@ -1,0 +1,64 @@
+DOME Registry v3
+Copyright (c) 2026 DOME Registry contributors
+Licensed under the MIT Licence in the LICENSE file. Registry data is under CC BY 4.0, as LICENSE-DATA.md says.
+
+This repository includes files that are not ours, and files adapted from other DOME projects. Each item below says where it comes from, so that its source can be followed back.
+
+1. Prompts and questionnaire from dome-copilot by IFCA Advanced Computing
+
+   Source:   https://github.com/IFCA-Advanced-Computing/dome-copilot
+   Commit:   e157c7b56b2ef326dd9b3523b270591ba65a3542, folder etc/v2
+   Licence:  Apache License 2.0
+   Here:     registry-copilot/vendor/dome-copilot/, with the Apache licence beside the files
+
+   The files are copied without change. registry-copilot/vendor/dome-copilot.lock.json holds
+   their sha256 sums. The wrapper around these prompts is ours.
+
+2. DOME schema v1.0.0 from BioComputingUP/dome-schema
+
+   Source:   https://github.com/BioComputingUP/dome-schema
+   Commit:   e32303ae4550ab395bed38215aebadafcd49bae2, folder releases/v1.0.0
+   Licence:  Creative Commons Attribution 4.0 International (CC BY 4.0),
+             https://creativecommons.org/licenses/by/4.0/
+   Here:     schema/vendor/v1.0.0/, with sums in schema/dome-schema.lock.json
+
+3. The Lato font by Lukasz Dziedzic
+
+   Source:   https://github.com/google/fonts, folder ofl/lato
+   Licence:  SIL Open Font License 1.1
+   Here:     registry-ui/src/assets/fonts/, the latin and latin-ext subsets of Lato 400 and 700
+
+4. The EMBL-EBI icon font, EBI-Common family, version 1.3
+
+   Source:   https://github.com/ebiwd/EBI-Icon-fonts
+   Licence:  Icons under CC BY 4.0, the font under SIL Open Font License 1.1
+   Here:     registry-ui/src/assets/fonts/EBI-Common.woff2, with only the glyphs the site uses
+             mapped in registry-ui/src/styles/_fonts.scss
+
+5. The logos of the model providers, from Lobe Icons by LobeHub
+
+   Source:   https://github.com/lobehub/lobe-icons
+   Licence:  MIT, in registry-ui/src/assets/logos/providers/LICENSE.txt
+   Here:     registry-ui/src/assets/logos/providers/
+
+   Each logo is a trademark of its owner. It only shows which provider a person is choosing, and
+   does not mean that the provider supports DOME Registry.
+
+6. The issue forms in .github/ISSUE_TEMPLATE
+
+   Source:   https://github.com/BioComputingUP/dome-ml-observatory, the forms in
+             .github/ISSUE_TEMPLATE (site-bug, record-correction and question)
+   Licence:  MIT, Copyright (c) 2026 Gavin Farrell
+   Here:     adapted for the Registry, with new forms for Copilot and for accessibility
+
+7. The Code of Conduct
+
+   Source:   Contributor Covenant 2.1, https://www.contributor-covenant.org/version/2/1/code_of_conduct.html
+   Licence:  CC BY 4.0
+   Chain:    Contributor Covenant 2.1, then the DOME agent skill
+             (https://github.com/gavinf97/dome-agent-skill), then this repository
+
+Where this repository passes its own files on:
+
+- DOME Copilot Local (https://github.com/gavinf97/dome-copilot-local) takes much of its Copilot code from registry-copilot, and lists each file in its UPSTREAM.md.
+- The hosted DOME Copilot and this Registry run from https://github.com/gavinf97/dome-ovh-deploy.

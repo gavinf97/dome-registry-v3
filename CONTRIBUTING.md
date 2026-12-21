@@ -4,7 +4,7 @@ Thank you for helping with DOME Registry. Read [AGENTS.md](AGENTS.md) first. It 
 
 ## Report a problem
 
-Open an issue with what you did, what you saw and what you expected. Give the short id or link of the entry if there is one. Never paste a password, a token, a key or another person's data.
+Open an [issue](https://github.com/gavinf97/dome-registry-v3/issues/new/choose) and pick the form that fits. Say what you did, what you saw and what you expected. Give the short id or link of the entry if there is one. Never paste a password, a token, a key or another person's data.
 
 Report a security problem privately, as [SECURITY.md](SECURITY.md) says.
 

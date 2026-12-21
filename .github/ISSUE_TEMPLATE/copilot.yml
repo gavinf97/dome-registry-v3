@@ -1,0 +1,27 @@
+name: Copilot drafted something wrong
+description: A draft has a wrong answer, a quote that is not in the paper, or a run that failed
+title: '[Copilot] '
+labels: ['bug', 'copilot']
+body:
+  - type: input
+    id: paper
+    attributes:
+      label: Which paper
+      description: The DOI or PMID, and only if the paper is open access
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Name the question and say what the draft gave and what the paper says
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model and way of drafting
+      description: Shown on the check step, for example large model 1.1.0
+  - type: markdown
+    attributes:
+      value: Never paste a key, a token or the text of a paper that is not open access.

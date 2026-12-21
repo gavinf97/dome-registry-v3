@@ -1,0 +1,17 @@
+name: A barrier for people with disabilities
+description: Something cannot be read, reached or used with a keyboard, screen reader or zoom
+title: '[Accessibility] '
+labels: ['accessibility']
+body:
+  - type: textarea
+    id: barrier
+    attributes:
+      label: What gets in the way
+      description: The page, what you tried to do and what stopped you
+    validations:
+      required: true
+  - type: input
+    id: tools
+    attributes:
+      label: Browser and assistive technology
+      placeholder: Firefox with NVDA on Windows
