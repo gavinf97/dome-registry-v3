@@ -140,6 +140,40 @@ def test_a_down_section_leaves_the_others_in_the_small_model_mode(service, fake)
     assert any(not e["fatal"] for e in of(events, "error"))
 
 
+TOO_LONG = b'{"error": {"message": "This model\'s maximum context length is 8192 tokens."}}'
+
+
+def test_a_retry_that_no_longer_fits_costs_one_section_in_the_small_model_mode(service, fake):
+    # The line that asks again took a paper that only just fitted past the limit of the model.
+    def script(entry, _):
+        task = fake.task(entry)
+        if section_of(task) != "model":
+            return None
+        if prompts.RETRY_LINE.strip() in task:
+            return 400, {}, TOO_LONG
+        return 200, {}, openai_reply("not json")
+
+    fake.script = script
+    events = service.run()
+    errors = of(events, "error")
+    assert [(e["fatal"], "Model section" in e["message"]) for e in errors] == [(False, True)]
+    assert events[-1]["type"] == "done"
+    assert answer_of(events, "dataset/splits")
+
+
+def test_a_paper_too_long_at_the_first_ask_still_ends_the_run(service, fake):
+    def script(entry, _):
+        if section_of(fake.task(entry)) == "model":
+            return 400, {}, TOO_LONG
+        return None
+
+    fake.script = script
+    events = service.run()
+    assert events[-1]["type"] == "error"
+    assert events[-1]["code"] == "too_long"
+    assert events[-1]["fatal"] is True
+
+
 def test_the_short_context_mode_reads_a_list_of_lines(service, fake):
     playing(fake)
     play = fake.script
