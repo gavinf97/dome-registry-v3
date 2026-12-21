@@ -3,7 +3,7 @@ import { Injectable, InjectionToken, inject } from '@angular/core';
 import { AuthStore } from '../auth/auth.store';
 import { readLines } from './ndjson';
 import { toParams } from './query';
-import { BuiltinId, CopilotEvent, CopilotOptions, KeptRun, Task } from './types';
+import { BuiltinId, CopilotEvent, CopilotMode, CopilotOptions, KeptRun, Task } from './types';
 
 export interface RunRequest {
   entryId: string;
@@ -12,8 +12,8 @@ export interface RunRequest {
   /** The address of the API and the name of the model, both needed with `own`. */
   baseUrl?: string;
   model?: string;
-  /** '1' drafts one area at a time, for a small model of the reader's own. */
-  pipeline?: '1';
+  /** How to draft with a model of the reader's own: `small` drafts one area at a time. */
+  mode?: 'large' | 'small';
   consentVersion: string;
   pdfs: readonly File[];
   useOpenFullText: boolean;
@@ -44,6 +44,11 @@ export class CopilotApi {
 
   options() {
     return this.http.get<CopilotOptions>('/api/copilot/options');
+  }
+
+  /** The ways Copilot drafts, with the version of the prompts of each. Needs no sign-in. */
+  modes() {
+    return this.http.get<{ modes: CopilotMode[] }>('/api/copilot/modes');
   }
 
   /** The newest run on an entry, with the answers kept from it. */
@@ -83,7 +88,7 @@ export class CopilotApi {
     form.set('consentVersion', request.consentVersion);
     if (request.baseUrl) form.set('baseUrl', request.baseUrl);
     if (request.model) form.set('model', request.model);
-    if (request.pipeline) form.set('pipeline', request.pipeline);
+    if (request.mode) form.set('mode', request.mode);
     if (request.useOpenFullText) form.set('useOpenFullText', 'true');
     for (const pdf of request.pdfs) form.append('pdf', pdf, pdf.name);
 

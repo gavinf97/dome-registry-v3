@@ -23,6 +23,9 @@ const SUMMARY: Readonly<Record<BuiltinId, string>> = {
   ai4eosc: 'Runs on European research hardware with smaller models that use less energy, but reads the paper in passages and can miss details.',
 };
 
+/** The part of /about/copilot that explains how each built-in model drafts. */
+const MODE_OF: Readonly<Record<BuiltinId, string>> = { deepseek: 'large', ai4eosc: 'short-context' };
+
 /** The name of a model without the folders some services put before it. */
 const shortModel = (model: string): string => model.split('/').pop() ?? model;
 
@@ -80,6 +83,7 @@ export class Setup {
   private finding: Promise<void> = Promise.resolve();
   protected readonly lookupProblem = signal('');
   protected readonly summary = SUMMARY;
+  protected readonly modeOf = MODE_OF;
   protected readonly shortModel = shortModel;
   protected readonly choice = signal<'' | BuiltinId | 'own'>('');
   protected readonly address = signal('');
@@ -339,7 +343,7 @@ export class Setup {
           entryId,
           task: 'answers',
           choice,
-          ...(own ? { baseUrl: picked.baseUrl, model: picked.model, key: this.key().trim(), ...(picked.small ? { pipeline: '1' as const } : {}) } : {}),
+          ...(own ? { baseUrl: picked.baseUrl, model: picked.model, key: this.key().trim(), mode: picked.small ? ('small' as const) : ('large' as const) } : {}),
           consentVersion: picked.consentVersion,
           pdfs: this.pdfs(),
           useOpenFullText: this.fullText() && !this.pdfs().length,

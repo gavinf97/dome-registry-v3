@@ -148,8 +148,13 @@ test.describe('setting up a submission', () => {
     await page.goto(url('/submit', 'author'));
     await page.getByLabel(/Your own model/).check();
     await page.getByText('Edit how Copilot drafts').click();
-    await expect(page.getByLabel(/Large model mode/)).toBeChecked();
-    await page.getByLabel('Small model mode').check();
+    await expect(page.getByLabel(/^Large model/)).toBeChecked();
+    await page.getByLabel('Small model', { exact: true }).check();
+    const how = page.getByRole('link', { name: /How this works/ });
+    await expect(how).toHaveCount(4);
+    expect(await how.evaluateAll((links) => links.map((a) => a.getAttribute('href')))).toEqual([
+      '/about/copilot#large', '/about/copilot#short-context', '/about/copilot#large', '/about/copilot#small',
+    ]);
     await expectAccessible(page);
     await expectFits(page);
   });

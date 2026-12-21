@@ -3,7 +3,7 @@ import { Page, expect, test } from '@playwright/test';
 import { url } from './pages';
 
 const SECTION_PAGES = [
-  '/about', '/about/team', '/about/governance', '/about/integrations', '/about/policies', '/about/privacy', '/about/support',
+  '/about', '/about/team', '/about/governance', '/about/integrations', '/about/copilot', '/about/policies', '/about/privacy', '/about/support',
   '/help', '/guidelines', '/agent-skill', '/download', '/download/api',
 ];
 

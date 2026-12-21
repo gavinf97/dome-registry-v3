@@ -26,6 +26,8 @@ export interface RunState {
   stage: string;
   runId: string;
   model: string;
+  /** Such as `large@1.0.0`. Empty until the run starts. */
+  promptVersion: string;
   /** By path, or by `path#key` for details. */
   drafts: Map<string, Drafted>;
   /** From the progress events. A details run leaves out what the paper does not report. */
@@ -46,6 +48,7 @@ export function newRun(task: Task = 'answers'): RunState {
     stage: 'Sending the paper',
     runId: '',
     model: '',
+    promptVersion: '',
     drafts: new Map(),
     done: 0,
     total: 0,
@@ -64,7 +67,7 @@ export function applyEvent(run: RunState, event: CopilotEvent): RunState {
   switch (event.type) {
     case 'started':
       // The first stage arrives before this event, so the stage is left as it is.
-      return { ...run, runId: event.runId, model: event.model };
+      return { ...run, runId: event.runId, model: event.model, promptVersion: event.promptVersion };
     case 'stage':
       return { ...run, stage: event.message };
     case 'gate':
@@ -124,6 +127,7 @@ export function fromKept(kept: KeptRun): RunState {
     stage: kept.state === 'running' ? 'DOME Copilot is still drafting' : 'Finished',
     runId: kept.runId,
     model: kept.model,
+    promptVersion: kept.promptVersion ?? '',
     drafts,
     done: drafts.size,
     warnings: kept.warnings ?? [],

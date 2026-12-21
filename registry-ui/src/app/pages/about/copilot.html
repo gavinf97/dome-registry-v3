@@ -1,0 +1,42 @@
+<section class="band">
+  <div>
+    <h1 class="titled"><img src="assets/brand/copilot-mark.svg" alt="" width="64" height="64" />DOME Copilot</h1>
+    <p class="lead">Copilot drafts the 21 answers from a paper for you to check, in one of three modes that suit different models.</p>
+  </div>
+</section>
+
+@for (mode of sections; track mode.id) {
+  <section class="band is-plain" [attr.aria-labelledby]="mode.id">
+    <div>
+      <h2 [id]="mode.id" class="titled">
+        <i class="icon icon-common icon-{{ mode.icon }}" aria-hidden="true"></i>{{ title(mode.id) }}
+      </h2>
+      <p>{{ mode.suits }}</p>
+      <ol class="steps">
+        @for (step of mode.steps; track step) {
+          <li>{{ step }}</li>
+        }
+      </ol>
+      @if (versions().get(mode.id); as version) {
+        <p class="prompts">
+          <span>Version {{ version }}</span>
+          @for (link of links(mode.id, version); track link.label) {
+            <a [href]="link.href">{{ link.label }}<span class="visually-hidden"> of {{ title(mode.id) }}</span></a>
+          }
+        </p>
+      }
+    </div>
+  </section>
+}
+
+<section class="band is-plain" aria-labelledby="versions">
+  <div>
+    <h2 id="versions" class="titled"><i class="icon icon-common icon-history" aria-hidden="true"></i>How versions work</h2>
+    <p>Each mode has a version of its own, such as 1.0.0, and each draft records the version it was made with.</p>
+    <ul>
+      <li><strong>MAJOR</strong> changes when the form of the answers changes.</li>
+      <li><strong>MINOR</strong> changes when the words or a setting change what the model does.</li>
+      <li><strong>PATCH</strong> changes for a fix that changes nothing the model does.</li>
+    </ul>
+  </div>
+</section>

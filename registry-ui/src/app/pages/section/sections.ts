@@ -12,6 +12,7 @@ export const ABOUT_SECTION: SectionData = {
     { label: 'Team', icon: 'user', route: '/about/team' },
     { label: 'Governance', icon: 'classification', route: '/about/governance' },
     { label: 'Integrations', icon: 'sitemap', route: '/about/integrations' },
+    { label: 'DOME Copilot', icon: 'pencil-alt', route: '/about/copilot' },
     { label: 'Policies and licence', icon: 'copy', route: '/about/policies' },
     { label: 'Privacy', icon: 'lock', route: '/about/privacy' },
     { label: 'Support', icon: 'support', route: '/about/support' },
