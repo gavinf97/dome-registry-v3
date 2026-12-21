@@ -109,6 +109,11 @@ app-section-layout {
       @media (min-width: 1200px) {
         background: var(--dome-navy) url('/assets/brand/band-art.svg') right var(--rail-inset, var(--space-5)) center /
           auto min(100%, 150px) no-repeat;
+
+        // The words stop before the rows, which take about 400px at the right.
+        > * > :is(h1, p) {
+          max-width: calc(100cqi - var(--rail, 0px) - var(--rail-inset, var(--space-5)) - 400px);
+        }
       }
     }
 
