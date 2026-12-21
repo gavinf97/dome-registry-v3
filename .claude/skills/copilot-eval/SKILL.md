@@ -39,4 +39,4 @@ The checked entry can be wrong. When Copilot and the entry differ, read the pape
 
 Compare two arms on the same papers in the same week. State the prompt version, model id, date and number of papers. With 10 papers, report counts and no percentages. Say what you did not measure.
 
-A change to the wrapper needs a new `PROMPT_VERSION`. Never edit the vendored IFCA files.
+A change to a prompt file or a setting needs a new version of each mode it changes, in `registry-copilot/copilot/prompts/<mode>/version.json` and `CHANGELOG.md`. Report the mode and version, such as `large@1.0.0`. Never edit the vendored IFCA files.

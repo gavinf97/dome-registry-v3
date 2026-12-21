@@ -39,7 +39,7 @@ def item(value, quote="", page=1):
 
 
 def playing(fake, the_card=None, fields=None):
-    """Answers the calls of pipeline 3. Embeddings come from the stand-in itself."""
+    """Answers the calls of the short context mode. Embeddings come from the stand-in itself."""
 
     def script(entry, _):
         if entry["path"].endswith("/embeddings"):
@@ -52,7 +52,7 @@ def playing(fake, the_card=None, fields=None):
             answers = good_answers(path.split("/")[0])["answers"]
             given = (fields or {}).get(path, answers[path])
             return 200, {}, openai_reply(json.dumps({"answers": {path: given}}))
-        raise AssertionError("a call that pipeline 3 does not make")
+        raise AssertionError("a call that the short context mode does not make")
 
     fake.script = script
 
@@ -84,7 +84,7 @@ def test_a_whole_run(service, fake):
     started = of(events, "started")[0]
     assert (started["model"], started["promptVersion"]) == (
         MODEL,
-        prompts_short_context.PROMPT_VERSION,
+        "short-context@1.0.0",
     )
     stages = [e["stage"] for e in of(events, "stage")]
     # No final check: it emptied right answers on this model (study of December 2026).

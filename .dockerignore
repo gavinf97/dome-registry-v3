@@ -13,3 +13,5 @@ dumps
 backups
 reports
 **/*.md
+# The words that Copilot sends to a model are Markdown files, and the image needs them.
+!registry-copilot/copilot/prompts/**/*.md

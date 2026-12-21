@@ -1,4 +1,4 @@
-"""The fixes from the Copilot study of December 2026, in every pipeline.
+"""The fixes from the Copilot study of December 2026, in every mode.
 
 Answers are Markdown lists sent as a list of lines, a blank reply means a busy provider, the
 stricter machine learning check is for large models only, and passages fill the room best first.
@@ -38,7 +38,7 @@ def test_a_list_that_says_nothing_is_the_null_text():
     assert parse.answer("dataset/splits", item).value == NULL_TEXT
 
 
-def test_every_pipeline_asks_for_markdown_lists():
+def test_every_mode_asks_for_markdown_lists():
     system = prompts.system_prompt()
     assert '"- **Label**: content"' in system
     assert "Do not copy the Format text" in system
@@ -66,13 +66,13 @@ def test_the_strict_check_is_for_large_models_only():
     assert STRICT not in prompts_short_context.card_task(False)
 
 
-def test_pipeline_2_asks_with_the_strict_check(service2, fake):
+def test_the_large_model_mode_asks_with_the_strict_check(service2, fake):
     service2.run()
     first = json.dumps(fake.requests[0]["body"])
     assert STRICT in first
 
 
-def test_pipeline_1_asks_with_the_usual_check(service, fake):
+def test_the_small_model_mode_asks_with_the_usual_check(service, fake):
     service.run()
     assert all(STRICT not in json.dumps(r["body"]) for r in fake.requests)
 
@@ -110,7 +110,7 @@ def test_a_blank_gate_reply_is_never_read_as_no(service, fake):
     assert events[-1]["type"] == "done"
 
 
-def test_a_model_that_stays_blank_costs_one_section_in_pipeline_1(service, fake):
+def test_a_model_that_stays_blank_costs_one_section_in_the_small_model_mode(service, fake):
     def script(entry, _):
         if section_of(fake.task(entry)) == "model":
             return 200, {}, openai_reply("")
@@ -127,7 +127,7 @@ def test_a_model_that_stays_blank_costs_one_section_in_pipeline_1(service, fake)
     assert len(asked) == 1 + len(run.BUSY_WAITS)
 
 
-def test_a_down_section_leaves_the_others_in_pipeline_1(service, fake):
+def test_a_down_section_leaves_the_others_in_the_small_model_mode(service, fake):
     def script(entry, _):
         if section_of(fake.task(entry)) == "evaluation":
             return 503, {}, b"{}"
@@ -140,7 +140,7 @@ def test_a_down_section_leaves_the_others_in_pipeline_1(service, fake):
     assert any(not e["fatal"] for e in of(events, "error"))
 
 
-def test_pipeline_3_reads_a_list_of_lines(service, fake):
+def test_the_short_context_mode_reads_a_list_of_lines(service, fake):
     playing(fake)
     play = fake.script
 
@@ -156,7 +156,7 @@ def test_pipeline_3_reads_a_list_of_lines(service, fake):
     assert answer_of(events, "dataset/splits") == "\n".join(LINES)
 
 
-def test_a_blank_field_in_pipeline_3_is_asked_again(service, fake):
+def test_a_blank_field_in_the_short_context_mode_is_asked_again(service, fake):
     playing(fake)
     play = fake.script
     left = [2]

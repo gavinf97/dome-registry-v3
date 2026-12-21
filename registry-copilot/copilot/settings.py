@@ -4,6 +4,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import modes
 from .providers import DEFAULT_PROVIDERS, MODEL_ID
 
 # The ids of the DOME Copilot paper. The ones served now are set with the settings below. If these
@@ -20,7 +21,8 @@ class Builtin:
     id: str
     key: str | None = field(repr=False)
     model: str
-    pipeline: str
+    # The id of the mode it drafts in: large, small or short-context.
+    mode: str
     embed_model: str | None = None
     thinking: bool = False
     # No price per token, so the run counts tokens and costs nothing, whatever the model id.
@@ -35,8 +37,8 @@ class Settings:
     builtins: tuple[Builtin, ...]
     # One AI4EOSC run, one waiting for it, and one on another model.
     max_runs: int = 3
-    # The pipeline of a reader's own model.
-    pipeline: str = "1"
+    # The mode of a reader's own model.
+    mode: str = modes.SMALL.id
 
     def builtin(self, name: str) -> Builtin | None:
         return next((b for b in self.builtins if b.id == name), None)
@@ -63,13 +65,14 @@ def _model(names: tuple[str, ...], fallback: str) -> str:
     return model
 
 
-def _pipeline(names: tuple[str, ...], fallback: str, allowed: tuple[str, ...]) -> str:
+def _mode(names: tuple[str, ...], fallback: modes.Mode, allowed: tuple[modes.Mode, ...]) -> str:
+    """A mode by its id, or by the pipeline number it had before."""
     found = _first(names)
-    pipeline = os.environ[found] if found else fallback
-    if pipeline not in allowed:
-        choices = f"{', '.join(allowed[:-1])} or {allowed[-1]}"
-        raise SystemExit(f"{found or names[0]} must be {choices}")
-    return pipeline
+    mode = modes.of(os.environ[found]) if found else fallback
+    if mode not in allowed:
+        ids = [m.id for m in allowed]
+        raise SystemExit(f"{found or names[0]} must be {', '.join(ids[:-1])} or {ids[-1]}")
+    return mode.id
 
 
 def _deepseek() -> Builtin:
@@ -86,7 +89,11 @@ def _deepseek() -> Builtin:
         key=secret("deepseek_api_key"),
         model=_model(("COPILOT_DEEPSEEK_MODEL", "COPILOT_DEFAULT_MODEL"), "deepseek-flash"),
         # Before there were two built-in models, COPILOT_PIPELINE set this one too.
-        pipeline=_pipeline(("COPILOT_DEEPSEEK_PIPELINE", "COPILOT_PIPELINE"), "2", ("1", "2")),
+        mode=_mode(
+            ("COPILOT_DEEPSEEK_MODE", "COPILOT_DEEPSEEK_PIPELINE", "COPILOT_PIPELINE"),
+            modes.LARGE,
+            (modes.LARGE, modes.SMALL),
+        ),
         thinking=thinking == "enabled",
     )
 
@@ -97,7 +104,9 @@ def _ai4eosc() -> Builtin:
         key=secret("ai4eosc_api_key"),
         model=_model(("COPILOT_AI4EOSC_MODEL",), AI4EOSC_MODEL),
         embed_model=_model(("COPILOT_AI4EOSC_EMBED_MODEL",), AI4EOSC_EMBED_MODEL),
-        pipeline=_pipeline(("COPILOT_AI4EOSC_PIPELINE",), "3", ("1", "2", "3")),
+        mode=_mode(
+            ("COPILOT_AI4EOSC_MODE", "COPILOT_AI4EOSC_PIPELINE"), modes.SHORT_CONTEXT, modes.MODES
+        ),
         free=True,
         # Under load AI4EOSC sends blank replies and fields are lost (December 2026).
         at_once=1,
@@ -115,11 +124,8 @@ def load() -> Settings:
     names = [n for n in names if n]
     if not names or len(set(names)) != len(names) or set(names) - set(_BUILTINS):
         raise SystemExit("COPILOT_BUILTINS must name deepseek, ai4eosc or both")
-    pipeline = os.environ.get("COPILOT_PIPELINE", "1")
-    if pipeline not in ("1", "2"):
-        raise SystemExit("COPILOT_PIPELINE must be 1 or 2")
     return Settings(
         shared_key=shared,
         builtins=tuple(_BUILTINS[n]() for n in names),
-        pipeline=pipeline,
+        mode=_mode(("COPILOT_MODE", "COPILOT_PIPELINE"), modes.SMALL, (modes.SMALL, modes.LARGE)),
     )

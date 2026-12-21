@@ -10,7 +10,7 @@ from typing import Any
 
 from python_multipart.multipart import MultipartParser, parse_options_header
 
-from . import address
+from . import address, modes
 from .pdf import has_magic
 from .providers import DEFAULT_PROVIDERS, MODEL_ID
 
@@ -23,11 +23,13 @@ MAX_TOTAL = 200 * 1024 * 1024
 MAX_BODY = MAX_TOTAL + MAX_TEXT + 1024 * 1024
 UPLOAD_SECONDS = 120
 TASKS = ("answers", "details")
-PIPELINES = ("1", "2")
+# The modes a request may choose, by id or by the pipeline number they had before. The short
+# context mode needs the embedding model of a built-in model.
+MODES = (modes.SMALL, modes.LARGE)
 # "default" alone is still read as DeepSeek, the one built-in model there was before.
 PROVIDERS = ("own", "default", *(f"default:{name}" for name in DEFAULT_PROVIDERS))
 _FIELDS = {"runId", "task", "provider", "model", "title", "maxCostUsd", "pipeline", "publication"}
-_FIELDS |= {"baseUrl", "ticket"}
+_FIELDS |= {"baseUrl", "ticket", "mode"}
 _TICKET = re.compile(r"[A-Za-z0-9_-]{1,1000}\.[A-Za-z0-9_-]{43}")
 
 
@@ -151,12 +153,14 @@ def _check_request(raw: bytes | None) -> dict[str, Any]:
     cost = data.get("maxCostUsd")
     title, model, own = data.get("title"), data.get("model"), data.get("provider") == "own"
     base, ticket = data.get("baseUrl"), data.get("ticket")
+    named = [data.pop(key, None) for key in ("mode", "pipeline")]
+    mode = named[0] if named[0] is not None else named[1]
     if (
         not isinstance(data.get("runId"), str)
         or not 1 <= len(data["runId"]) <= 64
         or data.get("task", "answers") not in TASKS
         or not isinstance(data.get("publication", False), bool)
-        or data.get("pipeline") not in (None, *PIPELINES)
+        or (mode is not None and (not isinstance(mode, str) or modes.of(mode) not in MODES))
         or data.get("provider") not in PROVIDERS
         or (base is None) == own
         or (own and (not isinstance(base, str) or address.parse(base) is None))
@@ -169,6 +173,8 @@ def _check_request(raw: bytes | None) -> dict[str, Any]:
         or (model is not None and (not isinstance(model, str) or not MODEL_ID.fullmatch(model)))
     ):
         raise bad
+    if mode is not None:
+        data["mode"] = modes.of(mode).id
     return data
 
 

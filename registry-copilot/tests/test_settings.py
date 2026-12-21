@@ -11,6 +11,7 @@ def folder(tmp_path, monkeypatch):
     for name in (
         "COPILOT_BUILTINS",
         "COPILOT_PIPELINE",
+        "COPILOT_MODE",
         "COPILOT_DEFAULT_MODEL",
         "COPILOT_DEFAULT_THINKING",
         "COPILOT_DEFAULT_BASE_URL",
@@ -26,13 +27,13 @@ def test_defaults(folder):
     assert deepseek.model == "deepseek-flash"
     assert deepseek.key is None
     assert deepseek.thinking is False
-    assert deepseek.pipeline == "2"
+    assert deepseek.mode == "large"
     assert deepseek.free is False
     assert ai4eosc.model == "AI4EOSC/mistralai/Mistral-Small-3.1-24B-Instruct-2503"
     assert ai4eosc.embed_model == "AI4EOSC/Qwen/Qwen3-Embedding-4B"
-    assert ai4eosc.pipeline == "3"
+    assert ai4eosc.mode == "short-context"
     assert ai4eosc.free is True
-    assert s.pipeline == "1"
+    assert s.mode == "small"
     assert "kkkk" not in repr(s)
 
 
@@ -54,11 +55,22 @@ def test_the_older_settings_still_set_deepseek(folder, monkeypatch):
     monkeypatch.setenv("COPILOT_DEFAULT_THINKING", "enabled")
     monkeypatch.setenv("COPILOT_PIPELINE", "1")
     deepseek = settings.load().builtin("deepseek")
-    assert (deepseek.model, deepseek.thinking, deepseek.pipeline) == ("deepseek-other", True, "1")
+    assert (deepseek.model, deepseek.thinking, deepseek.mode) == ("deepseek-other", True, "small")
     monkeypatch.setenv("COPILOT_DEEPSEEK_MODEL", "deepseek-newer")
     monkeypatch.setenv("COPILOT_DEEPSEEK_PIPELINE", "2")
     deepseek = settings.load().builtin("deepseek")
-    assert (deepseek.model, deepseek.pipeline) == ("deepseek-newer", "2")
+    assert (deepseek.model, deepseek.mode) == ("deepseek-newer", "large")
+    monkeypatch.setenv("COPILOT_DEEPSEEK_MODE", "small")
+    assert settings.load().builtin("deepseek").mode == "small"
+
+
+def test_a_mode_is_set_by_its_id_or_its_old_number(folder, monkeypatch):
+    monkeypatch.setenv("COPILOT_MODE", "large")
+    assert settings.load().mode == "large"
+    monkeypatch.setenv("COPILOT_MODE", "1")
+    assert settings.load().mode == "small"
+    monkeypatch.setenv("COPILOT_AI4EOSC_MODE", "Small")
+    assert settings.load().builtin("ai4eosc").mode == "small"
 
 
 def test_each_model_has_its_own_settings(folder, monkeypatch):
@@ -70,10 +82,10 @@ def test_each_model_has_its_own_settings(folder, monkeypatch):
     assert [b.id for b in s.builtins] == ["ai4eosc"]
     assert s.builtin("deepseek") is None
     only = s.builtins[0]
-    assert (only.model, only.embed_model, only.pipeline) == (
+    assert (only.model, only.embed_model, only.mode) == (
         "AI4EOSC/default",
         "AI4EOSC/default-embeddings",
-        "2",
+        "large",
     )
 
 
@@ -93,6 +105,8 @@ def test_each_model_has_its_own_settings(folder, monkeypatch):
         ("COPILOT_AI4EOSC_MODEL", "a//b"),
         ("COPILOT_AI4EOSC_EMBED_MODEL", "x y"),
         ("COPILOT_PIPELINE", "3"),
+        ("COPILOT_MODE", "short-context"),
+        ("COPILOT_DEEPSEEK_MODE", "medium"),
     ],
 )
 def test_bad_settings_stop_the_start(folder, monkeypatch, name, value):

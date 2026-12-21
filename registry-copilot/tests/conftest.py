@@ -29,7 +29,7 @@ class Service:
         self,
         folder: Path,
         fake: FakeProvider,
-        pipeline: str = "1",
+        mode: str = "small",
         builtins: str = "deepseek,ai4eosc",
     ) -> None:
         with socket.socket() as s:
@@ -48,7 +48,7 @@ class Service:
                     "tests.serve",
                     str(self.port),
                     fake.url,
-                    pipeline,
+                    mode,
                     builtins,
                 ],
                 cwd=ROOT,
@@ -117,7 +117,7 @@ def service(tmp_path, fake):
 def service2(tmp_path, fake):
     folder = tmp_path / "two"
     folder.mkdir()
-    s = Service(folder, fake, "2")
+    s = Service(folder, fake, "large")
     yield s
     s.close()
 

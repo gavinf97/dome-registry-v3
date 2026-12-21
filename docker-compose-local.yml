@@ -52,8 +52,8 @@ services:
       HTTPS_PROXY: http://egress:3128
       COPILOT_DEFAULT_BASE_URL: https://api.deepseek.com
       COPILOT_DEFAULT_MODEL: ${COPILOT_DEFAULT_MODEL:-deepseek-flash}
-      # 1 or 2. Going back to 1 needs only this and a restart.
-      COPILOT_PIPELINE: ${COPILOT_PIPELINE:-2}
+      # The mode of a reader's own model: large or small. The old numbers 2 and 1 still work.
+      COPILOT_MODE: ${COPILOT_MODE:-large}
     secrets: [copilot_shared_key, deepseek_api_key]
     networks: [copilot, relay]
 

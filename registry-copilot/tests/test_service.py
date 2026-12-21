@@ -26,18 +26,24 @@ def test_health(service):
     assert body == {
         "status": "ok",
         "defaults": [
-            {"id": "deepseek", "model": "deepseek-flash", "pipeline": "1", "available": True},
+            {"id": "deepseek", "model": "deepseek-flash", "mode": "small", "available": True},
             {
                 "id": "ai4eosc",
                 "model": "AI4EOSC/mistralai/Mistral-Small-3.1-24B-Instruct-2503",
                 "embedModel": "AI4EOSC/Qwen/Qwen3-Embedding-4B",
-                "pipeline": "3",
+                "mode": "short-context",
                 "available": True,
             },
         ],
         "defaultModel": "deepseek-flash",
         "defaultAvailable": True,
-        "promptVersion": "ifca-e157c7b/w3",
+        "promptVersion": "small@1.0.0",
+        "modes": [
+            {"id": "large", "label": "Large model", "version": "1.0.0"},
+            {"id": "small", "label": "Small model", "version": "1.0.0"},
+            {"id": "short-context", "label": "Short context", "version": "1.0.0"},
+            {"id": "details", "label": "Paper details", "version": "1.0.0"},
+        ],
         "relayAvailable": False,
     }
 
@@ -258,7 +264,7 @@ def test_a_call_that_is_cut_off_counts_in_full(service, fake):
 def test_a_details_run(service, fake):
     events = service.run(task="details")
     assert [e["stage"] for e in of(events, "stage")] == ["reading", "checking", "drafting"]
-    assert of(events, "started")[0]["promptVersion"] == "ifca-e157c7b/w3"
+    assert of(events, "started")[0]["promptVersion"] == "details@1.0.0"
     assert of(events, "answer") == []
     found = {f"{e['path']}/{e['key']}": e for e in of(events, "detail")}
     for e in found.values():

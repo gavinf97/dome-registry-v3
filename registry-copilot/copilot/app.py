@@ -19,11 +19,12 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 from starlette.types import Receive, Scope, Send
 
+from . import modes
 from . import providers as catalogue
 from .cost import Ledger, now_utc, rate_for
 from .details import schema as details_schema
 from .errors import RunError
-from .mode_short_context import make, prompt_version
+from .mode_short_context import make
 from .models import list_models
 from .run import Job
 from .settings import Builtin, Settings
@@ -169,9 +170,9 @@ def create_app(
 
     def described(builtin: Builtin) -> dict[str, Any]:
         found = {"id": builtin.id, "model": builtin.model}
-        if builtin.embed_model and builtin.pipeline == "3":
+        if builtin.embed_model and builtin.mode == modes.SHORT_CONTEXT.id:
             found["embedModel"] = builtin.embed_model
-        return {**found, "pipeline": builtin.pipeline, "available": available(builtin)}
+        return {**found, "mode": builtin.mode, "available": available(builtin)}
 
     @app.exception_handler(Exception)
     async def failed(_: Request, error: Exception) -> Response:
@@ -186,7 +187,8 @@ def create_app(
             "defaults": [described(b) for b in settings.builtins],
             "defaultModel": first.model,
             "defaultAvailable": available(first),
-            "promptVersion": prompt_version(settings.pipeline),
+            "promptVersion": modes.prompt_version(settings.mode),
+            "modes": modes.described(),
             "relayAvailable": await relay.ready(),
         }
 
@@ -301,12 +303,11 @@ def create_app(
             cleanup()
             raise
         builtin = builtin_of(settings, upload.request)
-        chosen = builtin.pipeline if builtin else settings.pipeline
-        pipeline = upload.request.get("pipeline") or chosen
+        mode = upload.request.get("mode") or (builtin.mode if builtin else settings.mode)
         job = _job(upload, caller, builtin, pdf_gate)
         lane = lanes.get(builtin.id) if builtin else None
         if lane is None:
-            return EventStream(lambda emit: make(job, emit, pipeline).execute(), cleanup)
+            return EventStream(lambda emit: make(job, emit, mode).execute(), cleanup)
         name = builtin.id if builtin else ""
         if lane.locked() and waiting[name] >= 1:
             cleanup()
@@ -327,7 +328,7 @@ def create_app(
             finally:
                 waiting[name] -= 1
             try:
-                await make(job, emit, pipeline).execute()
+                await make(job, emit, mode).execute()
             finally:
                 lane.release()
 
