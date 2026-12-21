@@ -42,3 +42,43 @@ describe('the models of an own address', () => {
     expect((error as Error).message).not.toContain(KEY);
   });
 });
+
+describe('the health of the service', () => {
+  const base = {
+    status: 'ok',
+    defaultModel: 'deepseek-flash',
+    defaultAvailable: true,
+    promptVersion: 'large@1.0.0',
+    relayAvailable: false,
+  };
+  const fresh = () => new CopilotClient(config as unknown as AppConfig);
+
+  it('reads the modes and their versions', async () => {
+    const modes = [
+      { id: 'large', label: 'Large model', version: '1.0.0' },
+      { id: 'short-context', label: 'Short context', version: '1.1.0', more: 'left out' },
+      { id: 'Bad id', label: 'Bad', version: '1.0.0' },
+    ];
+    answer(200, { ...base, modes });
+    const health = await fresh().health();
+    expect(health?.modes).toEqual([
+      { id: 'large', label: 'Large model', version: '1.0.0' },
+      { id: 'short-context', label: 'Short context', version: '1.1.0' },
+    ]);
+  });
+
+  it('reads an older service, with no modes, as an empty list', async () => {
+    answer(200, base);
+    const health = await fresh().health();
+    expect(health).toMatchObject({ defaultModel: 'deepseek-flash', modes: [] });
+  });
+
+  it('asks once for requests that come together, and keeps the answer for a while', async () => {
+    const spy = answer(200, { ...base, modes: [] });
+    const client = fresh();
+    const [a, b] = await Promise.all([client.health(), client.health()]);
+    await client.health();
+    expect(a).toEqual(b);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+});

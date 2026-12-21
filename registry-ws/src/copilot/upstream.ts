@@ -4,6 +4,8 @@ import { createReadStream } from 'node:fs';
 import { APP_CONFIG } from '../config/configuration';
 import type { AppConfig } from '../config/configuration';
 import type { Task } from './events';
+import { readModes } from './modes';
+import type { CopilotMode, Mode } from './modes';
 import { StoredPdf } from './upload';
 
 export interface BuiltinHealth {
@@ -20,6 +22,8 @@ export interface CopilotHealth {
   promptVersion: string;
   /** True when model-relay and its proxy answer. */
   relayAvailable: boolean;
+  /** The ways the service drafts, with the version of the words of each. An older service sends none. */
+  modes: CopilotMode[];
 }
 
 export interface ExtractInput {
@@ -34,6 +38,9 @@ export interface ExtractInput {
     title?: string;
     /** Asks for the title, authors, year and identifiers too. */
     publication?: boolean;
+    /** How to draft with an own model. A service that lists no modes reads the old number instead. */
+    mode?: Mode;
+    pipeline?: string;
     maxCostUsd: number;
   };
   pdfs: StoredPdf[];
@@ -101,6 +108,8 @@ const NAME = /^(?!.*(?:\/\/|\.\.))[A-Za-z0-9@](?:[A-Za-z0-9._:/@+-]{0,198}[A-Za-
 @Injectable()
 export class CopilotClient {
   private cached?: { at: number; value: CopilotHealth | null };
+  /** One read at a time, however many requests wait for it. */
+  private reading?: Promise<CopilotHealth | null>;
 
   constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
@@ -111,9 +120,13 @@ export class CopilotClient {
   async health(): Promise<CopilotHealth | null> {
     if (!this.configured) return null;
     if (this.cached && Date.now() - this.cached.at < CACHE_MS) return this.cached.value;
-    const value = await this.readHealth();
-    this.cached = { at: Date.now(), value };
-    return value;
+    this.reading ??= this.readHealth()
+      .then((value) => {
+        this.cached = { at: Date.now(), value };
+        return value;
+      })
+      .finally(() => (this.reading = undefined));
+    return this.reading;
   }
 
   private async readHealth(): Promise<CopilotHealth | null> {
@@ -136,6 +149,7 @@ export class CopilotClient {
           : [{ id: 'deepseek', model: defaultModel, available: defaultAvailable }],
         promptVersion: body.promptVersion!.slice(0, 100),
         relayAvailable: body.relayAvailable === true,
+        modes: readModes(body.modes),
       };
     } catch {
       return null;

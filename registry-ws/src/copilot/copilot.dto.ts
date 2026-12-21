@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsOptional, Matches, MaxLength } from 'class-validator';
 import { MAX_ADDRESS } from './address';
 import type { Task } from './events';
+import { MODES } from './modes';
 import { MODEL_ID } from './presets';
 
 export const TASKS: readonly Task[] = ['answers', 'details'];
@@ -46,9 +47,18 @@ export class RunCopilotDto {
   task?: Task;
 
   @ApiPropertyOptional({
-    enum: PIPELINES,
+    enum: [...MODES],
     description:
-      'Only with an own model. 1 drafts one area at a time, for a small model. 2 drafts all answers together.',
+      'Only with an own model, for answers. large drafts all answers together and checks them, small drafts one area at a time, and short-context reads the passages closest to each question.',
+  })
+  @IsOptional()
+  @IsIn([...MODES])
+  mode?: string;
+
+  @ApiPropertyOptional({
+    enum: PIPELINES,
+    deprecated: true,
+    description: 'The old name of mode: 1 is small and 2 is large.',
   })
   @IsOptional()
   @IsIn(PIPELINES)
@@ -120,6 +130,21 @@ export class ModelListDto {
   @ApiProperty({ type: [String], description: 'The model names, sorted.' }) models!: string[];
 }
 
+class CopilotModeDto {
+  @ApiProperty({ example: 'large' }) id!: string;
+  @ApiProperty({ example: 'Large model' }) label!: string;
+  @ApiProperty({ example: '1.0.0', description: 'The semantic version of its prompts.' })
+  version!: string;
+}
+
+export class CopilotModesDto {
+  @ApiProperty({
+    type: [CopilotModeDto],
+    description: 'Empty when Copilot is not available or does not list its modes.',
+  })
+  modes!: CopilotModeDto[];
+}
+
 export class LatestRunQueryDto {
   @ApiProperty({ description: 'The public id of the entry.' })
   @Matches(/^[A-Za-z0-9_-]{1,64}$/)
@@ -138,6 +163,10 @@ export class KeptRunDto {
   state!: 'running' | 'done' | 'failed' | 'cancelled';
   @ApiProperty() model!: string;
   @ApiPropertyOptional({ description: 'Where an own model was called.' }) host?: string;
+  @ApiPropertyOptional({
+    description: 'The prompts used, such as large@1.0.0. Older runs have other forms.',
+  })
+  promptVersion?: string;
   @ApiProperty() startedAt!: Date;
   @ApiProperty({ type: [CopilotWarningDto], description: 'Anything odd in the paper.' })
   warnings!: CopilotWarningDto[];

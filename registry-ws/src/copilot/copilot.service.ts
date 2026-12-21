@@ -42,6 +42,7 @@ import {
   OWN_DISCLOSURE,
 } from './disclosure';
 import { CopilotEvent, lines, parseEvent, Task } from './events';
+import { chosenMode, modeRequest } from './modes';
 import { KNOWN_HOSTS, presetsFor, providerOf } from './presets';
 import { dayOf, SpendService } from './spend.service';
 import { makeTicket } from './ticket';
@@ -139,7 +140,7 @@ export class CopilotService {
   /** The address of an own model, or undefined with the default model. */
   private ownAddress(dto: RunCopilotDto, key: string | undefined): ModelAddress | undefined {
     if (dto.choice !== 'own') {
-      if (dto.model || dto.baseUrl || dto.pipeline)
+      if (dto.model || dto.baseUrl || dto.pipeline || dto.mode)
         throw new BadRequestException('The model can be chosen only with your own key.');
       return undefined;
     }
@@ -187,11 +188,19 @@ export class CopilotService {
     const own = this.ownAddress(dto, key);
     const builtin = own ? undefined : builtinOf(dto.choice);
     if (!own && !builtin) throw new BadRequestException('Choose a model and try again.');
+    // A details run drafts in one way only, so a mode is not used.
+    const mode = dto.task === 'details' ? undefined : chosenMode(dto.mode, dto.pipeline);
+    if (mode === null) throw new BadRequestException('Choose one way of drafting and try again.');
     const target = await this.target(actor, dto.entryId);
     const text = await this.source(dto, pdfs, target);
     const health = await this.client.health();
     if (!health)
       throw new ServiceUnavailableException('Copilot is not available, please try again later.');
+    const asked = mode && modeRequest(mode, health.modes);
+    if (asked === null)
+      throw new BadRequestException(
+        'Copilot on this server cannot draft that way yet, so choose another way of drafting.',
+      );
     const found = builtin ? health.defaults.find((d) => d.id === builtin) : undefined;
     if (builtin && !found?.available)
       throw new ServiceUnavailableException(offMessage(BUILTINS[builtin].provider));
@@ -237,7 +246,7 @@ export class CopilotService {
           ...(dto.task !== 'details' && !(target.title && (target.pmcid ?? target.identifier))
             ? { publication: true }
             : {}),
-          ...(dto.pipeline && dto.task !== 'details' ? { pipeline: dto.pipeline } : {}),
+          ...(asked ?? {}),
           maxCostUsd: own ? 0 : MAX_RUN_USD,
         },
         pdfs,
@@ -419,7 +428,7 @@ export class CopilotService {
       .catch(() => this.logger.error(`Run ${run._id.toHexString()} could not keep a warning`));
   }
 
-  /** A details run keeps the words of pipeline 1, whatever the service uses for answers. */
+  /** Such as large@1.0.0. A details run has words of its own, whatever mode answers use. */
   private async setPromptVersion(run: CopilotRun, promptVersion: string): Promise<void> {
     await this.runs
       .updateOne({ _id: run._id }, { $set: { promptVersion } })
@@ -451,6 +460,7 @@ export class CopilotService {
         state: lost ? 'failed' : run.state,
         model: run.model,
         ...(run.host ? { host: run.host } : {}),
+        ...(run.promptVersion ? { promptVersion: run.promptVersion } : {}),
         startedAt: run.startedAt,
         warnings: explain(run.warnings ?? []),
         reviews: kept?.reviews ?? [],
