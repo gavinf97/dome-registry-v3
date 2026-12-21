@@ -39,7 +39,7 @@ def test_health(service):
         "defaultAvailable": True,
         "promptVersion": "small@1.0.0",
         "modes": [
-            {"id": "large", "label": "Large model", "version": "1.0.0"},
+            {"id": "large", "label": "Large model", "version": "1.1.0"},
             {"id": "small", "label": "Small model", "version": "1.0.0"},
             {"id": "short-context", "label": "Short context", "version": "1.0.0"},
             {"id": "details", "label": "Paper details", "version": "1.0.0"},

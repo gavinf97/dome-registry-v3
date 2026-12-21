@@ -61,7 +61,7 @@ def answers_of(events):
 def test_a_whole_run(service2, fake):
     playing(fake)
     events = service2.run()
-    assert of(events, "started")[0]["promptVersion"] == "large@1.0.0"
+    assert of(events, "started")[0]["promptVersion"] == "large@1.1.0"
     stages = [e["stage"] for e in of(events, "stage")]
     assert stages == ["reading", "checking", "drafting", "reviewing"]
     assert [e["path"] for e in of(events, "answer")] == list(PATHS)
@@ -81,7 +81,7 @@ def test_the_old_pipeline_numbers_still_work(service2, fake):
     events = service2.run(pipeline="1")
     assert of(events, "started")[0]["promptVersion"] == "small@1.0.0"
     events = service2.run(pipeline="2")
-    assert of(events, "started")[0]["promptVersion"] == "large@1.0.0"
+    assert of(events, "started")[0]["promptVersion"] == "large@1.1.0"
 
 
 def test_details_stay_as_they_are(service2, fake):
