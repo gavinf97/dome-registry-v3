@@ -20,7 +20,7 @@ export interface PromptLink {
 }
 
 const REPOSITORY = 'https://github.com/gavinf97/dome-copilot-local';
-const FOLDER = 'src/dome_copilot/prompts';
+const FOLDER = 'src/dome_copilot/core/prompts';
 
 /** The prompts of one mode at the tag of its version. Tags are made at release. */
 export function promptLinks(id: string, version: string): PromptLink[] {
@@ -28,6 +28,7 @@ export function promptLinks(id: string, version: string): PromptLink[] {
   return [
     { label: 'Prompts', href: `${REPOSITORY}/tree/${tag}/${FOLDER}/${id}` },
     { label: 'Shared words', href: `${REPOSITORY}/tree/${tag}/${FOLDER}/shared` },
+    { label: 'Settings', href: `${REPOSITORY}/blob/${tag}/${FOLDER}/${id}/settings.json` },
     { label: 'Changes', href: `${REPOSITORY}/blob/${tag}/${FOLDER}/${id}/CHANGELOG.md` },
   ];
 }

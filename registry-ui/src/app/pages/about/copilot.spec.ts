@@ -56,9 +56,10 @@ describe('About Copilot', () => {
     expect(prompts('small')?.textContent).toContain('Version 1.1.0');
     const links = [...prompts('small')!.querySelectorAll('a')].map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
     expect(links).toEqual([
-      ['Prompts of Small model', `${REPO}/tree/prompts-small-1.1.0/src/dome_copilot/prompts/small`],
-      ['Shared words of Small model', `${REPO}/tree/prompts-small-1.1.0/src/dome_copilot/prompts/shared`],
-      ['Changes of Small model', `${REPO}/blob/prompts-small-1.1.0/src/dome_copilot/prompts/small/CHANGELOG.md`],
+      ['Prompts of Small model', `${REPO}/tree/prompts-small-1.1.0/src/dome_copilot/core/prompts/small`],
+      ['Shared words of Small model', `${REPO}/tree/prompts-small-1.1.0/src/dome_copilot/core/prompts/shared`],
+      ['Settings of Small model', `${REPO}/blob/prompts-small-1.1.0/src/dome_copilot/core/prompts/small/settings.json`],
+      ['Changes of Small model', `${REPO}/blob/prompts-small-1.1.0/src/dome_copilot/core/prompts/small/CHANGELOG.md`],
     ]);
     expect(prompts('short-context')?.textContent).toContain('Version 2.0.0');
   });
@@ -82,9 +83,10 @@ describe('About Copilot', () => {
 describe('promptLinks', () => {
   it('points at the tag of the version', () => {
     expect(promptLinks('details', '1.0.0').map((l) => l.href)).toEqual([
-      `${REPO}/tree/prompts-details-1.0.0/src/dome_copilot/prompts/details`,
-      `${REPO}/tree/prompts-details-1.0.0/src/dome_copilot/prompts/shared`,
-      `${REPO}/blob/prompts-details-1.0.0/src/dome_copilot/prompts/details/CHANGELOG.md`,
+      `${REPO}/tree/prompts-details-1.0.0/src/dome_copilot/core/prompts/details`,
+      `${REPO}/tree/prompts-details-1.0.0/src/dome_copilot/core/prompts/shared`,
+      `${REPO}/blob/prompts-details-1.0.0/src/dome_copilot/core/prompts/details/settings.json`,
+      `${REPO}/blob/prompts-details-1.0.0/src/dome_copilot/core/prompts/details/CHANGELOG.md`,
     ]);
   });
 });
